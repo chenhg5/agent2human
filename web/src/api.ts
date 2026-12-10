@@ -9,7 +9,7 @@ export type Contact = Named & {
   notes?: string; identities: Identity[]; tags: string[]; knobs?: Record<string, unknown>; rules: string[]
 }
 export type Rule = { id: string; statement: string; scope: string; strength: Strength; enforcement: string[] }
-export type Knob = { value: Setting; from: string; recipient?: string }
+export type Knob = { value: Setting; from: string; recipient?: string; sources?: { from: string; recipient: string }[] }
 export type RuleItem = { rule_id: string; text: string; from: string; enforcement?: string[] }
 export type CheckSpec = { rule_id: string; type: string; strength: Strength; from: string; params: { value?: number } }
 export type Gate = { approval: "required" | "none"; reasons: RuleItem[] }

@@ -15,8 +15,8 @@
 //     names the layer that decided.
 //  4. Several recipients: each is resolved alone, then knobs combine to the
 //     strictest (smallest limits, highest formality, most conservative
-//     emoji, shortest length level; other knobs from the most formal
-//     recipient), rules and approval requirements are unioned.
+//     emoji, shortest length level; quiet hours are unioned, and other knobs
+//     come from the most formal recipient). Rules and approval requirements are unioned.
 //  5. Output order is deterministic: by layer type (global, role,
 //     scenario, channel, contact), then layer position (role chains parent
 //     → child, recipients in the order given), then rule id.
@@ -87,9 +87,10 @@ type Ref struct {
 
 // Knob is one resolved knob value and the layer it came from.
 type Knob struct {
-	Value     any    `json:"value"`
-	From      string `json:"from"`
-	Recipient string `json:"recipient,omitempty"` // selected recipient when policies differ or are combined
+	Value     any          `json:"value"`
+	From      string       `json:"from"`
+	Recipient string       `json:"recipient,omitempty"` // selected recipient when one value wins
+	Sources   []KnobSource `json:"sources,omitempty"`   // contributing layers and recipients when a value is combined
 }
 
 // Item is one rule in the brief's must/should/avoid lists.
@@ -484,6 +485,14 @@ func combineKnobs(to []Recipient, per []map[string]Knob) (map[string]Knob, []str
 	}
 	sort.Strings(keys)
 	for _, path := range keys {
+		if path == quietHoursPath {
+			knob, warning := combineQuietHours(to, per)
+			out[path] = knob
+			if warning != "" {
+				warns = append(warns, warning)
+			}
+			continue
+		}
 		var best Knob
 		set, differ := false, false
 		for recipient, m := range per {

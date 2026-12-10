@@ -12,6 +12,7 @@ a2h now knows who a person is on each platform and keeps a record of what was se
 - **Upgrading from v0.1.0.** The database is upgraded in place (migrations 0005 and 0006). Policy packs are now written as format 2 and format 1 packs are still read. The identity kinds `lark_open_id`, `lark_union_id` and `slack_user_id` become account fields; `--identity` with them still works and returns a deprecation warning.
 - **Agent skill and examples.** The skill now covers reach, sending by your own means, logging every send and looking up who wrote to you. Both example address books have platform accounts, including WeChat.
 - **Help.** `a2h --help` folds the contact and message commands into one line each; `a2h contact` and `a2h message` list them.
+- Quiet hours in a multi-recipient brief cover every recipient's configured windows, including windows that cross midnight.
 
 **中文**
 
@@ -23,6 +24,7 @@ a2h 现在知道一个人在各个平台上是谁，并且会记下发了什么�
 - **从 v0.1.0 升级。** 数据库原地升级（迁移 0005 和 0006）。策略包改用格式 2 写出，格式 1 仍然可以读取。身份类型 `lark_open_id`、`lark_union_id`、`slack_user_id` 变成平台账号的字段；`--identity` 继续支持它们，但会给出弃用提示。
 - **Agent Skill 与示例。** Skill 新增：定位联系人、用自己的方式发送、每次发送都记录、收到消息先查出对方是谁。中英文两套示例通讯录都补上了平台账号，包括微信。
 - **帮助。** `a2h --help` 把联系人和消息相关的命令各折叠成一行；`a2h contact`、`a2h message` 会列出全部子命令。
+- 多收件人简报合并每个人的免打扰时段，包含跨午夜的时段。
 
 ## v0.1.0
 

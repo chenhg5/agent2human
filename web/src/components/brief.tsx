@@ -32,7 +32,7 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
   ]
   const currentFilter = layers.some((item) => item.source === filter) ? filter : ""
   const matches = (source: string) => !currentFilter || source === currentFilter
-  const knobs = Object.entries(brief.knobs).filter(([, knob]) => matches(knob.from))
+  const knobs = Object.entries(brief.knobs).filter(([, knob]) => matches(knob.from) || knob.sources?.some(({ from }) => matches(from)))
   const ruleGroups = (["must", "should", "avoid"] as const).map((strength) => ({
     strength, items: (brief[strength] ?? []).filter((rule) => matches(rule.from)),
   })).filter(({ items }) => items.length > 0)
@@ -57,7 +57,9 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
             <div>{typeof knob.value === "number" && ["warmth", "formality", "directness"].includes(key) && <Meter value={knob.value} />}{settingValue(knob.value)}
               {knob.recipient && <small className="muted block">{t("recipient")} · {nameOf(data.contacts, knob.recipient)}</small>}
             </div>
-            <Source from={knob.from} data={data} />
+            {knob.sources ? <div>{knob.sources.map(({ from, recipient }) => <div className="source" key={recipient}>
+              {nameOf(data.contacts, recipient)} · <Source from={from} data={data} />
+            </div>)}</div> : <Source from={knob.from} data={data} />}
           </div>)}
           {!knobs.length && <p className="plain-row">{t("noItems")}</p>}
         </Panel>
@@ -110,6 +112,8 @@ function briefWarning(warning: string, data: Catalog) {
       (scope, rule, strength) => `${source(scope)}无法关闭 ${rule}。强度为「${t(strength as "must" | "should" | "avoid")}」的这条规则不可覆盖。`],
     [/^(\S+) cannot disable (\S+): it is set by the more specific layer (\S+)$/,
       (scope, rule, moreSpecific) => `${source(scope)}无法关闭 ${rule}，该规则由更具体的${source(moreSpecific)}设置。`],
+    [/^quiet hours merged across recipients as a union of clock times: (.+)$/,
+      (windows) => `已合并各收件人的免打扰时段（${windows}）。`],
     [/^knob (\S+) differs between recipients; using (\S+)'s value \(most formal\)$/,
       (key, id) => `收件人的「${settingName(key)}」设置不同，采用最正式的收件人（${contact(id)}）的设置。`],
   ]

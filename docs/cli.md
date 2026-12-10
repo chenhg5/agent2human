@@ -108,7 +108,7 @@ The effective policy for writing to these people in this scenario. Every item sa
 | `to[]` | `{id, name, roles[], primary_role, locale, honorific, reach[]}`: the honorific is per recipient and never merged. `reach` is present when `--channel` names a platform (its id is a platform id such as `wechat` or `lark`) and lists the recipient's accounts there, unmasked |
 | `scenario`, `channel` | `{id, name}` (`channel` is `null` without `--channel`) |
 | `policy_version` | the stored policy version the brief was built from |
-| `knobs` | dotted path → `{value, from}`, e.g. `"length.max_lines": {"value": 3, "from": "contact:c_zhang"}` |
+| `knobs` | dotted path → `{value, from, recipient?, sources?}`, e.g. `"length.max_lines": {"value": 3, "from": "contact:c_zhang"}` |
 | `must[]`, `should[]`, `avoid[]` | the active rules grouped by strength: `{rule_id, rule_version, text, from, enforcement[]}` |
 | `template` | the scenario's sections, in order |
 | `checks[]` | `{rule_id, type, params, strength, from, covers[]}`: what `draft check` will run. Knob limits become checks too (`rule_id: "knob:length.max_lines"`, strength `should`; `emoji: none` → `emoji_max 0`) |
@@ -122,7 +122,7 @@ How layers merge:
 1. **Knobs** (all but `honorific`, which stays on each recipient in `to[]`): global → locale (`locale:<tag>`, see [policy.md](policy.md#locale)) → role chain (parent → child; secondary roles first, the primary role last so it wins) → scenario → channel → contact. The most specific layer that sets a knob wins.
 2. **Rules**: union of every layer's enabled rules. `disable_rules` on a layer turns off an overridable rule defined on the same or a less specific layer; must rules cannot be turned off (a pack that tries is rejected by `policy apply`).
 3. **Limits only tighten**: `length.max_chars` and `length.max_lines` take the smallest value across layers, `timing.cooldown_minutes` the largest; `from` names the deciding layer. Numeric checks of one type (`max_chars`, `max_lines`, `emoji_max`, `question_max`, `mention_max`) fold to the tightest; a looser one stays only if it is stronger (should ≤300 and must ≤600 both stay). Folded rule ids are in `covers`.
-4. **Several recipients**: each is resolved alone; knobs combine to the strictest (smallest limits, highest formality, most conservative emoji, shortest length level, others from the most formal recipient, with a warning when they differ), rules and approval requirements are unioned. A warning says so.
+4. **Several recipients**: each is resolved alone; knobs combine to the strictest (smallest limits, highest formality, most conservative emoji, shortest length level, remaining knobs from the most formal recipient), and rules and approval requirements are unioned. Quiet hours use the union of the configured clock times without time zone conversion. Overlapping or touching windows merge, including across midnight. Disjoint windows are comma-separated, and full-day coverage is `00:00-24:00`. A merge of different windows reports a warning, sets `from` to `merged`, and lists each contributing `{from, recipient}` in `sources`. A setting selected from one recipient uses `recipient` directly.
 5. **Order** is deterministic: layer type, then layer position (role chain parent → child, recipients in `--to` order), then rule id.
 
 Unknown contact, scenario or channel: exit 3 (`contact_not_found` suggests `a2h contact find`, `scenario_not_found` lists the scenario ids).
