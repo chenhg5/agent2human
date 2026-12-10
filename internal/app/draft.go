@@ -86,7 +86,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 		r.Scenario = &sc
 	}
 	for _, w := range b.Warnings {
-		if strings.HasPrefix(w, "no_scenario:") {
+		if strings.HasPrefix(w, "no_scenario:") || strings.HasPrefix(w, "no_sensitivity_categories:") {
 			r.Warnings = append(r.Warnings, w)
 		}
 	}

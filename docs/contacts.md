@@ -141,6 +141,8 @@ Each person has a `clearance`: `public` < `internal` < `confidential` < `restric
 
 Sensitivity categories (`a2h sensitivity list`) say which information needs which clearance: compensation, fundraising and valuation, personnel changes, contract value and terms, non-public financials, unreleased product plans. Every brief carries `disclosure`: the recipients' lowest clearance, who sets it, and the categories withheld. A draft that mentions a withheld category is blocked, with evidence such as "mentions "bonus" (Compensation, confidential); Casey's clearance is public". Before answering someone's question, run `a2h disclosure check --to <id> --topic "<their question>"`; when it is not allowed, decline as its `suggestion` says, without hinting at the details.
 
+A store upgraded from v0.2 has no categories until you run `a2h sensitivity add --defaults`; until then briefs and checks warn `no_sensitivity_categories`.
+
 A chat counts as its lowest member, key or not: one external customer makes the whole chat public. A chat whose members are not all recorded can be set `--clearance public`.
 
 ## Masking

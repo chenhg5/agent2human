@@ -141,6 +141,8 @@ a2h contact update --id c_liu --attr customer_tier=A
 
 敏感类别（`a2h sensitivity list`）规定每类信息需要什么级别：薪酬、融资与估值、人事变动、合同金额与商务条款、未公开财务数据、未发布产品计划。每份简报都带 `disclosure`：收件人中最低的级别、由谁决定、哪些类别不能提。草稿里提到不能提的类别会被拦截，证据例如「提到「年终奖」（薪酬，机密），小王的级别是公开」。回答别人的问题之前，先执行 `a2h disclosure check --to <id> --topic "<他的问题>"`；不允许时按 `suggestion` 得体地婉拒，不透露也不暗示细节。
 
+从 v0.2 升级上来的库没有任何敏感类别，执行 `a2h sensitivity add --defaults` 之后才有；在那之前，简报和检查都会带 `no_sensitivity_categories` 警告。
+
 群的级别取全部成员中最低的，不只是关键成员：群里有一个外部客户，整个群就是公开。成员没录全的群可以设 `--clearance public`。
 
 ## 打码

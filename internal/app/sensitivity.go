@@ -6,6 +6,7 @@ import (
 
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/i18n"
+	"github.com/chenhg5/agent2human/internal/policy"
 	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
@@ -175,5 +176,53 @@ func (s *Service) DisclosureCheck(to []string, topic string) (*DisclosureResult,
 		out.Reason = i18n.T(lang, "disclosure.allowed_none")
 		out.Suggestion = out.Reason
 	}
+	return out, nil
+}
+
+// DefaultsResult is the outcome of AddDefaultSensitivity.
+type DefaultsResult struct {
+	*MutationResult
+	Lang    string   `json:"lang"`
+	Added   []string `json:"added"`
+	Skipped []string `json:"skipped"` // ids that already exist; left as they are
+}
+
+// AddDefaultSensitivity adds the default pack's sensitivity categories in
+// lang (zh or en; "" picks the policy's language). Ids that already exist
+// are skipped, never overwritten.
+func (s *Service) AddDefaultSensitivity(lang string, dryRun bool) (*DefaultsResult, error) {
+	p, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	if lang == "" {
+		lang = "zh"
+		if strings.HasPrefix(p.Locale, "en") {
+			lang = "en"
+		}
+	}
+	if lang != "zh" && lang != "en" {
+		return nil, Invalid("invalid_language", "use --lang zh or --lang en", "unknown language %q", lang)
+	}
+	pack, err := policy.Parse(policy.DefaultPackFor(lang))
+	if err != nil {
+		return nil, Internal(err, "report this as a bug")
+	}
+	out := &DefaultsResult{Lang: lang, Added: []string{}, Skipped: []string{}}
+	res, _, err := s.mutate("sensitivity add", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+		for _, c := range pack.Policy.Sensitivity {
+			if p.SensitivityCategory(c.ID) != nil {
+				out.Skipped = append(out.Skipped, c.ID)
+				continue
+			}
+			p.Sensitivity = append(p.Sensitivity, c)
+			out.Added = append(out.Added, c.ID)
+		}
+		return nil, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out.MutationResult = res
 	return out, nil
 }

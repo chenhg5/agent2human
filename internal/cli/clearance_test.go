@@ -187,3 +187,55 @@ scenarios:
 		t.Fatalf("validate: %d %s", r.code, r.stderr)
 	}
 }
+
+// After upgrading from v0.2 there are no categories: briefs and checks
+// warn, and sensitivity add --defaults brings in the default pack's.
+func TestSensitivityDefaultsAfterUpgrade(t *testing.T) {
+	home := upgradedHome(t, "v0.2.0")
+	r := run(t, home, "brief", "get", "--to", "c_li", "--scenario", "ask_info")
+	if !strings.Contains(r.stdout, "no_sensitivity_categories") || !strings.Contains(r.stdout, "a2h sensitivity add --defaults") {
+		t.Fatalf("brief warning: %s", r.stdout)
+	}
+	r = run(t, home, "draft", "check", "--to", "c_li", "--file", writeFile(t, "d.json", `{"text": "收到"}`))
+	if !strings.Contains(r.stdout, "no_sensitivity_categories") {
+		t.Fatalf("draft check warning: %s", r.stdout)
+	}
+	var out struct {
+		Lang           string
+		Added, Skipped []string
+		Changed        bool
+	}
+	r = run(t, home, "sensitivity", "add", "--defaults", "--dry-run")
+	if r.code != ExitDryRun || !strings.Contains(r.stdout, `"lang": "zh"`) || strings.Count(r.stdout, `"op": "create"`) != 6 {
+		t.Fatalf("dry run: %d %s", r.code, r.stdout)
+	}
+	ok(t, home, nil, "sensitivity", "add", "--id", "compensation", "--name", "工资", "--level", "restricted", "--term", "工资")
+	ok(t, home, &out, "sensitivity", "add", "--defaults")
+	if out.Lang != "zh" || len(out.Added) != 5 || strings.Join(out.Skipped, ",") != "compensation" {
+		t.Fatalf("defaults: %+v", out)
+	}
+	var list []struct{ ID, Name, Level string }
+	ok(t, home, &list, "sensitivity", "list")
+	for _, c := range list {
+		if c.ID == "compensation" && (c.Name != "工资" || c.Level != "restricted") {
+			t.Errorf("an existing category was overwritten: %+v", c)
+		}
+	}
+	ok(t, home, &out, "sensitivity", "add", "--defaults")
+	if out.Changed || len(out.Added) != 0 || len(out.Skipped) != 6 {
+		t.Errorf("second run: %+v", out)
+	}
+	if strings.Contains(run(t, home, "brief", "get", "--to", "c_li", "--scenario", "ask_info").stdout, "no_sensitivity_categories") {
+		t.Error("warning stays after adding categories")
+	}
+	assertError(t, run(t, home, "sensitivity", "add", "--defaults", "--id", "x"), ExitUsage, "conflicting_flags")
+	assertError(t, run(t, home, "sensitivity", "add", "--defaults", "--lang", "fr"), ExitUsage, "invalid_language")
+	assertError(t, run(t, home, "sensitivity", "add", "--id", "x", "--name", "x", "--level", "internal"), ExitUsage, "missing_flag")
+	// English defaults on request.
+	fresh := upgradedHome(t, "v0.2.0")
+	ok(t, fresh, &out, "sensitivity", "add", "--defaults", "--lang", "en")
+	ok(t, fresh, &list, "sensitivity", "list")
+	if out.Lang != "en" || len(list) != 6 || list[0].Name != "Compensation" {
+		t.Errorf("english defaults: %+v %+v", out, list)
+	}
+}

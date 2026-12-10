@@ -34,19 +34,45 @@ func sensitivityCommands() []*Command {
 			},
 		},
 		{
-			Name: "sensitivity add", Summary: "Add a sensitivity category with the words that show it",
+			Name: "sensitivity add", Summary: "Add a sensitivity category, or the default ones with --defaults",
 			Examples: []Example{
+				{"a2h sensitivity add --defaults --dry-run", "the default pack's categories in the policy's language; existing ids are skipped"},
 				{"a2h sensitivity add --id bonus_pool --name 奖金池 --level confidential --term 奖金池 --term 奖金包 --dry-run", ""},
 				{"a2h sensitivity add --id m_and_a --name \"M&A\" --level restricted --term acquisition --term merger", ""},
 			},
-			Flags: []Flag{id,
-				{Name: "name", Type: FlagString, Required: true, Description: "Display name"},
-				{Name: "level", Type: FlagString, Required: true, Description: level.Description},
-				{Name: "term", Type: FlagString, Repeatable: true, Required: true, Description: "A word or phrase that shows a text touches this category"},
+			Flags: []Flag{
+				{Name: "id", Type: FlagString, Description: "Category id, e.g. compensation (required unless --defaults)"},
+				{Name: "name", Type: FlagString, Description: "Display name (required unless --defaults)"},
+				{Name: "level", Type: FlagString, Description: level.Description + " (required unless --defaults)"},
+				{Name: "term", Type: FlagString, Repeatable: true, Description: "A word or phrase that shows a text touches this category (required unless --defaults)"},
 				{Name: "description", Type: FlagString, Description: "What the category covers"},
+				{Name: "defaults", Type: FlagBool, Default: false, Description: "Add the default pack's categories instead (after upgrading from v0.2)"},
+				{Name: "lang", Type: FlagString, Description: "With --defaults: zh or en (default: the policy's language)"},
 			},
-			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, category}",
-			Run: setRun(true),
+			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, category}; with --defaults {changed, changes[], policy_version, lang, added[], skipped[]}",
+			Run: func(ctx *Context) (any, error) {
+				if ctx.Bool("defaults") {
+					if ctx.String("id") != "" || ctx.String("name") != "" || ctx.String("level") != "" || len(ctx.Strings("term")) > 0 {
+						return nil, usageError("conflicting_flags", "use --defaults alone (with --lang), or --id/--name/--level/--term for one category", "--defaults cannot be combined with --id, --name, --level or --term")
+					}
+					return withService(ctx, func(s svc) (any, error) {
+						res, err := s.AddDefaultSensitivity(ctx.String("lang"), ctx.DryRun)
+						if err != nil {
+							return nil, err
+						}
+						return dryRunOr(ctx, res.MutationResult, res, map[string]any{"lang": res.Lang, "added": res.Added, "skipped": res.Skipped})
+					})
+				}
+				for _, f := range []string{"id", "name", "level"} {
+					if ctx.String(f) == "" {
+						return nil, usageError("missing_flag", "pass --id, --name, --level and --term, or --defaults", "--%s is required", f)
+					}
+				}
+				if len(ctx.Strings("term")) == 0 {
+					return nil, usageError("missing_flag", "pass at least one --term", "--term is required")
+				}
+				return setRun(true)(ctx)
+			},
 		},
 		{
 			Name: "sensitivity update", Summary: "Change a sensitivity category's name, level, terms or description",

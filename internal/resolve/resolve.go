@@ -411,6 +411,9 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		}
 	}
 	b.Disclosure = disclosure(p, b)
+	if len(p.Sensitivity) == 0 {
+		b.Warnings = append(b.Warnings, "no_sensitivity_categories: the policy has no sensitivity categories, so nothing is withheld and the disclosure check finds nothing; add the defaults with a2h sensitivity add --defaults --dry-run")
+	}
 	if len(b.Disclosure.Withheld) > 0 {
 		lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
 		text := i18n.T(lang, "disclosure.rule", i18n.T(lang, "clearance."+b.Disclosure.Clearance))
