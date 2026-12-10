@@ -20,6 +20,7 @@ type IdentityView struct {
 type ContactView struct {
 	ID           string               `json:"id"`
 	Name         string               `json:"name"`
+	Locale       string               `json:"locale,omitempty"`
 	Org          string               `json:"org,omitempty"`
 	Title        string               `json:"title,omitempty"`
 	Notes        string               `json:"notes,omitempty"`
@@ -34,7 +35,7 @@ type ContactView struct {
 }
 
 func viewContact(p *domain.Policy, c *domain.Contact, reveal bool) ContactView {
-	v := ContactView{ID: c.ID, Name: c.Name, Org: c.Org, Title: c.Title, Notes: c.Notes, PrimaryRole: c.PrimaryRole(),
+	v := ContactView{ID: c.ID, Name: c.Name, Locale: c.Locale, Org: c.Org, Title: c.Title, Notes: c.Notes, PrimaryRole: c.PrimaryRole(),
 		Roles: c.Roles, Tags: c.Tags, Knobs: c.Knobs, DisableRules: c.DisableRules, Rules: scopedRules(p, "contact:"+c.ID),
 		Identities: []IdentityView{}}
 	if v.Roles == nil {
@@ -190,6 +191,7 @@ func (s *Service) contactResult(res *MutationResult, p *domain.Policy, id string
 // NewContact is the input of AddContact.
 type NewContact struct {
 	ID, Name, Org, Title, Notes string
+	Locale                      string // BCP 47; empty: the policy default
 	Roles                       []domain.ContactRole
 	Identities                  []string // kind:value
 	Tags                        []string
@@ -205,7 +207,7 @@ func (s *Service) AddContact(in NewContact, dryRun bool) (*ContactResult, error)
 		if err := checkRoles(p, in.Roles); err != nil {
 			return nil, err
 		}
-		c := domain.Contact{ID: in.ID, Name: in.Name, Org: in.Org, Title: in.Title, Notes: in.Notes, Roles: in.Roles, Tags: in.Tags}
+		c := domain.Contact{ID: in.ID, Name: in.Name, Locale: in.Locale, Org: in.Org, Title: in.Title, Notes: in.Notes, Roles: in.Roles, Tags: in.Tags}
 		if len(c.Roles) == 1 {
 			c.Roles[0].Primary = true
 		}
@@ -249,6 +251,7 @@ func parseIdentity(raw string) (domain.Identity, error) {
 type ContactUpdate struct {
 	ID                      string
 	Name, Org, Title, Notes *string
+	Locale                  *string              // "" resets to the policy default
 	AddRoles                []domain.ContactRole // a role marked primary becomes the only primary
 	RemoveRoles             []string
 	AddTags, RemoveTags     []string
@@ -261,7 +264,7 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 		if c == nil {
 			return nil, contactNotFound(in.ID)
 		}
-		for field, v := range map[*string]*string{&c.Name: in.Name, &c.Org: in.Org, &c.Title: in.Title, &c.Notes: in.Notes} {
+		for field, v := range map[*string]*string{&c.Name: in.Name, &c.Org: in.Org, &c.Title: in.Title, &c.Notes: in.Notes, &c.Locale: in.Locale} {
 			if v != nil {
 				*field = *v
 			}

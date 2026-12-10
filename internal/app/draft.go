@@ -59,7 +59,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 			}
 		}
 	}
-	lang := i18n.Lang(b.Knobs["language"].Value)
+	lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
 	text := d.Render(lang)
 	results, err := check.Run(specs, text, d.FactTexts(), lang)
 	if err != nil {

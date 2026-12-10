@@ -426,7 +426,8 @@ func TestCatalogCommands(t *testing.T) {
 		args []string
 		n    int
 	}{
-		{nil, 22},
+		{nil, 23},
+		{[]string{"--scope", "locale:zh-CN"}, 1},
 		{[]string{"--scope", "global"}, 12},
 		{[]string{"--scope", "role:boss"}, 2},
 		{[]string{"--strength", "must", "--enforcement", "check"}, 2},
@@ -521,3 +522,46 @@ func TestErrorsNeverEchoPhoneNumbers(t *testing.T) {
 }
 
 func jsonUnmarshal(s string, v any) error { return json.Unmarshal([]byte(s), v) }
+
+// A contact's locale picks the brief's locale layer and the language of
+// check messages; two locales in one brief warn.
+func TestContactLocale(t *testing.T) {
+	home := initHome(t) // Chinese pack, default locale zh-CN
+	ok(t, home, nil, "contact", "add", "--id", "c_dana", "--name", "Dana", "--role", "boss", "--locale", "en_us")
+	ok(t, home, nil, "contact", "add", "--id", "c_zhang", "--name", "张总", "--role", "boss")
+	r := run(t, home, "contact", "get", "--id", "c_dana")
+	if !strings.Contains(r.stdout, `"locale": "en-US"`) {
+		t.Fatalf("locale should be canonical en-US:\n%s", r.stdout)
+	}
+	var b struct {
+		Locale string
+		To     []struct{ Locale string }
+		Should []struct {
+			RuleID string `json:"rule_id"`
+			From   string
+		}
+		Warnings []string
+	}
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "bad_news")
+	found := false
+	for _, it := range b.Should {
+		found = found || (it.RuleID == "zh_title_address" && it.From == "locale:zh-CN")
+	}
+	if b.Locale != "zh-CN" || !found {
+		t.Fatalf("zh-CN brief: %+v", b)
+	}
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang,c_dana", "--scenario", "bad_news")
+	if b.To[1].Locale != "en-US" || !strings.Contains(strings.Join(b.Warnings, "\n"), "recipients use different locales (zh-CN, en-US)") {
+		t.Fatalf("mixed locales: %+v", b)
+	}
+	r = run(t, home, "draft", "check", "--to", "c_dana", "--scenario", "bad_news", "--file", writeFile(t, "d.json", `{"text": "Dana 🙂"}`))
+	if r.code != ExitRevise || !strings.Contains(r.stdout, "Remove all emoji (now 1)") {
+		t.Fatalf("an en-US recipient gets English check messages: %d\n%s", r.code, r.stdout)
+	}
+	assertError(t, run(t, home, "contact", "update", "--id", "c_dana", "--locale", "english"), ExitUsage, "invalid_input")
+	ok(t, home, nil, "contact", "update", "--id", "c_dana", "--locale", "")
+	ok(t, home, &b, "brief", "get", "--to", "c_dana", "--scenario", "bad_news")
+	if b.Locale != "zh-CN" {
+		t.Fatalf("empty locale falls back to the policy default: %q", b.Locale)
+	}
+}

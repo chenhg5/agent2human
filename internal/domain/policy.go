@@ -16,13 +16,15 @@ const PolicyFormat = 1
 // Policy is a complete or partial policy: what a YAML pack declares and
 // what the database holds.
 type Policy struct {
-	Version   int        `yaml:"version" json:"version"`
-	Knobs     *Knobs     `yaml:"knobs,omitempty" json:"knobs,omitempty"` // global layer
-	Roles     []Role     `yaml:"roles,omitempty" json:"roles"`
-	Scenarios []Scenario `yaml:"scenarios,omitempty" json:"scenarios"`
-	Channels  []Channel  `yaml:"channels,omitempty" json:"channels"`
-	Contacts  []Contact  `yaml:"contacts,omitempty" json:"contacts"`
-	Rules     []Rule     `yaml:"rules,omitempty" json:"rules"`
+	Version   int                     `yaml:"version" json:"version"`
+	Locale    string                  `yaml:"locale,omitempty" json:"locale,omitempty"`   // default BCP 47 locale, e.g. zh-CN
+	Knobs     *Knobs                  `yaml:"knobs,omitempty" json:"knobs,omitempty"`     // global layer
+	Locales   map[string]*LocaleLayer `yaml:"locales,omitempty" json:"locales,omitempty"` // per-locale layer, by BCP 47 tag
+	Roles     []Role                  `yaml:"roles,omitempty" json:"roles"`
+	Scenarios []Scenario              `yaml:"scenarios,omitempty" json:"scenarios"`
+	Channels  []Channel               `yaml:"channels,omitempty" json:"channels"`
+	Contacts  []Contact               `yaml:"contacts,omitempty" json:"contacts"`
+	Rules     []Rule                  `yaml:"rules,omitempty" json:"rules"`
 }
 
 // Role is a relationship type ("boss", "peer"); Extends names its parent.
@@ -55,10 +57,22 @@ type Channel struct {
 	DisableRules []string `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
 }
 
+// LocaleLayer holds the communication habits of one locale (how directly
+// people write, how they address each other, which words read as promises).
+// It is a policy layer between global and the role chain, not a translation.
+// Rules written under it get scope locale:<tag>.
+type LocaleLayer struct {
+	Description  string   `yaml:"description,omitempty" json:"description,omitempty"`
+	Knobs        *Knobs   `yaml:"knobs,omitempty" json:"knobs,omitempty"`
+	Rules        []Rule   `yaml:"rules,omitempty" json:"rules,omitempty"` // moved into Policy.Rules by Normalize
+	DisableRules []string `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
+}
+
 // Contact is a specific person.
 type Contact struct {
 	ID           string        `yaml:"id" json:"id"`
 	Name         string        `yaml:"name" json:"name"`
+	Locale       string        `yaml:"locale,omitempty" json:"locale,omitempty"` // BCP 47, e.g. en-US; default: the policy's
 	Org          string        `yaml:"org,omitempty" json:"org,omitempty"`
 	Title        string        `yaml:"title,omitempty" json:"title,omitempty"`
 	Notes        string        `yaml:"notes,omitempty" json:"notes,omitempty"`
@@ -109,7 +123,7 @@ type Examples struct {
 
 // Enum values for rules.
 var (
-	ScopeTypes       = []string{"global", "role", "scenario", "channel", "contact"}
+	ScopeTypes       = []string{"global", "locale", "role", "scenario", "channel", "contact"}
 	Categories       = []string{"tone", "structure", "content", "taboo", "timing", "approval", "format"}
 	Strengths        = []string{"must", "should", "avoid"}
 	EnforcementKinds = []string{"guide", "check", "judge", "approval"}
@@ -147,6 +161,34 @@ func (p *Policy) Normalize() []Problem {
 	var ps []Problem
 	if p.Version == 0 {
 		p.Version = PolicyFormat
+	}
+	p.Locale = CanonicalLocale(p.Locale)
+	if len(p.Locales) > 0 {
+		locales := map[string]*LocaleLayer{}
+		tags := make([]string, 0, len(p.Locales))
+		for tag := range p.Locales {
+			tags = append(tags, tag)
+		}
+		sort.Strings(tags)
+		for _, tag := range tags {
+			l := p.Locales[tag]
+			if l == nil {
+				l = &LocaleLayer{}
+			}
+			ct := CanonicalLocale(tag)
+			for _, r := range l.Rules {
+				r.Scope = "locale:" + ct
+				p.Rules = append(p.Rules, r)
+			}
+			l.Rules = nil
+			locales[ct] = l
+		}
+		p.Locales = locales
+	} else {
+		p.Locales = nil
+	}
+	for i := range p.Contacts {
+		p.Contacts[i].Locale = CanonicalLocale(p.Contacts[i].Locale)
 	}
 	for i := range p.Contacts {
 		c := &p.Contacts[i]
@@ -200,6 +242,16 @@ type knobsRef struct {
 
 func (p *Policy) allKnobs() []knobsRef {
 	refs := []knobsRef{{"knobs", &p.Knobs}}
+	tags := make([]string, 0, len(p.Locales))
+	for tag := range p.Locales {
+		tags = append(tags, tag)
+	}
+	sort.Strings(tags)
+	for _, tag := range tags {
+		if p.Locales[tag] != nil {
+			refs = append(refs, knobsRef{"locales." + tag + ".knobs", &p.Locales[tag].Knobs})
+		}
+	}
 	for i := range p.Roles {
 		refs = append(refs, knobsRef{fmt.Sprintf("roles[%d].knobs", i), &p.Roles[i].Knobs})
 	}
@@ -247,6 +299,27 @@ func (p *Policy) Validate() []Problem {
 		}
 	}
 
+	if p.Locale != "" && !ValidLocale(CanonicalLocale(p.Locale)) {
+		add("locale", "%q is not a BCP 47 locale such as zh-CN or en-US", p.Locale)
+	}
+	for tag, l := range p.Locales {
+		if !ValidLocale(CanonicalLocale(tag)) {
+			add("locales."+tag, "%q is not a BCP 47 locale such as zh-CN or en-US", tag)
+		}
+		if l == nil {
+			continue
+		}
+		for j, r := range l.Rules {
+			if r.Scope != "" && r.Scope != "locale:"+tag {
+				add(fmt.Sprintf("locales.%s.rules[%d].scope", tag, j), "rules under locales.%s get scope locale:%s; leave scope out", tag, tag)
+			}
+		}
+	}
+	for i, c := range p.Contacts {
+		if c.Locale != "" && !ValidLocale(CanonicalLocale(c.Locale)) {
+			add(fmt.Sprintf("contacts[%d].locale", i), "%q is not a BCP 47 locale such as zh-CN or en-US", c.Locale)
+		}
+	}
 	seen := map[string]bool{}
 	for i, r := range p.Roles {
 		path := fmt.Sprintf("roles[%d]", i)
@@ -308,9 +381,30 @@ func (p *Policy) Validate() []Problem {
 		}
 	}
 	seen = map[string]bool{}
+	type pathRule struct {
+		path string
+		r    *Rule
+	}
+	var all []pathRule
 	for i := range p.Rules {
-		r := &p.Rules[i]
-		path := fmt.Sprintf("rules[%d]", i)
+		all = append(all, pathRule{fmt.Sprintf("rules[%d]", i), &p.Rules[i]})
+	}
+	ltags := make([]string, 0, len(p.Locales))
+	for tag := range p.Locales {
+		ltags = append(ltags, tag)
+	}
+	sort.Strings(ltags)
+	for _, tag := range ltags {
+		if l := p.Locales[tag]; l != nil {
+			for j := range l.Rules {
+				r := l.Rules[j]
+				r.Scope = "locale:" + tag
+				all = append(all, pathRule{fmt.Sprintf("locales.%s.rules[%d]", tag, j), &r})
+			}
+		}
+	}
+	for _, pr := range all {
+		r, path := pr.r, pr.path
 		checkID(path, r.ID, seen)
 		need(path, "statement", r.Statement)
 		if !Contains(ScopeTypes, r.ScopeType()) {
@@ -406,6 +500,11 @@ func (p *Policy) ValidateRefs() []Problem {
 			case !r.IsOverridable():
 				add(path, "rule %q is not overridable (%s rules cannot be disabled)", id, r.Strength)
 			}
+		}
+	}
+	for tag, l := range p.Locales {
+		if l != nil {
+			checkDisables("locales."+tag+".disable_rules", l.DisableRules)
 		}
 	}
 	for _, r := range p.Roles {

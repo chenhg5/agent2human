@@ -22,9 +22,24 @@ type Change struct {
 func Merge(current, pack *domain.Policy, prune bool) *domain.Policy {
 	cur := Clone(current)
 	next := Clone(pack)
-	out := &domain.Policy{Version: domain.PolicyFormat, Knobs: cur.Knobs}
+	out := &domain.Policy{Version: domain.PolicyFormat, Knobs: cur.Knobs, Locale: cur.Locale}
 	if next.Knobs != nil || prune {
 		out.Knobs = next.Knobs
+	}
+	if next.Locale != "" || prune {
+		out.Locale = next.Locale
+	}
+	out.Locales = map[string]*domain.LocaleLayer{}
+	if !prune {
+		for tag, l := range cur.Locales {
+			out.Locales[tag] = l
+		}
+	}
+	for tag, l := range next.Locales {
+		out.Locales[tag] = l
+	}
+	if len(out.Locales) == 0 {
+		out.Locales = nil
 	}
 	out.Roles = mergeList(cur.Roles, next.Roles, prune, func(r domain.Role) string { return r.ID })
 	out.Scenarios = mergeList(cur.Scenarios, next.Scenarios, prune, func(s domain.Scenario) string { return s.ID })
@@ -92,6 +107,10 @@ func Diff(current, next *domain.Policy) []Change {
 		}
 		changes = append(changes, Change{Op: op, Kind: "knobs", Target: "global", Fields: changedFields(current.Knobs, next.Knobs)})
 	}
+	if current.Locale != next.Locale {
+		changes = append(changes, Change{Op: "update", Kind: "settings", Target: "locale"})
+	}
+	changes = append(changes, diffList("locale", localeList(current), localeList(next), func(l taggedLocale) string { return l.Tag })...)
 	changes = append(changes, diffList("role", current.Roles, next.Roles, func(r domain.Role) string { return r.ID })...)
 	changes = append(changes, diffList("scenario", current.Scenarios, next.Scenarios, func(s domain.Scenario) string { return s.ID })...)
 	changes = append(changes, diffList("channel", current.Channels, next.Channels, func(c domain.Channel) string { return c.ID })...)
@@ -161,5 +180,22 @@ func changedFields(a, b any) []string {
 		}
 	}
 	sort.Strings(out)
+	return out
+}
+
+// taggedLocale is a locale layer with its tag, for diffing.
+type taggedLocale struct {
+	Tag string `json:"tag"`
+	domain.LocaleLayer
+}
+
+func localeList(p *domain.Policy) []taggedLocale {
+	var out []taggedLocale
+	for tag, l := range p.Locales {
+		if l != nil {
+			out = append(out, taggedLocale{tag, *l})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Tag < out[j].Tag })
 	return out
 }

@@ -6,9 +6,11 @@
       "roles": [
         "partner"
       ],
-      "primary_role": "partner"
+      "primary_role": "partner",
+      "locale": "zh-CN"
     }
   ],
+  "locale": "zh-CN",
   "scenario": {
     "id": "request_decision",
     "name": "请求决策"
@@ -163,6 +165,15 @@
       "enforcement": [
         "guide",
         "judge"
+      ]
+    },
+    {
+      "rule_id": "zh_title_address",
+      "rule_version": 1,
+      "text": "称呼老板、上级和客户用「姓 + 职务」，例如张总、王经理，不直呼其名",
+      "from": "locale:zh-CN",
+      "enforcement": [
+        "guide"
       ]
     }
   ],

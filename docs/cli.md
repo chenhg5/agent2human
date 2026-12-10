@@ -75,8 +75,8 @@ Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
 | `contact list [--role <r>] [--reveal]` | `--role` also matches roles that extend it (a boss counts as a manager) |
 | `contact get --id <c> [--reveal]` | adds `knobs`, `disable_rules`, `rules` (contact-scoped rule ids), `warnings` (no role / no primary role) |
 | `contact find (--role <r> \| --query <text>)` | both may be given (AND). `--query` is a case-insensitive substring of name, tags, title, org or notes. Each candidate has `reasons`; best match first |
-| `contact add --id --name [--org] [--title] [--notes] [--role <r>[:primary]]... [--identity <kind>:<value>]... [--tag <t>]...` | a single role becomes primary. Existing id: exit 5 `contact_exists`; unknown role: exit 3 |
-| `contact update --id [--name] [--org] [--title] [--notes] [--add-role <r>[:primary]]... [--remove-role <r>]... [--add-tag]... [--remove-tag]...` | `:primary` makes that role the only primary. No flags: exit 2 `nothing_to_update` |
+| `contact add --id --name [--locale <bcp47>] [--org] [--title] [--notes] [--role <r>[:primary]]... [--identity <kind>:<value>]... [--tag <t>]...` | a single role becomes primary. Existing id: exit 5 `contact_exists`; unknown role: exit 3 |
+| `contact update --id [--name] [--locale <bcp47>] [--org] [--title] [--notes] [--add-role <r>[:primary]]... [--remove-role <r>]... [--add-tag]... [--remove-tag]...` | `:primary` makes that role the only primary. No flags: exit 2 `nothing_to_update` |
 | `contact delete --id <c>` | also deletes the contact's identities and contact-scoped rules. Needs `--yes` when stdout is not a terminal (agents, scripts) and `--force` on a terminal; otherwise exit 2 `confirmation_required`. `--dry-run` needs neither |
 | `contact link --id <c> --identity <kind>:<value>` | the value is normalized first (`phone:138 0000 0000` = `phone:+8613800000000`). Owned by another contact: exit 5 `identity_conflict`, `details.contact_ids` names the owner. Already on this contact: no change |
 | `contact unlink --id <c> --identity <kind>:<value>` | removing the last identity is allowed. Not linked: exit 3 `identity_not_linked` |
@@ -94,7 +94,8 @@ The effective policy for writing to these people in this scenario. Every item sa
 
 | Field | Content |
 |---|---|
-| `to[]` | `{id, name, roles[], primary_role, honorific}`: the honorific is per recipient and never merged |
+| `locale` | the recipients' BCP 47 locale (the first recipient's if they differ, with a warning) |
+| `to[]` | `{id, name, roles[], primary_role, locale, honorific}`: the honorific is per recipient and never merged |
 | `scenario`, `channel` | `{id, name}` (`channel` is `null` without `--channel`) |
 | `policy_version` | the stored policy version the brief was built from |
 | `knobs` | dotted path → `{value, from}`, e.g. `"length.max_lines": {"value": 3, "from": "contact:c_zhang"}` |
@@ -108,7 +109,7 @@ The effective policy for writing to these people in this scenario. Every item sa
 
 How layers merge:
 
-1. **Knobs** (all but `honorific`, which stays on each recipient in `to[]`): global → role chain (parent → child; secondary roles first, the primary role last so it wins) → scenario → channel → contact. The most specific layer that sets a knob wins.
+1. **Knobs** (all but `honorific`, which stays on each recipient in `to[]`): global → locale (`locale:<tag>`, see [policy.md](policy.md#locale)) → role chain (parent → child; secondary roles first, the primary role last so it wins) → scenario → channel → contact. The most specific layer that sets a knob wins.
 2. **Rules**: union of every layer's enabled rules. `disable_rules` on a layer turns off an overridable rule defined on the same or a less specific layer; must rules cannot be turned off (a pack that tries is rejected by `policy apply`).
 3. **Limits only tighten**: `length.max_chars` and `length.max_lines` take the smallest value across layers, `timing.cooldown_minutes` the largest; `from` names the deciding layer. Numeric checks of one type (`max_chars`, `max_lines`, `emoji_max`, `question_max`, `mention_max`) fold to the tightest; a looser one stays only if it is stronger (should ≤300 and must ≤600 both stay). Folded rule ids are in `covers`.
 4. **Several recipients**: each is resolved alone; knobs combine to the strictest (smallest limits, highest formality, most conservative emoji, shortest length level, others from the most formal recipient, with a warning when they differ), rules and approval requirements are unioned. A warning says so.
@@ -135,7 +136,7 @@ or `{"text": "..."}`.
 
 What is checked is the text the recipient will read. A structured draft renders as: summary; blank line; each point as `- point`; blank line; the question (with ` (due: deadline)` in English policies, or the full-width Chinese equivalent in Chinese ones) and numbered options; blank line; links as `title: url`. Facts are never sent and are not checked, except for credentials.
 
-Suggestions, notes and `next` are in the brief's `language` (`knobs.language`: `en` gives English, anything else Chinese), so the whole report is in one language.
+Suggestions, notes and `next` are in the language of the brief's locale (`en-*` English, `zh-*` Chinese; other locales fall back to `knobs.language`), so the whole report is in one language.
 
 Output:
 

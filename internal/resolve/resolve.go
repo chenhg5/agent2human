@@ -2,9 +2,11 @@
 // `a2h brief get`. It is pure: a policy snapshot and a request in, a Brief
 // out; no I/O. Merge rules (a2h-design 2.3):
 //
-//  1. Knobs (except honorific, which stays on each recipient): layers apply global → role chain (parent → child; secondary
-//     roles first, the primary role last so it wins) → scenario → channel
-//     → contact; the most specific layer that sets a knob wins.
+//  1. Knobs (except honorific, which stays on each recipient): layers apply
+//     global → locale (the recipient's BCP 47 locale) → role chain (parent
+//     → child; secondary roles first, the primary role last so it wins) →
+//     scenario → channel → contact; the most specific layer that sets a
+//     knob wins.
 //  2. Rules: union of every layer's rules. A layer's disable_rules turns
 //     off an overridable rule from the same or a less specific layer; must
 //     rules cannot be turned off. Turned-off rules are listed in Disabled.
@@ -48,6 +50,7 @@ func (e *NotFoundError) Error() string { return fmt.Sprintf("no %s %q", e.Kind, 
 // Brief is the effective policy for writing to To in Scenario.
 type Brief struct {
 	To            []Recipient     `json:"to"`
+	Locale        string          `json:"locale"` // the recipients' locale (the first one's if they differ)
 	Scenario      Ref             `json:"scenario"`
 	Channel       *Ref            `json:"channel"`
 	PolicyVersion string          `json:"policy_version"`
@@ -69,6 +72,7 @@ type Recipient struct {
 	Name        string   `json:"name"`
 	Roles       []string `json:"roles"`
 	PrimaryRole string   `json:"primary_role,omitempty"`
+	Locale      string   `json:"locale"`              // BCP 47; the contact's, else the policy default
 	Honorific   string   `json:"honorific,omitempty"` // how to address this person; per recipient, never merged
 }
 
@@ -195,7 +199,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		for _, r := range c.Roles {
 			roles = append(roles, r.Role)
 		}
-		b.To = append(b.To, Recipient{ID: c.ID, Name: c.Name, Roles: roles, PrimaryRole: c.PrimaryRole()})
+		b.To = append(b.To, Recipient{ID: c.ID, Name: c.Name, Roles: roles, PrimaryRole: c.PrimaryRole(), Locale: p.EffectiveLocale(c)})
 		switch {
 		case len(c.Roles) == 0:
 			b.Warnings = append(b.Warnings, fmt.Sprintf("%s has no role: only global, scenario, channel and contact layers apply", c.ID))
@@ -229,6 +233,18 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		}
 	}
 
+	b.Locale = b.To[0].Locale
+	var locales []string
+	seenLocale := map[string]bool{}
+	for _, r := range b.To {
+		if !seenLocale[r.Locale] {
+			seenLocale[r.Locale] = true
+			locales = append(locales, r.Locale)
+		}
+	}
+	if len(locales) > 1 {
+		b.Warnings = append(b.Warnings, fmt.Sprintf("recipients use different locales (%s): one message rarely fits both ways of writing; consider sending a separate message per locale", strings.Join(locales, ", ")))
+	}
 	if len(b.To) > 1 {
 		ids := make([]string, len(b.To))
 		for i, r := range b.To {
@@ -295,6 +311,12 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 // layersFor lists a recipient's layers from least to most specific.
 func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *domain.Channel) []layer {
 	ls := []layer{{name: "global", knobs: p.Knobs}}
+	tag := p.EffectiveLocale(c)
+	loc := layer{name: "locale:" + tag}
+	if l := p.Locales[tag]; l != nil {
+		loc.knobs, loc.disable = l.Knobs, l.DisableRules
+	}
+	ls = append(ls, loc)
 	// Secondary roles first, the primary role last, so it takes precedence.
 	var order []string
 	for _, r := range c.Roles {
@@ -576,7 +598,7 @@ func tightenChecks(checks []Check) []Check {
 	return out
 }
 
-var layerRank = map[string]int{"global": 0, "role": 1, "scenario": 2, "channel": 3, "contact": 4}
+var layerRank = map[string]int{"global": 0, "locale": 1, "role": 2, "scenario": 3, "channel": 4, "contact": 5}
 
 // sortRules orders rules by layer type (global, role, scenario, channel,
 // contact), then by layer position (role chains parent → child, recipients

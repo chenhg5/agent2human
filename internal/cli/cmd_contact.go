@@ -94,6 +94,7 @@ func contactCommands() []*Command {
 			Flags: []Flag{
 				contactID,
 				{Name: "name", Type: FlagString, Required: true, Description: "Display name"},
+				{Name: "locale", Type: FlagString, Description: "BCP 47 locale, e.g. en-US or zh-CN (default: the policy's)"},
 				{Name: "org", Type: FlagString, Description: "Organization"},
 				{Name: "title", Type: FlagString, Description: "Job title"},
 				{Name: "notes", Type: FlagString, Description: "Free-form notes"},
@@ -108,7 +109,7 @@ func contactCommands() []*Command {
 					return nil, err
 				}
 				return withService(ctx, func(s svc) (any, error) {
-					res, err := s.AddContact(app.NewContact{ID: ctx.String("id"), Name: ctx.String("name"), Org: ctx.String("org"),
+					res, err := s.AddContact(app.NewContact{ID: ctx.String("id"), Name: ctx.String("name"), Locale: ctx.String("locale"), Org: ctx.String("org"),
 						Title: ctx.String("title"), Notes: ctx.String("notes"), Roles: roles, Identities: ctx.Strings("identity"), Tags: ctx.Strings("tag")}, ctx.DryRun)
 					if err != nil {
 						return nil, err
@@ -126,6 +127,7 @@ func contactCommands() []*Command {
 			Flags: []Flag{
 				contactID,
 				{Name: "name", Type: FlagString, Description: "New display name"},
+				{Name: "locale", Type: FlagString, Description: "New BCP 47 locale; empty resets to the policy default"},
 				{Name: "org", Type: FlagString, Description: "New organization"},
 				{Name: "title", Type: FlagString, Description: "New job title"},
 				{Name: "notes", Type: FlagString, Description: "New notes (replaces the old)"},
@@ -140,9 +142,9 @@ func contactCommands() []*Command {
 				if err != nil {
 					return nil, err
 				}
-				in := app.ContactUpdate{ID: ctx.String("id"), Name: ctx.Optional("name"), Org: ctx.Optional("org"), Title: ctx.Optional("title"),
+				in := app.ContactUpdate{ID: ctx.String("id"), Name: ctx.Optional("name"), Locale: ctx.Optional("locale"), Org: ctx.Optional("org"), Title: ctx.Optional("title"),
 					Notes: ctx.Optional("notes"), AddRoles: addRoles, RemoveRoles: ctx.Strings("remove-role"), AddTags: ctx.Strings("add-tag"), RemoveTags: ctx.Strings("remove-tag")}
-				if in.Name == nil && in.Org == nil && in.Title == nil && in.Notes == nil && len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags) == 0 {
+				if in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags) == 0 {
 					return nil, usageError("nothing_to_update", "pass at least one of --name, --org, --title, --notes, --add-role, --remove-role, --add-tag, --remove-tag", "no change requested")
 				}
 				return withService(ctx, func(s svc) (any, error) {

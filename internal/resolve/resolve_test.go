@@ -379,3 +379,65 @@ func TestGoldenBriefsDiffer(t *testing.T) {
 		}
 	}
 }
+
+// Locale is a layer between global and the role chain: global → locale →
+// role → ... → contact, and From shows locale:<tag>.
+func TestLocaleLayerOrder(t *testing.T) {
+	p := base()
+	p.Locale = "zh-CN"
+	p.Locales = map[string]*domain.LocaleLayer{
+		"en-US": {Knobs: &domain.Knobs{Directness: ip(5), Warmth: ip(2), Formality: ip(2), Length: &domain.Length{MaxChars: ip(500)}}},
+	}
+	p.Rules = []domain.Rule{rule("first_names", "locale:en-US", "should"), rule("zh_titles", "locale:zh-CN", "should")}
+	p.Contacts[0].Locale = "en-US" // c_boss
+	p.Contacts[0].Knobs.Warmth = ip(3)
+
+	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
+	cases := map[string]string{
+		"directness":       `5@locale:en-US`,   // set only by the locale layer
+		"formality":        `4@role:manager`,   // the role chain overrides the locale
+		"warmth":           `3@contact:c_boss`, // the contact overrides everything
+		"length.max_chars": `500@locale:en-US`, // limits tighten across layers
+	}
+	for path, want := range cases {
+		if got := knob(b, path); got != want {
+			t.Errorf("%s = %s, want %s", path, got, want)
+		}
+	}
+	if b.Locale != "en-US" || b.To[0].Locale != "en-US" {
+		t.Fatalf("locale %q / %q", b.Locale, b.To[0].Locale)
+	}
+	var rules []string
+	for _, it := range b.Should {
+		rules = append(rules, it.RuleID+"@"+it.From)
+	}
+	if strings.Join(rules, ",") != "first_names@locale:en-US" {
+		t.Fatalf("only the recipient's locale rules apply: %v", rules)
+	}
+
+	// Without a contact locale, the policy default applies.
+	nb := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"})
+	if nb.Locale != "zh-CN" || nb.Should[0].RuleID != "zh_titles" {
+		t.Fatalf("default locale: %q %+v", nb.Locale, nb.Should)
+	}
+	// Without any locale setting, the language knob decides.
+	p.Locale = ""
+	if got := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"}).Locale; got != "zh-CN" {
+		t.Fatalf("derived locale %q", got)
+	}
+}
+
+func TestSeveralLocalesWarn(t *testing.T) {
+	p := base()
+	p.Contacts[0].Locale = "en-US"
+	p.Contacts[1].Locale = "zh-CN"
+	b := mustResolve(t, p, Input{To: []string{"c_boss", "c_peer"}, Scenario: "s"})
+	w := strings.Join(b.Warnings, "\n")
+	if !strings.Contains(w, "recipients use different locales (en-US, zh-CN)") || !strings.Contains(w, "separate message") {
+		t.Fatalf("warnings: %v", b.Warnings)
+	}
+	p.Contacts[1].Locale = "en-US"
+	if w := strings.Join(mustResolve(t, p, Input{To: []string{"c_boss", "c_peer"}, Scenario: "s"}).Warnings, "\n"); strings.Contains(w, "locales") {
+		t.Fatalf("same locale should not warn: %s", w)
+	}
+}

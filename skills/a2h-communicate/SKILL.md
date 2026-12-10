@@ -20,7 +20,8 @@ Rules, preferences and limits are NOT in this skill: they come from `a2h brief g
    `a2h brief get --to c_dana --scenario bad_news`
    Read `knobs` (tone, length, emoji…), `must` / `should` / `avoid`, `template`, `checks`, `gate`, `warnings`.
    The brief overrides your own habits. Address people by `to[].honorific`.
-   Write in the brief's language (`knobs.language`: `en` or `zh`); a2h's check messages follow it too.
+   Write in the brief's language and for its `locale` (e.g. en-US: first names, direct; zh-CN: titles, more
+   formal); `locale:` rules in the brief say how. a2h's check messages follow the locale too.
    Every item has `from`: the layer it comes from. Roles inherit, so a boss gets `from: role:manager` items
    (`a2h role get --id boss` shows `chain`). `global` rules apply to everyone, even if they mention others.
 4. **Write a structured draft** following `template`, saved as `draft.json`:
@@ -46,7 +47,8 @@ Rules, preferences and limits are NOT in this skill: they come from `a2h brief g
 `a2h brief get --to c_dana --scenario bad_news --if-changed-since pv_0007`: `{"unchanged": true}` means your brief
 is still valid; otherwise you get the new one.
 
-**Several recipients:** `--to c_dana,c_alex`. The brief combines them to the strictest settings.
+**Several recipients:** `--to c_dana,c_alex`. The brief combines them to the strictest settings. If `warnings` says
+the recipients use different locales, send one message per locale instead.
 
 ## Hard rules
 
@@ -63,8 +65,8 @@ Intent: "the payment API integration slips by 2 days". Scenario `bad_news` for a
 policy (`a2h init --lang en`, people from `examples/en`); the briefs differ. The demo options came from the human;
 never copy them as facts. With a Chinese policy the same differences apply, written in Chinese.
 
-**Executive (`c_dana`)** brief: formality 4, emoji none, `length.max_lines` 3, at most 450 characters, conclusion
-first, ask with options; gate **required** (boss_approval).
+**Executive (`c_dana`)** brief: locale en-US (first names, say no plainly), formality 3, emoji none,
+`length.max_lines` 3, at most 450 characters, conclusion first, ask with options; gate **required** (boss_approval).
 ```
 Dana, the payment API integration slips by 2 days; we expect to start Thursday, and Friday's demo is affected.
 
@@ -81,7 +83,7 @@ Heads-up Alex: the payment API integration slips by 2 days, we now expect to sta
 Want to walk through the fields together Thursday morning?
 ```
 
-**External customer (`c_jordan`)** brief: formality 5, emoji none, must not reveal internal schedules, people or
+**External customer (`c_jordan`)** brief: formality 4, emoji none, must not reveal internal schedules, people or
 systems (no_internal_info_external); gate **required** (customer_approval).
 ```
 Dear Jordan, the payment API integration is expected to take two more business days; we plan to begin on Thursday.

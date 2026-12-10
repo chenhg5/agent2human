@@ -103,10 +103,15 @@ func policyRoundTrip(t *testing.T, f port.StoreFactory) {
 	}
 	want := policy.Merge(&domain.Policy{}, pack.Policy, false)
 	want.Channels = []domain.Channel{{ID: "lark", Name: "飞书", Knobs: &domain.Knobs{Emoji: ptr("few")}, DisableRules: []string{"concise"}}}
-	want.Contacts = []domain.Contact{{ID: "c_zhang", Name: "张总", Org: "示例科技", Tags: []string{"只看结论"},
+	want.Locale = "zh-CN"
+	want.Locales = map[string]*domain.LocaleLayer{"en-US": {Description: "US habits", Knobs: &domain.Knobs{Directness: ptr(4)}, DisableRules: []string{"concise"}}}
+	want.Rules = append(want.Rules, domain.Rule{ID: "first_names", Scope: "locale:en-US", Category: "tone", Statement: "Use first names",
+		Strength: "should", Enforcement: []string{"guide"}, Overridable: ptr(true), Enabled: ptr(true), Version: 1})
+	want.Contacts = []domain.Contact{{ID: "c_zhang", Name: "张总", Locale: "zh-CN", Org: "示例科技", Tags: []string{"只看结论"},
 		Roles:      []domain.ContactRole{{Role: "boss", Primary: true}, {Role: "partner"}},
 		Identities: []domain.Identity{{Kind: "email", Value: "zhang@example.com"}, {Kind: "phone", Value: "+8613800000000"}},
 		Knobs:      &domain.Knobs{Length: &domain.Length{MaxLines: ptr(3)}}}}
+	want.Sort()
 	_, hash := policy.Snapshot(want)
 	pv, err := s.SavePolicy(ctx, want, port.PolicyRecord{Hash: hash, Source: "test", Changes: []string{"x"}})
 	if err != nil {

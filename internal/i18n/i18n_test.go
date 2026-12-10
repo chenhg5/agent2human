@@ -24,6 +24,19 @@ func TestEnglishCatalogHasNoCJK(t *testing.T) {
 	}
 }
 
+func TestForBrief(t *testing.T) {
+	cases := []struct {
+		locale string
+		lang   any
+		want   string
+	}{{"en-US", "zh", "en"}, {"en-GB", nil, "en"}, {"zh-CN", "en", "zh"}, {"ja-JP", "en", "en"}, {"ja-JP", "zh", "zh"}, {"", nil, "zh"}}
+	for _, tc := range cases {
+		if got := ForBrief(tc.locale, tc.lang); got != tc.want {
+			t.Errorf("ForBrief(%q, %v) = %s, want %s", tc.locale, tc.lang, got, tc.want)
+		}
+	}
+}
+
 func TestRender(t *testing.T) {
 	cases := []struct {
 		lang, want string

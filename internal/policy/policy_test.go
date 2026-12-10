@@ -149,3 +149,55 @@ rules:
 		t.Fatalf("second apply not empty: %s", canon(d))
 	}
 }
+
+func TestLocalesParseMergeRoundTrip(t *testing.T) {
+	p := mustParse(t, `
+locale: zh-cn
+locales:
+  en-us:
+    description: US workplace habits
+    knobs: {directness: 4, language: en}
+    disable_rules: []
+    rules:
+      - {id: first_names, category: tone, statement: Address people by first name, strength: should}
+contacts:
+  - {id: c_dana, name: Dana, locale: en_us}
+`).Policy
+	if p.Locale != "zh-CN" || p.Contacts[0].Locale != "en-US" || p.Locales["en-US"] == nil {
+		t.Fatalf("canonical tags: %q %q %v", p.Locale, p.Contacts[0].Locale, p.Locales)
+	}
+	if len(p.Rules) != 1 || p.Rules[0].Scope != "locale:en-US" || len(p.Locales["en-US"].Rules) != 0 {
+		t.Fatalf("locale rules should move to rules with scope locale:en-US: %+v", p.Rules)
+	}
+	out, err := Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := mustParse(t, string(out)).Policy
+	if d := Diff(p, q); len(d) != 0 {
+		t.Fatalf("round trip: %+v\n%s", d, out)
+	}
+	// Merging a pack that changes one locale reports it, keeps the rest.
+	next := mustParse(t, "locales:\n  en-US: {knobs: {directness: 5}}\n  ja-JP: {knobs: {formality: 5}}\n").Policy
+	m := Merge(p, next, false)
+	if m.Locale != "zh-CN" || len(m.Locales) != 2 {
+		t.Fatalf("merge: %+v", m)
+	}
+	got := canon(Diff(p, m))
+	if !strings.Contains(got, `"op":"update","kind":"locale","target":"en-US"`) || !strings.Contains(got, `"op":"create","kind":"locale","target":"ja-JP"`) {
+		t.Fatalf("diff: %s", got)
+	}
+}
+
+func TestLocaleValidation(t *testing.T) {
+	for _, src := range []string{
+		"locale: english\n",
+		"locales:\n  en_US_POSIX: {}\n",
+		"contacts:\n  - {id: c, name: c, locale: '12'}\n",
+		"locales:\n  en-US:\n    rules:\n      - {id: r, scope: global, category: tone, statement: s, strength: should}\n",
+	} {
+		if _, err := Parse([]byte(src)); err == nil {
+			t.Errorf("want an error for %q", src)
+		}
+	}
+}

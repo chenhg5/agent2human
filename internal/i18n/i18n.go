@@ -29,6 +29,17 @@ func Lang(v any) string {
 	return Default
 }
 
+// ForBrief picks the output language from a brief's locale (en-US → en,
+// zh-CN → zh), falling back to its language knob for other locales.
+func ForBrief(locale string, language any) string {
+	l, _, _ := strings.Cut(strings.ToLower(locale), "-")
+	switch l {
+	case EN, ZH:
+		return l
+	}
+	return Lang(language)
+}
+
 // T renders key in lang. A missing key renders as "[missing:<key>]" so a
 // test can catch it.
 func T(lang, key string, args ...any) string {

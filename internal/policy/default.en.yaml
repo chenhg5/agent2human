@@ -1,8 +1,33 @@
 # a2h default policy pack (English).
 # Loaded by `a2h init --lang en`. Edit a copy and load it with
-# `a2h policy apply --file`. Format: docs/policy.md. Same structure and ids
-# as the Chinese pack (default.yaml), written for English-speaking teams.
+# `a2h policy apply --file`. Format: docs/policy.md. It has the same
+# structure and ids as the Chinese pack (default.yaml) but is written for
+# English-speaking workplaces, not translated: less formal toward
+# executives, more direct, first names instead of titles, and its own list
+# of promise words.
 version: 1
+
+# Default locale: contacts without a locale follow US workplace habits.
+locale: en-US
+
+# A locale layer holds ways of writing (how people are addressed, how
+# directly you say no, which words read as promises), not translations.
+# Order: global, then locale, role chain, scenario, channel, contact.
+locales:
+  en-US:
+    description: US workplace habits
+    knobs: {directness: 4}
+    rules:
+      - id: en_first_names
+        category: tone
+        statement: Address people by first name, executives included; skip titles such as Mr. or Ms. unless they prefer them
+        strength: should
+        enforcement: [guide]
+      - id: en_plain_no
+        category: tone
+        statement: Say no or not yet plainly in the first sentence, then give the reason; avoid vague softeners like "we'll see"
+        strength: should
+        enforcement: [guide]
 
 # Line limits leave room for every scenario template (a bad_news draft with
 # two options needs 6 lines; see the consistency test); length is mainly
@@ -23,12 +48,12 @@ roles:
   - id: manager
     name: Manager
     description: Your direct or skip-level manager; cares about outcomes, risks and decisions they need to make
-    knobs: {formality: 4, directness: 4, length: {level: short, max_lines: 8, max_chars: 600}, emoji: none}
+    knobs: {formality: 3, directness: 4, length: {level: short, max_lines: 8, max_chars: 600}, emoji: none}
   - id: boss
     name: Executive
     extends: manager
     description: The head of the organization; least time, wants the bottom line, the impact and any decision needed
-    knobs: {formality: 4, length: {level: very_short, max_lines: 6, max_chars: 450}, emoji: none, ask_style: options}
+    knobs: {formality: 3, length: {level: very_short, max_lines: 6, max_chars: 450}, emoji: none, ask_style: options}
   - id: peer
     name: Peer
     description: A teammate at the same level; direct and relaxed is fine
@@ -44,7 +69,7 @@ roles:
   - id: customer
     name: Customer
     description: A paying or prospective customer; formal and precise, no internal details, no unapproved commitments
-    knobs: {formality: 5, directness: 3, warmth: 4, emoji: none}
+    knobs: {formality: 4, directness: 3, warmth: 4, emoji: none}
   - id: user
     name: End user
     description: Someone who uses the product; use their words and avoid jargon
@@ -231,7 +256,7 @@ rules:
   - id: push_back_alternative
     scope: scenario:push_back
     category: content
-    statement: When pushing back, give the reason and a workable alternative
+    statement: When pushing back, decline clearly, give a short reason and offer a workable alternative
     strength: should
     enforcement: [guide, judge]
   - id: apologize_no_excuses

@@ -61,7 +61,7 @@ One SQLite database lives at `$A2H_HOME/a2h.db` (default `~/.a2h/a2h.db`). The C
 
 ### English or Chinese
 
-`a2h init --lang en` loads the English default policy and `a2h init` the Chinese one. Check results, suggestions and next steps follow the policy's `language` setting, so an English team sees English output throughout.
+`a2h init --lang en` loads the English default policy and `a2h init` the Chinese one. Check results, suggestions and next steps follow the recipient's locale, so an English team sees English output throughout. Locale is also a policy layer of its own: how people in `en-US` or `zh-CN` address each other and how directly they say no live there, not in a translation.
 
 ## Quick start
 

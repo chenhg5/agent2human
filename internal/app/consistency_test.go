@@ -96,6 +96,9 @@ func TestEnglishPackMirrorsChinese(t *testing.T) {
 			out = append(out, "scenario:"+s.ID+strings.Join(s.Template, ","))
 		}
 		for _, r := range p.Rules {
+			if r.ScopeType() == "locale" {
+				continue // each pack carries its own locale habits
+			}
 			out = append(out, "rule:"+r.ID+"@"+r.Scope+"/"+r.Strength+"/"+strings.Join(r.Enforcement, ","))
 		}
 		return strings.Join(out, "\n")
@@ -119,5 +122,14 @@ func TestEnglishPackMirrorsChinese(t *testing.T) {
 	}
 	if v := en.Knobs.Language; v == nil || *v != "en" {
 		t.Fatal("English pack must set language: en")
+	}
+	if zh.Locale != "zh-CN" || en.Locale != "en-US" || en.Locales["en-US"] == nil || zh.Locales["zh-CN"] == nil {
+		t.Fatalf("default locales: zh %q %v, en %q %v", zh.Locale, zh.Locales, en.Locale, en.Locales)
+	}
+	// Written for English workplaces, not translated: executives get less
+	// formality than in the Chinese pack.
+	formality := func(p *domain.Policy, role string) int { return *p.Role(role).Knobs.Formality }
+	if formality(en, "boss") >= formality(zh, "boss") {
+		t.Errorf("the English pack should be less formal toward executives")
 	}
 }

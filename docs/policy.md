@@ -68,11 +68,13 @@ Every object has an `id`: lowercase letters, digits and `_`, starting with a let
 
 | Key | Fields |
 |---|---|
+| `locale` | default BCP 47 locale for contacts without one, e.g. `en-US` (see Locale) |
 | `knobs` | global style knobs (below) |
+| `locales` | map of BCP 47 tag to `{description, knobs, rules[], disable_rules}` (see Locale) |
 | `roles[]` | `id`, `name`, `extends` (parent role id), `description`, `knobs`, `disable_rules` |
 | `scenarios[]` | `id`, `name`, `description`, `template` (ordered section names), `knobs`, `disable_rules` |
 | `channels[]` | `id`, `name`, `description`, `knobs`, `disable_rules` |
-| `contacts[]` | `id`, `name`, `org`, `title`, `notes`, `roles[]` (`{role, primary}`; at most one primary), `identities[]`, `tags[]`, `knobs`, `disable_rules` |
+| `contacts[]` | `id`, `name`, `locale`, `org`, `title`, `notes`, `roles[]` (`{role, primary}`; at most one primary), `identities[]`, `tags[]`, `knobs`, `disable_rules` |
 | `rules[]` | see below |
 
 ### Knobs
@@ -88,7 +90,7 @@ Every object has an `id`: lowercase letters, digits and `_`, starting with a let
 | `ask_style` | `options`, `open` |
 | `timing` | `{timezone: Asia/Shanghai, quiet_hours: "22:00-09:00", cooldown_minutes: n}` |
 
-When a brief is built, the most specific layer that sets a knob wins (global → role chain parent to child → scenario → channel → contact), and numeric limits (`max_chars`, `max_lines`, `cooldown_minutes`) take the smallest value across layers.
+When a brief is built, the most specific layer that sets a knob wins (global → locale → role chain parent to child → scenario → channel → contact), and numeric limits (`max_chars`, `max_lines`, `cooldown_minutes`) take the smallest value across layers.
 
 ### Identities
 
@@ -105,7 +107,7 @@ One identity (kind + normalized value) belongs to at most one contact; a pack th
 | Field | Values |
 |---|---|
 | `id` | unique rule id |
-| `scope` | `global`, or `role:<id>`, `scenario:<id>`, `channel:<id>`, `contact:<id>` |
+| `scope` | `global`, or `locale:<tag>`, `role:<id>`, `scenario:<id>`, `channel:<id>`, `contact:<id>` |
 | `category` | `tone`, `structure`, `content`, `taboo`, `timing`, `approval`, `format` |
 | `statement` | one sentence a person can read |
 | `strength` | `must`, `should`, `avoid` |
@@ -129,6 +131,42 @@ Rule versions are not part of the pack: a2h starts each rule at version 1 and bu
 | `commitment_terms` | `terms` (optional; built-in list otherwise) |
 | `secret_patterns` | `patterns` (optional; built-in credential patterns otherwise) |
 | `language_is` | `value`: `zh` or `en` |
+
+## Locale
+
+Locale is a policy dimension of its own. People in different places write differently: how they address a boss, how directly they say no, how much warmth a request needs, which words read as a promise. Those habits belong on the locale layer. It is not for translation: the language of the message follows the brief, and the locale layer describes how messages are written in that place.
+
+- Locales are BCP 47 tags (`zh-CN`, `en-US`, `ja-JP`, `zh-Hant-TW`); case is normalized (`en_us` becomes `en-US`).
+- A contact's `locale` is its own, else the policy's `locale`, else derived from the global `language` knob (`en` gives `en-US`, otherwise `zh-CN`).
+- The `locales:` section gives each locale a layer with `knobs`, `rules` and `disable_rules`. Rules written under `locales.<tag>.rules` get `scope: locale:<tag>`; top-level rules may also use that scope. A tag does not need an entry to be used.
+- The brief resolves global → **locale** → role chain → scenario → channel → contact, and items from this layer show `from: locale:<tag>`. The brief has `locale` and each recipient `to[].locale`.
+- Recipients with different locales in one brief get a warning: one message rarely fits both ways of writing, so send one per locale.
+- Check messages (suggestions, notes, `next`) are rendered in the language of the brief's locale (`en-*` English, `zh-*` Chinese), falling back to the `language` knob.
+- Checker parameters can depend on the locale: attach a rule with a check to the locale layer, e.g. a `commitment_terms` list for `de-DE` or a stricter `question_max` for another locale, instead of changing code.
+
+```yaml
+locale: en-US
+locales:
+  en-US:
+    description: US workplace habits
+    knobs: {directness: 4}
+    rules:
+      - id: en_first_names
+        category: tone
+        statement: Address people by first name, executives included
+        strength: should
+  de-DE:
+    knobs: {formality: 4, directness: 5}
+    rules:
+      - id: de_promises
+        category: content
+        statement: Do not promise dates your human has not confirmed
+        strength: must
+        enforcement: [check]
+        check: {type: commitment_terms, terms: [garantiert, auf jeden Fall, versprochen]}
+```
+
+The default packs each carry one locale layer as an example (`zh-CN`: address leaders and customers by surname and title; `en-US`: first names and saying no plainly).
 
 ## Consistency
 

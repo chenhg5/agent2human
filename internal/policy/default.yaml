@@ -3,6 +3,21 @@
 # Format: docs/policy.md. All names here are generic; add your own contacts.
 version: 1
 
+# 默认 locale：没有设置 locale 的联系人按中文职场习惯处理。
+locale: zh-CN
+
+# locale 层放的是表达习惯（称呼、委婉程度、哪些词算承诺），不是翻译。
+# 顺序：global → locale → 角色链 → 场景 → 渠道 → 联系人。
+locales:
+  zh-CN:
+    description: 中文职场的表达习惯
+    rules:
+      - id: zh_title_address
+        category: tone
+        statement: 称呼老板、上级和客户用「姓 + 职务」，例如张总、王经理，不直呼其名
+        strength: should
+        enforcement: [guide]
+
 # Line limits leave room for every scenario template (a bad_news draft with
 # two options needs 6 lines; see the consistency test); length is mainly
 # limited by max_chars. Global defaults. More specific layers (role chain → scenario → channel →

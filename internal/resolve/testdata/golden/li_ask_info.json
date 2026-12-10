@@ -7,9 +7,11 @@
         "peer"
       ],
       "primary_role": "peer",
+      "locale": "zh-CN",
       "honorific": "李工"
     }
   ],
+  "locale": "zh-CN",
   "scenario": {
     "id": "ask_info",
     "name": "索取信息"
@@ -180,6 +182,15 @@
       "enforcement": [
         "guide",
         "judge"
+      ]
+    },
+    {
+      "rule_id": "zh_title_address",
+      "rule_version": 1,
+      "text": "称呼老板、上级和客户用「姓 + 职务」，例如张总、王经理，不直呼其名",
+      "from": "locale:zh-CN",
+      "enforcement": [
+        "guide"
       ]
     }
   ],
