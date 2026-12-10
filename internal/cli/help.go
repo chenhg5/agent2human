@@ -24,7 +24,7 @@ func (a *App) rootHelp() string {
 	writeExamples(&b, []Example{
 		{"a2h init", "create ~/.a2h/a2h.db (or $A2H_HOME)"},
 		{"a2h schema", "every command, flag and exit code as JSON"},
-		{"a2h init --help", "help for one command"},
+		{"a2h help init", "help for one command (or --help, -h)"},
 	})
 	b.WriteString("\nCommands:\n")
 	for _, c := range a.Commands() {
@@ -84,7 +84,7 @@ func (a *App) commandHelp(c *Command) string {
 		}
 	}
 	fmt.Fprintf(&b, "Exit codes: %s\n", strings.Join(codes, ", "))
-	b.WriteString("Global flags: --format auto|json|text, --help. Errors: JSON on stderr.\n")
+	b.WriteString("Global flags: --format auto|json|text, --help (-h). Errors: JSON on stderr.\n")
 	return b.String()
 }
 

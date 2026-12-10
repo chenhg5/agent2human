@@ -260,3 +260,60 @@ func TestExitCodesAreUniqueAndSorted(t *testing.T) {
 		}
 	}
 }
+
+func TestShortHelpAndHelpCommand(t *testing.T) {
+	home := t.TempDir()
+	for _, args := range [][]string{{"-h"}, {"help"}, {"init", "-h"}, {"help", "init"}, {"help", "policy", "apply"}, {"help", "policy"}, {"policy", "apply", "-h"}} {
+		r := run(t, home, args...)
+		if r.code != ExitOK || r.stderr != "" || !strings.HasPrefix(r.stdout, "a2h") {
+			t.Fatalf("%v: exit %d stderr %q\n%s", args, r.code, r.stderr, r.stdout)
+		}
+	}
+	if a, b := run(t, home, "help", "init").stdout, run(t, home, "init", "--help").stdout; a != b {
+		t.Fatal("a2h help init and a2h init --help differ")
+	}
+	if a, b := run(t, home, "-h").stdout, run(t, home, "--help").stdout; a != b {
+		t.Fatal("-h and --help differ")
+	}
+	assertError(t, run(t, home, "help", "nope"), ExitUsage, "unknown_command")
+	assertError(t, run(t, home, "init", "-f"), ExitUsage, "short_flag")
+}
+
+func TestRedactArgv(t *testing.T) {
+	sensitive := map[string]bool{"token-file": true}
+	got := redactArgv([]string{"x", "--token-file", "/secret", "--token-file=/s2", "--file", "a.yaml", "--token-file"}, sensitive)
+	want := []string{"x", "--token-file", "***", "--token-file=***", "--file", "a.yaml", "--token-file"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestSensitiveFlagIsMaskedInErrors(t *testing.T) {
+	var out, errOut bytes.Buffer
+	app := &App{Stdout: &out, Stderr: &errOut, Getenv: func(string) string { return "" }}
+	app.Commands() // build the table, then add a command with a sensitive flag
+	app.commands = append(app.commands, &Command{Name: "probe", Summary: "s", Examples: []Example{{"a2h probe", ""}},
+		Flags: []Flag{{Name: "secret", Type: FlagString, Sensitive: true, Description: "d"}},
+		Run: func(*Context) (any, error) {
+			return nil, &Error{Code: "boom", Message: "m", Suggestion: "s", Exit: ExitError}
+		}})
+	app.Run([]string{"probe", "--secret", "hunter2"})
+	if strings.Contains(errOut.String(), "hunter2") || !strings.Contains(errOut.String(), `"***"`) {
+		t.Fatalf("secret not masked: %s", errOut.String())
+	}
+}
+
+func TestDatabaseIsOwnerOnly(t *testing.T) {
+	home := t.TempDir()
+	run(t, home, "init")
+	fi, err := os.Stat(filepath.Join(home, DBFile))
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("a2h.db mode %v, want 0600 (%v)", fi.Mode().Perm(), err)
+	}
+	// An existing world-readable database is tightened when opened.
+	os.Chmod(filepath.Join(home, DBFile), 0o644)
+	run(t, home, "policy", "export")
+	if fi, _ := os.Stat(filepath.Join(home, DBFile)); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("mode after open %v, want 0600", fi.Mode().Perm())
+	}
+}

@@ -7,6 +7,7 @@ func commandTable(a *App) []*Command {
 		versionCommand(),
 		schemaCommand(a),
 		initCommand(),
+		helpCommand(a),
 	}
 	cmds = append(cmds, policyCommands()...)
 	return cmds

@@ -17,6 +17,7 @@ type Flag struct {
 	Default     any      `json:"default,omitempty"`
 	Enum        []string `json:"enum,omitempty"`
 	Env         string   `json:"env,omitempty"`
+	Sensitive   bool     `json:"sensitive,omitempty"` // value is masked as *** when errors echo the input
 	Description string   `json:"description"`
 }
 
@@ -59,7 +60,7 @@ var dryRunFlag = Flag{
 var GlobalFlags = []Flag{
 	{Name: "format", Type: FlagString, Default: "auto", Enum: []string{"auto", "json", "text"}, Env: "A2H_FORMAT",
 		Description: "Output format; auto = text on a terminal, JSON otherwise"},
-	{Name: "help", Type: FlagBool, Default: false, Description: "Show help for the command"},
+	{Name: "help", Type: FlagBool, Default: false, Description: "Show help for the command (also -h, or a2h help <command>)"},
 }
 
 // AllFlags returns the command's own flags plus --dry-run when it mutates.

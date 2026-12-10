@@ -113,6 +113,13 @@ func runInit(ctx *Context) (any, error) {
 			}
 		}
 	}
+	// The database holds phone numbers and emails: create it owner-only.
+	// SQLite gives its -journal/-wal/-shm files the database file's mode.
+	f, err := os.OpenFile(dbPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, Internal(err, "check that "+home+" is writable")
+	}
+	f.Close()
 	bg := context.Background()
 	s, err := store.Open(dbPath)
 	if err != nil {

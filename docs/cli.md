@@ -5,7 +5,8 @@ The authoritative, always-current description is `a2h schema` (JSON) and `a2h <c
 ## Conventions
 
 - Commands are noun-verb (`a2h contact find`); `init`, `version` and `schema` are top-level.
-- Long flags only: `--name value` or `--name=value`; booleans as `--force` or `--force=false`.
+- Long flags only: `--name value` or `--name=value`; booleans as `--force` or `--force=false`. The one short flag is `-h`.
+- Help: `a2h <command> --help`, `a2h <command> -h` and `a2h help <command>` print the same text (exit 0).
 - `--format auto|json|text` (env `A2H_FORMAT`). `auto` prints text on a terminal and JSON otherwise. Text output has no colour codes, so `NO_COLOR` needs no special handling.
 - stdout carries only the result. Errors are always JSON on stderr:
 
@@ -13,6 +14,8 @@ The authoritative, always-current description is `a2h schema` (JSON) and `a2h <c
   {"error":"already_initialized","message":"/home/u/.a2h/a2h.db already exists","suggestion":"a2h is ready to use; to start over, run a2h init --force (deletes all data)","retryable":false,"input":{"argv":["init"],"command":"init"}}
   ```
 
+- Flags marked `sensitive` in `a2h schema` are echoed as `***` in the error's `input.argv`.
+- The database is created owner-only (0600) and tightened to 0600 whenever a2h opens it.
 - a2h never prompts. Missing required input is an error (exit 2).
 - Commands that write accept `--dry-run`: they print a structured diff and exit 10 without writing.
 

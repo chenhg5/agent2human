@@ -9,6 +9,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -75,7 +76,18 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	restrictPermissions(path)
 	return &Store{DB: db}, nil
+}
+
+// restrictPermissions makes the database and its sidecar files owner-only:
+// they hold contact details. Errors are ignored (e.g. a read-only copy).
+func restrictPermissions(path string) {
+	for _, suffix := range []string{"", "-journal", "-wal", "-shm"} {
+		if fi, err := os.Stat(path + suffix); err == nil && fi.Mode().Perm()&0o077 != 0 {
+			os.Chmod(path+suffix, 0o600)
+		}
+	}
 }
 
 // Close closes the database.

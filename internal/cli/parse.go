@@ -16,11 +16,41 @@ type invocation struct {
 }
 
 func (inv *invocation) input() map[string]any {
-	in := map[string]any{"argv": inv.raw}
+	sensitive := map[string]bool{}
+	if inv.cmd != nil {
+		for _, f := range inv.cmd.AllFlags() {
+			if f.Sensitive {
+				sensitive[f.Name] = true
+			}
+		}
+	}
+	in := map[string]any{"argv": redactArgv(inv.raw, sensitive)}
 	if inv.cmd != nil {
 		in["command"] = inv.cmd.Name
 	}
 	return in
+}
+
+// redactArgv replaces the values of sensitive flags with "***", in both
+// the --name value and --name=value forms.
+func redactArgv(argv []string, sensitive map[string]bool) []string {
+	out := append([]string{}, argv...)
+	for i := 0; i < len(out); i++ {
+		if !strings.HasPrefix(out[i], "--") {
+			continue
+		}
+		name, _, hasValue := strings.Cut(out[i][2:], "=")
+		if !sensitive[name] {
+			continue
+		}
+		if hasValue {
+			out[i] = "--" + name + "=***"
+		} else if i+1 < len(out) && !strings.HasPrefix(out[i+1], "--") {
+			out[i+1] = "***"
+			i++
+		}
+	}
+	return out
 }
 
 // parse resolves the command from the leading words, then parses long flags.
@@ -63,9 +93,13 @@ func (a *App) parse(args []string) (*invocation, error) {
 	}
 	for i := 0; i < len(rest); i++ {
 		arg := rest[i]
+		if arg == "-h" {
+			inv.flags["help"] = true
+			continue
+		}
 		if !strings.HasPrefix(arg, "--") {
 			if strings.HasPrefix(arg, "-") && arg != "-" {
-				return inv, usageError("short_flag", "a2h uses long flags only, e.g. --help or --format json",
+				return inv, usageError("short_flag", "a2h uses long flags only (plus -h), e.g. --help or --format json",
 					"short flag %q is not supported", arg)
 			}
 			if inv.cmd != nil && inv.cmd.Arg != nil {

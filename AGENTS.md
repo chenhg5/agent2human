@@ -37,7 +37,8 @@ Tests must not touch the real home directory: construct `cli.App` with an inject
 
 ## CLI rules (checklist)
 
-- [ ] Long flags only; no short flags; positional arguments only where declared (`Arg`).
+- [ ] Long flags only, except `-h`; positional arguments only where declared (`Arg`). `a2h help <command>` mirrors `--help`.
+- [ ] Flags carrying secrets or private data (tokens, `--reveal` values) set `Sensitive: true` so error output masks them.
 - [ ] stdout carries data only. JSON when stdout is not a terminal; `--format text` for humans; no ANSI colour.
 - [ ] Errors go to stderr as `{error, message, suggestion, retryable, input}`, always JSON.
 - [ ] Exit codes come from `internal/cli/exitcode.go` only: 0 ok, 1 error, 2 usage, 3 not found, 5 conflict, 10 dry run, 20 revise, 22 blocked.
