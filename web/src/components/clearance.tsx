@@ -39,12 +39,12 @@ export function ClearancePanel({ level, from, limitedBy, withheld, categories = 
   </Panel>
 }
 
-function CategoryHeading({ item }: { item: Withheld }) {
+export function CategoryHeading({ item }: { item: Withheld }) {
   const { t } = useStrings()
   return <><span>{item.name}</span> <span className="chip">{t(item.level)}</span></>
 }
 
-function CategoryDetails({ category }: { category: Sensitivity }) {
+export function CategoryDetails({ category }: { category: Sensitivity }) {
   const { t } = useStrings()
   return <>
     {category.description && <p>{category.description}</p>}
@@ -52,13 +52,4 @@ function CategoryDetails({ category }: { category: Sensitivity }) {
       <ul className="directory-tags">{category.terms.map((term, index) => <li className="chip" key={index}>{term}</li>)}</ul>
     </div>
   </>
-}
-
-export function SensitivityView({ categories }: { categories: Sensitivity[] }) {
-  const { t } = useStrings()
-  return <div className="brief-view sensitivity-list">
-    {categories.length ? categories.map((category) => <Panel key={category.id} title={<CategoryHeading item={category} />}>
-      <div className="plain-row"><CategoryDetails category={category} /></div>
-    </Panel>) : <p className="muted">{t("noData")}</p>}
-  </div>
 }

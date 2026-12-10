@@ -45,4 +45,4 @@ cd ..
 make web-test
 ```
 
-The frontend build checks the gzip budget. Browser tests start the real Go CLI with a temporary policy database.
+The frontend build checks the gzip budget: at most 200,000 bytes of JavaScript for the first screen (draft check, brief, contacts), and 300,000 for all pages; groups, records, sensitive information and setup review load on demand. Browser tests start the real Go CLI with a temporary policy database.

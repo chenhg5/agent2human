@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { keepPreviousData, QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query"
 import { Command } from "cmdk"
@@ -9,15 +9,41 @@ import { stringsFor, StringsContext, useStrings } from "./strings"
 import { LanguageMenu, useLanguage } from "./components/language"
 import { type Catalog, ContextBar, Empty, ErrorNotice, labelSource } from "./components/common"
 import { BriefView } from "./components/brief"
-import { SensitivityView } from "./components/clearance"
-import { GroupsView } from "./components/groups"
 import { AboutSearch } from "./components/about"
 import { ContactsView } from "./components/contacts"
-import { RecordsView } from "./components/records"
-import { SetupReview } from "./components/setup"
 import { DraftWorkspace, emptyEditor, useDraftReview } from "./components/draft"
 import { Button, CommandDialog } from "./components/ui"
 import "./style.css"
+
+// Pages people open less often load on demand, so the first screen (draft check,
+// brief, contacts) stays small; they are fetched in the background once the app is idle.
+const pageModules = {
+  groups: () => import("./components/groups"),
+  records: () => import("./components/records"),
+  sensitivity: () => import("./components/sensitivity"),
+  setup: () => import("./components/setup"),
+}
+const GroupsView = lazy(() => pageModules.groups().then((module) => ({ default: module.GroupsView })))
+const RecordsView = lazy(() => pageModules.records().then((module) => ({ default: module.RecordsView })))
+const SensitivityView = lazy(() => pageModules.sensitivity().then((module) => ({ default: module.SensitivityView })))
+const SetupReview = lazy(() => pageModules.setup().then((module) => ({ default: module.SetupReview })))
+
+function preloadPages() {
+  const load = () => { for (const module of Object.values(pageModules)) void module().catch(() => undefined) }
+  if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 3000 })
+  else setTimeout(load, 1500)
+}
+
+/** Shows "Loading…" only if a page takes longer than a moment, so fast loads do not flash. */
+function PageLoading() {
+  const { t } = useStrings()
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 250)
+    return () => clearTimeout(timer)
+  }, [])
+  return <p className={`content-state muted ${visible ? "" : "invisible"}`} role="status">{visible ? t("loading") : ""}</p>
+}
 
 type Theme = "system" | "light" | "dark"
 const pages = [
@@ -110,6 +136,7 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
     document.documentElement.lang = chinese ? "zh-CN" : "en"
     document.title = `${t(page)} · agent2human`
   }, [chinese, page, t])
+  useEffect(preloadPages, [])
   useEffect(() => {
     const onHash = () => setPage(readPage())
     addEventListener("hashchange", onHash)
@@ -218,6 +245,7 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
           {page === "brief" && (enabled && brief.isPending ? <p className="content-state muted">{t("loading")}</p> :
             <BriefView brief={brief.data} data={data} focusRule={focusedRule} categories={sensitivity.data ?? []} />)}
           {page === "contacts" && <ContactsView data={data} current={selectedContact} onSelect={setSelectedContact} onGroup={showGroup} titles={titles} platforms={platforms.data ?? []} attributes={attributes.data ?? []} />}
+          <Suspense fallback={<PageLoading />}>
           {page === "groups" && <GroupsView data={data} current={selectedGroup} platforms={platforms.data ?? []}
             onSelect={setSelectedGroup} onContact={showContact} onBrief={showGroupBrief} />}
           {page === "sensitivity" && (sensitivity.error ? <ErrorNotice error={sensitivity.error} />
@@ -225,6 +253,7 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
             : <SensitivityView categories={sensitivity.data} />)}
           {page === "records" && <RecordsView data={data} platforms={platforms.data ?? []} />}
           {page === "setup" && <SetupReview data={data} platforms={platforms.data ?? []} />}
+          </Suspense>
         </m.div>
       </>}
     </main>
