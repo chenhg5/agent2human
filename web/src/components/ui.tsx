@@ -1,8 +1,9 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react"
 import * as Dialog from "@radix-ui/react-dialog"
 import * as Popover from "@radix-ui/react-popover"
+import * as Select from "@radix-ui/react-select"
 import { Command } from "cmdk"
-import { Check, ChevronRight, X } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, ChevronUp, X } from "lucide-react"
 import { t } from "../strings"
 import type { Strength } from "../api"
 
@@ -70,4 +71,32 @@ export function MultiplePicker({ label, trigger, choices, onToggle }: {
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>
+}
+
+
+export function ContextSelect({ label, empty, value, choices, onChange }: {
+  label: string; empty: string; value: string; choices: { id: string; name: string }[]; onChange: (value: string) => void
+}) {
+  const items = [{ id: "", name: empty }, ...choices]
+  const selected = items.find((item) => item.id === value) ?? items[0]
+  return <Select.Root value={`item:${selected.id}`} onValueChange={(next) => onChange(next.slice("item:".length))}>
+    <Select.Trigger asChild>
+      <Button className="context-select" aria-label={`${label} ${selected.name}`}>
+        <span className="muted">{label}</span><Select.Value />
+        <Select.Icon asChild><ChevronDown size={14} /></Select.Icon>
+      </Button>
+    </Select.Trigger>
+    <Select.Portal>
+      <Select.Content className="picker select-menu" position="popper" sideOffset={6} align="start" collisionPadding={8}>
+        <Select.ScrollUpButton className="select-scroll"><ChevronUp size={14} /></Select.ScrollUpButton>
+        <Select.Viewport className="select-options">
+          {items.map((item) => <Select.Item key={item.id} className="select-option" value={`item:${item.id}`}>
+            <Select.ItemText>{item.name}</Select.ItemText>
+            <Select.ItemIndicator><Check size={14} /></Select.ItemIndicator>
+          </Select.Item>)}
+        </Select.Viewport>
+        <Select.ScrollDownButton className="select-scroll"><ChevronDown size={14} /></Select.ScrollDownButton>
+      </Select.Content>
+    </Select.Portal>
+  </Select.Root>
 }

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { type Brief, type Rule, type RuleItem } from "../api"
-import { checkName, enforcement, phrasing, settingName, settingValue, t } from "../strings"
-import { type Catalog, Empty, nameOf, Source } from "./common"
+import { checkName, chinese, enforcement, phrasing, settingName, settingValue, t } from "../strings"
+import { type Catalog, Empty, labelSource, nameOf, Source } from "./common"
 import { Badge, Fold, Panel } from "./ui"
 
 function Meter({ value }: { value: number }) {
@@ -82,7 +82,7 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
         {disabled.length > 0 && <Fold title={`${t("disabled")} · ${disabled.length}`}>
           {disabled.map((rule) => <div className="plain-row" key={rule.rule_id}><RuleLine rule={rule} data={data} /></div>)}
         </Fold>}
-        {brief.warnings?.map((warning) => <p key={warning} className="brief-warning">{warning}</p>)}
+        {brief.warnings?.map((warning) => <p key={warning} className="brief-warning">{briefWarning(warning, data)}</p>)}
       </div>
     </div>
   </div>
@@ -93,4 +93,29 @@ function RuleLine({ rule, data }: { rule: RuleItem; data: Catalog }) {
     <Source from={rule.from} data={data} />
     {rule.enforcement?.length ? ` · ${rule.enforcement.map(enforcement).join(" + ")}` : null}
   </div></div>
+}
+
+
+function briefWarning(warning: string, data: Catalog) {
+  if (!chinese) return warning
+  const contact = (id: string) => nameOf(data.contacts, id)
+  const source = (id: string) => labelSource(id, data)
+  const messages: [RegExp, (...values: string[]) => string][] = [
+    [/^(\S+) has no role:/, (id) => `${contact(id)}没有角色。简报仅使用通用原则、场景、渠道和个人偏好。`],
+    [/^(\S+) has several roles and none is primary: the last listed role \(([^)]+)\)/,
+      (id, role) => `${contact(id)}有多个角色，但没有主角色。按列表最后一个角色（${nameOf(data.roles, role)}）处理。`],
+    [/^recipients use different locales \(([^)]+)\)/, (locales) => `收件人的语言地区不同（${locales}）。建议按语言地区分别起草。`],
+    [/^several recipients \([^)]+\):/, () => "各收件人的策略分别计算。风格限制取最严格、最正式的值，规则和审批要求合并。"],
+    [/^(\S+) cannot disable (\S+): (must|should|avoid) rules are not overridable$/,
+      (scope, rule, strength) => `${source(scope)}无法关闭 ${rule}。强度为「${t(strength as "must" | "should" | "avoid")}」的这条规则不可覆盖。`],
+    [/^(\S+) cannot disable (\S+): it is set by the more specific layer (\S+)$/,
+      (scope, rule, moreSpecific) => `${source(scope)}无法关闭 ${rule}，该规则由更具体的${source(moreSpecific)}设置。`],
+    [/^knob (\S+) differs between recipients; using (\S+)'s value \(most formal\)$/,
+      (key, id) => `收件人的「${settingName(key)}」设置不同，采用最正式的收件人（${contact(id)}）的设置。`],
+  ]
+  for (const [pattern, format] of messages) {
+    const match = pattern.exec(warning)
+    if (match) return format(...match.slice(1))
+  }
+  return "简报生成时有一条提示。可用 a2h brief get 查看原始提示。"
 }

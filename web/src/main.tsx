@@ -47,6 +47,11 @@ function query<T>(path: string) {
   return { queryKey: [path], queryFn: ({ signal }: { signal: AbortSignal }) => api<T>(path, signal) }
 }
 
+function directoryName(file: string) {
+  const parts = file.split(/[\\/]/).filter(Boolean)
+  return parts.at(-2) ?? (file.startsWith("/") ? "/" : ".")
+}
+
 function App() {
   const [page, setPage] = useState(readPage)
   const [theme, setTheme] = useTheme()
@@ -131,7 +136,7 @@ function App() {
       </nav>
       <div className="sidebar-bottom">
         <div className="local"><span className="dot" />{t("local")}<code>{info.data?.policy_version ?? "—"}</code></div>
-        {info.data?.database && <div className="database-path" title={info.data.database}>{info.data.database}</div>}
+        {info.data?.database && <div className="database-path" title={info.data.database}>{directoryName(info.data.database)}</div>}
       </div>
     </aside>
     <main id="main-content" tabIndex={-1}>
@@ -150,7 +155,7 @@ function App() {
         {page !== "contacts" && <ContextBar data={data} value={selection} onChange={(value) => { setSelection(value); setFocusedRule(undefined) }}>
           {page === "check" && <>
             <Button onClick={() => navigate("brief")}>{t("viewBrief")}</Button>
-            <Button disabled={!review.enabled} onClick={() => void review.run()} title="⌘↵ / Ctrl+Enter">{t("run")}</Button>
+            <Button disabled={!review.enabled} onClick={() => void review.run()} title="⌘↵ / ⌃↵" aria-keyshortcuts="Meta+Enter Control+Enter">{t("run")}</Button>
             <Button className="primary" disabled={disabled} onClick={() => void copy()}><Copy size={14} />{copyStatus === "copied" ? t("copied") : t("copy")}</Button>
             <span className="sr-only" role="status">{copyStatus ? t(copyStatus) : ""}</span>
           </>}

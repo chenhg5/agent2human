@@ -1,7 +1,7 @@
 import type { Contact, Named, Role, Selection } from "../api"
 import { BriefcaseBusiness, ChevronDown } from "lucide-react"
 import { chinese, t, phrasing } from "../strings"
-import { Avatar, MultiplePicker } from "./ui"
+import { Avatar, ContextSelect, MultiplePicker } from "./ui"
 
 export type Catalog = { contacts: Contact[]; roles: Role[]; scenarios: Named[]; channels: Named[] }
 export const nameOf = (items: Named[], id?: string) => items.find((item) => item.id === id)?.name ?? id ?? ""
@@ -37,12 +37,10 @@ export function ContextBar({ data, value, onChange, children }: {
       <ChevronDown size={14} />
     </>} choices={data.contacts.map((c) => ({ id: c.id, label: c.name, detail: nameOf(data.roles, c.primary_role), checked: value.to.includes(c.id) }))}
       onToggle={(id) => onChange({ ...value, to: value.to.includes(id) ? value.to.filter((saved) => saved !== id) : [...value.to, id] })} />
-    <label className="field"><span>{t("scenario")}</span><select aria-label={t("scenario")} value={value.scenario} onChange={(e) => onChange({ ...value, scenario: e.target.value })}>
-      <option value="">{t("chooseScenario")}</option>{data.scenarios.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </select></label>
-    <label className="field"><span>{t("channel")}</span><select aria-label={t("channel")} value={value.channel} onChange={(e) => onChange({ ...value, channel: e.target.value })}>
-      <option value="">{t("noChannel")}</option>{data.channels.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </select></label>
+    <ContextSelect label={t("scenario")} empty={t("chooseScenario")} value={value.scenario} choices={data.scenarios}
+      onChange={(scenario) => onChange({ ...value, scenario })} />
+    <ContextSelect label={t("channel")} empty={t("noChannel")} value={value.channel} choices={data.channels}
+      onChange={(channel) => onChange({ ...value, channel })} />
     {children && <div className="context-actions">{children}</div>}
   </div>
 }
@@ -54,7 +52,7 @@ export function Empty({ children }: { children: React.ReactNode }) {
 const errorCopy: Record<string, string> = {
   missing_selection: "请选择收件人和场景。",
   invalid_draft: "无法检查这份草稿。检查草稿字段后重试。",
-  request_too_large: "草稿超过 1 MiB。请缩短后重试。",
+  request_too_large: "草稿超过大小上限。请缩短后重试。",
   contact_not_found: "找不到此联系人。请刷新后重新选择。",
   scenario_not_found: "找不到此场景。请刷新后重新选择。",
   channel_not_found: "找不到此渠道。请刷新后重新选择。",
@@ -67,7 +65,9 @@ export function ErrorNotice({ error }: { error: unknown }) {
   const fallback = phrasing("The request failed. Check that a2h ui is running and reload this page.", "请求失败。请确认 a2h ui 仍在运行，再刷新页面。")
   return <div className="error" role="alert">
     <p>{chinese ? errorCopy[detail.code ?? ""] ?? fallback : detail.message ?? fallback}</p>
-    {detail.suggestion && <details><summary>{phrasing("Details", "详情")}</summary><p>{detail.message}</p><p>{detail.suggestion}</p></details>}
+    {chinese
+      ? detail.code && <details><summary>错误标识</summary><code>{detail.code}</code></details>
+      : detail.suggestion && <details><summary>Details</summary><p>{detail.suggestion}</p></details>}
   </div>
 }
 

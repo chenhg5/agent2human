@@ -13,8 +13,8 @@ function flatten(value?: Record<string, unknown>, prefix = ""): [string, unknown
 }
 
 const identityNames: Record<string, [string, string]> = {
-  phone: ["Phone", "手机"], email: ["Email", "邮箱"], lark_open_id: ["Lark open ID", "飞书 open ID"],
-  lark_union_id: ["Lark union ID", "飞书 union ID"], slack_user_id: ["Slack user ID", "Slack 用户 ID"],
+  phone: ["Phone", "手机"], email: ["Email", "邮箱"], lark_open_id: ["Lark open ID", "飞书开放标识"],
+  lark_union_id: ["Lark union ID", "飞书联合标识"], slack_user_id: ["Slack user ID", "Slack 用户标识"],
 }
 
 export function ContactsView({ data, current, onSelect, titles }: { data: Catalog; current: string; onSelect: (id: string) => void; titles: Map<string, string> }) {

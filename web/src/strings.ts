@@ -13,7 +13,7 @@ const en = {
   blocked: "Blocked", blockedSub: "A mandatory rule failed. Revise the draft before using it.",
   revise: "Needs revision", reviseSub: "Review the suggestions and check again.",
   pass: "Passed", passSub: "All programmatic checks passed.", ready: "Ready to check",
-  readySub: "Choose a recipient and scenario, then write a draft.", approval: "Needs a human review",
+  stepRecipient: "Choose recipients", stepScenario: "Choose a scenario", stepDraft: "Write a draft", approval: "Needs a human review",
   quiet: "Quiet hours", failed: "Failed checks", passed: "Passed checks", pending: "Needs judgment", unevaluated: "Not scored",
   must: "Must", should: "Should", avoid: "Avoid", guide: "Guidance", program: "Programmatic check",
   judge: "Model review", approvalRule: "Human review", source: "Source", recipient: "Selected for",
@@ -30,12 +30,12 @@ const en = {
 } as const
 type Key = keyof typeof en
 const zh: Record<Key, string> = {
-  workbench: "工作台", policy: "策略", check: "草稿试检", brief: "Brief 预览", contacts: "通讯录",
+  workbench: "工作台", policy: "策略", check: "草稿试检", brief: "简报预览", contacts: "通讯录",
   checkSub: "写给谁、什么场景，写完立即检查", briefSub: "查看每一项生效策略的来源",
   contactsSub: "联系人、关系和个人偏好", search: "搜索人、规则、场景",
   local: "本机数据", loading: "正在加载…", theme: "外观", system: "跟随系统", light: "浅色", dark: "深色",
   to: "发给", scenario: "场景", channel: "渠道", choosePeople: "选择收件人", chooseScenario: "选择场景",
-  noChannel: "未指定", viewBrief: "查看 Brief", copy: "复制结果", copied: "已复制", copyFailed: "无法复制结果。",
+  noChannel: "未指定", viewBrief: "查看简报", copy: "复制结果", copied: "已复制", copyFailed: "无法复制结果。",
   form: "结构化", text: "纯文本", summary: "结论", points: "要点", ask: "请求", options: "选项",
   deadline: "截止", addPoint: "添加要点", addOption: "添加选项", remove: "移除",
   preview: "预览", previewSub: "发出去的样子", previewEmpty: "通过检查接口渲染的草稿会显示在这里。",
@@ -44,7 +44,7 @@ const zh: Record<Key, string> = {
   blocked: "已拦截", blockedSub: "有必须遵守的规则未通过，修改后再使用。",
   revise: "需修改", reviseSub: "按建议修改后重新检查。",
   pass: "通过", passSub: "所有程序检查均已通过。", ready: "等待检查",
-  readySub: "选择收件人和场景，再输入草稿。", approval: "需要本人先过目",
+  stepRecipient: "选收件人", stepScenario: "选场景", stepDraft: "写草稿", approval: "需要本人先过目",
   quiet: "免打扰", failed: "未通过", passed: "已通过", pending: "需要判断", unevaluated: "尚未评分",
   must: "必须", should: "建议", avoid: "避免", guide: "仅指导", program: "程序检查",
   judge: "人工判断", approvalRule: "本人审批", source: "来源", recipient: "取值对象",

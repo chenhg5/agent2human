@@ -24,7 +24,7 @@
   --shadow: none;
 }
 
-html, body, #root { min-height: 100%; }
+html, body, #root { height: 100%; overflow: hidden; }
 body {
   font: 400 13.5px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
   color: var(--text); background: var(--bg); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
@@ -40,11 +40,11 @@ code, pre { font-family: "SF Mono", ui-monospace, monospace; }
 code, pre, .database-path { overflow-wrap: anywhere; }
 .muted { color: var(--muted); }
 
-.app-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
-.app-shell > main { min-width: 0; display: flex; flex-direction: column; outline: none; }
+.app-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100dvh; overflow: hidden; }
+.app-shell > main { min-width: 0; min-height: 0; display: flex; flex-direction: column; outline: none; }
 .skip { position: fixed; left: 12px; top: 12px; z-index: 10; padding: 8px 12px; background: var(--surface); transform: translateY(-150%); }
 .skip:focus { transform: none; }
-.sidebar { @apply flex flex-col; background: var(--sidebar); backdrop-filter: blur(20px); border-right: 1px solid var(--line); position: sticky; top: 0; height: 100dvh; padding: 14px 10px; }
+.sidebar { @apply flex flex-col; background: var(--sidebar); backdrop-filter: blur(20px); border-right: 1px solid var(--line); min-height: 0; overflow: auto; padding: 14px 10px; }
 .brand { @apply flex items-center; gap: 9px; padding: 6px 10px 16px; font-size: 14px; }
 .brand-mark { @apply grid place-items-center; width: 24px; height: 23px; border-radius: 6px; background: var(--text); color: var(--bg); font-weight: 600; font-size: 10px; }
 .nav-group { color: var(--muted); font-size: 11px; font-weight: 500; padding: 14px 10px 5px; }
@@ -56,7 +56,7 @@ code, pre, .database-path { overflow-wrap: anywhere; }
 .local code { margin-left: auto; font-size: 11px; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pass); }
 .database-path { font-size: 11px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.toolbar { @apply flex items-center; gap: 12px; min-height: 52px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+.toolbar { @apply flex items-center; gap: 12px; flex-shrink: 0; min-height: 52px; padding: 0 24px; border-bottom: 1px solid var(--line); }
 .toolbar h1 { font-size: 15px; font-weight: 600; white-space: nowrap; }
 .toolbar-description { color: var(--muted); }
 .btn { @apply inline-flex items-center justify-center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: var(--radius-control); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background .2s var(--ease), border-color .2s var(--ease); }
@@ -69,16 +69,15 @@ code, pre, .database-path { overflow-wrap: anywhere; }
 .quick-search kbd { margin-left: auto; font: inherit; font-size: 11px; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; }
 .theme-select { display: flex; align-items: center; gap: 5px; position: relative; min-height: 32px; color: var(--secondary); }
 .theme-select select { appearance: none; background: transparent; padding: 3px 0; }
-.context-bar { @apply flex flex-wrap items-center; gap: 8px; padding: 13px 24px; border-bottom: 1px solid var(--line); }
+.context-bar { @apply flex flex-wrap items-center; gap: 8px; flex-shrink: 0; padding: 13px 24px; border-bottom: 1px solid var(--line); }
 .context-actions { @apply flex flex-wrap items-center; margin-left: auto; gap: 8px; }
-.field { @apply inline-flex items-center; gap: 9px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface); }
-.field > span { color: var(--muted); white-space: nowrap; }
-.field select { font-size: 13px; min-width: 0; color: var(--text); padding: 3px 0; }
+.context-select { max-width: 100%; }
+.context-select > span:not(.muted) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .recipient { @apply inline-flex items-center; gap: 6px; }
 .chip { @apply inline-flex items-center; gap: 4px; min-height: 21px; padding: 0 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--secondary); font-size: 11.5px; white-space: nowrap; }
 .avatar { @apply grid place-items-center; width: 23px; height: 23px; flex-shrink: 0; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; }
 
-.page-content { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.page-content { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
 .content-state { padding: 16px 24px; }
 .draft-split { display: grid; grid-template-columns: minmax(0, 1fr) 420px; flex: 1; }
 .editor { min-width: 0; padding: 28px 32px 35px; }
@@ -102,7 +101,14 @@ textarea { resize: vertical; }
 
 .options-field { @apply flex flex-wrap items-center; }
 .options-field .repeat-row { width: auto; max-width: 100%; }
-.options-field input { width: 15ch; }
+.option-input { display: grid; min-width: min(8ch, 100%); }
+.option-input > span, .structured .option-input textarea {
+  grid-area: 1 / 1; padding: 6px 9px; border: 1px solid transparent; line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.option-input > span { visibility: hidden; }
+.structured .option-input textarea { border-color: var(--line-strong); resize: none; overflow: hidden; }
+.options-field .icon-button { flex-shrink: 0; }
 .section-heading { @apply flex items-center justify-between; margin: 21px 0 8px; color: var(--secondary); font-size: 12px; font-weight: 500; gap: 10px; }
 .section-heading span { color: var(--muted); font-weight: 400; }
 .editor .section-heading { max-width: 680px; }
@@ -124,6 +130,8 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .verdict { @apply flex items-start; gap: 12px; padding-bottom: 17px; border-bottom: 1px solid var(--line); }
 .verdict h2 { font-size: 17px; font-weight: 600; }
 .verdict p { color: var(--secondary); font-size: 12.5px; }
+.check-steps { margin: 14px 0 0 19px; padding-left: 18px; list-style: decimal; color: var(--secondary); font-size: 12.5px; }
+.check-steps li + li { margin-top: 6px; }
 .verdict-icon { @apply grid place-items-center; width: 33px; height: 33px; flex-shrink: 0; border-radius: 8px; color: var(--accent); background: var(--accent-soft); }
 .verdict-icon svg { width: 18px; height: 18px; }
 .verdict-icon.blocked { background: var(--block-soft); color: var(--block); }
@@ -222,6 +230,14 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 [cmdk-item][data-selected="true"] { background: var(--accent-soft); color: var(--accent); }
 [cmdk-empty] { padding: 12px; color: var(--muted); }
 .picker { min-width: 245px; max-width: calc(100vw - 24px); }
+.select-menu {
+  min-width: var(--radix-select-trigger-width); max-width: var(--radix-select-content-available-width);
+  max-height: var(--radix-select-content-available-height);
+}
+.select-options { padding: 5px; }
+.select-option { @apply flex items-center justify-between; gap: 14px; min-height: 31px; padding: 5px 8px; border-radius: 5px; cursor: pointer; outline: none; overflow-wrap: anywhere; }
+.select-option[data-highlighted] { background: var(--accent-soft); color: var(--accent); }
+.select-scroll { @apply grid place-items-center; height: 22px; color: var(--muted); }
 .picker-indicator { width: 15px; height: 15px; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--accent); }
 
 @media (max-width: 1100px) {
@@ -232,8 +248,9 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
   .toolbar-description { display: none; }
 }
 @media (max-width: 760px) {
-  .app-shell { display: block; }
-  .sidebar { height: auto; position: static; padding: 6px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .app-shell { display: flex; flex-direction: column; }
+  .app-shell > main { flex: 1; }
+  .sidebar { flex-shrink: 0; padding: 6px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
   .sidebar nav { display: flex; flex-wrap: wrap; gap: 2px; }
   .sidebar nav .nav-group, .sidebar-bottom { display: none; }
   .brand { padding: 3px 5px; }

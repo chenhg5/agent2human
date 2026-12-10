@@ -114,7 +114,14 @@ function EditorFields({ editor, template, onChange, onTextMode }: {
       <span className="field-title">{t("options")}</span>
       <div className="repeat-field options-field">
         {fields.options.map((value, index) => <div className="repeat-row" key={index}>
-          <input value={value} aria-label={`${t("options")} ${index + 1}`} onChange={(e) => save({ options: fields.options.map((v, i) => i === index ? e.target.value : v) })} />
+          <div className="option-input">
+            <span aria-hidden="true">{value}{"\u200b"}</span>
+            <textarea rows={1} cols={1} value={value} aria-label={`${t("options")} ${index + 1}`}
+              onChange={(e) => {
+                const text = e.target.value.replace(/[\r\n]+/g, " ")
+                save({ options: fields.options.map((v, i) => i === index ? text : v) })
+              }} />
+          </div>
           <Button className="icon-button" aria-label={`${t("remove")} ${t("options")} ${index + 1}`} onClick={() => save({ options: fields.options.filter((_, i) => i !== index) })}><X size={15} /></Button>
         </div>)}
         <Button className="subtle" onClick={() => save({ options: [...fields.options, ""] })}><Plus size={14} />{t("addOption")}</Button>
@@ -227,9 +234,16 @@ export function DraftWorkspace({ editor, onChange, brief, review, data, titles }
       <div role="status" aria-live="polite">
         <m.div className="verdict" key={status} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           <div className={`verdict-icon ${status}`}>{icon}</div>
-          <div><h2>{t(status)}</h2><p>{review.running ? t("checking") : t(`${status}Sub`)}</p></div>
+          <div><h2>{t(status)}</h2>
+            {review.running ? <p>{t("checking")}</p> : status !== "ready" && <p>{t(`${status}Sub`)}</p>}
+          </div>
         </m.div>
       </div>
+      {!review.enabled && <ol className="check-steps">
+        <li>{t("stepRecipient")}</li>
+        <li>{t("stepScenario")}</li>
+        <li>{t("stepDraft")}</li>
+      </ol>}
       {review.failure != null && <ErrorNotice error={review.failure} />}
       {gate?.approval === "required" && <div className="gate"><LockKeyhole size={16} /><div>
         <strong>{t("approval")}</strong>
