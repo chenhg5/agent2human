@@ -36,7 +36,7 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("GET /api/scenarios", func(w http.ResponseWriter, r *http.Request) {
-		v, err := svc.ListScenarios()
+		v, err := svc.ListScenarios("")
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("GET /api/channels", func(w http.ResponseWriter, r *http.Request) {

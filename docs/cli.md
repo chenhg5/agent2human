@@ -67,7 +67,7 @@ Prints the stored policy as a pack. This command's `--format` (yaml by default) 
 ### Roles, scenarios, rules (read-only)
 
 - `a2h role list`, `a2h role get --id <role>`: each role with `chain` (ancestors, root first) and `rules` (ids scoped to it).
-- `a2h scenario list`, `a2h scenario get --id <scenario>`: with `template` and `rules`.
+- `a2h scenario list [--query <text>]`, `a2h scenario get --id <scenario>`: with `template` and `rules`. Quote a multi-word query, such as `a2h scenario list --query "decline request"`. Every term must appear as a case-insensitive substring in the id, name, or description. Terms can match different fields. No matches returns `[]` and exit 0.
 - `a2h rule list [--scope global|role:<id>|scenario:<id>|channel:<id>|contact:<id>] [--strength must|should|avoid] [--enforcement guide|check|judge|approval]`, `a2h rule get --id <rule>` (includes `version`).
 
 Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).

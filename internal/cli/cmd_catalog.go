@@ -28,10 +28,11 @@ func catalogCommands() []*Command {
 		},
 		{
 			Name: "scenario list", Summary: "List scenarios (communication intents) with their templates",
-			Examples:  []Example{{"a2h scenario list", "pick the --scenario for brief get"}, {"a2h scenario list --format text", ""}},
+			Examples:  []Example{{"a2h scenario list --query 'decline request'", "find a scenario for declining a request"}, {"a2h scenario list", "list every scenario"}},
+			Flags:     []Flag{{Name: "query", Type: FlagString, Description: "Match every space-separated term in the id, name, or description (case-insensitive)"}},
 			ExitCodes: read, Output: "[{id, name, description, template[], knobs, disable_rules, rules[]}]",
 			Run: func(ctx *Context) (any, error) {
-				return withService(ctx, func(s svc) (any, error) { return s.ListScenarios() })
+				return withService(ctx, func(s svc) (any, error) { return s.ListScenarios(ctx.String("query")) })
 			},
 		},
 		{

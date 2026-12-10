@@ -83,7 +83,7 @@ scenarios:
     template: [summary, options, recommendation, deadline]
   - id: bad_news
     name: 汇报坏消息
-    description: 延期、故障、超预算等不好的消息
+    description: 已经发现延期、故障或超预算，需要尽早说明影响和后续安排
     template: [summary, impact, plan, ask]
   - id: follow_up
     name: 催办
@@ -92,11 +92,11 @@ scenarios:
     knobs: {length: {level: very_short}}
   - id: push_back
     name: 推回
-    description: 拒绝或推迟对方的请求
+    description: 对方提出的要求接不下来，需要婉拒、调整范围或商量另一个时间
     template: [summary, reason, alternative]
   - id: apologize
     name: 道歉
-    description: 我方出错，需要承认并补救
+    description: 自己这边出了错，需要向受影响的人道歉，说明怎么补救和避免再犯
     template: [acknowledge, impact, fix, prevention]
   - id: thanks
     name: 感谢

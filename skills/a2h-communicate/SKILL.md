@@ -24,8 +24,10 @@ Rules, preferences and limits are NOT in this skill: they come from `a2h brief g
    else or guess it from a name. Exit 3 `account_not_found` lists the platforms the person does have: use one of
    them or ask your human; without `--platform` you get every account, the preferred (`primary`) one first.
 3. **Get the brief** for that person × scenario (once; see "Caching"):
-   `a2h scenario list` → pick the scenario id (e.g. `bad_news`, `status_update`, `ask_info`). Run it once per
-   session and remember the ids; they do not change between messages.
+   Start with `a2h scenario list --query "decline request"` or use short terms for your intent in the policy language.
+   Read the matching descriptions before choosing the id. Use `push_back` to decline or renegotiate a request,
+   `bad_news` to report a setback, and `apologize` to take responsibility for a mistake. If nothing matches,
+   try fewer terms or run `a2h scenario list` to see every option.
    `a2h brief get --to c_dana --scenario bad_news`
    Read `knobs` (tone, length, emoji…), `must` / `should` / `avoid`, `template`, `checks`, `gate`, `warnings`.
    The brief overrides your own habits. Address people by `to[].honorific`.

@@ -94,7 +94,7 @@ scenarios:
     template: [summary, options, recommendation, deadline]
   - id: bad_news
     name: Deliver bad news
-    description: A delay, an outage, a budget overrun or similar
+    description: Flag a setback such as a missed milestone, an outage, or an overspend, and explain the impact and recovery plan
     template: [summary, impact, plan, ask]
   - id: follow_up
     name: Follow up
@@ -103,11 +103,11 @@ scenarios:
     knobs: {length: {level: very_short}}
   - id: push_back
     name: Push back
-    description: Decline or postpone a request
+    description: Decline a new request or renegotiate its scope or timing, and offer a workable alternative when you can
     template: [summary, reason, alternative]
   - id: apologize
     name: Apologize
-    description: We made a mistake and need to own it and fix it
+    description: Own a mistake your team made, acknowledge who it affected, and explain what you will do to make it right
     template: [acknowledge, impact, fix, prevention]
   - id: thanks
     name: Say thanks

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/chenhg5/agent2human/internal/domain"
@@ -70,14 +71,19 @@ func (s *Service) GetRole(id string) (*RoleView, error) {
 	return &RoleView{Role: *r, Chain: p.RoleChain(id), Rules: scopedRules(p, "role:"+id)}, nil
 }
 
-// ListScenarios returns every scenario.
-func (s *Service) ListScenarios() ([]ScenarioView, error) {
+// ListScenarios returns scenarios matching all whitespace-separated query terms.
+func (s *Service) ListScenarios(query string) ([]ScenarioView, error) {
 	p, err := s.load()
 	if err != nil {
 		return nil, err
 	}
 	out := []ScenarioView{}
+	terms := strings.Fields(strings.ToLower(query))
 	for _, sc := range p.Scenarios {
+		searchable := strings.ToLower(sc.ID + "\n" + sc.Name + "\n" + sc.Description)
+		if slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(searchable, term) }) {
+			continue
+		}
 		out = append(out, ScenarioView{Scenario: sc, Rules: scopedRules(p, "scenario:"+sc.ID)})
 	}
 	return out, nil
