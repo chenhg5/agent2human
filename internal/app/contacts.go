@@ -73,10 +73,13 @@ type ContactView struct {
 	Warnings         []string             `json:"warnings,omitempty"`
 	// ConfirmedByUser is false while a value setup guessed is still in
 	// place (Guessed names them, Evidence says why).
-	ConfirmedByUser bool              `json:"confirmed_by_user"`
-	HasAvatar       bool              `json:"has_avatar"` // GET /api/contacts/{id}/avatar
-	Guessed         map[string]string `json:"guessed,omitempty"`
-	Evidence        []string          `json:"evidence,omitempty"`
+	ConfirmedByUser bool `json:"confirmed_by_user"`
+	HasAvatar       bool `json:"has_avatar"` // GET /api/contacts/{id}/avatar
+	// External is a customer or partner: ghostwriting to them needs their
+	// own contact entry to turn it on.
+	External bool              `json:"external,omitempty"`
+	Guessed  map[string]string `json:"guessed,omitempty"`
+	Evidence []string          `json:"evidence,omitempty"`
 	// StyleObserved is how the user writes to this contact, from setup
 	// (read only; contact get only).
 	StyleObserved *domain.UserStyle `json:"style_observed,omitempty"`
@@ -139,6 +142,7 @@ func viewContact(p *domain.Policy, g *viewCtx, c *domain.Contact, reveal bool) C
 	v.Guessed, v.Evidence = liveGuesses(p, g, c.ID)
 	v.ConfirmedByUser = len(v.Guessed) == 0
 	v.HasAvatar = g != nil && g.avatar(c.ID)
+	v.External = resolve.IsExternal(p, c)
 	if v.Roles == nil {
 		v.Roles = []domain.ContactRole{}
 	}

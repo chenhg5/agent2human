@@ -88,6 +88,11 @@ const errorCopy: Record<string, string> = {
   scenario_not_found: "找不到此场景。请刷新后重新选择。",
   channel_not_found: "找不到此渠道。请刷新后重新选择。",
   session_required: "网页会话已结束。重新运行 a2h ui 打开新会话。",
+  example_too_long: "例句最多 50 个字。请挑短一点的句子。",
+  too_many_examples: "例句已经到上限了。先删掉一条再添加。",
+  example_not_found: "这条例句已经不在了。请刷新页面。",
+  candidate_not_found: "找不到这个人。请刷新页面。",
+  invalid_answer: "这个值不能用。请换一个。",
 }
 
 export function ErrorNotice({ error }: { error: unknown }) {

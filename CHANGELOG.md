@@ -13,6 +13,7 @@ All notable changes for users of a2h. Each version has the English notes first, 
 - **Never deny being an agent.** Every brief, in every mode, has the must rule `no_denying_agent`: drafts like "I'm not a bot" or "this is really me", in English or Chinese, are blocked.
 - **Writing style.** `a2h style show [--contact <id>]` shows how the user writes (statistics from setup and the example sentences the user picked); `a2h style example add|remove` manages the examples (at most 50 characters each). Kept on this machine only.
 - Migration 0011 adds setup sessions, guess marks and observed style.
+- **Workbench for setup and ghostwriting.** A Setup review page (`a2h setup review`) shows progress, evidence and per-person edits with Confirm all; contacts show avatars, Guessed tags with evidence and a Confirm button, and a Ghostwritten tag; ghostwriting briefs show the voice section; records filter by identity. New HTTP endpoints for the page: `GET /api/style`, `POST /api/style/examples`, `DELETE /api/style/examples/{id}` and `POST /api/contacts/{id}/confirm`.
 
 **中文**
 
@@ -25,6 +26,7 @@ All notable changes for users of a2h. Each version has the English notes first, 
 - **不否认自己是 agent。** 所有简报、任何模式下都有 must 规则 `no_denying_agent`：「我不是机器人」「我是本人」这类中英文草稿会被拦下。
 - **说话习惯。** `a2h style show [--contact <id>]` 显示用户的写法（setup 记下的统计和用户挑的例句）；`a2h style example add|remove` 管理例句（每句不超过 50 字）。只留在本机。
 - 迁移 0011 新增 setup 会话、推测标记和说话习惯。
+- **网页支持 setup 和代笔。** 新增「导入确认」页（`a2h setup review`）：显示进度、依据，可以逐个修改，也可以全部确认；通讯录显示头像、带依据的「推测」标签和「确认」按钮，以及「代笔」标签；代笔的简报显示说话习惯；记录页可以按身份筛选。为此新增 HTTP 接口：`GET /api/style`、`POST /api/style/examples`、`DELETE /api/style/examples/{id}` 和 `POST /api/contacts/{id}/confirm`。
 
 ## v0.3.0
 

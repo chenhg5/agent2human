@@ -34,12 +34,12 @@ export function RecordsView({ data, platforms }: { data: Catalog; platforms: Pla
     new Intl.DateTimeFormat(locale, { dateStyle: "medium" }),
     new Intl.DateTimeFormat(locale, { timeStyle: "short" }),
   ], [locale])
-  const [filters, setFilters] = useState({ to: "", platform: "", flag: "" })
+  const [filters, setFilters] = useState({ to: "", platform: "", flag: "", identity: "" })
   const [limit, setLimit] = useState(pageSize)
   const [selected, setSelected] = useState("")
   const query = new URLSearchParams({ limit: String(limit) })
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value)
-  const filtered = !!(filters.to || filters.platform || filters.flag)
+  const filtered = !!(filters.to || filters.platform || filters.flag || filters.identity)
   const list = useQuery({
     queryKey: ["messages", query.toString()],
     queryFn: ({ signal }) => api<MessageSummary[]>(`messages?${query}`, signal),
@@ -72,6 +72,9 @@ export function RecordsView({ data, platforms }: { data: Catalog; platforms: Pla
       <ContextSelect label={phrasing("Flag", "标记")} empty={phrasing("All", "全部")} value={filters.flag}
         choices={(Object.keys(flagLabels) as MessageFlag[]).map((id) => ({ id, name: flagName(id, phrasing) }))}
         onChange={(value) => change("flag", value)} />
+      <ContextSelect label={phrasing("Sent as", "身份")} empty={phrasing("All", "全部")} value={filters.identity}
+        choices={[{ id: "agent", name: phrasing("Sent by an agent", "代理代发") }, { id: "as_user", name: phrasing("Ghostwritten", "代笔") }]}
+        onChange={(value) => change("identity", value)} />
     </div>
     {list.isPending && <p className="content-state muted" role="status">{t("loading")}</p>}
     {list.error && <ErrorNotice error={list.error} />}

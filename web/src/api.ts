@@ -1,6 +1,6 @@
-export type Page = "check" | "brief" | "contacts" | "records" | "groups" | "sensitivity"
+export type Page = "check" | "brief" | "contacts" | "records" | "groups" | "sensitivity" | "setup"
 export type Setting = string | number | boolean
-export type Strength = "must" | "should" | "avoid"
+export type Strength = "must" | "should" | "avoid" | "hint"
 export type Named = { id: string; name: string }
 export type Role = Named & { chain: string[]; knobs?: Record<string, unknown> }
 export type Platform = Named & {
@@ -39,6 +39,36 @@ export type Contact = Named & {
   aliases: string[]; responsibilities: string[]; familiarity?: Familiarity; reports_to?: string; direct_reports: string[]
   groups: { group: string; name: string; kind: GroupRef["kind"]; role?: string; key: boolean }[]; attrs?: Record<string, string>
   notes?: string; identities: Identity[]; accounts: Account[]; tags: string[]; knobs?: Record<string, unknown>; rules: string[]
+  confirmed_by_user: boolean; has_avatar: boolean; external?: boolean; guessed?: Record<string, string>; evidence?: string[]
+  warnings?: string[]; style_observed?: UserStyle
+}
+export type UserStyle = {
+  messages: number; avg_chars?: number; p90_chars?: number; punctuation?: "none" | "light" | "standard"; emoji?: "never" | "sometimes" | "often"
+  emoji_common?: string[]; openings?: string[]; closings?: string[]; phrases?: string[]; address?: string
+}
+export type StyleExample = { id: string; contact?: string; text: string; created_at: string }
+export type StyleView = { contact?: string; name?: string; observed: UserStyle | null; sources?: Record<string, string>; examples: StyleExample[] }
+export type Voice = {
+  for?: string; avg_chars?: number; p90_chars?: number; punctuation?: UserStyle["punctuation"]; emoji?: UserStyle["emoji"]; emoji_common?: string[]
+  openings?: string[]; closings?: string[]; phrases?: string[]; address?: string
+  examples: { text: string; source: string }[]; sources: Record<string, string>; advice: string
+}
+export type CandidateStatus = "pending" | "guessed" | "confirmed" | "skipped" | "merged"
+export type SetupCandidate = {
+  id: string; kind: "person" | "group"; name: string; status: CandidateStatus; sources: string[]
+  accounts: { platform: string; field?: string; value: string }[]
+  email?: string; title?: string; department?: string; tenant?: string; external?: boolean
+  dm_count_in?: number; dm_count_out?: number; last_contact?: string; shared_groups?: string[]; hints?: string[]
+  user_style?: UserStyle; score: number; guess?: { role?: string; familiarity?: Familiarity; clearance?: Clearance; group_kind?: GroupRef["kind"]; evidence: string[] }
+  contact_id?: string; group_id?: string; has_avatar?: boolean; confirmed_by_user: boolean
+  values: Record<string, string>; guessed: string[]
+  members?: string[]; member_count?: number; message_count?: number; last_active?: string
+  answer?: { key_members?: string[] }; suggestions?: string[]
+}
+export type SetupView = {
+  session: { id: string; status: string; sources: string[]; exclude?: string[]; user_style?: UserStyle; applied_version?: string }
+  progress: { total: number; pending: number; guessed: number; confirmed: number; skipped: number; merged: number }
+  done: boolean; candidates: SetupCandidate[]
 }
 export type Rule = { id: string; statement: string; scope: string; strength: Strength; enforcement: string[] }
 export type Knob = { value: Setting; from: string; recipient?: string; sources?: { from: string; recipient: string }[] }
@@ -58,7 +88,7 @@ export type Brief = {
   format: MessageFormat
   locale: string; scenario: Named; channel: Named | null; policy_version: string; knobs: Record<string, Knob>
   template: string[]; must: RuleItem[]; should: RuleItem[]; avoid: RuleItem[]; checks: CheckSpec[] | null
-  gate: Gate; disabled: RuleItem[]; warnings: string[]
+  gate: Gate; disabled: RuleItem[]; warnings: string[]; voice?: Voice
 }
 export type Selection = { to: string[]; scenario: string; channel: string }
 export type Draft = { text: string } | { summary: string; points?: string[]; ask?: { question: string; options?: string[]; deadline?: string } }
@@ -77,11 +107,11 @@ export class RequestError extends Error {
   }
 }
 
-export async function api<T>(path: string, signal?: AbortSignal, body?: unknown): Promise<T> {
+export async function api<T>(path: string, signal?: AbortSignal, body?: unknown, method?: "POST" | "PATCH" | "DELETE"): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     signal, cache: "no-store", credentials: "same-origin",
-    ...(body === undefined ? {} : {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    ...(body === undefined ? method ? { method } : {} : {
+      method: method ?? "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     }),
   })
   const result = await response.json()

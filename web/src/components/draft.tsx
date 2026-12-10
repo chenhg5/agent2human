@@ -286,12 +286,12 @@ export function DraftWorkspace({ editor, onChange, brief, review, data, titles, 
       {review.failure != null && <ErrorNotice error={review.failure} />}
       {gate?.approval === "required" && <div className="gate"><LockKeyhole size={16} /><div>
         <strong>{t("approval")}</strong>
-        {gate.reasons.map((reason) => <p key={reason.rule_id}>{reason.text} · <Source from={reason.from} data={data} /></p>)}
+        {gate.reasons.map((reason) => <p key={reason.rule_id}>{reason.rule_id === "as_user_high_risk" && <span className="chip ghost-chip">{t("ghostwrittenMode")}</span>} {reason.text} · <Source from={reason.from} data={data} /></p>)}
         {quiet && <p>{t("quiet")} {quiet}</p>}
       </div></div>}
       {report && <>
         {failed.length > 0 && <div className="section-heading">{t("failed")}<span>{failed.length}</span></div>}
-        {failed.map((check) => <m.article layout="position" className="check-card" key={check.rule_id} tabIndex={0}
+        {failed.map((check) => <m.article layout="position" className={`check-card ${check.strength === "hint" ? "hint" : ""}`} key={check.rule_id} tabIndex={0}
           onPointerEnter={() => setActive(check.rule_id)} onPointerLeave={() => setActive(undefined)}
           onFocus={() => setActive(check.rule_id)} onBlur={() => setActive(undefined)}>
           <CheckTitle check={check} data={data} titles={titles} />

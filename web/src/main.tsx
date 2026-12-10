@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { keepPreviousData, QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query"
 import { Command } from "cmdk"
-import { CheckSquare, Copy, Globe, History, Layers, Monitor, Moon, Network, Search, Shield, Sun, UserSearch, Users } from "lucide-react"
+import { CheckSquare, Copy, Globe, History, Layers, ListChecks, Monitor, Moon, Network, Search, Shield, Sun, UserSearch, Users } from "lucide-react"
 import { LazyMotion, m, MotionConfig } from "motion/react"
 import { api, briefPath, type Attribute, type Brief, type Contact, type Group, type Named, type Page, type Platform, type Policy, type Role, type Rule, type Selection, type Sensitivity } from "./api"
 import { stringsFor, StringsContext, useStrings } from "./strings"
@@ -14,6 +14,7 @@ import { GroupsView } from "./components/groups"
 import { AboutSearch } from "./components/about"
 import { ContactsView } from "./components/contacts"
 import { RecordsView } from "./components/records"
+import { SetupReview } from "./components/setup"
 import { DraftWorkspace, emptyEditor, useDraftReview } from "./components/draft"
 import { Button, CommandDialog } from "./components/ui"
 import "./style.css"
@@ -22,12 +23,17 @@ type Theme = "system" | "light" | "dark"
 const pages = [
   { id: "check", icon: CheckSquare, group: "workbench" }, { id: "brief", icon: Layers, group: null },
   { id: "records", icon: History, group: null }, { id: "contacts", icon: Users, group: "policy" }, { id: "groups", icon: Network, group: null },
-  { id: "sensitivity", icon: Shield, group: null },
+  { id: "sensitivity", icon: Shield, group: null }, { id: "setup", icon: ListChecks, group: null },
 ] as const
 const easing = [0.32, 0.72, 0, 1] as const
 const motionFeatures = () => import("./motion-features").then(({ default: features }) => features)
 
 function readPage(): Page {
+  // `a2h ui --page setup` lands on /?page=setup; keep the address a plain hash route.
+  if (new URLSearchParams(location.search).get("page") === "setup") {
+    history.replaceState(null, "", `${location.pathname}#setup`)
+    return "setup"
+  }
   const hash = location.hash.slice(1)
   return pages.find(({ id }) => id === hash)?.id ?? "check"
 }
@@ -218,6 +224,7 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
             : sensitivity.isPending ? <p className="content-state muted" role="status">{t("loading")}</p>
             : <SensitivityView categories={sensitivity.data} />)}
           {page === "records" && <RecordsView data={data} platforms={platforms.data ?? []} />}
+          {page === "setup" && <SetupReview data={data} platforms={platforms.data ?? []} />}
         </m.div>
       </>}
     </main>

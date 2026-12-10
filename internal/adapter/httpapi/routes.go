@@ -129,6 +129,29 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		v, err := svc.UpdateSetupCandidate(r.PathValue("id"), a)
 		respond(w, r, v, err)
 	})
+	mux.HandleFunc("POST /api/contacts/{id}/confirm", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.ConfirmContactGuesses(r.PathValue("id"))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("GET /api/style", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.StyleShow(r.URL.Query().Get("contact"))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/style/examples", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Text    string `json:"text"`
+			Contact string `json:"contact"`
+		}
+		if !readJSON(w, r, &in, "Send a JSON object with text and, for one person, contact.") {
+			return
+		}
+		v, err := svc.StyleExampleAdd(in.Text, in.Contact, false)
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("DELETE /api/style/examples/{id}", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.StyleExampleRemove(r.PathValue("id"), false)
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("POST /api/draft/render", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			CheckID string `json:"check_id"`
@@ -315,4 +338,21 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
+}
+
+// readJSON decodes a small JSON request body into v, rejecting unknown
+// fields; on failure it writes the problem and returns false.
+func readJSON(w http.ResponseWriter, r *http.Request, v any, shape string) bool {
+	if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct != "application/json" {
+		problem(w, r, http.StatusUnsupportedMediaType, "invalid_content_type", "Expected a JSON request.", "Set Content-Type to application/json.")
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		problem(w, r, http.StatusBadRequest, "invalid_request", "Could not read the request.", shape)
+		return false
+	}
+	return true
 }

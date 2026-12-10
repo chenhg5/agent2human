@@ -381,3 +381,51 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .format-footer { color: var(--muted); font-size: 12px; margin-top: 12px; text-align: right; }
 .slack-card .format-footer { text-align: left; }
 .thread-preview { border-left: 3px solid var(--line-strong); background: transparent; }
+
+/* v0.4: guesses, avatars, ghostwriting, setup review */
+.badge.hint { color: var(--muted); background: transparent; border: 1px dashed var(--line-strong); padding: 0 5px; }
+.check-card.hint { background: transparent; border-style: dashed; }
+.check-card.hint .check-heading { font-weight: 400; color: var(--secondary); }
+.ghost-chip { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); }
+.guess-mark { @apply inline-flex items-center; gap: 3px; min-height: 18px; padding: 0 6px; border-radius: 99px; border: 1px dashed color-mix(in srgb, var(--revise) 55%, transparent); color: var(--revise); font-size: 11px; font-weight: 500; white-space: nowrap; cursor: help; }
+.avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.notice { @apply flex items-start; gap: 8px; padding: 9px 12px; border-radius: var(--radius-control); background: var(--revise-soft); color: var(--revise); font-size: 12.5px; }
+.notice svg { margin-top: 2px; }
+.guess-banner { @apply flex flex-wrap items-center; gap: 10px; padding: 10px 14px; border: 1px dashed color-mix(in srgb, var(--revise) 45%, transparent); border-radius: var(--radius); background: var(--revise-soft); color: var(--text); }
+.guess-banner ul { color: var(--secondary); font-size: 12px; list-style: disc; margin: 2px 0 0 16px; }
+.guess-banner .btn { margin-left: auto; }
+.voice-panel .voice-advice { color: var(--secondary); }
+.voice-examples { display: grid; gap: 6px; }
+.voice-examples blockquote { padding: 5px 10px; border-left: 2px solid var(--line-strong); color: var(--text); }
+.guess-dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; border: 1.5px dashed var(--revise); }
+.contact-tags .chip .guess-mark { margin-left: 2px; min-height: 15px; padding: 0 4px; font-size: 10.5px; }
+.setup-review { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.setup-review > .contacts-view { flex: 1; }
+.setup-bar { @apply flex flex-wrap items-center; gap: 12px 20px; flex-shrink: 0; padding: 12px var(--gutter); border-bottom: 1px solid var(--line); }
+.setup-progress { flex: 1; min-width: min(100%, 320px); display: grid; gap: 7px; }
+.progress-track { display: flex; height: 6px; border-radius: 99px; overflow: hidden; background: var(--line); }
+.progress-track i { display: block; height: 100%; }
+.progress-legend { @apply flex flex-wrap items-center; gap: 4px 14px; font-size: 12px; color: var(--secondary); }
+.progress-legend span { @apply inline-flex items-center; gap: 5px; }
+.progress-legend i { width: 8px; height: 8px; border-radius: 2px; }
+.progress-confirmed { background: var(--pass); }
+.progress-guessed { background: color-mix(in srgb, var(--revise) 55%, transparent); }
+.progress-pending { background: var(--block); }
+.progress-skipped { background: var(--line-strong); }
+.setup-done { @apply inline-flex items-center; gap: 6px; color: var(--pass); font-weight: 500; }
+.setup-done-note { flex-shrink: 0; padding: 8px var(--gutter); background: var(--pass-soft); color: var(--pass); font-size: 12.5px; border-bottom: 1px solid var(--line); }
+.setup-filter { display: flex; flex-wrap: wrap; margin-top: 8px; }
+.setup-filter .btn { flex: 1 0 auto; padding: 0 6px; font-size: 11.5px; }
+.status-mark { @apply inline-flex items-center; gap: 3px; min-height: 18px; padding: 0 6px; border-radius: 99px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.status-mark.pending { color: var(--block); background: var(--block-soft); }
+.status-mark.confirmed { color: var(--pass); padding: 0 2px; }
+.setup-field { align-items: center; }
+.setup-field .context-select > .muted:first-child { display: none; }
+.setup-field .context-select { min-height: 28px; justify-self: start; }
+.setup-actions { @apply flex flex-wrap items-center; gap: 6px; border-top: 1px solid var(--line); }
+.evidence-list { font-size: 12.5px; color: var(--secondary); list-style: disc; margin: 3px 0 0 16px; }
+.muted-notice { background: var(--surface-2); color: var(--secondary); }
+.example-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.example-form { display: flex; gap: 8px; margin-top: 8px; }
+.example-form input { flex: 1; min-width: 0; height: var(--control); padding: 0 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface); }
+.setup-detail .kv ul { list-style: disc; margin-left: 16px; }

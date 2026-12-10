@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react"
-import { Eye, EyeOff } from "lucide-react"
+import { Check, Eye, EyeOff, TriangleAlert } from "lucide-react"
 import { api, type Attribute, type Contact, type Platform } from "../api"
 import { familiarityName, useStrings } from "../strings"
 import { type Catalog, DirectoryLink, Empty, ErrorNotice, matches, nameOf } from "./common"
 import { ClearancePanel } from "./clearance"
 import { AccountsPanel } from "./accounts"
-import { Avatar, Button, Panel, SearchField } from "./ui"
+import { Avatar, avatarURL, Button, GuessMark, Panel, SearchField } from "./ui"
+import { useQueryClient } from "@tanstack/react-query"
 
 function flatten(value?: Record<string, unknown>, prefix = ""): [string, unknown][] {
   return Object.entries(value ?? {}).flatMap(([key, entry]) => {
@@ -55,7 +56,8 @@ export function ContactsView({ data, current, onSelect, onGroup, titles, platfor
               document.getElementById(`contact-${next.id}`)?.focus()
             }
           }}>
-          <Avatar name={person.name} /><span><b>{person.name}</b>{(person.title || person.org) && <small>{[person.title, person.org].filter(Boolean).join(" · ")}</small>}</span>
+          <Avatar name={person.name} src={avatarURL(person.id, person.has_avatar)} /><span><b>{person.name}</b>{(person.title || person.org) && <small>{[person.title, person.org].filter(Boolean).join(" · ")}</small>}</span>
+          {!person.confirmed_by_user && <span className="guess-dot ml-auto" title={t("guessedValues")} />}
         </button>)}
       </section>)}
       </div>
@@ -92,24 +94,49 @@ function ContactDetails({ contact, data, titles, platforms, attributes, onContac
       if (!controller.signal.aborted) setBusy(false)
     }
   }
+  const queryClient = useQueryClient()
+  const [confirming, setConfirming] = useState(false)
+  async function confirmGuesses() {
+    setConfirming(true)
+    setError(undefined)
+    try {
+      await api<Contact>(`contacts/${encodeURIComponent(contact.id)}/confirm`, undefined, undefined, "POST")
+      await Promise.all([queryClient.invalidateQueries({ queryKey: ["contacts"] }), queryClient.invalidateQueries({ queryKey: ["setup"] })])
+    } catch (error) {
+      setError(error)
+    } finally {
+      setConfirming(false)
+    }
+  }
+  const guessed = contact.guessed ?? {}
+  const ghostwritten = (contact.knobs?.identity as { mode?: string } | undefined)?.mode === "as_user"
   const primary = data.roles.find((role) => role.id === contact.primary_role)
   const roleValues = new Map((primary?.chain ?? []).flatMap((id) => flatten(data.roles.find((role) => role.id === id)?.knobs)))
   return <article className="contact-detail">
-    <header className="contact-header"><Avatar name={contact.name} large /><div><h2>{contact.name}</h2>
+    <header className="contact-header"><Avatar name={contact.name} large src={avatarURL(contact.id, contact.has_avatar)} /><div><h2>{contact.name}</h2>
       {(contact.title || contact.org) && <p>{[contact.title, contact.org].filter(Boolean).join(" · ")}</p>}
-      <div className="contact-tags">{contact.roles.map(({ role }) => <span className="chip" key={role}>{nameOf(data.roles, role)}</span>)}
+      <div className="contact-tags">{contact.roles.map(({ role }) => <span className="chip" key={role}>{nameOf(data.roles, role)}{guessed.role === role && <GuessMark evidence={contact.evidence} />}</span>)}
+        {ghostwritten && <span className="chip ghost-chip" title={t("ghostwrittenNote")}>{t("ghostwrittenMode")}</span>}
         <span className="chip" title={t("locale")}>{contact.locale ?? phrasing("Default locale", "默认语言地区")}</span>
       </div>
     </div></header>
     <div className="contact-panels">
+      {Object.keys(guessed).length > 0 && <div className="guess-banner" role="region" aria-label={t("guessedValues")}>
+        <div><b>{t("guessedValues")}</b>
+          {contact.evidence?.length ? <ul>{contact.evidence.map((item) => <li key={item}>{item}</li>)}</ul> : null}
+        </div>
+        <Button onClick={() => void confirmGuesses()} disabled={confirming}><Check size={14} />{t("confirmGuesses")}</Button>
+      </div>}
+      {ghostwritten && contact.external && <p className="notice" role="note"><TriangleAlert size={15} />{t("ghostwriteExternal")}</p>}
       <div className="directory-facts">
-        <ClearancePanel level={contact.clearance} from={contact.clearance_from} data={data} />
+        <ClearancePanel level={contact.clearance} from={contact.clearance_from} data={data} mark={guessed.clearance ? <GuessMark evidence={contact.evidence} /> : undefined} />
         {contact.aliases.length > 0 && <Panel title={t("aliases")}><p className="plain-row">{contact.aliases.join(phrasing(", ", "、"))}</p></Panel>}
         {contact.responsibilities.length > 0 && <Panel title={t("responsibilities")}>
           <ul className="plain-row directory-tags">{contact.responsibilities.map((item) => <li className="chip" key={item}>{item}</li>)}</ul>
         </Panel>}
         <Panel title={t("familiarity")}><p className="plain-row">
           {contact.familiarity ? <span className="chip">{t(familiarityName(contact.familiarity))}</span> : <span className="muted">{t("familiarityUnset")}</span>}
+          {guessed.familiarity && <> <GuessMark evidence={contact.evidence} /></>}
         </p></Panel>
         {contact.reports_to && <Panel title={t("reportsTo")}><p className="plain-row">
           <DirectoryLink kind="contacts" id={contact.reports_to} onSelect={onContact}>{nameOf(data.contacts, contact.reports_to)}</DirectoryLink>

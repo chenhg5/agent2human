@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef, ReactNode } from "react"
+import { useState, type ComponentPropsWithRef, type ReactNode } from "react"
 import * as Dialog from "@radix-ui/react-dialog"
 import * as Popover from "@radix-ui/react-popover"
 import * as Select from "@radix-ui/react-select"
@@ -29,8 +29,23 @@ export function Badge({ strength }: { strength: Strength }) {
   return <span className={`badge ${strength}`}>{t(strength)}</span>
 }
 
-export function Avatar({ name, large = false }: { name: string; large?: boolean }) {
-  return <span aria-hidden="true" className={large ? "avatar big" : "avatar"}>{Array.from(name.trim())[0]?.toUpperCase()}</span>
+/** A person's picture when a2h has one (src), else their initial. */
+export function Avatar({ name, large = false, src }: { name: string; large?: boolean; src?: string }) {
+  const [failed, setFailed] = useState<string>()
+  const image = src && failed !== src
+  return <span aria-hidden="true" className={`${large ? "avatar big" : "avatar"}${image ? " has-image" : ""}`}>
+    {image ? <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} /> : Array.from(name.trim())[0]?.toUpperCase()}
+  </span>
+}
+
+export const avatarURL = (id: string, has?: boolean) => has ? `/api/contacts/${encodeURIComponent(id)}/avatar` : undefined
+
+/** Marks a value setup guessed and the user has not confirmed; the evidence is in the tooltip. */
+export function GuessMark({ evidence }: { evidence?: string[] }) {
+  const { phrasing } = useStrings()
+  const why = evidence?.length ? `${phrasing("Why: ", "依据：")}${evidence.join(phrasing("; ", "；"))}` : undefined
+  return <span className="guess-mark" title={why} tabIndex={why ? 0 : undefined}
+    aria-label={why ? `${phrasing("Guessed", "推测")}. ${why}` : undefined}>{phrasing("Guessed", "推测")}</span>
 }
 
 export function Fold({ title, children, className = "" }: { title: ReactNode; children: ReactNode; className?: string }) {

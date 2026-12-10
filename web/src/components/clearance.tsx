@@ -3,8 +3,8 @@ import { useStrings } from "../strings"
 import { labelSource, nameOf, type Catalog } from "./common"
 import { Panel } from "./ui"
 
-export function ClearancePanel({ level, from, limitedBy, withheld, categories = [], data }: {
-  level: Clearance; from?: string; limitedBy?: LimitedBy; withheld?: Withheld[]; categories?: Sensitivity[]; data: Catalog
+export function ClearancePanel({ level, from, limitedBy, withheld, categories = [], data, mark }: {
+  level: Clearance; from?: string; limitedBy?: LimitedBy; withheld?: Withheld[]; categories?: Sensitivity[]; data: Catalog; mark?: React.ReactNode
 }) {
   const strings = useStrings()
   const { t, phrasing } = strings
@@ -18,7 +18,7 @@ export function ClearancePanel({ level, from, limitedBy, withheld, categories = 
     : withheld && phrasing(`Limited by ${limitedBy.name}.`, `由 ${limitedBy.name} 的知悉级别决定。`))
   return <Panel title={t(withheld ? "informationBoundary" : "clearance")} className={withheld ? "information-boundary" : undefined}>
     <div className="plain-row">
-      <span className="chip">{t(level)}</span>
+      <span className="chip">{t(level)}</span>{mark && <> {mark}</>}
       {source && <span className="muted ml-2" title={from}>{source}</span>}
       {limit && <p className="mt-2">{limit}</p>}
     </div>

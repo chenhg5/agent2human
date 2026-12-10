@@ -777,3 +777,48 @@ func (s *Service) UpdateSetupCandidate(id string, a domain.SetupAnswer) (*SetupV
 	}
 	return s.GetSetup()
 }
+
+// ConfirmContactGuesses makes the values setup guessed for contact id the
+// user's own. A contact written by the current setup session is confirmed
+// there, so the session agrees; otherwise its guess mark is dropped.
+func (s *Service) ConfirmContactGuesses(id string) (*ContactView, error) {
+	p, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	if p.Contact(id) == nil {
+		return nil, contactNotFound(id)
+	}
+	ss, cands, err := s.loadSetup()
+	if err != nil {
+		return nil, err
+	}
+	if ss != nil {
+		for _, c := range cands {
+			if c.ContactID == id && (c.Status == domain.CandidateGuessed || c.Status == domain.CandidateConfirmed) {
+				if _, err := s.UpdateSetupCandidate(c.ID, domain.SetupAnswer{Confirm: true}); err != nil {
+					return nil, err
+				}
+				return s.GetContact(id, false)
+			}
+		}
+	}
+	st, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	ctx := context.Background()
+	marks, err := st.GuessMarks(ctx)
+	if err != nil {
+		return nil, Internal(err, "check that the local policy database is readable")
+	}
+	for _, m := range marks {
+		if m.Kind == "contact" && m.ID == id {
+			if err := st.SaveGuessMarks(ctx, []domain.GuessMark{{Kind: "contact", ID: id}}); err != nil {
+				return nil, Internal(err, "check that the local policy database is writable")
+			}
+		}
+	}
+	return s.GetContact(id, false)
+}

@@ -687,3 +687,150 @@ test.describe("English layered preview", () => {
     await page.screenshot({ path: info.outputPath("a2h-layered-slack-en-dark.png") })
   })
 })
+
+// v0.4: setup review, guesses, avatars and ghostwriting, on synthetic candidates.
+function a2h(...args: string[]) {
+  return execFileSync(binary, args, { env: { ...process.env, A2H_HOME: home } }).toString()
+}
+
+function importSetup() {
+  a2h("setup", "import", "--file", join(root, "examples", "setup", "candidates.json"))
+  a2h("setup", "apply")
+}
+
+function ghostwrite(id: string) {
+  try { a2h("contact", "update", "--id", id, "--identity-mode", "as_user", "--dry-run") } catch { /* a dry run exits 10 */ }
+  a2h("contact", "update", "--id", id, "--identity-mode", "as_user")
+}
+
+// A 2×2 PNG, enough for the avatar endpoint.
+const avatarPNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNgYPj/n4GBgYGB4T+QAQAz+AT9IMhcOAAAAABJRU5ErkJggg==", "base64")
+
+function guessedContact() {
+  const contacts = JSON.parse(a2h("contact", "list", "--format", "json")) as { id: string; name: string; guessed?: Record<string, string> }[]
+  const contact = contacts.find((c) => c.guessed && Object.keys(c.guessed).length)
+  if (!contact) throw new Error("setup guessed nobody")
+  return contact
+}
+
+for (const [locale, theme] of [["zh-CN", "light"], ["en-US", "dark"]] as const) {
+  test.describe(`setup review ${locale} ${theme}`, () => {
+    test.use({ locale, colorScheme: theme, viewport: { width: 1440, height: 900 } })
+    test("edits a guess, confirms everything and shows the done state", async ({ page }, info) => {
+      const zh = locale === "zh-CN"
+      importSetup()
+      await page.goto(`${startupURL}&page=setup`)
+      await expect(page).toHaveURL(/#setup$/)
+      await expect(page.getByRole("heading", { name: zh ? "导入确认" : "Setup review", exact: true })).toBeVisible()
+      const list = page.locator(".setup-review .contact-list")
+      const guessedRow = list.locator(".contact-row").filter({ has: page.locator(".guess-mark") }).filter({ hasNotText: "#" }).first()
+      const name = (await guessedRow.locator("b").innerText()).trim()
+      await guessedRow.click()
+      const detail = page.locator(".setup-detail")
+      await expect(detail.getByRole("heading", { name, exact: true })).toBeVisible()
+      await expect(detail.locator(".guess-banner li").first()).toBeVisible()
+      const familiarity = detail.locator(".setup-field").filter({ hasText: zh ? "熟悉程度" : "Familiarity" })
+      await expect(familiarity.locator(".guess-mark")).toBeVisible()
+      await expect(familiarity.locator(".guess-mark")).toHaveAttribute("title", /.+/)
+      await page.screenshot({ path: info.outputPath(`setup-guess-${locale}-${theme}.png`) })
+      await familiarity.getByRole("combobox").click()
+      await page.getByRole("option", { name: zh ? "亲近" : "Close", exact: true }).click()
+      await expect(familiarity.locator(".guess-mark")).toHaveCount(0)
+      await expect(familiarity.getByRole("combobox")).toContainText(zh ? "亲近" : "Close")
+      await expect(list.locator(".contact-row").filter({ hasText: name }).locator(".status-mark.confirmed")).toBeVisible()
+
+      await page.getByRole("button", { name: zh ? "全部确认" : "Confirm all" }).click()
+      await expect(page.getByRole("status").filter({ hasText: zh ? "已全部确认" : "All confirmed" })).toBeVisible()
+      expect(JSON.parse(a2h("setup", "status", "--format", "json")).done).toBe(true)
+      await expect(list.locator(".guess-mark")).toHaveCount(0)
+      await page.screenshot({ path: info.outputPath(`setup-done-${locale}-${theme}.png`) })
+      const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()
+      expect(accessibility.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) }))).toEqual([])
+    })
+
+    test("marks guesses and avatars in contacts and confirms them", async ({ page }, info) => {
+      const zh = locale === "zh-CN"
+      importSetup()
+      const contact = guessedContact()
+      const avatar = join(home, "avatar.png")
+      writeFileSync(avatar, avatarPNG)
+      a2h("contact", "update", "--id", contact.id, "--avatar", avatar)
+      await page.goto(startupURL)
+      await page.getByRole("link", { name: zh ? /通讯录/ : /Contacts/ }).click()
+      const row = page.locator(".contact-list").getByRole("button", { name: new RegExp(contact.name) })
+      await expect(row.locator(".avatar img")).toBeVisible()
+      expect(await row.locator(".avatar img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(2)
+      await row.click()
+      const detail = page.locator(".contact-detail")
+      await expect(detail.locator(".contact-header .avatar img")).toBeVisible()
+      const banner = detail.getByRole("region", { name: zh ? "部分信息是推测的" : "Some values are guesses" })
+      await expect(banner).toBeVisible()
+      await expect(detail.locator(".guess-mark").first()).toHaveAttribute("title", zh ? /^依据：/ : /^Why: /)
+      await page.screenshot({ path: info.outputPath(`contacts-guess-${locale}-${theme}.png`) })
+      await banner.getByRole("button", { name: zh ? "确认" : "Confirm" }).click()
+      await expect(banner).toHaveCount(0)
+      await expect(detail.locator(".guess-mark")).toHaveCount(0)
+      expect(JSON.parse(a2h("contact", "get", "--id", contact.id, "--format", "json")).confirmed_by_user).toBe(true)
+    })
+  })
+}
+
+for (const [locale, theme] of [["zh-CN", "light"], ["en-US", "dark"]] as const) {
+  test.describe(`ghostwriting ${locale} ${theme}`, () => {
+    test.use({ locale, colorScheme: theme, viewport: { width: 1440, height: 900 } })
+    test("shows the voice panel, the ghostwriting tag and the approval reason", async ({ page }, info) => {
+      const zh = locale === "zh-CN"
+      const [id, name, scenario] = zh ? ["c_wang", "王经理", "汇报坏消息"] : ["c_sam", "Sam Patel", "Deliver bad news"]
+      importSetup()
+      ghostwrite(id)
+      a2h("style", "example", "add", "--text", zh ? "收到，我看下哈" : "Got it, will check")
+      a2h("style", "example", "add", "--text", zh ? "这块我今天搞定" : "On it, done today", "--contact", id)
+      await page.goto(startupURL)
+      await page.getByRole("button", { name: zh ? /^发给/ : /^To/ }).click()
+      await page.getByRole("option", { name: new RegExp(name) }).click()
+      await page.keyboard.press("Escape")
+      await page.getByRole("combobox", { name: zh ? /^场景 / : /^Scenario / }).click()
+      await page.getByRole("option", { name: scenario, exact: true }).click()
+      const gate = page.locator(".gate")
+      await expect(gate.locator(".ghost-chip")).toHaveText(zh ? "代笔" : "Ghostwritten")
+      await page.getByRole("button", { name: zh ? "查看简报" : "View brief" }).click()
+      const voice = page.getByRole("region", { name: zh ? "你的说话习惯" : "Your voice" })
+      await expect(voice).toBeVisible()
+      await expect(voice.locator("blockquote")).toHaveCount(2)
+      await expect(voice.getByText(zh ? "这块我今天搞定" : "On it, done today")).toBeVisible()
+      await expect(voice.locator(".source").filter({ hasText: zh ? `对${name}` : `to ${name}` }).first()).toBeVisible()
+      await voice.scrollIntoViewIfNeeded()
+      await page.screenshot({ path: info.outputPath(`brief-voice-${locale}-${theme}.png`) })
+
+      await page.getByRole("link", { name: zh ? /通讯录/ : /Contacts/ }).click()
+      await page.locator(".contact-list").getByRole("button", { name: new RegExp(name) }).click()
+      await expect(page.locator(".contact-header .ghost-chip")).toHaveText(zh ? "代笔" : "Ghostwritten")
+
+      await page.getByRole("link", { name: zh ? /记录/ : /Records/ }).click()
+      await page.getByRole("combobox", { name: zh ? /^身份 / : /^Sent as / }).click()
+      await page.getByRole("option", { name: zh ? "代笔" : "Ghostwritten" }).click()
+      await expect(page.getByText(zh ? "没有符合筛选条件的记录。" : "No records match these filters.")).toBeVisible()
+    })
+
+    test("adds and removes an example on the review page", async ({ page }) => {
+      const zh = locale === "zh-CN"
+      importSetup()
+      await page.goto(`${startupURL}&page=setup`)
+      const row = page.locator(".setup-review .contact-list .contact-row").filter({ has: page.locator(".guess-mark") }).filter({ hasNotText: "#" }).first()
+      await row.click()
+      const box = page.getByRole("textbox", { name: zh ? "添加例句" : "Add an example" })
+      await box.fill(zh ? "好的，马上处理" : "Sure, on it")
+      await page.getByRole("button", { name: zh ? "添加" : "Add", exact: true }).click()
+      const example = page.locator(".example-row").filter({ hasText: zh ? "好的，马上处理" : "Sure, on it" })
+      await expect(example).toBeVisible()
+      await expect(box).toHaveValue("")
+      await example.getByRole("button").click()
+      await expect(example).toHaveCount(0)
+    })
+  })
+}
+
+test("explains how to start when there is no setup session", async ({ page }) => {
+  await page.goto(`${startupURL}&page=setup`)
+  await expect(page.getByText("还没有要确认的导入")).toBeVisible()
+})

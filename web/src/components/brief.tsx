@@ -4,6 +4,7 @@ import { useStrings, type Strings } from "../strings"
 import { type Catalog, Empty, labelSource, nameOf, recipientName, Source } from "./common"
 import { ClearancePanel } from "./clearance"
 import { Badge, Fold, Panel } from "./ui"
+import { VoicePanel } from "./style"
 
 function Meter({ value }: { value: number }) {
   return <span className="meter" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <i key={i} className={i < value ? "filled" : ""} />)}</span>
@@ -73,6 +74,7 @@ export function BriefView({ brief, data, focusRule, categories }: { brief?: Brie
     <div className="brief-grid">
       <div className="flex flex-col gap-5">
         <FormatPanel format={brief.format} />
+        {brief.voice && <VoicePanel voice={brief.voice} data={data} />}
         <Panel title={t("knobs")}>
           {knobs.map(([key, knob]) => <div className="kv" key={key}>
             <span>{settingName(key)}</span>
