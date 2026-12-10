@@ -82,6 +82,14 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 			for i := range v.To {
 				v.To[i].Reach = nil // only the explicit account reveal returns unmasked identifiers
 			}
+			if etag := q.Get("if_none_match"); etag != "" && etag == v.BriefEtag {
+				respond(w, r, app.NotModified{Unchanged: true, BriefEtag: etag}, nil)
+				return
+			}
+			if q.Get("compact") == "1" || q.Get("compact") == "true" {
+				respond(w, r, app.CompactBrief(v), nil)
+				return
+			}
 		}
 		respond(w, r, v, err)
 	})
@@ -147,6 +155,7 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 		Scenario string          `json:"scenario"`
 		Channel  string          `json:"channel"`
 		Draft    json.RawMessage `json:"draft"`
+		Brief    string          `json:"brief"` // brief_etag the draft was written from
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	decoder.DisallowUnknownFields()
@@ -175,7 +184,7 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 		respond(w, r, nil, err)
 		return
 	}
-	report, err := svc.DraftCheck(app.DraftCheckInput{To: in.To, Scenario: in.Scenario, Channel: in.Channel, Draft: in.Draft, File: "draft.json"})
+	report, err := svc.DraftCheck(app.DraftCheckInput{To: in.To, Scenario: in.Scenario, Channel: in.Channel, Draft: in.Draft, File: "draft.json", Brief: in.Brief})
 	respond(w, r, report, err)
 }
 

@@ -203,3 +203,23 @@ func (s *Store) PruneMessages(ctx context.Context, before string) (int, error) {
 	}
 	return int(n), tx.Commit()
 }
+
+// SaveBriefSnapshot keeps a brief under its etag (first one wins).
+func (s *Store) SaveBriefSnapshot(ctx context.Context, etag string, brief []byte) error {
+	_, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO brief_snapshots(etag, created_at, brief_json) VALUES (?, ?, ?)`,
+		etag, time.Now().UTC().Format(time.RFC3339), string(brief))
+	return err
+}
+
+// BriefSnapshot returns the brief saved under etag, or nil.
+func (s *Store) BriefSnapshot(ctx context.Context, etag string) ([]byte, error) {
+	var raw string
+	err := s.DB.QueryRowContext(ctx, `SELECT brief_json FROM brief_snapshots WHERE etag = ?`, etag).Scan(&raw)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return []byte(raw), nil
+}

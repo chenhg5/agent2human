@@ -26,6 +26,7 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("Accounts", func(t *testing.T) { accounts(t, f) })
 	t.Run("MessageLog", func(t *testing.T) { messageLog(t, f) })
 	t.Run("GroupsAndAttributes", func(t *testing.T) { groupsAndAttributes(t, f) })
+	t.Run("BriefSnapshots", func(t *testing.T) { briefSnapshots(t, f) })
 }
 
 func open(t *testing.T, f port.StoreFactory) port.Store {
@@ -440,6 +441,25 @@ func groupsAndAttributes(t *testing.T, f port.StoreFactory) {
 	}
 	if after, _ := s.LoadPolicy(ctx); len(after.Groups)+len(after.Attributes)+len(after.Familiarity)+len(after.Sensitivity) != 0 {
 		t.Fatalf("empty save left %+v", after)
+	}
+}
+
+// briefSnapshots: a snapshot round-trips, the first one under an etag
+// stays, and an unknown etag is nil.
+func briefSnapshots(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	if err := s.SaveBriefSnapshot(ctx, "e1", []byte(`{"a":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveBriefSnapshot(ctx, "e1", []byte(`{"a":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.BriefSnapshot(ctx, "e1"); err != nil || string(got) != `{"a":1}` {
+		t.Fatalf("snapshot %s %v", got, err)
+	}
+	if got, err := s.BriefSnapshot(ctx, "nope"); err != nil || got != nil {
+		t.Fatalf("unknown etag: %s %v", got, err)
 	}
 }
 

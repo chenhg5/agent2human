@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -62,6 +63,13 @@ func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, 
 		in.PolicyVersion = pv.ID
 	}
 	b, err := resolve.Resolve(p, in)
+	if err == nil {
+		// Keep what the brief said under its etag, for draft check --brief.
+		raw, _ := json.Marshal(resolve.Snapshot(b))
+		if err := st.SaveBriefSnapshot(ctx, b.BriefEtag, raw); err != nil {
+			return nil, Internal(err, "")
+		}
+	}
 	var nf *resolve.NotFoundError
 	if errors.As(err, &nf) {
 		switch nf.Kind {
@@ -84,3 +92,47 @@ func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, 
 	}
 	return b, nil
 }
+
+// NotModified is the answer to brief get --if-none-match when the brief
+// still says the same.
+type NotModified struct {
+	Unchanged bool   `json:"unchanged"`
+	BriefEtag string `json:"brief_etag"`
+}
+
+// BriefIfNoneMatch returns NotModified when the brief's etag is etag,
+// otherwise the full brief.
+func (s *Service) BriefIfNoneMatch(to []string, scenario, channel, etag string) (any, error) {
+	b, err := s.Brief(to, scenario, channel)
+	if err != nil {
+		return nil, err
+	}
+	if b.BriefEtag == etag {
+		return NotModified{Unchanged: true, BriefEtag: etag}, nil
+	}
+	return b, nil
+}
+
+// briefSnapshot returns the brief stored under etag, or nil.
+func (s *Service) briefSnapshot(etag string) (*resolve.Brief, error) {
+	st, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	raw, err := st.BriefSnapshot(context.Background(), etag)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	if raw == nil {
+		return nil, nil
+	}
+	var b resolve.Brief
+	if err := json.Unmarshal(raw, &b); err != nil {
+		return nil, nil
+	}
+	return &b, nil
+}
+
+// CompactBrief shortens a brief (brief get --compact).
+func CompactBrief(b *resolve.Brief) *resolve.CompactBrief { return resolve.Compact(b) }

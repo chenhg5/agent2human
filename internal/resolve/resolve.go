@@ -67,6 +67,10 @@ type Brief struct {
 	Disclosure    Disclosure      `json:"disclosure"`
 	Disabled      []Disabled      `json:"disabled"`
 	Warnings      []string        `json:"warnings"`
+	// BriefEtag identifies what this brief says (not when it was made):
+	// equal for equal content, so an agent can keep it and ask whether it
+	// changed (brief get --if-none-match, draft check --brief).
+	BriefEtag string `json:"brief_etag"`
 }
 
 // Recipient is one addressee.
@@ -434,6 +438,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	for _, r := range dis {
 		b.Disabled = append(b.Disabled, Disabled{RuleID: r.ID, Text: r.Statement, Scope: r.Scope, From: disabledBy[r.ID]})
 	}
+	b.BriefEtag = Etag(b)
 	return b, nil
 }
 

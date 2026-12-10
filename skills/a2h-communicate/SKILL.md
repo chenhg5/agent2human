@@ -71,13 +71,17 @@ Rules, preferences and limits are NOT in this skill: they come from `a2h brief g
    (you sent other text than you checked), `unchecked` (no check), `approval_missing`. Tell your human about any
    flag. The `next` field of a passing check prints the command to start from.
 
-**Does a reply need the full workflow?** Three tiers:
+**Does a reply need the full workflow?** The brief is for writing well: get it once and remember it. The draft
+check is for safety: it always runs against the current policy, so a brief you remember that has gone stale can
+never let a violation through. Three tiers:
 1. A bare acknowledgement ("Thanks!", "Got it", or the same in the brief's language) may be sent directly, but only
    if it does not agree to a request, carries no new information, and is not your first message to this person.
-2. A short reply reuses the brief you already have from this conversation: confirm it with
-   `a2h brief get --to <id> --scenario <id> --if-changed-since <policy_version>`, then run `a2h draft check` before
-   sending; for a reply that fits no scenario, leave `--scenario` out (general and personal rules only). Log it.
-3. Everything else: the full workflow above.
+2. A short reply, or any later message to the same person in the same scenario in this conversation: do not get the
+   brief again. Write from the one you have and run `a2h draft check ... --brief <brief_etag>` (leave `--scenario`
+   out for a reply that fits no scenario). If the output warns `brief_stale`, adjust the draft to `brief_changes`
+   (only what changed) and check again; do not fetch the whole brief again. Log it.
+3. Everything else: the full workflow above. For a new person or scenario, or after a long time, use
+   `a2h brief get ... --if-none-match <brief_etag>` when you have an etag, or `--compact` for a short brief.
 An "OK" that agrees to something ("OK, I'll send it Friday") is tier 3: it commits your human. `draft check`
 reports `ack_only: true` when text looks like a bare acknowledgement; it is a hint, the tiers above decide.
 
@@ -86,9 +90,9 @@ came from: `a2h contact find --account lark.open_id=ou_xxx` (or `wechat.wxid=...
 `a2h platform list`). Then get the brief for that person and write the reply as above, with
 `--in-reply-to <their message id>` when you log it. No match → ask your human who it is; do not guess.
 
-**Caching.** Keep the brief's `policy_version`. For the same person and scenario later, run
-`a2h brief get --to c_dana --scenario bad_news --if-changed-since pv_0007`: `{"unchanged": true}` means your brief
-is still valid; otherwise you get the new one.
+**Caching.** Keep the brief's `brief_etag`. Later, `a2h brief get --to c_dana --scenario bad_news --if-none-match
+be_...` returns `{"unchanged": true}` while that brief still says the same (changes to other people do not count);
+otherwise you get the new one. `--if-changed-since <policy_version>` asks about the whole policy instead.
 
 **Answering a question.** Before you answer someone's question (or pass on what they asked about), run
 `a2h disclosure check --to <id> --topic "<their question>"`. `allowed: false` → do not answer it, do not hint at

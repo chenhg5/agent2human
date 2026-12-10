@@ -67,6 +67,11 @@ type Store interface {
 	// PruneMessages deletes entries created before `before` (RFC 3339) and
 	// the unreferenced checks from before then; it returns how many entries.
 	PruneMessages(ctx context.Context, before string) (int, error)
+	// SaveBriefSnapshot keeps a resolved brief (JSON) under its etag; saving
+	// an etag that exists changes nothing.
+	SaveBriefSnapshot(ctx context.Context, etag string, brief []byte) error
+	// BriefSnapshot returns the brief saved under etag, or nil.
+	BriefSnapshot(ctx context.Context, etag string) ([]byte, error)
 }
 
 // PolicyRecord describes a policy change for SavePolicy.

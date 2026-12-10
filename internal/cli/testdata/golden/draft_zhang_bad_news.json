@@ -162,5 +162,6 @@
     "id": "bad_news",
     "name": "汇报坏消息"
   },
-  "ack_only": false
+  "ack_only": false,
+  "brief_etag": "be_84d8d7407875cb6f"
 }

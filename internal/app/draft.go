@@ -25,6 +25,13 @@ type DraftReport struct {
 	// change the verdict.
 	AckOnly  bool     `json:"ack_only"`
 	Warnings []string `json:"warnings,omitempty"`
+	// BriefEtag is the etag of the brief the draft was checked against.
+	// With --brief <etag> of an older brief, BriefChanges lists what is
+	// different now (or, when the old brief is unknown, Brief is the
+	// current one in compact form).
+	BriefEtag    string                `json:"brief_etag"`
+	BriefChanges []resolve.BriefChange `json:"brief_changes,omitempty"`
+	Brief        *resolve.CompactBrief `json:"brief,omitempty"`
 }
 
 // DraftCheckInput names the brief to check against and the draft.
@@ -35,6 +42,7 @@ type DraftCheckInput struct {
 	Draft    []byte // draft.json
 	File     string // for messages and the next command
 	Record   bool   // keep a check record (text hash, verdict, gate) and return its check_id
+	Brief    string // etag of the brief the agent wrote from (optional)
 }
 
 // DraftCheck resolves the brief for the recipients and scenario, renders
@@ -88,6 +96,19 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	for _, w := range b.Warnings {
 		if strings.HasPrefix(w, "no_scenario:") || strings.HasPrefix(w, "no_sensitivity_categories:") {
 			r.Warnings = append(r.Warnings, w)
+		}
+	}
+	r.BriefEtag = b.BriefEtag
+	if in.Brief != "" && in.Brief != b.BriefEtag {
+		r.Warnings = append(r.Warnings, "brief_stale: the brief changed since "+in.Brief+"; adjust the draft to brief_changes (the checks above already use the current policy)")
+		old, err := s.briefSnapshot(in.Brief)
+		if err != nil {
+			return nil, err
+		}
+		if old != nil {
+			r.BriefChanges = resolve.Changes(old, b)
+		} else {
+			r.Brief = resolve.Compact(b)
 		}
 	}
 	ack := check.AckInput{Text: text, Lang: lang}

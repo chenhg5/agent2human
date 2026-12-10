@@ -131,6 +131,8 @@ A chat id works as `--to` in `brief get`, `draft check`, `contact reach` and `me
 
 ### `a2h brief get --to <c>[,<c>...] --scenario <id> [--channel <id>]`
 
+`brief_etag` identifies what the brief says: equal for equal content, and unchanged by policy edits that do not touch these recipients, scenario and channel (unlike `policy_version`). `--if-none-match <brief_etag>` returns `{unchanged: true, brief_etag}` while it still matches, else the full brief. `--compact` returns the short form `{to[], locale, scenario, channel, knobs{path: value}, must[], avoid[], withheld[], approval, warnings[], brief_etag, policy_version}`, about half the size or less. Over HTTP: `GET /api/brief?...&if_none_match=<etag>&compact=1`.
+
 The effective policy for writing to these people in this scenario. Every item says where it came from.
 
 | Field | Content |
@@ -162,7 +164,7 @@ Unknown contact, scenario or channel: exit 3 (`contact_not_found` suggests `a2h 
 
 ### `a2h draft check --to <c>[,<c>...] [--scenario <id>] [--channel <id>] --file <draft.json>`
 
-Resolves the same brief as `brief get` and runs exactly its `checks` (rule checks plus knob limits), so brief and check always agree. Without `--scenario` (a short reply) the scenario layer is left out: only global, locale, role, familiarity, attribute and contact (or chat) rules apply; the output has `scenario: null` and the warning `no_scenario: only general and personal rules were checked`, and the check is still recorded. `ack_only: true` hints that the text is a bare acknowledgement ("Thanks!", "Got it, Dana"): only acknowledgement words, honorifics and particles, no digits, dates or times, no promise word, at most 12 Chinese characters or 6 English words. It never changes the verdict. A locale layer's `acknowledgements` replaces the default word list. Exit code: **0** pass, **20** revise (a `should` or `avoid` check failed), **22** blocked (a `must` check failed).
+Resolves the same brief as `brief get` and runs exactly its `checks` (rule checks plus knob limits), so brief and check always agree. `--brief <brief_etag>` names the brief the draft was written from: the checks always run against the current policy, and when the brief has changed since, the output warns `brief_stale` and lists `brief_changes[{field, change, from, to, source, rule_id}]` (knob values, added and removed rules, withheld categories, clearance, gate, recipients); for an etag a2h does not know it returns the current brief in compact form as `brief` instead. `POST /api/draft/check` takes `brief` too. Without `--scenario` (a short reply) the scenario layer is left out: only global, locale, role, familiarity, attribute and contact (or chat) rules apply; the output has `scenario: null` and the warning `no_scenario: only general and personal rules were checked`, and the check is still recorded. `ack_only: true` hints that the text is a bare acknowledgement ("Thanks!", "Got it, Dana"): only acknowledgement words, honorifics and particles, no digits, dates or times, no promise word, at most 12 Chinese characters or 6 English words. It never changes the verdict. A locale layer's `acknowledgements` replaces the default word list. Exit code: **0** pass, **20** revise (a `should` or `avoid` check failed), **22** blocked (a `must` check failed).
 
 `draft.json` is either structured or plain text (unknown fields are an error, exit 2 `invalid_draft`):
 

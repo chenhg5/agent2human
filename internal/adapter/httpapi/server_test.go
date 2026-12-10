@@ -157,6 +157,20 @@ func TestReadAndCheckEndpoints(t *testing.T) {
 	if !strings.Contains(noScenario, `"scenario":null`) || !strings.Contains(noScenario, `"ack_only":true`) || !strings.Contains(noScenario, "no_scenario") {
 		t.Errorf("draft check without a scenario: %s", noScenario)
 	}
+	_, fullBrief := do(t, client, "GET", base+"/api/brief?to=c_zhang&scenario=bad_news", "", "", "", 200)
+	var fb struct {
+		BriefEtag string `json:"brief_etag"`
+	}
+	json.Unmarshal([]byte(fullBrief), &fb)
+	if _, same := do(t, client, "GET", base+"/api/brief?to=c_zhang&scenario=bad_news&if_none_match="+fb.BriefEtag, "", "", "", 200); !strings.Contains(same, `"unchanged":true`) {
+		t.Errorf("if_none_match: %s", same)
+	}
+	if _, short := do(t, client, "GET", base+"/api/brief?to=c_zhang&scenario=bad_news&compact=1", "", "", "", 200); len(short)*2 > len(fullBrief) {
+		t.Errorf("compact %d vs %d bytes", len(short), len(fullBrief))
+	}
+	if _, stale := do(t, client, "POST", base+"/api/draft/check", base, "", `{"to":["c_zhang"],"brief":"be_0000000000000000","draft":{"text":"收到"}}`, 200); !strings.Contains(stale, "brief_stale") {
+		t.Errorf("brief stale: %s", stale)
+	}
 	do(t, client, "GET", base+"/api/brief?to=missing&scenario=bad_news", "", "", "", 404)
 	do(t, client, "POST", base+"/api/draft/check", base, "", `{"to":["c_zhang"],"scenario":"bad_news","draft":{"text":"`+strings.Repeat("x", 1<<20)+`"}}`, 413)
 	_, after := do(t, client, "GET", base+"/api/policy/version", "", "", "", 200)
