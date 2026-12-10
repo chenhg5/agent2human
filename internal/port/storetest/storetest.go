@@ -27,6 +27,7 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("MessageLog", func(t *testing.T) { messageLog(t, f) })
 	t.Run("GroupsAndAttributes", func(t *testing.T) { groupsAndAttributes(t, f) })
 	t.Run("BriefSnapshots", func(t *testing.T) { briefSnapshots(t, f) })
+	t.Run("Setup", func(t *testing.T) { setupSessions(t, f) })
 }
 
 func open(t *testing.T, f port.StoreFactory) port.Store {
@@ -460,6 +461,42 @@ func briefSnapshots(t *testing.T, f port.StoreFactory) {
 	}
 	if got, err := s.BriefSnapshot(ctx, "nope"); err != nil || got != nil {
 		t.Fatalf("unknown etag: %s %v", got, err)
+	}
+}
+
+// setupSessions: a session and its candidates round-trip in order; a
+// new save replaces the old one; reset removes everything.
+func setupSessions(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	if ss, cs, err := s.LoadSetup(ctx); err != nil || ss != nil || cs != nil {
+		t.Fatalf("empty store: %+v %+v %v", ss, cs, err)
+	}
+	ss := &domain.SetupSession{ID: "su_0001", Status: domain.SetupCollecting, Sources: []string{"lark"}, Exclude: []string{"家人群"}, CreatedAt: "2026-12-10T00:00:00Z", UpdatedAt: "2026-12-10T00:00:00Z"}
+	cands := []domain.SetupCandidate{
+		{ID: "cand_0002", Kind: "person", Name: "张总", Status: domain.CandidatePending, Accounts: []domain.SetupRef{{Platform: "lark", Field: "open_id", Value: "ou_x"}},
+			Guess: domain.SetupGuess{Role: "manager", Evidence: []string{"leader"}}},
+		{ID: "cand_0001", Kind: "group", Name: "群", Status: domain.CandidateConfirmed, Answer: &domain.SetupAnswer{GroupKind: "chat"}, GroupID: "g_x"},
+	}
+	if err := s.SaveSetup(ctx, ss, cands); err != nil {
+		t.Fatal(err)
+	}
+	got, gc, err := s.LoadSetup(ctx)
+	if err != nil || got.ID != "su_0001" || strings.Join(got.Exclude, ",") != "家人群" || len(gc) != 2 || gc[0].ID != "cand_0002" || gc[1].Answer.GroupKind != "chat" || gc[0].Guess.Role != "manager" {
+		t.Fatalf("round trip: %+v %+v %v", got, gc, err)
+	}
+	ss.Status = domain.SetupApplied
+	if err := s.SaveSetup(ctx, ss, cands[:1]); err != nil {
+		t.Fatal(err)
+	}
+	if got, gc, _ := s.LoadSetup(ctx); got.Status != domain.SetupApplied || len(gc) != 1 {
+		t.Fatalf("replace: %+v %+v", got, gc)
+	}
+	if err := s.ResetSetup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := s.LoadSetup(ctx); got != nil {
+		t.Fatal("reset left a session")
 	}
 }
 

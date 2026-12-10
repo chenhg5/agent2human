@@ -93,6 +93,30 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		}
 		respond(w, r, v, err)
 	})
+	mux.HandleFunc("GET /api/setup", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.GetSetup()
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/setup/confirm", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.ConfirmSetup()
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("PATCH /api/setup/candidates/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); ct != "application/json" {
+			problem(w, r, http.StatusUnsupportedMediaType, "invalid_content_type", "Expected a JSON request.", "Set Content-Type to application/json.")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		dec := json.NewDecoder(r.Body)
+		dec.DisallowUnknownFields()
+		var a domain.SetupAnswer
+		if err := dec.Decode(&a); err != nil {
+			problem(w, r, http.StatusBadRequest, "invalid_request", "Could not read the change.", "Send a JSON object with role, familiarity, clearance, name, aliases, responsibilities, group_kind, key_members or skip.")
+			return
+		}
+		v, err := svc.UpdateSetupCandidate(r.PathValue("id"), a)
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("POST /api/draft/check", func(w http.ResponseWriter, r *http.Request) {
 		checkDraft(w, r, svc)
 	})

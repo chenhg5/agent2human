@@ -30,6 +30,7 @@ Tests must not touch the real home directory: construct `cli.App` with an inject
 | `internal/resolve` | core (pure) | merges policy layers into a brief (`a2h brief get`) |
 | `internal/check` | core (pure) | draft checkers, one file each, registered in `check.Checkers` |
 | `internal/registry` | core | generic name → implementation registry |
+| `internal/setup` | core (pure) | guided setup: merges candidates across platforms, matches existing contacts, ranks, guesses with evidence, plans questions, builds the policy changes |
 | `internal/i18n` | core (pure) | message catalog (zh, en); renders `domain.Message` in the brief's language |
 | `internal/adapter/<kind>/<name>` | adapter | implementations of ports: `adapter/sqlite` (modernc.org/sqlite, numbered migrations in `migrations/NNNN_name.sql`) |
 | `internal/web` | assets | embedded frontend built from `web/` |
@@ -48,7 +49,7 @@ These are enforced by `internal/archtest` (it parses every import; `go test ./..
    - A new package must be added to the layer table in `internal/archtest` and here.
 2. **Definitions apart from implementations.** Interfaces live in `internal/port`; implementations in `internal/adapter/<kind>/<name>`. No core package names a concrete adapter type. Extract interface methods from what callers use today; do not add speculative ones.
 3. **Pluggable through registries.** Every pluggable kind (checkers now; channels, renderers, judges, directory sources later) has a `registry.Registry[T]`. Implementations register themselves by name (`init()`), configuration selects them by name, and an unknown name is an error that lists the available names. Registries are the only allowed global mutable state.
-4. **Pure core, effects at the edge.** `domain`, `resolve` and `check` take data and return data: no files, network, database or clock reads (the test bans `os`, `net`, `database/sql`, ... imports). Test them table-driven, with golden files where output is large.
+4. **Pure core, effects at the edge.** `domain`, `resolve`, `check` and `setup` take data and return data: no files, network, database or clock reads (the test bans `os`, `net`, `database/sql`, ... imports). Test them table-driven, with golden files where output is large.
 5. **Contract tests.** Each port has a shared test suite in `internal/port/<x>test`; every implementation calls it (`storetest.Run(t, sqlite.Factory{})`, `checktest.Run(t, checker, check.Lookup)`).
 6. **Small units.** One checker per file with its own test; one responsibility per package; no import cycles.
 7. **Versioned external formats.** Policy packs carry `version`; schema changes are new migrations; CLI JSON output and plugin protocols only ever add fields, never remove or rename them.

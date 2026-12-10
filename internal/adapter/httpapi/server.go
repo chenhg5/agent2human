@@ -31,16 +31,18 @@ func newSession(host string) *session {
 
 // Serve binds an IPv4 loopback listener and announces the one-time entry URL.
 // It serves until cancellation or a listener error.
-func Serve(ctx context.Context, svc *app.Service, assets fs.FS, port int, announce func(string, int) error) error {
+// page ("" or "setup") is added to the entry URL and kept through the
+// redirect that redeems it, as /?page=setup, for the workbench to open.
+func Serve(ctx context.Context, svc *app.Service, assets fs.FS, port int, page string, announce func(string, int) error) error {
 	listener, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
 		return err
 	}
 	defer listener.Close()
-	return serve(ctx, svc, assets, listener, announce)
+	return serve(ctx, svc, assets, listener, page, announce)
 }
 
-func serve(ctx context.Context, svc *app.Service, assets fs.FS, listener net.Listener, announce func(string, int) error) error {
+func serve(ctx context.Context, svc *app.Service, assets fs.FS, listener net.Listener, page string, announce func(string, int) error) error {
 	s := newSession(listener.Addr().String())
 	server := &http.Server{
 		Handler: s.protect(routes(svc, assets)), ReadHeaderTimeout: 5 * time.Second,
@@ -48,7 +50,11 @@ func serve(ctx context.Context, svc *app.Service, assets fs.FS, listener net.Lis
 	}
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(listener) }()
-	entry := url.URL{Scheme: "http", Host: s.host, Path: "/", RawQuery: url.Values{"token": {s.token}}.Encode()}
+	q := url.Values{"token": {s.token}}
+	if page != "" {
+		q.Set("page", page)
+	}
+	entry := url.URL{Scheme: "http", Host: s.host, Path: "/", RawQuery: q.Encode()}
 	if err := announce(entry.String(), os.Getpid()); err != nil {
 		_ = server.Close()
 		return err
@@ -95,11 +101,11 @@ func (s *session) protect(next http.Handler) http.Handler {
 			token := r.URL.Query().Get("token")
 			if r.Header.Get("Sec-Fetch-Site") != "cross-site" && subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) == 1 && s.redeemed.CompareAndSwap(false, true) {
 				http.SetCookie(w, &http.Cookie{Name: s.cookie, Value: s.secret, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
-				http.Redirect(w, r, "/", http.StatusFound)
+				http.Redirect(w, r, landing(r), http.StatusFound)
 				return
 			}
 			if s.authorized(r) {
-				http.Redirect(w, r, "/", http.StatusFound)
+				http.Redirect(w, r, landing(r), http.StatusFound)
 				return
 			}
 		}
@@ -114,4 +120,13 @@ func (s *session) protect(next http.Handler) http.Handler {
 func (s *session) authorized(r *http.Request) bool {
 	cookie, err := r.Cookie(s.cookie)
 	return err == nil && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(s.secret)) == 1
+}
+
+// landing is where the redeemed entry URL goes: the workbench, on the page
+// the entry URL named (only known pages).
+func landing(r *http.Request) string {
+	if page := r.URL.Query().Get("page"); page == "setup" {
+		return "/?page=" + page
+	}
+	return "/"
 }

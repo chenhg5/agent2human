@@ -1,0 +1,468 @@
+{
+  "version": 1,
+  "sources": [
+    "lark",
+    "slack",
+    "email"
+  ],
+  "window_days": 90,
+  "me": {
+    "name": "我",
+    "email_domains": [
+      "example.com"
+    ],
+    "tenants": [
+      "示例科技"
+    ],
+    "department": "研发部",
+    "leader": {
+      "platform": "lark",
+      "field": "open_id",
+      "value": "ou_example_wang"
+    },
+    "accounts": [
+      {
+        "platform": "lark",
+        "field": "open_id",
+        "value": "ou_example_me"
+      }
+    ]
+  },
+  "people": [
+    {
+      "name": "王建国",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_wang"
+        }
+      ],
+      "email": "wang.jianguo@example.com",
+      "title": "研发总监",
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 180,
+      "dm_count_out": 160,
+      "last_contact": "2026-12-09",
+      "shared_groups": [
+        "oc_example_pay"
+      ],
+      "hints": [
+        "用户称呼他王总",
+        "经常给用户派活"
+      ]
+    },
+    {
+      "name": "Jianguo Wang",
+      "accounts": [
+        {
+          "platform": "slack",
+          "field": "user_id",
+          "value": "U0EXAMPLE10"
+        },
+        {
+          "platform": "slack",
+          "field": "email",
+          "value": "wang.jianguo@example.com"
+        }
+      ],
+      "dm_count_in": 12,
+      "dm_count_out": 9,
+      "last_contact": "2026-12-02",
+      "shared_groups": [
+        "C0EXAMPLEPAY"
+      ]
+    },
+    {
+      "name": "王建国",
+      "accounts": [
+        {
+          "platform": "email",
+          "value": "wang.jianguo@example.com"
+        }
+      ],
+      "dm_count_in": 20,
+      "dm_count_out": 15,
+      "last_contact": "2026-12-08"
+    },
+    {
+      "name": "陈静",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_chen"
+        }
+      ],
+      "email": "chen.jing@example.com",
+      "title": "后端工程师",
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 140,
+      "dm_count_out": 150,
+      "last_contact": "2026-12-10",
+      "shared_groups": [
+        "oc_example_pay"
+      ],
+      "hints": [
+        "用户叫她静姐",
+        "常一起排查线上问题"
+      ]
+    },
+    {
+      "name": "张伟",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_zhang"
+        }
+      ],
+      "title": "产品经理",
+      "department": "产品部",
+      "tenant": "示例科技",
+      "dm_count_in": 30,
+      "dm_count_out": 25,
+      "last_contact": "2026-12-07",
+      "shared_groups": [
+        "oc_example_pay"
+      ]
+    },
+    {
+      "name": "小赵",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_zhao"
+        }
+      ],
+      "title": "前端工程师",
+      "department": "研发部",
+      "tenant": "示例科技",
+      "leader": {
+        "platform": "lark",
+        "field": "open_id",
+        "value": "ou_example_me"
+      },
+      "dm_count_in": 45,
+      "dm_count_out": 50,
+      "last_contact": "2026-12-09"
+    },
+    {
+      "name": "Lei Li",
+      "accounts": [
+        {
+          "platform": "slack",
+          "field": "user_id",
+          "value": "U0EXAMPLE20"
+        }
+      ],
+      "email": "li.lei@customer.example.org",
+      "title": "采购负责人",
+      "tenant": "Example Customer",
+      "external": true,
+      "dm_count_in": 8,
+      "dm_count_out": 10,
+      "last_contact": "2026-12-05",
+      "shared_groups": [
+        "C0EXAMPLEPAY"
+      ],
+      "hints": [
+        "对方是客户方的采购"
+      ]
+    },
+    {
+      "name": "刘洋",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_liu"
+        }
+      ],
+      "department": "测试部",
+      "tenant": "示例科技",
+      "dm_count_in": 6,
+      "dm_count_out": 4,
+      "last_contact": "2026-11-30",
+      "shared_groups": [
+        "oc_example_pay"
+      ]
+    },
+    {
+      "name": "刘洋",
+      "accounts": [
+        {
+          "platform": "slack",
+          "field": "user_id",
+          "value": "U0EXAMPLE21"
+        }
+      ],
+      "dm_count_in": 2,
+      "dm_count_out": 1,
+      "last_contact": "2026-11-20",
+      "shared_groups": [
+        "oc_example_pay"
+      ]
+    },
+    {
+      "name": "同事01",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c01"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 1,
+      "dm_count_out": 0,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事02",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c02"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 2,
+      "dm_count_out": 1,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事03",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c03"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 3,
+      "dm_count_out": 1,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事04",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c04"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 4,
+      "dm_count_out": 2,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事05",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c05"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 5,
+      "dm_count_out": 2,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事06",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c06"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 6,
+      "dm_count_out": 3,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事07",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c07"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 7,
+      "dm_count_out": 3,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事08",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c08"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 8,
+      "dm_count_out": 4,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事09",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c09"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 9,
+      "dm_count_out": 4,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事10",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c10"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 10,
+      "dm_count_out": 5,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事11",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c11"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 11,
+      "dm_count_out": 5,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "同事12",
+      "accounts": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_c12"
+        }
+      ],
+      "department": "研发部",
+      "tenant": "示例科技",
+      "dm_count_in": 12,
+      "dm_count_out": 6,
+      "last_contact": "2026-10-15"
+    },
+    {
+      "name": "Sam Rivera",
+      "accounts": [
+        {
+          "platform": "email",
+          "value": "sam.rivera@partner.example.net"
+        }
+      ],
+      "dm_count_in": 3,
+      "dm_count_out": 2,
+      "last_contact": "2026-11-02"
+    }
+  ],
+  "groups": [
+    {
+      "name": "支付项目对接群",
+      "platform": "lark",
+      "chat_id": "oc_example_pay",
+      "member_count": 12,
+      "message_count": 860,
+      "last_active": "2026-12-10",
+      "members": [
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_wang"
+        },
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_chen"
+        },
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_zhang"
+        },
+        {
+          "platform": "lark",
+          "field": "open_id",
+          "value": "ou_example_liu"
+        }
+      ]
+    },
+    {
+      "name": "#payments-project",
+      "platform": "slack",
+      "chat_id": "C0EXAMPLEPAY",
+      "member_count": 8,
+      "message_count": 240,
+      "last_active": "2026-12-06",
+      "members": [
+        {
+          "platform": "slack",
+          "field": "user_id",
+          "value": "U0EXAMPLE10"
+        },
+        {
+          "platform": "slack",
+          "field": "user_id",
+          "value": "U0EXAMPLE20"
+        }
+      ]
+    },
+    {
+      "name": "家人群",
+      "platform": "lark",
+      "chat_id": "oc_example_family",
+      "member_count": 5,
+      "message_count": 300,
+      "last_active": "2026-12-09"
+    }
+  ],
+  "exclude": {
+    "groups": [
+      "家人群"
+    ]
+  }
+}

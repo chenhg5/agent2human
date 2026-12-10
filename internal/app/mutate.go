@@ -26,6 +26,12 @@ type edit func(p *domain.Policy) (*domain.MergeEvent, error)
 // validate the result as a whole, diff, and save atomically with a policy
 // version whose source is "cli:<command>".
 func (s *Service) mutate(command string, dryRun bool, fn edit) (*MutationResult, *domain.Policy, error) {
+	return s.mutateFrom("cli:"+command, dryRun, fn)
+}
+
+// mutateFrom is mutate with the policy version's source given in full
+// (e.g. "setup").
+func (s *Service) mutateFrom(source string, dryRun bool, fn edit) (*MutationResult, *domain.Policy, error) {
 	st, err := s.open()
 	if err != nil {
 		return nil, nil, err
@@ -68,7 +74,7 @@ func (s *Service) mutate(command string, dryRun bool, fn edit) (*MutationResult,
 		ev.Actor = "cli"
 	}
 	_, hash := policy.Snapshot(merged)
-	res.PolicyVersion, err = st.SavePolicy(ctx, merged, port.PolicyRecord{Hash: hash, Source: "cli:" + command, Changes: changes, Event: ev})
+	res.PolicyVersion, err = st.SavePolicy(ctx, merged, port.PolicyRecord{Hash: hash, Source: source, Changes: changes, Event: ev})
 	if err != nil {
 		return nil, nil, Internal(err, "nothing was changed; report this as a bug")
 	}

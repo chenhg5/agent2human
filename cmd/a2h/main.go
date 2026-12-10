@@ -22,10 +22,10 @@ import (
 
 func main() { os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, runUI)) }
 
-func runUI(svc *app.Service, port int, noOpen bool, announce func(string, int) error) error {
+func runUI(svc *app.Service, port int, noOpen bool, page string, announce func(string, int) error) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	return httpapi.Serve(ctx, svc, web.Assets(), port, func(url string, pid int) error {
+	return httpapi.Serve(ctx, svc, web.Assets(), port, page, func(url string, pid int) error {
 		if err := announce(url, pid); err != nil {
 			return err
 		}

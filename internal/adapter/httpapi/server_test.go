@@ -41,7 +41,7 @@ func startTestServer(t *testing.T) (string, string, *app.Service) {
 		_ = listener.Close()
 	})
 	go func() {
-		done <- serve(ctx, svc, fstest.MapFS{"index.html": {Data: []byte("UI")}}, listener,
+		done <- serve(ctx, svc, fstest.MapFS{"index.html": {Data: []byte("UI")}}, listener, "",
 			func(url string, pid int) error { entry <- url; return nil })
 	}()
 	select {

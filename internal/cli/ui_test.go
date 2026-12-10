@@ -14,6 +14,7 @@ func TestUICommand(t *testing.T) {
 	home := t.TempDir()
 	var out, errOut bytes.Buffer
 	var calls int
+	var pages []string
 	a := &App{
 		Stdout: &out, Stderr: &errOut, Stores: sqlite.Factory{},
 		Getenv: func(key string) string {
@@ -22,8 +23,9 @@ func TestUICommand(t *testing.T) {
 			}
 			return ""
 		},
-		UI: func(svc *app.Service, port int, noOpen bool, announce func(string, int) error) error {
+		UI: func(svc *app.Service, port int, noOpen bool, page string, announce func(string, int) error) error {
 			calls++
+			pages = append(pages, page)
 			if svc == nil || port != 8080 || !noOpen {
 				t.Fatalf("unexpected UI startup parameters: service=%p port=%d no-open=%v", svc, port, noOpen)
 			}
@@ -48,6 +50,14 @@ func TestUICommand(t *testing.T) {
 	out.Reset()
 	if code := a.Run([]string{"ui", "--no-open", "--port", "8080", "--format", "text"}); code != ExitOK || out.String() != entry+"\n" {
 		t.Fatalf("text startup: exit %d, stdout %q, stderr %q", code, &out, &errOut)
+	}
+	out.Reset()
+	if code := a.Run([]string{"ui", "--no-open", "--port", "8080", "--page", "setup"}); code != ExitOK || pages[len(pages)-1] != "setup" {
+		t.Fatalf("--page setup: exit %d, pages %v, stderr %q", code, pages, &errOut)
+	}
+	out.Reset()
+	if code := a.Run([]string{"setup", "review", "--no-open", "--port", "8080"}); code != ExitOK || pages[len(pages)-1] != "setup" {
+		t.Fatalf("setup review: exit %d, pages %v, stderr %q", code, pages, &errOut)
 	}
 	assertError(t, run(t, home, "ui", "--port", "65536"), ExitUsage, "invalid_port")
 }

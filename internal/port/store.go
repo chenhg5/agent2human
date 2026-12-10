@@ -72,6 +72,13 @@ type Store interface {
 	SaveBriefSnapshot(ctx context.Context, etag string, brief []byte) error
 	// BriefSnapshot returns the brief saved under etag, or nil.
 	BriefSnapshot(ctx context.Context, etag string) ([]byte, error)
+	// SaveSetup replaces the current setup session and its candidates.
+	SaveSetup(ctx context.Context, s *domain.SetupSession, cands []domain.SetupCandidate) error
+	// LoadSetup returns the current setup session and its candidates (nil
+	// when there is none).
+	LoadSetup(ctx context.Context) (*domain.SetupSession, []domain.SetupCandidate, error)
+	// ResetSetup deletes every setup session and candidate.
+	ResetSetup(ctx context.Context) error
 }
 
 // PolicyRecord describes a policy change for SavePolicy.
