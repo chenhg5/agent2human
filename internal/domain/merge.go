@@ -15,7 +15,8 @@ type Conflict struct {
 }
 
 // MergeContacts merges contact `from` into `into` and returns the result.
-// Identities, roles, tags and disable_rules are unioned; knobs are merged
+// Accounts on the same platform and label are merged field by field; other
+// accounts are added. Identities, roles, tags and disable_rules are unioned; knobs are merged
 // field by field; profile fields (org, title, notes) fill gaps in `into`.
 // Wherever both set a different value, `into` wins and the difference is
 // returned as a conflict. `into`'s primary role stays; if it has none,
@@ -40,6 +41,7 @@ func MergeContacts(from, into Contact) (Contact, []Conflict) {
 
 	out.Identities = append(append([]Identity{}, into.Identities...), from.Identities...)
 	out.Identities = uniqIdentities(out.Identities)
+	out.Accounts, conflicts = mergeAccounts(from.Accounts, into.Accounts, conflicts)
 
 	hasPrimary := into.PrimaryRole() != ""
 	out.Roles = append([]ContactRole{}, into.Roles...)
@@ -162,3 +164,43 @@ type MergeEvent struct {
 
 // MergeEventID formats a merge event sequence number as me_0001.
 func MergeEventID(seq int64) string { return fmt.Sprintf("me_%04d", seq) }
+
+// mergeAccounts adds from's accounts to into's. Accounts with the same key
+// (platform and label) are merged field by field, into winning; into keeps
+// its primary account if it has one.
+func mergeAccounts(from, into Accounts, conflicts []Conflict) (Accounts, []Conflict) {
+	out := make(Accounts, 0, len(into)+len(from))
+	hasPrimary := false
+	for _, a := range into {
+		out = append(out, a.Clone())
+		hasPrimary = hasPrimary || a.Primary
+	}
+	for _, a := range from {
+		var dst *Account
+		for i := range out {
+			if out[i].Key() == a.Key() {
+				dst = &out[i]
+			}
+		}
+		if dst == nil {
+			b := a.Clone()
+			b.Primary = a.Primary && !hasPrimary
+			out = append(out, b)
+			continue
+		}
+		for _, k := range a.FieldNames() {
+			switch cur, ok := dst.Fields[k]; {
+			case !ok:
+				dst.Fields[k] = a.Fields[k]
+			case cur != a.Fields[k]:
+				conflicts = append(conflicts, Conflict{Field: "accounts." + a.Key() + "." + k,
+					Kept: MaskField(a.Platform, k, cur), Dropped: MaskField(a.Platform, k, a.Fields[k])})
+			}
+		}
+	}
+	SortAccounts(out)
+	if len(out) == 0 {
+		out = nil
+	}
+	return out, conflicts
+}

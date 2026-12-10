@@ -1,0 +1,148 @@
+package domain
+
+import (
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// FieldSpec describes one account field of a platform.
+type FieldSpec struct {
+	Name string            `json:"name"`
+	ID   bool              `json:"id"`   // identifier field: normalized, unique per platform, masked by default
+	Desc map[string]string `json:"desc"` // by language: en, zh
+}
+
+// Platform is one messaging platform contacts can have accounts on. The
+// registry only describes fields; a2h never talks to the platform.
+type Platform struct {
+	ID      string            `json:"id"`
+	Aliases []string          `json:"aliases,omitempty"`
+	Name    map[string]string `json:"name"` // by language: en, zh
+	Fields  []FieldSpec       `json:"fields"`
+}
+
+func fieldSpec(name string, id bool, en, zh string) FieldSpec {
+	return FieldSpec{Name: name, ID: id, Desc: map[string]string{"en": en, "zh": zh}}
+}
+
+var (
+	fEmail       = fieldSpec("email", true, "Email address on the platform", "平台上登记的邮箱")
+	fPhone       = fieldSpec("phone", true, "Phone number on the platform, E.164", "平台上登记的手机号，E.164 格式")
+	fName        = fieldSpec("name", false, "Name as shown on the platform", "平台上显示的名字")
+	fNickname    = fieldSpec("nickname", false, "Nickname the person set", "对方自己设置的昵称")
+	fRemark      = fieldSpec("remark", false, "Remark name you gave them (what you search for in your contact list)", "你给对方设置的备注名，在通讯录里搜索时用")
+	fDisplayName = fieldSpec("display_name", false, "Display name", "显示名")
+	fHandle      = fieldSpec("handle", false, "Handle or username", "用户名")
+	fWorkspace   = fieldSpec("workspace", false, "Workspace, tenant or organization the account lives in", "账号所在的工作区、租户或组织")
+)
+
+// Platforms is the platform registry, sorted by id. Platforms not listed
+// here can still be used; see IsIDField for how their fields are classified.
+var Platforms = []Platform{
+	{ID: "dingtalk", Name: map[string]string{"en": "DingTalk", "zh": "钉钉"}, Fields: []FieldSpec{
+		fieldSpec("user_id", true, "User ID within the organization", "组织内的 userid"),
+		fieldSpec("union_id", true, "Union ID across apps", "跨应用的 unionid"),
+		fEmail, fPhone, fName, fNickname, fWorkspace}},
+	{ID: "discord", Name: map[string]string{"en": "Discord", "zh": "Discord"}, Fields: []FieldSpec{
+		fieldSpec("user_id", true, "Numeric user ID (snowflake)", "数字用户 ID"),
+		fHandle, fDisplayName, fieldSpec("server", false, "Server you share with them", "共同所在的服务器")}},
+	{ID: "lark", Aliases: []string{"feishu"}, Name: map[string]string{"en": "Lark / Feishu", "zh": "飞书"}, Fields: []FieldSpec{
+		fieldSpec("open_id", true, "open_id (ou_...), per app", "open_id（ou_ 开头），按应用区分"),
+		fieldSpec("union_id", true, "union_id (on_...), per developer", "union_id（on_ 开头），按开发者区分"),
+		fieldSpec("user_id", true, "user_id within the tenant", "租户内的 user_id"),
+		fEmail, fPhone, fName, fNickname, fWorkspace}},
+	{ID: "slack", Name: map[string]string{"en": "Slack", "zh": "Slack"}, Fields: []FieldSpec{
+		fieldSpec("user_id", true, "Member ID (U...)", "成员 ID（U 开头）"),
+		fEmail, fName, fDisplayName, fHandle, fWorkspace}},
+	{ID: "teams", Name: map[string]string{"en": "Microsoft Teams", "zh": "Microsoft Teams"}, Fields: []FieldSpec{
+		fieldSpec("user_id", true, "Entra ID object ID", "Entra ID 对象 ID"),
+		fEmail, fName, fDisplayName, fWorkspace}},
+	{ID: "telegram", Name: map[string]string{"en": "Telegram", "zh": "Telegram"}, Fields: []FieldSpec{
+		fieldSpec("user_id", true, "Numeric user ID", "数字用户 ID"),
+		fPhone, fHandle, fName}},
+	{ID: "wechat", Name: map[string]string{"en": "WeChat", "zh": "微信"}, Fields: []FieldSpec{
+		fieldSpec("wxid", true, "Internal wxid (wxid_...)", "内部 wxid（wxid_ 开头）"),
+		fieldSpec("wechat_id", true, "WeChat ID the person chose (searchable)", "对方设置的微信号，可以搜索"),
+		fPhone, fName, fNickname, fRemark}},
+	{ID: "wecom", Name: map[string]string{"en": "WeCom", "zh": "企业微信"}, Fields: []FieldSpec{
+		fieldSpec("user_id", true, "userid within the company", "企业内的 userid"),
+		fieldSpec("external_userid", true, "external_userid of an external contact", "外部联系人的 external_userid"),
+		fEmail, fPhone, fName, fRemark, fieldSpec("corp", false, "Company name shown after the name", "名字后面显示的企业名")}},
+	{ID: "whatsapp", Name: map[string]string{"en": "WhatsApp", "zh": "WhatsApp"}, Fields: []FieldSpec{
+		fPhone, fieldSpec("wa_id", true, "WhatsApp ID (usually the number without +)", "WhatsApp ID（通常是不带 + 的号码）"),
+		fName}},
+}
+
+// Account fields that are part of the account itself, not platform fields.
+var accountKeys = []string{"platform", "label", "primary"}
+
+var (
+	platformRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
+	fieldRE    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
+)
+
+// CanonicalPlatform lower-cases a platform id and resolves aliases
+// (feishu → lark).
+func CanonicalPlatform(p string) string {
+	p = strings.ToLower(strings.TrimSpace(p))
+	for _, pl := range Platforms {
+		for _, a := range pl.Aliases {
+			if a == p {
+				return pl.ID
+			}
+		}
+	}
+	return p
+}
+
+// LookupPlatform returns the registered platform (after aliases), or nil.
+func LookupPlatform(id string) *Platform {
+	id = CanonicalPlatform(id)
+	for i := range Platforms {
+		if Platforms[i].ID == id {
+			return &Platforms[i]
+		}
+	}
+	return nil
+}
+
+// PlatformIDs lists the registered platform ids.
+func PlatformIDs() []string {
+	out := make([]string, len(Platforms))
+	for i, p := range Platforms {
+		out[i] = p.ID
+	}
+	sort.Strings(out)
+	return out
+}
+
+// IsIDField reports whether field is an identifier field on platform: one the
+// registry marks as such, or, for any platform, a field named id, email or
+// phone or ending in _id. Every other field is descriptive.
+func IsIDField(platform, field string) bool {
+	if pl := LookupPlatform(platform); pl != nil {
+		for _, fs := range pl.Fields {
+			if fs.Name == field {
+				return fs.ID
+			}
+		}
+	}
+	return field == "id" || field == "email" || field == "phone" || strings.HasSuffix(field, "_id")
+}
+
+// legacyKinds maps v0.1 identity kinds to the platform account field they
+// became in policy format 2.
+var legacyKinds = map[string][2]string{
+	KindLarkOpenID:  {"lark", "open_id"},
+	KindLarkUnionID: {"lark", "union_id"},
+	KindSlackUserID: {"slack", "user_id"},
+}
+
+// LegacyAccountField returns the platform and field a v0.1 identity kind
+// (lark_open_id, lark_union_id, slack_user_id) maps to; ok is false for
+// kinds that stay identities (phone, email).
+func LegacyAccountField(kind string) (platform, field string, ok bool) {
+	pf, ok := legacyKinds[kind]
+	return pf[0], pf[1], ok
+}

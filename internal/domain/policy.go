@@ -77,7 +77,8 @@ type Contact struct {
 	Title        string        `yaml:"title,omitempty" json:"title,omitempty"`
 	Notes        string        `yaml:"notes,omitempty" json:"notes,omitempty"`
 	Roles        []ContactRole `yaml:"roles,omitempty" json:"roles,omitempty"`
-	Identities   []Identity    `yaml:"identities,omitempty" json:"identities,omitempty"`
+	Identities   []Identity    `yaml:"identities,omitempty" json:"identities,omitempty"` // cross-platform: phone, email
+	Accounts     Accounts      `yaml:"accounts,omitempty" json:"accounts,omitempty"`     // per platform
 	Tags         []string      `yaml:"tags,omitempty" json:"tags,omitempty"`
 	Knobs        *Knobs        `yaml:"knobs,omitempty" json:"knobs,omitempty"`
 	DisableRules []string      `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
@@ -201,6 +202,21 @@ func (p *Policy) Normalize() []Problem {
 			c.Identities[j] = n
 		}
 		sort.SliceStable(c.Identities, func(a, b int) bool { return c.Identities[a].String() < c.Identities[b].String() })
+		for j, a := range c.Accounts {
+			n, err := NormalizeAccount(a)
+			if err != nil {
+				ps = append(ps, Problem{fmt.Sprintf("contacts[%d].accounts[%d]", i, j), err.Error()})
+				continue
+			}
+			c.Accounts[j] = n
+		}
+		SortAccounts(c.Accounts)
+		if len(c.Accounts) == 0 {
+			c.Accounts = nil
+		}
+		if len(c.Identities) == 0 {
+			c.Identities = nil
+		}
 	}
 	for i := range p.Rules {
 		r := &p.Rules[i]
@@ -274,8 +290,8 @@ func (p *Policy) allKnobs() []knobsRef {
 func (p *Policy) Validate() []Problem {
 	var ps []Problem
 	add := func(path, format string, args ...any) { ps = append(ps, Problem{path, fmt.Sprintf(format, args...)}) }
-	if p.Version != 0 && p.Version != PolicyFormat {
-		add("version", "unsupported policy format %d; this a2h reads version %d", p.Version, PolicyFormat)
+	if p.Version != 0 && (p.Version < 1 || p.Version > PolicyFormat) {
+		add("version", "unsupported policy format %d; this a2h reads versions 1 to %d", p.Version, PolicyFormat)
 	}
 	checkID := func(path, id string, seen map[string]bool) {
 		switch {
@@ -378,6 +394,38 @@ func (p *Policy) Validate() []Problem {
 				add(ip, "identity %s:%s also belongs to contact %q", n.Kind, MaskValue(n.Kind, n.Value), owner)
 			}
 			identityOwner[n.String()] = c.ID
+			if platform, field, ok := LegacyAccountField(n.Kind); ok {
+				identityOwner[AccountRef{platform, field, n.Value}.String()] = c.ID
+			}
+		}
+		keys, primaries := map[string]bool{}, 0
+		for j, a := range c.Accounts {
+			ap := fmt.Sprintf("%s.accounts[%d]", path, j)
+			n, err := NormalizeAccount(a)
+			if err != nil {
+				add(ap, "%s", err.Error())
+				continue
+			}
+			if keys[n.Key()] {
+				if n.Label == "" {
+					add(ap, "a second %s account needs a label to tell it apart", n.Platform)
+				} else {
+					add(ap+".label", "account %s listed twice", n.Key())
+				}
+			}
+			keys[n.Key()] = true
+			if n.Primary {
+				primaries++
+			}
+			for _, ref := range n.IDRefs() {
+				if owner, dup := identityOwner[ref.String()]; dup && owner != c.ID {
+					add(ap+"."+ref.Field, "%s.%s %s also belongs to contact %q", ref.Platform, ref.Field, MaskField(ref.Platform, ref.Field, ref.Value), owner)
+				}
+				identityOwner[ref.String()] = c.ID
+			}
+		}
+		if primaries > 1 {
+			add(path+".accounts", "at most one account can be primary, got %d", primaries)
 		}
 	}
 	seen = map[string]bool{}
@@ -536,6 +584,16 @@ func (p *Policy) IdentityConflicts() []IdentityConflict {
 		for _, id := range c.Identities {
 			owners[id.String()] = append(owners[id.String()], c.ID)
 			byKey[id.String()] = id
+		}
+		for _, a := range c.Accounts {
+			for _, ref := range a.IDRefs() {
+				k := ref.String()
+				if n := len(owners[k]); n > 0 && owners[k][n-1] == c.ID {
+					continue
+				}
+				owners[k] = append(owners[k], c.ID)
+				byKey[k] = Identity{Kind: ref.Platform + "." + ref.Field, Value: ref.Value}
+			}
 		}
 	}
 	var out []IdentityConflict
