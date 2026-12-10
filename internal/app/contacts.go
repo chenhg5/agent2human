@@ -161,8 +161,9 @@ type Candidate struct {
 }
 
 // FindContacts matches contacts by role (including roles that extend it),
-// a case-insensitive substring of name, tags, title, org, notes or a
-// descriptive account field (remark, nickname, ...), and/or an exact
+// a case-insensitive substring of name, tags, title, org, notes, aliases,
+// responsibilities, searchable attributes or a descriptive account field
+// (remark, nickname, ...), and/or an exact
 // account identifier (platform.field=value). All given criteria must match.
 // Results are ordered by number of reasons, then id.
 func (s *Service) FindContacts(role, query, account string) ([]Candidate, error) {
@@ -222,6 +223,17 @@ func (s *Service) FindContacts(role, query, account string) ([]Candidate, error)
 			match("title", c.Title)
 			match("org", c.Org)
 			match("notes", c.Notes)
+			for _, a := range c.Aliases {
+				match("alias "+a, a)
+			}
+			for _, r := range c.Responsibilities {
+				match("responsibility "+r, r)
+			}
+			for _, name := range sortedAttrs(c.Attrs) {
+				if d := p.Attribute(name); d != nil && d.Searchable {
+					match("attr "+name, c.Attrs[name])
+				}
+			}
 			reasons = append(reasons, accountMatches(c, q, query)...)
 			if len(reasons) == n {
 				continue
@@ -678,4 +690,13 @@ func uniq(in []string) []string {
 		seen[s] = true
 		return true
 	})
+}
+
+func sortedAttrs(m map[string]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }

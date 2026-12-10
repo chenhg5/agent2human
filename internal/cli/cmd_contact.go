@@ -71,20 +71,28 @@ func contactCommands() []*Command {
 			},
 		},
 		{
-			Name: "contact find", Summary: "Find contacts by role, text or platform account, with reasons",
+			Name: "contact find", Summary: "Find contacts by role, text, platform account, or the matter at hand, with reasons",
 			Examples: []Example{
 				{"a2h contact find --role manager", "who counts as a manager"},
 				{"a2h contact find --query 张", "match name, tags, title, org, notes"},
 				{"a2h contact find --role peer --query sdk", "both must match"},
 				{"a2h contact find --account lark.open_id=ou_xxx", "who sent this message: exact identifier lookup"},
+				{"a2h contact find --about \"支付项目今晚要发版，需要运维值守\"", "who to turn to for a matter: groups, roles in them, responsibilities"},
 			},
 			Flags: []Flag{
 				{Name: "role", Type: FlagString, Description: "Role id; roles extending it match too"},
-				{Name: "query", Type: FlagString, Description: "Case-insensitive substring of name, tags, title, org, notes, account names and remarks"},
+				{Name: "query", Type: FlagString, Description: "Case-insensitive substring of name, aliases, tags, title, org, notes, responsibilities, searchable attributes, account names and remarks"},
 				{Name: "account", Type: FlagString, Identity: true, Description: "platform.field=value with an identifier field, e.g. wechat.wxid=wxid_x"},
+				{Name: "about", Type: FlagString, Description: "A matter in free text; returns {about, candidates[{...contact, score, reasons[], matched[], fallback[]}], groups[{id, name, kind, term, chats[]}], suggestion}"},
 			},
-			ExitCodes: read, Output: "[{...contact, reasons[]}] best match first; [] when nothing matches",
+			ExitCodes: read, Output: "[{...contact, reasons[]}] best match first; [] when nothing matches. With --about: an object, see the flag",
 			Run: func(ctx *Context) (any, error) {
+				if about := ctx.Optional("about"); about != nil {
+					if ctx.String("query") != "" || ctx.String("account") != "" {
+						return nil, usageError("conflicting_flags", "use --about alone (optionally with --role), or --query/--account without --about", "--about cannot be combined with --query or --account")
+					}
+					return withService(ctx, func(s svc) (any, error) { return s.FindAbout(*about, ctx.String("role")) })
+				}
 				return withService(ctx, func(s svc) (any, error) {
 					return s.FindContacts(ctx.String("role"), ctx.String("query"), ctx.String("account"))
 				})

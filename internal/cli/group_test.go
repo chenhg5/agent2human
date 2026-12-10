@@ -421,3 +421,62 @@ func TestFamiliaritySuggestCLI(t *testing.T) {
 	}
 	assertError(t, run(t, home, "contact", "familiarity", "suggest", "--id", "c_nobody"), ExitNotFound, "contact_not_found")
 }
+
+func TestFindAbout(t *testing.T) {
+	home := groupHome(t)
+	var out struct {
+		About      string
+		Candidates []struct {
+			ID       string
+			Score    int
+			Reasons  []string
+			Fallback []struct{ Contact, Why string }
+		}
+		Groups []struct {
+			ID    string
+			Chats []struct{ ID string }
+		}
+		Suggestion string
+	}
+	ok(t, home, &out, "contact", "find", "--about", "支付项目今晚要发版，需要运维值守")
+	if len(out.Candidates) == 0 || out.Candidates[0].ID != "c_chen" || out.Candidates[0].Score != 160 {
+		t.Fatalf("candidates: %+v", out.Candidates)
+	}
+	if r := out.Candidates[0].Reasons; r[0] != "在支付项目里的组内角色是运维" || r[1] != "职责包含运维" {
+		t.Errorf("reasons: %v", r)
+	}
+	if len(out.Groups) != 1 || out.Groups[0].ID != "g_pay" || out.Groups[0].Chats[0].ID != "g_pay_chat" || !strings.Contains(out.Suggestion, "g_pay_chat") {
+		t.Errorf("groups %+v suggestion %s", out.Groups, out.Suggestion)
+	}
+	// Fallback via reports_to.
+	ok(t, home, nil, "contact", "update", "--id", "c_chen", "--reports-to", "c_li")
+	ok(t, home, &out, "contact", "find", "--about", "支付项目今晚要发版，需要运维值守")
+	if f := out.Candidates[0].Fallback; len(f) != 1 || f[0].Contact != "c_li" {
+		t.Errorf("fallback %+v", f)
+	}
+	// --role filters.
+	ok(t, home, &out, "contact", "find", "--about", "支付项目今晚要发版，需要运维值守", "--role", "boss")
+	if len(out.Candidates) != 0 {
+		t.Errorf("role filter: %+v", out.Candidates)
+	}
+	// Nobody: exit 0, empty list, a suggestion to ask the user.
+	ok(t, home, &out, "contact", "find", "--about", "周末团建")
+	if len(out.Candidates) != 0 || !strings.Contains(out.Suggestion, "--responsibility") {
+		t.Errorf("none: %+v", out)
+	}
+	assertError(t, run(t, home, "contact", "find", "--about", " "), ExitUsage, "missing_criteria")
+	assertError(t, run(t, home, "contact", "find", "--about", "x", "--query", "y"), ExitUsage, "conflicting_flags")
+	// --query now also searches aliases and responsibilities.
+	var found []struct {
+		ID      string
+		Reasons []string
+	}
+	ok(t, home, &found, "contact", "find", "--query", "老李")
+	if len(found) != 1 || found[0].ID != "c_li" {
+		t.Errorf("alias query: %+v", found)
+	}
+	ok(t, home, &found, "contact", "find", "--query", "运维")
+	if len(found) != 1 || found[0].ID != "c_chen" {
+		t.Errorf("responsibility query: %+v", found)
+	}
+}
