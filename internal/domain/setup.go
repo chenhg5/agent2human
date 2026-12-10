@@ -173,7 +173,7 @@ func (c *SetupCandidate) Used() (values, guessed map[string]string) {
 			values[field] = answer
 		case guess != "":
 			values[field] = guess
-			if !a.Confirm {
+			if !a.Confirm && !Contains(c.Guess.Known, field) {
 				guessed[field] = guess
 			}
 		}
@@ -197,6 +197,8 @@ type SetupGuess struct {
 	GroupKind   string   `json:"group_kind,omitempty"`
 	Evidence    []string `json:"evidence"`
 	Uncertain   []string `json:"uncertain,omitempty"`
+	// Known names the fields taken from the existing contact: not guesses.
+	Known []string `json:"known,omitempty"`
 }
 
 // SetupAnswer is what the user said about a candidate.

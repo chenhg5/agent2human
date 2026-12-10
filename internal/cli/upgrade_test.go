@@ -297,7 +297,7 @@ func TestUpgradeFromV030(t *testing.T) {
  "me":{"department":"研发部"}}`)
 	var imp setupImportOut
 	ok(t, home, &imp, "setup", "import", "--file", f)
-	if imp.Stats.Matched != 1 || imp.Plan.Guessed != 2 {
+	if imp.Stats.Matched != 1 || imp.Plan.Guessed != 1 {
 		t.Fatalf("import after upgrade: %+v %+v", imp.Stats, imp.Plan)
 	}
 	ok(t, home, nil, "setup", "apply")

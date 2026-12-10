@@ -157,10 +157,14 @@ func Import(p *domain.Policy, f *domain.SetupFile, prev []domain.SetupCandidate,
 			st.Matched++
 		}
 		c.Guess = Guess(p, f.Me, c, f.WindowDays, lang)
-		if NeedsQuestion(c) {
+		switch {
+		case NeedsQuestion(c):
 			c.Status = domain.CandidatePending
-		} else {
+		default:
 			c.Status = domain.CandidateGuessed
+			if _, guessed := c.Used(); len(guessed) == 0 {
+				c.Status = domain.CandidateConfirmed // all known already
+			}
 		}
 	}
 	st.Kept = carryAnswers(cands, prev)
@@ -446,6 +450,7 @@ func Guess(p *domain.Policy, me *domain.SetupMe, c *domain.SetupCandidate, windo
 	switch {
 	case known != nil && known.PrimaryRole() != "":
 		g.Role = known.PrimaryRole()
+		g.Known = append(g.Known, domain.GuessRole)
 		ev("setup.ev_known_role", g.Role)
 	case me != nil && me.Leader != nil && domain.Contains(keys, me.Leader.Key()) && hasRole("manager"):
 		g.Role = "manager"
@@ -483,6 +488,7 @@ func Guess(p *domain.Policy, me *domain.SetupMe, c *domain.SetupCandidate, windo
 	switch {
 	case known != nil && known.Familiarity != "":
 		g.Familiarity = known.Familiarity
+		g.Known = append(g.Known, domain.GuessFamiliarity)
 		ev("setup.ev_known_familiarity", known.Familiarity)
 	case dm == 0 && len(c.Groups) == 0:
 		g.Familiarity = "stranger"
