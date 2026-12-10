@@ -32,6 +32,7 @@ Tests must not touch the real home directory: construct `cli.App` with an inject
 | `internal/registry` | core | generic name → implementation registry |
 | `internal/i18n` | core (pure) | message catalog (zh, en); renders `domain.Message` in the brief's language |
 | `internal/adapter/<kind>/<name>` | adapter | implementations of ports: `adapter/sqlite` (modernc.org/sqlite, numbered migrations in `migrations/NNNN_name.sql`) |
+| `internal/web` | assets | embedded frontend built from `web/` |
 | `internal/archtest` | test | the architecture test |
 | `evals/harness` | tool | `a2h-eval`, the A/B eval (`evals/README.md`); drives the a2h binary, imports no a2h package; never in CI |
 
@@ -42,7 +43,7 @@ These are enforced by `internal/archtest` (it parses every import; `go test ./..
 1. **Dependencies point inward.** `cmd` → `cli` → `app` → `core` + `port` → `domain`. Adapters depend only on `port`, `domain` and core packages.
    - `domain` imports nothing from a2h.
    - `port` imports only `domain`.
-   - `adapter` never imports `app` or `cli`.
+   - Adapters never import `cli`. The HTTP adapter calls `app` as an input adapter and may directly import only `app`, `domain`, and `i18n` from this project.
    - Only `cmd/a2h` imports adapters; `cli` and `app` see interfaces only. (Tests of `cli` may use `adapter/sqlite` to run end to end.)
    - A new package must be added to the layer table in `internal/archtest` and here.
 2. **Definitions apart from implementations.** Interfaces live in `internal/port`; implementations in `internal/adapter/<kind>/<name>`. No core package names a concrete adapter type. Extract interface methods from what callers use today; do not add speculative ones.
@@ -55,7 +56,7 @@ These are enforced by `internal/archtest` (it parses every import; `go test ./..
 ## Adding a command
 
 1. Put the use case in `internal/app` (returning `*app.Error` with a kind: invalid, not found, conflict, internal). Then write a `func xxxCommand() *Command` in `internal/cli/cmd_<noun>.go` that parses flags, calls the use case and returns its result and add it to `commandTable` in `commands.go`. The declaration is the only source: help text and `a2h schema` are generated from it.
-2. Name it noun-verb (`contact find`). Only `init`, `version` and `schema` are top-level.
+2. Name it noun-verb (`contact find`). The lifecycle and introspection commands `init`, `ui`, `version`, and `schema` are top-level.
 3. Give at least two examples; they print first in `--help`. Help must stay within 50 lines (a test enforces it).
 4. If it writes anything, set `Mutates: true`. It then gets `--dry-run`; when `ctx.DryRun` is true, return `*DryRun` with the changes and write nothing. The CLI exits 10.
 5. Return errors as `*app.Error` from use cases, or `*cli.Error` for CLI-only problems, always with a concrete `suggestion`.

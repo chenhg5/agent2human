@@ -31,51 +31,63 @@
   "knobs": {
     "ask_style": {
       "value": "options",
-      "from": "role:boss"
+      "from": "role:boss",
+      "recipient": "c_zhang"
     },
     "directness": {
       "value": 4,
-      "from": "role:manager"
+      "from": "role:manager",
+      "recipient": "c_zhang"
     },
     "emoji": {
       "value": "none",
-      "from": "role:boss"
+      "from": "role:boss",
+      "recipient": "c_zhang"
     },
     "formality": {
       "value": 4,
-      "from": "role:boss"
+      "from": "role:boss",
+      "recipient": "c_zhang"
     },
     "language": {
       "value": "zh",
-      "from": "global"
+      "from": "global",
+      "recipient": "c_zhang"
     },
     "length.level": {
       "value": "very_short",
-      "from": "role:boss"
+      "from": "role:boss",
+      "recipient": "c_zhang"
     },
     "length.max_chars": {
       "value": 300,
-      "from": "role:boss"
+      "from": "role:boss",
+      "recipient": "c_zhang"
     },
     "length.max_lines": {
       "value": 3,
-      "from": "contact:c_zhang"
+      "from": "contact:c_zhang",
+      "recipient": "c_zhang"
     },
     "structure": {
       "value": "conclusion_first",
-      "from": "global"
+      "from": "global",
+      "recipient": "c_zhang"
     },
     "timing.quiet_hours": {
       "value": "22:00-09:00",
-      "from": "global"
+      "from": "global",
+      "recipient": "c_zhang"
     },
     "timing.timezone": {
       "value": "Asia/Shanghai",
-      "from": "global"
+      "from": "global",
+      "recipient": "c_zhang"
     },
     "warmth": {
       "value": 3,
-      "from": "global"
+      "from": "global",
+      "recipient": "c_zhang"
     }
   },
   "must": [

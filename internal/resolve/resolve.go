@@ -84,8 +84,9 @@ type Ref struct {
 
 // Knob is one resolved knob value and the layer it came from.
 type Knob struct {
-	Value any    `json:"value"`
-	From  string `json:"from"`
+	Value     any    `json:"value"`
+	From      string `json:"from"`
+	Recipient string `json:"recipient,omitempty"` // selected recipient when policies differ or are combined
 }
 
 // Item is one rule in the brief's must/should/avoid lists.
@@ -377,17 +378,17 @@ func resolveKnobs(ls []layer) map[string]Knob {
 			prev, had := out[path]
 			switch {
 			case !had:
-				out[path] = Knob{v, l.name}
+				out[path] = Knob{Value: v, From: l.name}
 			case minKnobs[path]:
 				if num(v) < num(prev.Value) {
-					out[path] = Knob{v, l.name}
+					out[path] = Knob{Value: v, From: l.name}
 				}
 			case maxKnobs[path]:
 				if num(v) > num(prev.Value) {
-					out[path] = Knob{v, l.name}
+					out[path] = Knob{Value: v, From: l.name}
 				}
 			default:
-				out[path] = Knob{v, l.name}
+				out[path] = Knob{Value: v, From: l.name}
 			}
 		}
 	}
@@ -477,11 +478,12 @@ func combineKnobs(to []Recipient, per []map[string]Knob) (map[string]Knob, []str
 	for _, path := range keys {
 		var best Knob
 		set, differ := false, false
-		for _, m := range per {
+		for recipient, m := range per {
 			k, ok := m[path]
 			if !ok {
 				continue
 			}
+			k.Recipient = to[recipient].ID
 			if !set {
 				best, set = k, true
 				continue
@@ -510,6 +512,7 @@ func combineKnobs(to []Recipient, per []map[string]Knob) (map[string]Knob, []str
 		}
 		if differ && !minKnobs[path] && !maxKnobs[path] && path != "formality" && path != "emoji" && path != "length.level" {
 			if k, ok := per[formal][path]; ok {
+				k.Recipient = to[formal].ID
 				best = k
 			}
 			warns = append(warns, fmt.Sprintf("knob %s differs between recipients; using %s's value (most formal)", path, to[formal].ID))

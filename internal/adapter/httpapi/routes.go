@@ -1,0 +1,196 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"mime"
+	"net/http"
+	"strings"
+
+	"github.com/chenhg5/agent2human/internal/app"
+)
+
+func routes(svc *app.Service, assets fs.FS) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/contacts", func(w http.ResponseWriter, r *http.Request) {
+		contacts, err := svc.ListContacts("", false)
+		for i := range contacts {
+			maskPlatformIDs(&contacts[i])
+		}
+		respond(w, r, contacts, err)
+	})
+	mux.HandleFunc("GET /api/contacts/{id}", func(w http.ResponseWriter, r *http.Request) {
+		reveal := r.URL.Query().Get("reveal") == "true"
+		contact, err := svc.GetContact(r.PathValue("id"), reveal)
+		if contact != nil && !reveal {
+			maskPlatformIDs(contact)
+		}
+		respond(w, r, contact, err)
+	})
+	mux.HandleFunc("GET /api/roles", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.ListRoles()
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("GET /api/scenarios", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.ListScenarios()
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("GET /api/channels", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.ListChannels()
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("GET /api/rules", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.ListRules(app.RuleFilter{})
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("GET /api/policy/version", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.PolicyInfo()
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("GET /api/brief", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		to := strings.Split(q.Get("to"), ",")
+		if err := checkSelection(to, q.Get("scenario")); err != nil {
+			respond(w, r, nil, err)
+			return
+		}
+		v, err := svc.Brief(to, q.Get("scenario"), q.Get("channel"))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/draft/check", func(w http.ResponseWriter, r *http.Request) {
+		checkDraft(w, r, svc)
+	})
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			request := r.Clone(r.Context())
+			request.Method = method
+			if _, found := mux.Handler(request); found != "/api/" {
+				w.Header().Set("Allow", method)
+				problem(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Unsupported HTTP method.", "Use "+method+" for this endpoint.")
+				return
+			}
+		}
+		problem(w, r, http.StatusNotFound, "not_found", "Unknown API endpoint.", "Open the a2h UI at /.")
+	})
+	files := http.FileServerFS(assets)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			problem(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "Unsupported HTTP method.", "Open the a2h UI at /.")
+			return
+		}
+		files.ServeHTTP(w, r)
+	})
+	return mux
+}
+
+func checkSelection(to []string, scenario string) error {
+	if len(to) == 0 || strings.TrimSpace(scenario) == "" {
+		return app.Invalid("missing_selection", "Select a recipient and a scenario.", "A recipient and scenario are required.")
+	}
+	for _, id := range to {
+		if strings.TrimSpace(id) == "" {
+			return app.Invalid("missing_selection", "Select a recipient and a scenario.", "A recipient is required.")
+		}
+	}
+	return nil
+}
+
+func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
+	contentType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if contentType != "application/json" {
+		problem(w, r, http.StatusUnsupportedMediaType, "invalid_content_type", "Expected a JSON request.", "Set Content-Type to application/json.")
+		return
+	}
+	var in struct {
+		To       []string        `json:"to"`
+		Scenario string          `json:"scenario"`
+		Channel  string          `json:"channel"`
+		Draft    json.RawMessage `json:"draft"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	decoder.DisallowUnknownFields()
+	err := decoder.Decode(&in)
+	if err == nil {
+		switch extra := decoder.Decode(new(json.RawMessage)); {
+		case extra == io.EOF:
+		case extra == nil:
+			err = errors.New("unexpected trailing data")
+		default:
+			err = extra
+		}
+	}
+	if err != nil {
+		var limit *http.MaxBytesError
+		if errors.As(err, &limit) {
+			problem(w, r, http.StatusRequestEntityTooLarge, "request_too_large", "Draft check requests are limited to 1 MiB.", "Shorten the draft.")
+			return
+		}
+		problem(w, r, http.StatusBadRequest, "invalid_request", "Could not read the draft check request.", "Send a single JSON object with to, scenario, optional channel, and draft.")
+		return
+	}
+	if err := checkSelection(in.To, in.Scenario); err != nil {
+		respond(w, r, nil, err)
+		return
+	}
+	report, err := svc.DraftCheck(app.DraftCheckInput{To: in.To, Scenario: in.Scenario, Channel: in.Channel, Draft: in.Draft, File: "draft.json"})
+	respond(w, r, report, err)
+}
+
+// Mask platform identities at the UI boundary as well as phone and email.
+func maskPlatformIDs(contact *app.ContactView) {
+	for i := range contact.Identities {
+		identity := &contact.Identities[i]
+		if !identity.Masked {
+			identity.Value, identity.Masked = "••••", true
+		}
+	}
+}
+
+type apiError struct {
+	Code       string            `json:"error"`
+	Message    string            `json:"message"`
+	Suggestion string            `json:"suggestion"`
+	Retryable  bool              `json:"retryable"`
+	Input      map[string]string `json:"input"`
+	Details    any               `json:"details,omitempty"`
+}
+
+func respond(w http.ResponseWriter, r *http.Request, value any, err error) {
+	if err == nil {
+		writeJSON(w, http.StatusOK, value)
+		return
+	}
+	var e *app.Error
+	if !errors.As(err, &e) {
+		problem(w, r, http.StatusInternalServerError, "internal", "The request failed.", "Check the local a2h database.")
+		return
+	}
+	status := http.StatusInternalServerError
+	switch e.Kind {
+	case app.KindInvalid:
+		status = http.StatusBadRequest
+	case app.KindNotFound:
+		status = http.StatusNotFound
+	case app.KindConflict:
+		status = http.StatusConflict
+	}
+	writeJSON(w, status, apiError{Code: e.Code, Message: e.Message, Suggestion: e.Suggestion, Input: requestInput(r), Details: e.Details})
+}
+
+func problem(w http.ResponseWriter, r *http.Request, status int, code, message, suggestion string) {
+	writeJSON(w, status, apiError{Code: code, Message: message, Suggestion: suggestion, Input: requestInput(r)})
+}
+
+func requestInput(r *http.Request) map[string]string {
+	// Query and body can contain private text and the startup capability.
+	return map[string]string{"method": r.Method, "path": r.URL.Path}
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}

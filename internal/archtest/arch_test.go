@@ -36,7 +36,7 @@ func listPackages(t *testing.T) []pkg {
 			return err
 		}
 		if d.IsDir() {
-			if name := d.Name(); file != root && (strings.HasPrefix(name, ".") || name == "testdata" || name == "bin") {
+			if name := d.Name(); file != root && (strings.HasPrefix(name, ".") || name == "testdata" || name == "bin" || name == "node_modules") {
 				return filepath.SkipDir
 			}
 			return nil
@@ -131,6 +131,8 @@ func layer(p string) string {
 		return "app"
 	case p == "internal/cli":
 		return "cli"
+	case p == "internal/web":
+		return "web"
 	case p == "internal/archtest":
 		return "test"
 	case p == "evals/harness":
@@ -146,10 +148,11 @@ var allowed = map[string][]string{
 	"port":     {"domain"},
 	"core":     {"domain", "port", "core"},
 	"contract": {"domain", "port", "core"},
-	"adapter":  {"domain", "port", "core", "adapter"},
+	"adapter":  {"domain", "port", "core", "adapter", "app"},
+	"web":      {},
 	"app":      {"domain", "port", "core"},
 	"cli":      {"domain", "port", "core", "app"},
-	"cmd":      {"domain", "port", "core", "app", "cli", "adapter"},
+	"cmd":      {"domain", "port", "core", "app", "cli", "adapter", "web"},
 	"test":     {},
 	"tool":     {}, // evals/harness drives the a2h binary; it imports no a2h package
 }
@@ -173,6 +176,17 @@ func TestDependencyDirection(t *testing.T) {
 		for _, dep := range ours(p.Deps) {
 			if dl := layer(dep); !ok[dl] {
 				t.Errorf("%s (%s) depends on %s (%s); %s may only depend on %v", name, l, dep, dl, l, allowed[l])
+			}
+		}
+		// Only the HTTP adapter can call app use cases. Its project imports
+		// are deliberately narrower than its transitive dependency graph.
+		for _, imp := range ours(p.Imports) {
+			if name == "internal/adapter/httpapi" {
+				if imp != "internal/app" && imp != "internal/domain" && imp != "internal/i18n" {
+					t.Errorf("%s cannot import %s", name, imp)
+				}
+			} else if l == "adapter" && imp == "internal/app" {
+				t.Errorf("%s cannot import %s", name, imp)
 			}
 		}
 		// Only the composition root and adapters themselves import adapters.
