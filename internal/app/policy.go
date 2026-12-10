@@ -29,10 +29,11 @@ func (c Counts) String() string {
 
 // ValidateResult is the outcome of ValidatePack.
 type ValidateResult struct {
-	Valid  bool   `json:"valid"`
-	File   string `json:"file"`
-	SHA256 string `json:"sha256"`
-	Counts Counts `json:"counts"`
+	Valid    bool     `json:"valid"`
+	File     string   `json:"file"`
+	SHA256   string   `json:"sha256"`
+	Counts   Counts   `json:"counts"`
+	Warnings []string `json:"warnings"` // e.g. a template that cannot fit a role's line limit
 }
 
 // ApplyResult is the outcome of ApplyPack.
@@ -61,10 +62,15 @@ func (s *Service) ValidatePack(data []byte, file string) (*ValidateResult, error
 			return nil, Internal(err, "")
 		}
 	}
-	if _, _, err := plan(cur, pack, false, file); err != nil {
+	merged, _, err := plan(cur, pack, false, file)
+	if err != nil {
 		return nil, err
 	}
-	return &ValidateResult{Valid: true, File: file, SHA256: policy.Hash(data), Counts: countsOf(pack.Policy)}, nil
+	warnings := TemplateFitWarnings(merged)
+	if warnings == nil {
+		warnings = []string{}
+	}
+	return &ValidateResult{Valid: true, File: file, SHA256: policy.Hash(data), Counts: countsOf(pack.Policy), Warnings: warnings}, nil
 }
 
 // ApplyOptions controls ApplyPack.

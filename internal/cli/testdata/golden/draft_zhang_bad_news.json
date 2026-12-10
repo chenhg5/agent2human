@@ -32,10 +32,10 @@
       "suggestion": "去掉全部表情（现在 1 个）"
     },
     {
-      "rule_id": "concise",
+      "rule_id": "knob:length.max_chars",
       "type": "max_chars",
       "strength": "should",
-      "from": "global",
+      "from": "role:boss",
       "pass": true,
       "evidence": []
     },

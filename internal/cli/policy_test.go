@@ -214,3 +214,23 @@ func TestPolicyCommandsNeedInit(t *testing.T) {
 }
 
 func canonJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
+
+func TestValidateWarnsWhenTemplateCannotFit(t *testing.T) {
+	home := initHome(t)
+	pack := "roles:\n  - id: boss\n    name: 老板\n    extends: manager\n    knobs: {length: {max_lines: 4}, emoji: none}\n"
+	r := run(t, home, "policy", "validate", "--file", writeFile(t, "p.yaml", pack))
+	if r.code != ExitOK {
+		t.Fatalf("warnings must not fail validation: %d %s", r.code, r.stderr)
+	}
+	out := decode(t, r.stdout)
+	w := canonJSON(out["warnings"])
+	if !strings.Contains(w, "scenario bad_news needs at least 6 lines") || !strings.Contains(w, "role boss allows 4") {
+		t.Fatalf("warnings %s", w)
+	}
+	// The default pack itself is consistent.
+	exp := run(t, home, "policy", "export").stdout
+	out = decode(t, run(t, home, "policy", "validate", "--file", writeFile(t, "d.yaml", exp)).stdout)
+	if canonJSON(out["warnings"]) != "[]" {
+		t.Fatalf("default pack warnings: %v", out["warnings"])
+	}
+}

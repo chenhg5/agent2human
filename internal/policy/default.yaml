@@ -3,7 +3,9 @@
 # Format: docs/policy.md. All names here are generic; add your own contacts.
 version: 1
 
-# Global defaults. More specific layers (role chain → scenario → channel →
+# Line limits leave room for every scenario template (a bad_news draft with
+# two options needs 6 lines; see the consistency test); length is mainly
+# limited by max_chars. Global defaults. More specific layers (role chain → scenario → channel →
 # contact) override these; numeric limits only ever tighten.
 knobs:
   formality: 3
@@ -20,12 +22,12 @@ roles:
   - id: manager
     name: 上级
     description: 直接或间接的上级，关心结论、风险和需要他做的决定
-    knobs: {formality: 4, directness: 4, length: {level: short, max_lines: 6}, emoji: none}
+    knobs: {formality: 4, directness: 4, length: {level: short, max_lines: 8, max_chars: 400}, emoji: none}
   - id: boss
     name: 老板
     extends: manager
     description: 组织负责人；时间最少，只看结论、影响和需要拍板的事
-    knobs: {formality: 4, length: {level: very_short, max_lines: 4}, emoji: none, ask_style: options}
+    knobs: {formality: 4, length: {level: very_short, max_lines: 6, max_chars: 300}, emoji: none, ask_style: options}
   - id: peer
     name: 平级
     description: 同团队或同级别同事，可以直接、轻松一些

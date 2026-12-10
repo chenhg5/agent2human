@@ -51,8 +51,8 @@
       "from": "role:boss"
     },
     "length.max_chars": {
-      "value": 600,
-      "from": "global"
+      "value": 300,
+      "from": "role:boss"
     },
     "length.max_lines": {
       "value": 3,
@@ -263,15 +263,15 @@
       ]
     },
     {
-      "rule_id": "concise",
+      "rule_id": "knob:length.max_chars",
       "type": "max_chars",
       "params": {
-        "value": 600
+        "value": 300
       },
       "strength": "should",
-      "from": "global",
+      "from": "role:boss",
       "covers": [
-        "knob:length.max_chars"
+        "concise"
       ]
     },
     {

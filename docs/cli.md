@@ -50,7 +50,7 @@ Creates `$A2H_HOME` (default `~/.a2h`, mode 0700) and `a2h.db`, applies migratio
 
 ### `a2h policy validate --file <pack>`
 
-Checks a pack without writing. When a database exists, references are also checked against it. Output `{valid, file, sha256, counts}`; problems are exit 2 with `details.problems[{line, column, path, message}]`; an identity claimed by two contacts is exit 5. See [policy.md](policy.md).
+Checks a pack without writing. When a database exists, references are also checked against it. Output `{valid, file, sha256, counts, warnings[]}`; `warnings` flags role × scenario pairs whose resolved `length.max_lines` is smaller than the lines a well-formed draft for the scenario's template needs (a warning, not an error); problems are exit 2 with `details.problems[{line, column, path, message}]`; an identity claimed by two contacts is exit 5. See [policy.md](policy.md).
 
 ### `a2h policy apply --file <pack> [--prune] [--dry-run]`
 

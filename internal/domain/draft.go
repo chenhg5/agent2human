@@ -159,3 +159,47 @@ func (d *Draft) FactTexts() []string {
 	}
 	return out
 }
+
+// Sections of a scenario template that become the draft's ask.
+var askSections = map[string]bool{"ask": true, "question": true, "options": true}
+
+// CanonicalDraft is the smallest well-formed draft for a scenario template:
+// one sentence per section, the first section as the summary, ask /
+// question / options as one question with two options, deadline on the
+// ask (or as a point when there is no ask), every other section as a
+// point. It contains no promises, emoji or credentials. Policy consistency
+// checks use it to see whether a template fits a role's limits.
+func CanonicalDraft(template []string) Draft {
+	var d Draft
+	for i, sec := range template {
+		switch {
+		case i == 0:
+			d.Summary = sec + "：一句话说明。"
+		case askSections[sec]:
+			if d.Ask == nil {
+				d.Ask = &Ask{Question: "选方案 A 还是方案 B？", Options: []string{"方案 A", "方案 B"}}
+			}
+		case sec == "deadline" && d.Ask != nil:
+			d.Ask.Deadline = "周三 18:00"
+		default:
+			d.Points = append(d.Points, sec+"：一句话说明。")
+		}
+	}
+	if d.Summary == "" {
+		d.Summary = "一句话说明。"
+	}
+	return d
+}
+
+// TemplateMinLines is the number of non-blank lines a well-formed draft
+// for the template needs (see CanonicalDraft).
+func TemplateMinLines(template []string) int {
+	d := CanonicalDraft(template)
+	n := 0
+	for _, line := range strings.Split(d.Render(), "\n") {
+		if strings.TrimSpace(line) != "" {
+			n++
+		}
+	}
+	return n
+}

@@ -55,3 +55,26 @@ func TestRender(t *testing.T) {
 		t.Fatalf("facts %v", got)
 	}
 }
+
+func TestCanonicalDraft(t *testing.T) {
+	cases := []struct {
+		template []string
+		lines    int
+	}{
+		{[]string{"summary", "impact", "plan", "ask"}, 6},                 // 1 + 2 points + question + 2 options
+		{[]string{"summary", "options", "recommendation", "deadline"}, 5}, // deadline joins the ask
+		{[]string{"summary", "progress", "risks", "next_steps"}, 4},       // no ask
+		{[]string{"context", "question", "deadline"}, 4},
+		{[]string{"reference", "ask", "deadline"}, 4},
+		{nil, 1},
+	}
+	for _, tc := range cases {
+		d := CanonicalDraft(tc.template)
+		if ps := d.Validate(); len(ps) > 0 {
+			t.Fatalf("%v: canonical draft invalid: %v", tc.template, ps)
+		}
+		if got := TemplateMinLines(tc.template); got != tc.lines {
+			t.Errorf("%v: %d lines, want %d\n%s", tc.template, got, tc.lines, d.Render())
+		}
+	}
+}

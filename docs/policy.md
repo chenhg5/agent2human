@@ -129,6 +129,10 @@ Rule versions are not part of the pack: a2h starts each rule at version 1 and bu
 | `secret_patterns` | `patterns` (optional; built-in credential patterns otherwise) |
 | `language_is` | `value`: `zh` or `en` |
 
+## Consistency
+
+A scenario template implies a minimum message size: one line per section, the ask as a question with two options (`domain.CanonicalDraft`; a `bad_news` draft needs 6 lines). `a2h policy validate` warns when a role's resolved `length.max_lines` is below what a template needs, because an agent following the brief would then be told to revise. The default pack is tested to be consistent: a well-formed draft for every scenario passes for a contact with any single default role. Keep line limits generous and control length with `max_chars`.
+
 ## Apply semantics
 
 - **Declarative and idempotent.** Objects are matched by `id` and replaced whole by what the pack declares. Applying the same pack twice gives an empty diff the second time.
