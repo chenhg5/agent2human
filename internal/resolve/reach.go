@@ -17,6 +17,10 @@ type Reach struct {
 	Timezone        string           `json:"timezone,omitempty"`
 	QuietHours      string           `json:"quiet_hours,omitempty"`
 	Accounts        []domain.Account `json:"accounts"` // primary first; only Platform's when one was asked for
+	// For a chat: Kind is "chat" and KeyMembers holds the reach of each
+	// key member (their personal accounts, to @ them in the chat).
+	Kind       string  `json:"kind,omitempty"`
+	KeyMembers []Reach `json:"key_members,omitempty"`
 }
 
 // NoAccountError reports that a contact has no account on a platform.
@@ -34,6 +38,9 @@ func (e *NoAccountError) Error() string {
 // (aliases such as feishu are accepted). An unknown contact is a
 // *NotFoundError; no account on platform is a *NoAccountError.
 func ReachFor(p *domain.Policy, id, platform string) (*Reach, error) {
+	if g := p.Group(id); g != nil && g.Kind == domain.GroupChat {
+		return reachChat(p, g, platform)
+	}
 	c := p.Contact(id)
 	if c == nil {
 		return nil, &NotFoundError{"contact", id}
@@ -73,4 +80,53 @@ func accountsOn(c *domain.Contact, platform string) []domain.Account {
 		}
 	}
 	return out
+}
+
+// reachChat resolves Reach for a chat: its own accounts (on platform when
+// given) and each key member's reach on the same platform, when they have
+// an account there.
+func reachChat(p *domain.Policy, g *domain.Group, platform string) (*Reach, error) {
+	r := &Reach{ID: g.ID, Name: g.Name, Kind: g.Kind, Locale: g.Locale, Platforms: []string{}, Accounts: []domain.Account{}}
+	if r.Locale == "" {
+		r.Locale = domain.CanonicalLocale(p.Locale)
+	}
+	seen := map[string]bool{}
+	for _, a := range domain.ByPreference(g.Accounts) {
+		if a.Primary {
+			r.PrimaryPlatform = a.Platform
+		}
+		if !seen[a.Platform] {
+			seen[a.Platform] = true
+			r.Platforms = append(r.Platforms, a.Platform)
+		}
+	}
+	if platform != "" {
+		platform = domain.CanonicalPlatform(platform)
+	}
+	for _, a := range domain.ByPreference(g.Accounts) {
+		if platform == "" || a.Platform == platform {
+			r.Accounts = append(r.Accounts, a)
+		}
+	}
+	if platform != "" && len(r.Accounts) == 0 {
+		return nil, &NoAccountError{Contact: g.ID, Platform: platform, Platforms: r.Platforms}
+	}
+	on := platform
+	if on == "" {
+		on = r.PrimaryPlatform
+		if on == "" && len(r.Platforms) > 0 {
+			on = r.Platforms[0]
+		}
+	}
+	for _, id := range g.KeyMembers() {
+		m, err := ReachFor(p, id, on)
+		if err != nil {
+			if m, err = ReachFor(p, id, ""); err != nil {
+				continue
+			}
+			m.Accounts = []domain.Account{} // no account on the chat's platform
+		}
+		r.KeyMembers = append(r.KeyMembers, *m)
+	}
+	return r, nil
 }

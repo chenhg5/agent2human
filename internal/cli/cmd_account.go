@@ -72,18 +72,18 @@ func accountCommands() []*Command {
 			},
 		},
 		{
-			Name: "contact reach", Summary: "How to find a person on a platform: account fields unmasked, honorific, quiet hours",
+			Name: "contact reach", Summary: "How to find a person or chat on a platform: identifiers unmasked, honorific, quiet hours",
 			Examples: []Example{
 				{"a2h contact reach --to c_zhang --platform wechat", "the wechat account to search for and message"},
 				{"a2h contact reach --to c_zhang", "all accounts, the primary one first"},
-				{"a2h contact reach --to c_zhang,c_li --platform lark", ""},
+				{"a2h contact reach --to g_pay_chat --platform lark", "a chat: its chat_id and its key members' accounts, to @ them"},
 			},
 			Flags: []Flag{
-				{Name: "to", Type: FlagString, Required: true, Description: "Contact id(s), comma-separated"},
+				{Name: "to", Type: FlagString, Required: true, Description: "Contact or chat id(s), comma-separated"},
 				{Name: "platform", Type: FlagString, Description: "Only accounts on this platform; exit 3 if a recipient has none"},
 			},
 			ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound},
-			Output:    "{platform, to[{id, name, honorific, locale, primary_platform, platforms[], timezone, quiet_hours, accounts[{platform, label, primary, <fields>}]}]}; unmasked",
+			Output:    "{platform, to[{id, name, honorific, locale, primary_platform, platforms[], timezone, quiet_hours, accounts[{platform, label, primary, <fields>}], kind, key_members[]}]}; unmasked; exit 3 for a team or project (suggestion names its chats)",
 			Run: func(ctx *Context) (any, error) {
 				var to []string
 				for _, id := range strings.Split(ctx.String("to"), ",") {
@@ -102,7 +102,7 @@ func accountCommands() []*Command {
 			},
 			Flags:     []Flag{{Name: "lang", Type: FlagString, Description: "zh or en (default: from the policy's locale)"}},
 			ExitCodes: []int{ExitOK, ExitUsage},
-			Output:    "[{id, aliases[], name, id_fields[{name, description}], descriptive_fields[{name, description}]}]",
+			Output:    "[{id, aliases[], name, id_fields[{name, description}], descriptive_fields[{name, description}], group_fields[{name, description}]}]",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) { return s.Platforms(ctx.String("lang")) })
 			},

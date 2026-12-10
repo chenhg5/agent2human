@@ -110,14 +110,17 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 		return nil, Internal(err, "")
 	}
 	for _, id := range in.To {
-		if p.Contact(id) == nil {
-			return nil, contactNotFound(id)
+		if err := checkRecipient(p, id); err != nil {
+			return nil, err
 		}
 	}
 	if m.Account != nil {
 		owner, err := st.ContactByAccount(ctx, *m.Account)
 		if err != nil {
 			return nil, Internal(err, "")
+		}
+		if owner == "" {
+			owner = p.GroupAccountOwner(*m.Account)
 		}
 		if owner == "" || !domain.Contains(in.To, owner) {
 			warnings = append(warnings, "the --account value does not belong to any --to contact; check it with a2h contact reach")

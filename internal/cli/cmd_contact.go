@@ -65,7 +65,7 @@ func contactCommands() []*Command {
 			Name: "contact get", Summary: "Show one contact; phone numbers and emails are masked unless --reveal",
 			Examples:  []Example{{"a2h contact get --id c_zhang", ""}, {"a2h contact get --id c_zhang --reveal", "unmasked"}},
 			Flags:     []Flag{contactID, revealFlag},
-			ExitCodes: read, Output: "{id, name, org, title, notes, primary_role, roles[], identities[{kind, value, masked}], accounts[{platform, label, primary, fields, masked[]}], tags[], knobs, disable_rules[], rules[], warnings[]}",
+			ExitCodes: read, Output: "{id, name, org, title, notes, primary_role, roles[], identities[{kind, value, masked}], accounts[{platform, label, primary, fields, masked[]}], tags[], aliases[], responsibilities[], familiarity, reports_to, direct_reports[], groups[{group, name, kind, role, key}], attrs, knobs, disable_rules[], rules[], warnings[]}",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) { return s.GetContact(ctx.String("id"), ctx.Bool("reveal")) })
 			},
@@ -107,6 +107,11 @@ func contactCommands() []*Command {
 				{Name: "identity", Type: FlagString, Repeatable: true, Identity: true, Description: "kind:value, e.g. phone:+8613800000000"},
 				account,
 				{Name: "tag", Type: FlagString, Repeatable: true, Description: "Tag"},
+				{Name: "alias", Type: FlagString, Repeatable: true, Description: "Another name people use, e.g. 老张"},
+				{Name: "responsibility", Type: FlagString, Repeatable: true, Description: "What they are in charge of or good at, e.g. 运维"},
+				{Name: "familiarity", Type: FlagString, Description: "How well you know them: stranger, acquaintance, familiar or close"},
+				{Name: "reports-to", Type: FlagString, Description: "Contact id of their manager"},
+				{Name: "attr", Type: FlagString, Repeatable: true, Description: "name=value of a defined attribute (a2h attribute list)"},
 			},
 			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact, warnings[]}",
 			Run: func(ctx *Context) (any, error) {
@@ -116,7 +121,9 @@ func contactCommands() []*Command {
 				}
 				return withService(ctx, func(s svc) (any, error) {
 					res, err := s.AddContact(app.NewContact{ID: ctx.String("id"), Name: ctx.String("name"), Locale: ctx.String("locale"), Org: ctx.String("org"),
-						Title: ctx.String("title"), Notes: ctx.String("notes"), Roles: roles, Identities: ctx.Strings("identity"), Accounts: ctx.Strings("account"), Tags: ctx.Strings("tag")}, ctx.DryRun)
+						Title: ctx.String("title"), Notes: ctx.String("notes"), Roles: roles, Identities: ctx.Strings("identity"), Accounts: ctx.Strings("account"), Tags: ctx.Strings("tag"),
+						Aliases: ctx.Strings("alias"), Responsibilities: ctx.Strings("responsibility"), Familiarity: ctx.String("familiarity"), ReportsTo: ctx.String("reports-to"),
+						Attrs: ctx.Strings("attr")}, ctx.DryRun)
 					if err != nil {
 						return nil, err
 					}
@@ -125,10 +132,12 @@ func contactCommands() []*Command {
 			},
 		},
 		{
-			Name: "contact update", Summary: "Change a contact's profile, roles, tags or accounts",
+			Name: "contact update", Summary: "Change a contact's profile, roles, facts, attributes or accounts",
 			Examples: []Example{
 				{"a2h contact update --id c_li --title 后端负责人 --add-tag sdk", ""},
 				{"a2h contact update --id c_li --add-role manager:primary --remove-role peer --dry-run", ""},
+				{"a2h contact update --id c_chen --responsibility 运维 --familiarity familiar --reports-to c_li --dry-run", "facts, confirmed with the user"},
+				{"a2h contact update --id c_liu --attr customer_tier=A", "a defined attribute (a2h attribute list)"},
 			},
 			Flags: []Flag{
 				contactID,
@@ -142,6 +151,14 @@ func contactCommands() []*Command {
 				{Name: "add-tag", Type: FlagString, Repeatable: true, Description: "Tag to add"},
 				{Name: "remove-tag", Type: FlagString, Repeatable: true, Description: "Tag to remove"},
 				account,
+				{Name: "alias", Type: FlagString, Repeatable: true, Description: "Alias to add"},
+				{Name: "remove-alias", Type: FlagString, Repeatable: true, Description: "Alias to remove"},
+				{Name: "responsibility", Type: FlagString, Repeatable: true, Description: "Responsibility to add"},
+				{Name: "remove-responsibility", Type: FlagString, Repeatable: true, Description: "Responsibility to remove"},
+				{Name: "familiarity", Type: FlagString, Description: "stranger, acquaintance, familiar or close; \"\" clears"},
+				{Name: "reports-to", Type: FlagString, Description: "Contact id of their manager (\"\" clears)"},
+				{Name: "attr", Type: FlagString, Repeatable: true, Description: "name=value of a defined attribute (a2h attribute list)"},
+				{Name: "remove-attr", Type: FlagString, Repeatable: true, Description: "Attribute name to clear"},
 			},
 			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact}",
 			Run: func(ctx *Context) (any, error) {
@@ -150,9 +167,11 @@ func contactCommands() []*Command {
 					return nil, err
 				}
 				in := app.ContactUpdate{ID: ctx.String("id"), Name: ctx.Optional("name"), Locale: ctx.Optional("locale"), Org: ctx.Optional("org"), Title: ctx.Optional("title"),
-					Notes: ctx.Optional("notes"), AddRoles: addRoles, RemoveRoles: ctx.Strings("remove-role"), AddTags: ctx.Strings("add-tag"), RemoveTags: ctx.Strings("remove-tag"), Accounts: ctx.Strings("account")}
-				if in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags)+len(in.Accounts) == 0 {
-					return nil, usageError("nothing_to_update", "pass at least one of --name, --org, --title, --notes, --add-role, --remove-role, --add-tag, --remove-tag, --account", "no change requested")
+					Notes: ctx.Optional("notes"), AddRoles: addRoles, RemoveRoles: ctx.Strings("remove-role"), AddTags: ctx.Strings("add-tag"), RemoveTags: ctx.Strings("remove-tag"), Accounts: ctx.Strings("account"),
+					AddAliases: ctx.Strings("alias"), RemoveAliases: ctx.Strings("remove-alias"), AddResponsibilities: ctx.Strings("responsibility"), RemoveResponsibilities: ctx.Strings("remove-responsibility"),
+					Familiarity: ctx.Optional("familiarity"), ReportsTo: ctx.Optional("reports-to"), Attrs: ctx.Strings("attr"), RemoveAttrs: ctx.Strings("remove-attr")}
+				if in.Empty() {
+					return nil, usageError("nothing_to_update", "pass at least one field flag, e.g. --title, --add-role, --alias, --responsibility, --familiarity, --reports-to or --attr (a2h contact update --help)", "no change requested")
 				}
 				return withService(ctx, func(s svc) (any, error) {
 					res, err := s.UpdateContact(in, ctx.DryRun)

@@ -44,27 +44,39 @@ func viewAccount(a domain.Account, reveal bool) AccountView {
 
 // ContactView is a contact as shown to callers.
 type ContactView struct {
-	ID           string               `json:"id"`
-	Name         string               `json:"name"`
-	Locale       string               `json:"locale,omitempty"`
-	Org          string               `json:"org,omitempty"`
-	Title        string               `json:"title,omitempty"`
-	Notes        string               `json:"notes,omitempty"`
-	PrimaryRole  string               `json:"primary_role,omitempty"`
-	Roles        []domain.ContactRole `json:"roles"`
-	Identities   []IdentityView       `json:"identities"`
-	Accounts     []AccountView        `json:"accounts"`
-	Tags         []string             `json:"tags"`
-	Knobs        *domain.Knobs        `json:"knobs,omitempty"`
-	DisableRules []string             `json:"disable_rules,omitempty"`
-	Rules        []string             `json:"rules"` // ids of rules scoped to this contact
-	Warnings     []string             `json:"warnings,omitempty"`
+	ID               string               `json:"id"`
+	Name             string               `json:"name"`
+	Locale           string               `json:"locale,omitempty"`
+	Org              string               `json:"org,omitempty"`
+	Title            string               `json:"title,omitempty"`
+	Notes            string               `json:"notes,omitempty"`
+	PrimaryRole      string               `json:"primary_role,omitempty"`
+	Roles            []domain.ContactRole `json:"roles"`
+	Identities       []IdentityView       `json:"identities"`
+	Accounts         []AccountView        `json:"accounts"`
+	Tags             []string             `json:"tags"`
+	Aliases          []string             `json:"aliases"`
+	Responsibilities []string             `json:"responsibilities"`
+	Familiarity      string               `json:"familiarity,omitempty"`
+	ReportsTo        string               `json:"reports_to,omitempty"`
+	DirectReports    []string             `json:"direct_reports"`
+	Groups           []domain.Membership  `json:"groups"` // groups the contact is in, with their role there
+	Attrs            map[string]string    `json:"attrs,omitempty"`
+	Knobs            *domain.Knobs        `json:"knobs,omitempty"`
+	DisableRules     []string             `json:"disable_rules,omitempty"`
+	Rules            []string             `json:"rules"` // ids of rules scoped to this contact
+	Warnings         []string             `json:"warnings,omitempty"`
 }
 
 func viewContact(p *domain.Policy, c *domain.Contact, reveal bool) ContactView {
 	v := ContactView{ID: c.ID, Name: c.Name, Locale: c.Locale, Org: c.Org, Title: c.Title, Notes: c.Notes, PrimaryRole: c.PrimaryRole(),
 		Roles: c.Roles, Tags: c.Tags, Knobs: c.Knobs, DisableRules: c.DisableRules, Rules: scopedRules(p, "contact:"+c.ID),
-		Identities: []IdentityView{}, Accounts: []AccountView{}}
+		Identities: []IdentityView{}, Accounts: []AccountView{},
+		Aliases: nonNilStrings(c.Aliases), Responsibilities: nonNilStrings(c.Responsibilities), Familiarity: c.Familiarity, ReportsTo: c.ReportsTo,
+		DirectReports: nonNilStrings(directReports(p, c.ID)), Groups: p.MembershipsOf(c.ID), Attrs: c.Attrs}
+	if v.Groups == nil {
+		v.Groups = []domain.Membership{}
+	}
 	if v.Roles == nil {
 		v.Roles = []domain.ContactRole{}
 	}
@@ -250,6 +262,9 @@ type NewContact struct {
 	Identities                  []string // kind:value
 	Accounts                    []string // platform:field=value,...
 	Tags                        []string
+	Aliases, Responsibilities   []string
+	Familiarity, ReportsTo      string
+	Attrs                       []string // name=value
 }
 
 // AddContact creates a contact. With exactly one role and none marked
@@ -262,7 +277,19 @@ func (s *Service) AddContact(in NewContact, dryRun bool) (*ContactResult, error)
 		if err := checkRoles(p, in.Roles); err != nil {
 			return nil, err
 		}
-		c := domain.Contact{ID: in.ID, Name: in.Name, Locale: in.Locale, Org: in.Org, Title: in.Title, Notes: in.Notes, Roles: in.Roles, Tags: in.Tags}
+		if p.Group(in.ID) != nil {
+			return nil, Conflict("id_taken", "contacts and groups share ids; pick another id", "%q is a group id", in.ID)
+		}
+		c := domain.Contact{ID: in.ID, Name: in.Name, Locale: in.Locale, Org: in.Org, Title: in.Title, Notes: in.Notes, Roles: in.Roles, Tags: in.Tags,
+			Aliases: in.Aliases, Responsibilities: in.Responsibilities}
+		if err := setFacts(p, &c, &in.Familiarity, &in.ReportsTo); err != nil {
+			return nil, err
+		}
+		attrs, err := applyAttrs(p, nil, in.Attrs, nil, "contact")
+		if err != nil {
+			return nil, err
+		}
+		c.Attrs = attrs
 		if len(c.Roles) == 1 {
 			c.Roles[0].Primary = true
 		}
@@ -313,13 +340,57 @@ func parseIdentity(raw string) (domain.Identity, error) {
 
 // ContactUpdate is the input of UpdateContact; nil or empty fields are left alone.
 type ContactUpdate struct {
-	ID                      string
-	Name, Org, Title, Notes *string
-	Locale                  *string              // "" resets to the policy default
-	AddRoles                []domain.ContactRole // a role marked primary becomes the only primary
-	RemoveRoles             []string
-	AddTags, RemoveTags     []string
-	Accounts                []string // platform:field=value,...; merged into the account with that platform and label
+	ID                                          string
+	Name, Org, Title, Notes                     *string
+	Locale                                      *string              // "" resets to the policy default
+	AddRoles                                    []domain.ContactRole // a role marked primary becomes the only primary
+	RemoveRoles                                 []string
+	AddTags, RemoveTags                         []string
+	Accounts                                    []string // platform:field=value,...; merged into the account with that platform and label
+	AddAliases, RemoveAliases                   []string
+	AddResponsibilities, RemoveResponsibilities []string
+	Familiarity, ReportsTo                      *string  // "" clears
+	Attrs                                       []string // name=value
+	RemoveAttrs                                 []string
+}
+
+// Empty reports whether the update changes nothing.
+func (in ContactUpdate) Empty() bool {
+	return in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil &&
+		len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags)+len(in.Accounts)+len(in.AddAliases)+len(in.RemoveAliases)+
+			len(in.AddResponsibilities)+len(in.RemoveResponsibilities)+len(in.Attrs)+len(in.RemoveAttrs) == 0
+}
+
+// setFacts checks and sets familiarity and reports_to (nil: unchanged).
+func setFacts(p *domain.Policy, c *domain.Contact, familiarity, reportsTo *string) error {
+	if familiarity != nil {
+		f := strings.TrimSpace(*familiarity)
+		if f != "" && !domain.Contains(domain.FamiliarityLevels, f) {
+			return Invalid("invalid_familiarity", "use one of: "+strings.Join(domain.FamiliarityLevels, ", ")+"; ask the user how well they know the person", "unknown familiarity %q", f)
+		}
+		c.Familiarity = f
+	}
+	if reportsTo != nil {
+		r := strings.TrimSpace(*reportsTo)
+		if r != "" {
+			if r == c.ID {
+				return Invalid("invalid_reports_to", "pass the id of the person's manager", "a contact cannot report to themselves")
+			}
+			if p.Contact(r) == nil {
+				return contactNotFound(r)
+			}
+			for cur := p.Contact(r); cur != nil && cur.ReportsTo != ""; cur = p.Contact(cur.ReportsTo) {
+				if cur.ReportsTo == c.ID {
+					return Invalid("reports_to_cycle", "check who reports to whom with a2h contact get --id "+r, "%s already reports (directly or not) to %s", r, c.ID)
+				}
+				if cur.ReportsTo == r {
+					break
+				}
+			}
+		}
+		c.ReportsTo = r
+	}
+	return nil
 }
 
 // UpdateContact edits a contact's profile, roles and tags.
@@ -369,6 +440,26 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 		}
 		c.Tags = removeAll(append(c.Tags, in.AddTags...), in.RemoveTags)
 		c.Tags = uniq(c.Tags)
+		for _, rm := range in.RemoveAliases {
+			if !domain.Contains(c.Aliases, rm) {
+				return nil, NotFound("alias_not_found", "see the contact's aliases with a2h contact get --id "+in.ID, "contact %q has no alias %q", in.ID, rm)
+			}
+		}
+		for _, rm := range in.RemoveResponsibilities {
+			if !domain.Contains(c.Responsibilities, rm) {
+				return nil, NotFound("responsibility_not_found", "see the contact's responsibilities with a2h contact get --id "+in.ID, "contact %q has no responsibility %q", in.ID, rm)
+			}
+		}
+		c.Aliases = uniq(removeAll(append(c.Aliases, in.AddAliases...), in.RemoveAliases))
+		c.Responsibilities = uniq(removeAll(append(c.Responsibilities, in.AddResponsibilities...), in.RemoveResponsibilities))
+		if err := setFacts(p, c, in.Familiarity, in.ReportsTo); err != nil {
+			return nil, err
+		}
+		attrs, err := applyAttrs(p, c.Attrs, in.Attrs, in.RemoveAttrs, "contact")
+		if err != nil {
+			return nil, err
+		}
+		c.Attrs = attrs
 		accounts, err := parseAccounts(in.Accounts)
 		if err != nil {
 			return nil, err
@@ -384,7 +475,9 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 	return s.contactResult(res, p, in.ID), nil
 }
 
-// DeleteContact deletes a contact, its identities and the rules scoped to it.
+// DeleteContact deletes a contact, its identities, its group memberships
+// and the rules scoped to it; contacts reporting to it no longer report to
+// anyone.
 func (s *Service) DeleteContact(id string, dryRun bool) (*MutationResult, error) {
 	res, _, err := s.mutate("contact delete", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		if p.Contact(id) == nil {
@@ -392,6 +485,14 @@ func (s *Service) DeleteContact(id string, dryRun bool) (*MutationResult, error)
 		}
 		p.Contacts = filter(p.Contacts, func(c domain.Contact) bool { return c.ID != id })
 		p.Rules = filter(p.Rules, func(r domain.Rule) bool { return r.Scope != "contact:"+id })
+		for i := range p.Contacts {
+			if p.Contacts[i].ReportsTo == id {
+				p.Contacts[i].ReportsTo = ""
+			}
+		}
+		for i := range p.Groups {
+			p.Groups[i].Members = filter(p.Groups[i].Members, func(m domain.GroupMember) bool { return m.Contact != id })
+		}
 		return nil, nil
 	})
 	return res, err
@@ -506,6 +607,30 @@ func (s *Service) MergeContacts(from, into string, dryRun bool) (*MergeResult, e
 		out.Conflicts = append(out.Conflicts, conflicts...)
 		*b = merged
 		p.Contacts = filter(p.Contacts, func(c domain.Contact) bool { return c.ID != from })
+		for i := range p.Contacts {
+			if p.Contacts[i].ReportsTo == from {
+				p.Contacts[i].ReportsTo = into
+				if p.Contacts[i].ID == into {
+					p.Contacts[i].ReportsTo = ""
+				}
+			}
+		}
+		for i := range p.Groups {
+			g := &p.Groups[i]
+			fm := g.Member(from)
+			if fm == nil {
+				continue
+			}
+			if im := g.Member(into); im != nil {
+				im.Key = im.Key || fm.Key
+				if im.Role == "" {
+					im.Role = fm.Role
+				}
+				g.Members = filter(g.Members, func(m domain.GroupMember) bool { return m.Contact != from })
+			} else {
+				fm.Contact = into
+			}
+		}
 		ev = &domain.MergeEvent{Kind: "merge", ContactIDs: []string{from, into}, Identities: merged.Identities, Snapshot: snap}
 		return ev, nil
 	})

@@ -187,11 +187,16 @@ type ReachResult struct {
 // Reach tells how to find each contact in to, optionally on one platform.
 func (s *Service) Reach(to []string, platform string) (*ReachResult, error) {
 	if len(to) == 0 {
-		return nil, Invalid("missing_recipient", "pass --to <contact id>[,<contact id>]", "contact reach needs --to")
+		return nil, Invalid("missing_recipient", "pass --to <contact id>[,<contact id>] or a chat id", "contact reach needs --to")
 	}
 	p, err := s.load()
 	if err != nil {
 		return nil, err
+	}
+	for _, id := range to {
+		if err := checkRecipient(p, id); err != nil {
+			return nil, err
+		}
 	}
 	out := &ReachResult{To: []resolve.Reach{}, Platform: domain.CanonicalPlatform(platform)}
 	seen := map[string]bool{}
@@ -207,9 +212,13 @@ func (s *Service) Reach(to []string, platform string) (*ReachResult, error) {
 		case errors.As(err, &nf):
 			return nil, contactNotFound(id)
 		case errors.As(err, &na):
-			hint := "it has no platform accounts; add one with a2h contact account set --id " + id + " --platform " + na.Platform + " --field ..."
+			cmd := "contact"
+			if p.Group(id) != nil {
+				cmd = "group"
+			}
+			hint := "it has no platform accounts; add one with a2h " + cmd + " account set --id " + id + " --platform " + na.Platform + " --field ..."
 			if len(na.Platforms) > 0 {
-				hint = "it has accounts on: " + strings.Join(na.Platforms, ", ") + "; pick one of those with --platform, or add one with a2h contact account set"
+				hint = "it has accounts on: " + strings.Join(na.Platforms, ", ") + "; pick one of those with --platform, or add one with a2h " + cmd + " account set"
 			}
 			e := NotFound("account_not_found", hint, "%s", na.Error())
 			e.Details = map[string]any{"contact_id": id, "platform": na.Platform, "platforms": na.Platforms}
@@ -229,6 +238,8 @@ type PlatformInfo struct {
 	Name     string      `json:"name"`
 	IDFields []FieldInfo `json:"id_fields"`
 	Fields   []FieldInfo `json:"descriptive_fields"`
+	// GroupFields identify a group chat (a2h group account set).
+	GroupFields []FieldInfo `json:"group_fields"`
 }
 
 // FieldInfo describes one platform field in one language.
@@ -251,10 +262,12 @@ func (s *Service) Platforms(lang string) ([]PlatformInfo, error) {
 	}
 	out := []PlatformInfo{}
 	for _, pl := range domain.Platforms {
-		pi := PlatformInfo{ID: pl.ID, Aliases: pl.Aliases, Name: pl.Name[lang], IDFields: []FieldInfo{}, Fields: []FieldInfo{}}
+		pi := PlatformInfo{ID: pl.ID, Aliases: pl.Aliases, Name: pl.Name[lang], IDFields: []FieldInfo{}, Fields: []FieldInfo{}, GroupFields: []FieldInfo{}}
 		for _, f := range pl.Fields {
 			fi := FieldInfo{Name: f.Name, Description: f.Desc[lang]}
-			if f.ID {
+			if f.Group {
+				pi.GroupFields = append(pi.GroupFields, fi)
+			} else if f.ID {
 				pi.IDFields = append(pi.IDFields, fi)
 			} else {
 				pi.Fields = append(pi.Fields, fi)

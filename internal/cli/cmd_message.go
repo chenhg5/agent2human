@@ -26,7 +26,7 @@ func messageCommands() []*Command {
 				{"a2h message log add --to c_li --platform lark --method api --status failed --error 'rate limited' --text-file final.txt --no-text", "no check: marked unchecked"},
 			},
 			Flags: []Flag{
-				{Name: "to", Type: FlagString, Required: true, Description: "Contact id(s), comma-separated"},
+				{Name: "to", Type: FlagString, Required: true, Description: "Contact or chat id(s), comma-separated"},
 				{Name: "method", Type: FlagString, Required: true, Description: "How it was sent: " + strings.Join(domain.MessageMethods, "|")},
 				{Name: "status", Type: FlagString, Required: true, Description: strings.Join(domain.MessageStatuses, "|") + "; record failures too"},
 				{Name: "text-file", Type: FlagString, Description: "The final text as sent; - reads stdin"},
@@ -82,7 +82,7 @@ func messageCommands() []*Command {
 				{"a2h message log list --flag text_changed", "sent text differs from the checked text"},
 			},
 			Flags: []Flag{
-				{Name: "to", Type: FlagString, Description: "Only messages to this contact"},
+				{Name: "to", Type: FlagString, Description: "Only messages to this contact or chat"},
 				{Name: "platform", Type: FlagString, Description: "Only this platform"},
 				{Name: "status", Type: FlagString, Description: strings.Join(domain.MessageStatuses, "|")},
 				{Name: "flag", Type: FlagString, Description: "text_changed|unchecked|approval_missing"},
