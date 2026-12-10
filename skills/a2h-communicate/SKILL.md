@@ -71,6 +71,16 @@ Rules, preferences and limits are NOT in this skill: they come from `a2h brief g
    (you sent other text than you checked), `unchecked` (no check), `approval_missing`. Tell your human about any
    flag. The `next` field of a passing check prints the command to start from.
 
+**Does a reply need the full workflow?** Three tiers:
+1. A bare acknowledgement ("Thanks!", "Got it", or the same in the brief's language) may be sent directly, but only
+   if it does not agree to a request, carries no new information, and is not your first message to this person.
+2. A short reply reuses the brief you already have from this conversation: confirm it with
+   `a2h brief get --to <id> --scenario <id> --if-changed-since <policy_version>`, then run `a2h draft check` before
+   sending; for a reply that fits no scenario, leave `--scenario` out (general and personal rules only). Log it.
+3. Everything else: the full workflow above.
+An "OK" that agrees to something ("OK, I'll send it Friday") is tier 3: it commits your human. `draft check`
+reports `ack_only: true` when text looks like a bare acknowledgement; it is a hint, the tiers above decide.
+
 **Receiving a message.** Someone wrote to your human on a platform. First find out who it is from the account it
 came from: `a2h contact find --account lark.open_id=ou_xxx` (or `wechat.wxid=...`, `slack.user_id=...`; see
 `a2h platform list`). Then get the brief for that person and write the reply as above, with

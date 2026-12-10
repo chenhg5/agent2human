@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/chenhg5/agent2human/internal/check"
@@ -20,6 +19,12 @@ type DraftReport struct {
 	Text          string              `json:"text"` // what was checked (the rendered draft), secrets masked; evidence offsets refer to it
 	PolicyVersion string              `json:"policy_version"`
 	CheckID       string              `json:"check_id,omitempty"` // cite it in message log add; set when the check was recorded
+	Scenario      *resolve.Ref        `json:"scenario"`           // null when checked without a scenario
+	// AckOnly is a hint that the text is a bare acknowledgement ("好的张总",
+	// "Thanks!"): no new information, date, number or promise. It does not
+	// change the verdict.
+	AckOnly  bool     `json:"ack_only"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // DraftCheckInput names the brief to check against and the draft.
@@ -76,6 +81,30 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	r := &DraftReport{Verdict: check.Verdict(results), Checks: results, Judge: b.JudgeItems, Gate: b.Gate,
 		Text: mask(text), PolicyVersion: b.PolicyVersion}
+	if in.Scenario != "" {
+		sc := b.Scenario
+		r.Scenario = &sc
+	}
+	for _, w := range b.Warnings {
+		if strings.HasPrefix(w, "no_scenario:") {
+			r.Warnings = append(r.Warnings, w)
+		}
+	}
+	ack := check.AckInput{Text: text, Lang: lang}
+	for _, res := range results {
+		if res.Type == "commitment_terms" && !res.Pass {
+			ack.Promise = true
+		}
+	}
+	for _, to := range b.To {
+		ack.Honorifics = append(ack.Honorifics, to.Honorific, to.Name)
+	}
+	if p, err := s.load(); err == nil {
+		if l := p.Locales[b.Locale]; l != nil && len(l.Acknowledgements) > 0 {
+			ack.Words = l.Acknowledgements
+		}
+	}
+	r.AckOnly = ack.Text != "" && check.AckOnly(ack)
 	if in.Record {
 		rec := &domain.CheckRecord{To: in.To, Scenario: in.Scenario, Channel: in.Channel, TextSHA256: domain.TextHash(text),
 			Verdict: r.Verdict, Approval: b.Gate.Approval, PolicyVersion: b.PolicyVersion}
@@ -98,7 +127,10 @@ func maskProblems(ps []domain.Problem) []domain.Problem {
 
 // nextStep says what to do now, with a command to run, in lang.
 func nextStep(r *DraftReport, in DraftCheckInput, lang string) string {
-	cmd := fmt.Sprintf("a2h draft check --to %s --scenario %s", strings.Join(in.To, ","), in.Scenario)
+	cmd := "a2h draft check --to " + strings.Join(in.To, ",")
+	if in.Scenario != "" {
+		cmd += " --scenario " + in.Scenario
+	}
 	if in.Channel != "" {
 		cmd += " --channel " + in.Channel
 	}
@@ -127,7 +159,10 @@ func nextStep(r *DraftReport, in DraftCheckInput, lang string) string {
 	if domain.LookupPlatform(in.Channel) != nil {
 		platform = domain.CanonicalPlatform(in.Channel)
 	}
-	logCmd += " --scenario " + in.Scenario + " --platform " + platform + " --method <method> --status sent --text-file <final text>"
+	if in.Scenario != "" {
+		logCmd += " --scenario " + in.Scenario
+	}
+	logCmd += " --platform " + platform + " --method <method> --status sent --text-file <final text>"
 	if r.Gate.Approval == "required" {
 		return i18n.T(lang, "next.pass_approval", judge, logCmd+" --approved-by <who>")
 	}

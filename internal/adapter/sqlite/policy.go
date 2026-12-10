@@ -46,12 +46,13 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = each(ctx, q, `SELECT tag, description, disabled_rules_json FROM locales ORDER BY tag`, func(rows *sql.Rows) error {
-		var tag, dis string
+	err = each(ctx, q, `SELECT tag, description, disabled_rules_json, acknowledgements_json FROM locales ORDER BY tag`, func(rows *sql.Rows) error {
+		var tag, dis, acks string
 		l := &domain.LocaleLayer{}
-		if err := rows.Scan(&tag, &l.Description, &dis); err != nil {
+		if err := rows.Scan(&tag, &l.Description, &dis, &acks); err != nil {
 			return err
 		}
+		l.Acknowledgements = strList(acks)
 		l.Knobs = knobs["locale:"+tag]
 		l.DisableRules = strList(dis)
 		if p.Locales == nil {
@@ -332,7 +333,7 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 		if l == nil {
 			continue
 		}
-		if err := exec(`INSERT INTO locales(tag, description, disabled_rules_json) VALUES (?, ?, ?)`, tag, l.Description, jsonList(l.DisableRules)); err != nil {
+		if err := exec(`INSERT INTO locales(tag, description, disabled_rules_json, acknowledgements_json) VALUES (?, ?, ?, ?)`, tag, l.Description, jsonList(l.DisableRules), jsonList(l.Acknowledgements)); err != nil {
 			return fmt.Errorf("locale %s: %w", tag, err)
 		}
 		if err := putKnobs("locale", tag, l.Knobs); err != nil {

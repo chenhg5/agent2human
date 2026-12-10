@@ -73,7 +73,7 @@ Every object has an `id`: lowercase letters, digits and `_`, starting with a let
 |---|---|
 | `locale` | default BCP 47 locale for contacts without one, e.g. `en-US` (see Locale) |
 | `knobs` | global style knobs (below) |
-| `locales` | map of BCP 47 tag to `{description, knobs, rules[], disable_rules}` (see Locale) |
+| `locales` | map of BCP 47 tag to `{description, knobs, rules[], disable_rules, acknowledgements[]}` (see Locale); `acknowledgements` replaces the words `draft check` treats as a bare acknowledgement (`ack_only`) |
 | `roles[]` | `id`, `name`, `extends` (parent role id), `description`, `knobs`, `disable_rules` |
 | `scenarios[]` | `id`, `name`, `description`, `template` (ordered section names), `knobs`, `disable_rules` |
 | `channels[]` | `id`, `name`, `description`, `knobs`, `disable_rules` |

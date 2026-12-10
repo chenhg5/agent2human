@@ -153,6 +153,10 @@ func TestReadAndCheckEndpoints(t *testing.T) {
 			t.Errorf("%s: unexpected verdict %s", sample.file, result)
 		}
 	}
+	_, noScenario := do(t, client, "POST", base+"/api/draft/check", base, "", `{"to":["c_zhang"],"draft":{"text":"好的张总"}}`, 200)
+	if !strings.Contains(noScenario, `"scenario":null`) || !strings.Contains(noScenario, `"ack_only":true`) || !strings.Contains(noScenario, "no_scenario") {
+		t.Errorf("draft check without a scenario: %s", noScenario)
+	}
 	do(t, client, "GET", base+"/api/brief?to=missing&scenario=bad_news", "", "", "", 404)
 	do(t, client, "POST", base+"/api/draft/check", base, "", `{"to":["c_zhang"],"scenario":"bad_news","draft":{"text":"`+strings.Repeat("x", 1<<20)+`"}}`, 413)
 	_, after := do(t, client, "GET", base+"/api/policy/version", "", "", "", 200)

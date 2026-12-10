@@ -123,6 +123,18 @@ func checkSelection(to []string, scenario string) error {
 	return nil
 }
 
+func checkRecipients(to []string) error {
+	if len(to) == 0 {
+		return app.Invalid("missing_selection", "Select a recipient.", "A recipient is required.")
+	}
+	for _, id := range to {
+		if strings.TrimSpace(id) == "" {
+			return app.Invalid("missing_selection", "Select a recipient.", "A recipient is required.")
+		}
+	}
+	return nil
+}
+
 func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 	contentType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if contentType != "application/json" {
@@ -156,7 +168,9 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 		problem(w, r, http.StatusBadRequest, "invalid_request", "Could not read the draft check request.", "Send a single JSON object with to, scenario, optional channel, and draft.")
 		return
 	}
-	if err := checkSelection(in.To, in.Scenario); err != nil {
+	// A draft check may leave the scenario out (a short reply: general and
+	// personal rules only).
+	if err := checkRecipients(in.To); err != nil {
 		respond(w, r, nil, err)
 		return
 	}

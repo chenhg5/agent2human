@@ -16,6 +16,16 @@ a2h message log add --check-id ck_0001 --to c_jordan --platform wechat --account
 
 The `next` field of a passing `draft check` prints this command with the check id filled in.
 
+## How much process a reply needs
+
+Not every reply needs a fresh brief. The skill sorts replies into three tiers:
+
+1. **A bare acknowledgement** ("Thanks!", "Got it") can be sent directly, as long as it does not agree to a request, adds no new information and is not the first message to that person. `draft check` reports `ack_only: true` for such text; it is a hint, not a verdict.
+2. **A short reply** reuses the brief already fetched in this conversation (confirm with `brief get --if-changed-since`), and runs `draft check` before sending; `--scenario` can be left out, which checks the general and personal rules only.
+3. **Everything else** goes through the full flow: brief, draft, check, approval if required, send, log.
+
+An "OK" that agrees to a request ("OK, I'll send it Friday") is tier 3, not tier 1.
+
 ## What an entry holds
 
 | Field | Meaning |

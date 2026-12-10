@@ -159,9 +159,9 @@ Unknown contact, scenario or channel: exit 3 (`contact_not_found` suggests `a2h 
 
 **Caching:** `--if-changed-since <policy_version>` returns only `{"unchanged": true, "policy_version": "<id>"}` (exit 0) when the stored policy is still at that version, and the full brief otherwise. Every policy change (apply, contact writes) creates a new version, so a cached brief is valid exactly while its version is current. An unknown version id is exit 3 `policy_version_not_found`.
 
-### `a2h draft check --to <c>[,<c>...] --scenario <id> [--channel <id>] --file <draft.json>`
+### `a2h draft check --to <c>[,<c>...] [--scenario <id>] [--channel <id>] --file <draft.json>`
 
-Resolves the same brief as `brief get` and runs exactly its `checks` (rule checks plus knob limits), so brief and check always agree. Exit code: **0** pass, **20** revise (a `should` or `avoid` check failed), **22** blocked (a `must` check failed).
+Resolves the same brief as `brief get` and runs exactly its `checks` (rule checks plus knob limits), so brief and check always agree. Without `--scenario` (a short reply) the scenario layer is left out: only global, locale, role, familiarity, attribute and contact (or chat) rules apply; the output has `scenario: null` and the warning `no_scenario: only general and personal rules were checked`, and the check is still recorded. `ack_only: true` hints that the text is a bare acknowledgement ("Thanks!", "Got it, Dana"): only acknowledgement words, honorifics and particles, no digits, dates or times, no promise word, at most 12 Chinese characters or 6 English words. It never changes the verdict. A locale layer's `acknowledgements` replaces the default word list. Exit code: **0** pass, **20** revise (a `should` or `avoid` check failed), **22** blocked (a `must` check failed).
 
 `draft.json` is either structured or plain text (unknown fields are an error, exit 2 `invalid_draft`):
 

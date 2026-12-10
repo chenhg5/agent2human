@@ -78,6 +78,9 @@ type LocaleLayer struct {
 	Knobs        *Knobs   `yaml:"knobs,omitempty" json:"knobs,omitempty"`
 	Rules        []Rule   `yaml:"rules,omitempty" json:"rules,omitempty"` // moved into Policy.Rules by Normalize
 	DisableRules []string `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
+	// Acknowledgements replace the default words draft check treats as a
+	// bare acknowledgement (好的, 收到, thanks) for this locale.
+	Acknowledgements []string `yaml:"acknowledgements,omitempty" json:"acknowledgements,omitempty"`
 }
 
 // Contact is a specific person.
@@ -200,6 +203,7 @@ func (p *Policy) Normalize() []Problem {
 				p.Rules = append(p.Rules, r)
 			}
 			l.Rules = nil
+			l.Acknowledgements = cleanList(l.Acknowledgements)
 			locales[ct] = l
 		}
 		p.Locales = locales

@@ -199,9 +199,13 @@ var (
 
 // Resolve builds the brief.
 func Resolve(p *domain.Policy, in Input) (*Brief, error) {
-	sc := p.Scenario(in.Scenario)
-	if sc == nil {
-		return nil, &NotFoundError{"scenario", in.Scenario}
+	// No scenario: only the general and personal layers apply (used by
+	// draft check for short replies).
+	var sc *domain.Scenario
+	if in.Scenario != "" {
+		if sc = p.Scenario(in.Scenario); sc == nil {
+			return nil, &NotFoundError{"scenario", in.Scenario}
+		}
 	}
 	var ch *domain.Channel
 	if in.Channel != "" {
@@ -217,9 +221,14 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	if len(in.To) == 0 {
 		return nil, &NotFoundError{"contact", ""}
 	}
-	b := &Brief{Scenario: Ref{sc.ID, sc.Name}, PolicyVersion: in.PolicyVersion, Template: sc.Template,
+	b := &Brief{PolicyVersion: in.PolicyVersion,
 		Must: []Item{}, Should: []Item{}, Avoid: []Item{}, Checks: []Check{}, JudgeItems: []JudgeItem{}, Disabled: []Disabled{}, Warnings: []string{},
 		Gate: Gate{Approval: "none", Reasons: []GateReason{}}}
+	if sc != nil {
+		b.Scenario, b.Template = Ref{sc.ID, sc.Name}, sc.Template
+	} else {
+		b.Warnings = append(b.Warnings, "no_scenario: only general and personal rules were checked")
+	}
 	if b.Template == nil {
 		b.Template = []string{}
 	}

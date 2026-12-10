@@ -21,15 +21,16 @@ func draftCommands() []*Command {
 		Examples: []Example{
 			{"a2h draft check --to c_zhang --scenario bad_news --file draft.json", "exit 0 pass, 20 revise, 22 blocked"},
 			{"a2h draft check --to c_zhang,c_li --scenario status_update --file -", "draft on stdin"},
+			{"a2h draft check --to c_zhang --file reply.json", "a short reply: no scenario, only general and personal rules; see ack_only"},
 		},
 		Flags: []Flag{
 			{Name: "to", Type: FlagString, Required: true, Description: "Contact id(s), comma-separated"},
-			{Name: "scenario", Type: FlagString, Required: true, Description: "Scenario id"},
+			{Name: "scenario", Type: FlagString, Description: "Scenario id; leave it out for a short reply (general and personal rules only)"},
 			{Name: "channel", Type: FlagString, Description: "Channel id (optional layer)"},
 			{Name: "file", Type: FlagString, Required: true, Description: `draft.json: {"summary","points","ask","links","facts"} or {"text"}; - reads stdin`},
 		},
 		ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitRevise, ExitBlocked},
-		Output:    "{verdict, checks[{rule_id, type, strength, from, pass, evidence[{snippet, start, end, in, note}], suggestion}], judge[], gate, next, text, policy_version, check_id}; check_id goes into message log add",
+		Output:    "{verdict, scenario, ack_only, warnings[], checks[{rule_id, type, strength, from, pass, evidence[{snippet, start, end, in, note}], suggestion}], judge[], gate, next, text, policy_version, check_id}; check_id goes into message log add",
 		Run: func(ctx *Context) (any, error) {
 			var to []string
 			for _, id := range strings.Split(ctx.String("to"), ",") {
