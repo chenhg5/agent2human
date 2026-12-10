@@ -50,7 +50,7 @@ func TestSetupReviewFlow(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &view); err != nil || view.Session.Status != "collecting" || len(view.Candidates) == 0 {
 		t.Fatalf("view: %s", body)
 	}
-	if strings.Contains(body, "wang.jianguo@example.com") || strings.Contains(body, "ou_example_wang") {
+	if strings.Contains(body, "wang.jianguo@example.com") || strings.Contains(body, "ou_example_wang") || strings.Contains(body, "oc_example_pay") || !strings.Contains(body, `"shared_groups":["cand_0021","cand_0022"]`) {
 		t.Error("setup view shows identifiers unmasked")
 	}
 	id := view.Candidates[0].ID

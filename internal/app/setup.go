@@ -115,9 +115,31 @@ func progressOf(cands []domain.SetupCandidate) SetupProgress {
 	return p
 }
 
+// maskCandidates hides identifiers in candidates shown to the user or the
+// agent. Shared groups become the group's candidate id when it was imported
+// and "***" otherwise.
 func maskCandidates(cands []domain.SetupCandidate) []domain.SetupCandidate {
+	chats := map[string]string{}
+	for _, c := range cands {
+		if c.Kind == "group" {
+			for _, a := range c.Accounts {
+				chats[a.Value] = c.ID
+			}
+		}
+	}
 	out := make([]domain.SetupCandidate, len(cands))
 	for i, c := range cands {
+		if len(c.Groups) > 0 {
+			groups := make([]string, len(c.Groups))
+			for j, g := range c.Groups {
+				if id, ok := chats[g]; ok {
+					groups[j] = id
+				} else {
+					groups[j] = "***"
+				}
+			}
+			c.Groups = groups
+		}
 		c.Accounts = append([]domain.SetupRef{}, c.Accounts...)
 		for j, a := range c.Accounts {
 			if a.Platform == "email" {
