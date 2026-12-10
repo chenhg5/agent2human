@@ -1,0 +1,44 @@
+# Release: pushing a v* tag builds static binaries for six platforms,
+# packages them with checksums and creates the GitHub Release, using the
+# tag's section of CHANGELOG.md as the notes. Nothing else triggers it.
+#
+#   git tag v0.1.0 && git push origin v0.1.0
+#
+# Actions are pinned to commit SHAs (the comment names the version).
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write # create the release and upload assets
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # git describe and commit dates for the version stamp
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Vet and test
+        run: make vet test
+      - name: Release notes from CHANGELOG.md
+        run: |
+          mkdir -p dist
+          scripts/changelog-section.sh "$GITHUB_REF_NAME" > dist/notes.md
+      - name: Build and package (linux, darwin, windows x amd64, arm64)
+        run: make dist VERSION="$GITHUB_REF_NAME"
+      - name: Check the binary reports the tag
+        run: |
+          v=$(dist/bin/a2h_linux_amd64/a2h version --format json | sed -n 's/.*"version": "\(.*\)".*/\1/p')
+          test "$v" = "$GITHUB_REF_NAME" || { echo "a2h version says $v, tag is $GITHUB_REF_NAME"; exit 1; }
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "a2h $GITHUB_REF_NAME" \
+            --notes-file dist/notes.md \
+            dist/a2h_*.tar.gz dist/a2h_*.zip dist/checksums.txt

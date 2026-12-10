@@ -12,11 +12,47 @@ git --version
 if command -v make >/dev/null 2>&1; then make --version; fi
 ```
 
-需要 Go 1.26 或更新版本。Git 用来获取 Skill 和示例。从源码构建需要 Make，选这种方式前请确认它能正常输出版本。本地 CLI 不需要任何 API token。
+下载预编译二进制只需要 `curl`、`tar` 和 `sha256sum`（macOS 上是 `shasum`）。其他两种方式需要 Go 1.26 或更新版本；Git 用来获取 Skill 和示例，从源码构建还需要 Make。本地 CLI 不需要任何 API token。
 
 ## 2. 安装 CLI
 
-二选一。
+三选一。
+
+### 下载预编译二进制
+
+每个 [GitHub Release](https://github.com/chenhg5/agent2human/releases) 都附有 Linux、macOS、Windows（amd64 和 arm64）的预编译二进制，以及一份 `checksums.txt`。下面的函数会按本机系统和架构选包、校验 SHA-256，再把 `a2h` 装到 `~/.local/bin`。安装包里还带有 `skills/` 和 `examples/`，所以函数会顺便设置 `A2H_SRC`，供第 4、5 步使用。Windows 请直接从 Release 页面下载 `.zip`。
+
+```sh
+a2h_install() {
+  version=${A2H_VERSION:-v0.1.0}
+  base=${A2H_BASE_URL:-https://github.com/chenhg5/agent2human/releases/download/$version}
+  os=$(uname -s | tr '[:upper:]' '[:lower:]')
+  case "$os" in linux|darwin) ;; *) echo "unsupported OS $os: download the .zip from the release page" >&2; return 1 ;; esac
+  case "$(uname -m)" in
+    x86_64|amd64) arch=amd64 ;;
+    arm64|aarch64) arch=arm64 ;;
+    *) echo "unsupported architecture $(uname -m)" >&2; return 1 ;;
+  esac
+  name="a2h_${version#v}_${os}_${arch}"
+  dir=$(mktemp -d)
+  curl -fsSL -o "$dir/$name.tar.gz" "$base/$name.tar.gz" || return 1
+  curl -fsSL -o "$dir/checksums.txt" "$base/checksums.txt" || return 1
+  grep " $name.tar.gz\$" "$dir/checksums.txt" > "$dir/sum.txt" || { echo "no checksum for $name.tar.gz" >&2; return 1; }
+  if command -v sha256sum >/dev/null 2>&1; then
+    (cd "$dir" && sha256sum -c sum.txt) || return 1
+  else
+    (cd "$dir" && shasum -a 256 -c sum.txt) || return 1
+  fi
+  tar -xzf "$dir/$name.tar.gz" -C "$dir" || return 1
+  mkdir -p "$HOME/.local/bin"
+  cp "$dir/$name/a2h" "$HOME/.local/bin/a2h" && chmod 0755 "$HOME/.local/bin/a2h" || return 1
+  export PATH="$HOME/.local/bin:$PATH"
+  export A2H_SRC="$dir/$name"
+}
+a2h_install && command -v a2h && a2h version --format json
+```
+
+校验那一行应该以 `OK` 结尾，`command -v` 应该指向 `~/.local/bin/a2h`，`a2h version` 应该显示发布的版本号。要装别的版本，设置 `A2H_VERSION` 即可。如果新开的 shell 里 `~/.local/bin` 不在 `PATH` 中，请把它加到 shell 的配置文件里。
 
 ### 用 Go 安装
 
@@ -28,7 +64,7 @@ command -v a2h
 test -x "$GOBIN/a2h"
 ```
 
-`command -v` 应该指向 `$GOBIN` 里的可执行文件。用 Go 安装时没有经过 Makefile 的版本参数，所以 `a2h version` 可能显示 `dev`。
+`command -v` 应该指向 `$GOBIN` 里的可执行文件。用这种方式安装某个已发布的版本时，`a2h version` 会显示模块的版本号（例如 `v0.1.0`）。
 
 ### 从源码构建
 
@@ -67,7 +103,7 @@ ls -ld "$A2H_HOME" "$A2H_HOME/a2h.db"
 
 ## 4. 安装 Skill
 
-如果用的是 `go install`，需要另外获取仓库里的 Skill 和示例；从源码构建时 `A2H_SRC` 已经设置好了。
+如果用的是 `go install`，需要另外获取仓库里的 Skill 和示例；下载二进制或从源码构建时，`A2H_SRC` 已经设置好了。
 
 ```sh
 if [ -z "${A2H_SRC:-}" ]; then

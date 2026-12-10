@@ -65,6 +65,8 @@ One SQLite database lives at `$A2H_HOME/a2h.db` (default `~/.a2h/a2h.db`). The C
 
 ## Quick start
 
+No Go toolchain? [Download a prebuilt binary](INSTALL.md#download-a-prebuilt-binary) instead, or run `go install github.com/chenhg5/agent2human/cmd/a2h@latest`.
+
 Allow about five minutes. You need Go 1.26+, Git, and Make. This walkthrough uses a scratch database and synthetic contacts.
 
 ```sh

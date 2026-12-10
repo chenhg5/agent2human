@@ -2,16 +2,52 @@ package cli
 
 import (
 	"runtime"
+	"runtime/debug"
 
 	"github.com/chenhg5/agent2human/internal/policy"
 )
 
-// Build information, set with -ldflags "-X ...cli.Version=v0.1.0".
+// Build information, set with -ldflags "-X ...cli.Version=v0.1.0" by the
+// Makefile and the release workflow. When they are not set (go install
+// …@v0.1.0), the module version and VCS data embedded by the Go toolchain
+// are used instead; see buildVersion.
 var (
 	Version = "dev"
 	Commit  = ""
 	Date    = ""
 )
+
+// readBuildInfo is debug.ReadBuildInfo, replaceable in tests.
+var readBuildInfo = debug.ReadBuildInfo
+
+// buildVersion returns the version, commit and date to report: ldflags
+// values first, then the module version (go install …@vX.Y.Z) and VCS
+// settings from the build info, else "dev".
+func buildVersion() (version, commit, date string) {
+	version, commit, date = Version, Commit, Date
+	info, ok := readBuildInfo()
+	if !ok {
+		return
+	}
+	if version == "dev" || version == "" {
+		if v := info.Main.Version; v != "" && v != "(devel)" {
+			version = v
+		}
+	}
+	for _, s := range info.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			if commit == "" && len(s.Value) >= 7 {
+				commit = s.Value[:7]
+			}
+		case "vcs.time":
+			if date == "" {
+				date = s.Value
+			}
+		}
+	}
+	return
+}
 
 // VersionInfo is the output of `a2h version`.
 type VersionInfo struct {
@@ -31,10 +67,11 @@ func versionCommand(a *App) *Command {
 		ExitCodes: []int{ExitOK},
 		Output:    "{version, commit, date, go, schema_version, policy_format}",
 		Run: func(*Context) (any, error) {
+			version, commit, date := buildVersion()
 			return VersionInfo{
-				Version:       Version,
-				Commit:        Commit,
-				Date:          Date,
+				Version:       version,
+				Commit:        commit,
+				Date:          date,
 				Go:            runtime.Version(),
 				SchemaVersion: len(a.Stores.Migrations()),
 				PolicyFormat:  policy.FormatVersion,

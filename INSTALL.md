@@ -12,11 +12,47 @@ git --version
 if command -v make >/dev/null 2>&1; then make --version; fi
 ```
 
-Expect Go 1.26 or newer. Git fetches the skill and examples. Make is required for the source-build option. Its version command should succeed before you choose that option. The local CLI needs no API token.
+For the prebuilt binary you only need `curl`, `tar` and `sha256sum` (or `shasum` on macOS). For the other options, expect Go 1.26 or newer; Git fetches the skill and examples, and Make is required for the source build. The local CLI needs no API token.
 
 ## 2. Install the CLI
 
 Choose one option.
+
+### Download a prebuilt binary
+
+Prebuilt binaries for Linux, macOS and Windows (amd64 and arm64) are attached to each [GitHub release](https://github.com/chenhg5/agent2human/releases), with a `checksums.txt` file. The function below picks the package for this machine, verifies its SHA-256 checksum, and installs `a2h` into `~/.local/bin`. The package also contains `skills/` and `examples/`, so it sets `A2H_SRC` for steps 4 and 5. On Windows, download the `.zip` from the release page instead.
+
+```sh
+a2h_install() {
+  version=${A2H_VERSION:-v0.1.0}
+  base=${A2H_BASE_URL:-https://github.com/chenhg5/agent2human/releases/download/$version}
+  os=$(uname -s | tr '[:upper:]' '[:lower:]')
+  case "$os" in linux|darwin) ;; *) echo "unsupported OS $os: download the .zip from the release page" >&2; return 1 ;; esac
+  case "$(uname -m)" in
+    x86_64|amd64) arch=amd64 ;;
+    arm64|aarch64) arch=arm64 ;;
+    *) echo "unsupported architecture $(uname -m)" >&2; return 1 ;;
+  esac
+  name="a2h_${version#v}_${os}_${arch}"
+  dir=$(mktemp -d)
+  curl -fsSL -o "$dir/$name.tar.gz" "$base/$name.tar.gz" || return 1
+  curl -fsSL -o "$dir/checksums.txt" "$base/checksums.txt" || return 1
+  grep " $name.tar.gz\$" "$dir/checksums.txt" > "$dir/sum.txt" || { echo "no checksum for $name.tar.gz" >&2; return 1; }
+  if command -v sha256sum >/dev/null 2>&1; then
+    (cd "$dir" && sha256sum -c sum.txt) || return 1
+  else
+    (cd "$dir" && shasum -a 256 -c sum.txt) || return 1
+  fi
+  tar -xzf "$dir/$name.tar.gz" -C "$dir" || return 1
+  mkdir -p "$HOME/.local/bin"
+  cp "$dir/$name/a2h" "$HOME/.local/bin/a2h" && chmod 0755 "$HOME/.local/bin/a2h" || return 1
+  export PATH="$HOME/.local/bin:$PATH"
+  export A2H_SRC="$dir/$name"
+}
+a2h_install && command -v a2h && a2h version --format json
+```
+
+Expect the checksum line to end in `OK`, `command -v` to point to `~/.local/bin/a2h`, and `a2h version` to report the release version. Set `A2H_VERSION` to install another release. If `~/.local/bin` is not on your `PATH` in new shells, add it to your shell profile.
 
 ### Install with Go
 
@@ -28,7 +64,7 @@ command -v a2h
 test -x "$GOBIN/a2h"
 ```
 
-Expect `command -v` to point to the installed executable in `$GOBIN`. A Go-installed binary may report `dev` as its a2h version because this build skips the Makefile's version flags.
+Expect `command -v` to point to the installed executable in `$GOBIN`. `a2h version` reports the module version (for example `v0.1.0`) when you install a tagged release this way.
 
 ### Build from a checkout
 
@@ -67,7 +103,7 @@ Expect exit `0` and the database path in the result. `--lang en` loads the Engli
 
 ## 4. Install the skill
 
-If you used `go install`, fetch the repository for the skill and examples. The source-build option already set `A2H_SRC`.
+If you used `go install`, fetch the repository for the skill and examples. The binary download and the source build already set `A2H_SRC`.
 
 ```sh
 if [ -z "${A2H_SRC:-}" ]; then

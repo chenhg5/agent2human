@@ -65,6 +65,8 @@ Agent 给张总汇报延期：
 
 ## 五分钟上手
 
+没有装 Go？可以[下载预编译二进制](INSTALL.zh-CN.md#下载预编译二进制)，也可以运行 `go install github.com/chenhg5/agent2human/cmd/a2h@latest`。
+
 需要 Go 1.26 或更新版本、Git 和 Make。下面使用临时数据库和虚构联系人。
 
 ```sh
