@@ -425,6 +425,8 @@
   },
   "disabled": [],
   "warnings": [
+    "c_zhang has no familiarity: the familiarity layer is skipped; ask the user how well they know 张总 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_zhang --familiarity ... --dry-run",
+    "c_li has no familiarity: the familiarity layer is skipped; ask the user how well they know 李工 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_li --familiarity ... --dry-run",
     "several recipients (c_zhang, c_li): each was resolved alone, then knobs combined to the strictest and most formal values, rules and approvals unioned",
     "knob warmth differs between recipients; using c_zhang's value (most formal)"
   ]

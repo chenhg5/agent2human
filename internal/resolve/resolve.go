@@ -25,6 +25,7 @@ package resolve
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
@@ -74,6 +75,14 @@ type Recipient struct {
 	PrimaryRole string   `json:"primary_role,omitempty"`
 	Locale      string   `json:"locale"`              // BCP 47; the contact's, else the policy default
 	Honorific   string   `json:"honorific,omitempty"` // how to address this person; per recipient, never merged
+	Familiarity string   `json:"familiarity,omitempty"`
+	// Kind is "chat" for a group chat. A chat's key members follow it in
+	// To with Mention set: @ them in the chat and address them by
+	// Honorific; Via names the chat and GroupRole their role in it.
+	Kind      string `json:"kind,omitempty"`
+	Mention   bool   `json:"mention,omitempty"`
+	Via       string `json:"via,omitempty"`
+	GroupRole string `json:"group_role,omitempty"`
 	// Reach lists the recipient's accounts on the brief's channel platform
 	// (when the channel id names a platform, e.g. lark or wechat), unmasked.
 	Reach []domain.Account `json:"reach,omitempty"`
@@ -148,6 +157,7 @@ type layer struct {
 	name    string // global, role:boss, scenario:bad_news, channel:lark, contact:c_zhang
 	knobs   *domain.Knobs
 	disable []string
+	adjust  *domain.Adjust // familiarity layers: relative change to earlier values
 }
 
 // Numeric knobs that only tighten.
@@ -191,31 +201,76 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	active := map[string]*domain.Rule{}
 	disabledBy := map[string]string{}
 	seen := map[string]bool{}
+	// A chat is followed by its key members, each resolved on their own.
+	type target struct {
+		id      string
+		via     *domain.Group
+		chatFor bool // id is a chat
+	}
+	var targets []target
+	var chats []string
 	for _, id := range in.To {
+		if g := p.Group(id); g != nil {
+			if g.Kind != domain.GroupChat {
+				return nil, &NotFoundError{"chat", id}
+			}
+			targets = append(targets, target{id: id, chatFor: true})
+			chats = append(chats, id)
+			for _, m := range g.KeyMembers() {
+				targets = append(targets, target{id: m, via: g})
+			}
+			continue
+		}
+		targets = append(targets, target{id: id})
+	}
+	contacts := 0
+	for _, t := range targets {
+		id := t.id
 		if seen[id] {
 			continue
 		}
 		seen[id] = true
-		c := p.Contact(id)
-		if c == nil {
-			return nil, &NotFoundError{"contact", id}
+		var layers []layer
+		if t.chatFor {
+			g := p.Group(id)
+			r := Recipient{ID: g.ID, Name: g.Name, Kind: g.Kind, Roles: []string{}, Locale: chatLocale(p, g)}
+			if ch != nil {
+				r.Reach = groupAccountsOn(g, domain.CanonicalPlatform(ch.ID))
+			}
+			b.To = append(b.To, r)
+			layers = chatLayers(p, g, sc, ch)
+		} else {
+			c := p.Contact(id)
+			if c == nil {
+				return nil, &NotFoundError{"contact", id}
+			}
+			contacts++
+			roles := make([]string, 0, len(c.Roles))
+			for _, r := range c.Roles {
+				roles = append(roles, r.Role)
+			}
+			r := Recipient{ID: c.ID, Name: c.Name, Roles: roles, PrimaryRole: c.PrimaryRole(), Locale: p.EffectiveLocale(c), Familiarity: c.Familiarity}
+			if t.via != nil {
+				r.Mention, r.Via = true, t.via.ID
+				if m := t.via.Member(c.ID); m != nil {
+					r.GroupRole = m.Role
+				}
+			}
+			if ch != nil {
+				r.Reach = accountsOn(c, domain.CanonicalPlatform(ch.ID))
+			}
+			b.To = append(b.To, r)
+			switch {
+			case len(c.Roles) == 0:
+				b.Warnings = append(b.Warnings, fmt.Sprintf("%s has no role: only global, scenario, channel and contact layers apply", c.ID))
+			case c.PrimaryRole() == "" && len(c.Roles) > 1:
+				b.Warnings = append(b.Warnings, fmt.Sprintf("%s has several roles and none is primary: the last listed role (%s) takes precedence", c.ID, roles[len(roles)-1]))
+			}
+			if c.Familiarity == "" {
+				b.Warnings = append(b.Warnings, fmt.Sprintf("%s has no familiarity: the familiarity layer is skipped; ask the user how well they know %s (stranger, acquaintance, familiar or close) and record it with a2h contact update --id %s --familiarity ... --dry-run", c.ID, c.Name, c.ID))
+			}
+			layers = layersFor(p, c, sc, ch)
 		}
-		roles := make([]string, 0, len(c.Roles))
-		for _, r := range c.Roles {
-			roles = append(roles, r.Role)
-		}
-		b.To = append(b.To, Recipient{ID: c.ID, Name: c.Name, Roles: roles, PrimaryRole: c.PrimaryRole(), Locale: p.EffectiveLocale(c)})
-		if ch != nil {
-			b.To[len(b.To)-1].Reach = accountsOn(c, domain.CanonicalPlatform(ch.ID))
-		}
-		switch {
-		case len(c.Roles) == 0:
-			b.Warnings = append(b.Warnings, fmt.Sprintf("%s has no role: only global, scenario, channel and contact layers apply", c.ID))
-		case c.PrimaryRole() == "" && len(c.Roles) > 1:
-			b.Warnings = append(b.Warnings, fmt.Sprintf("%s has several roles and none is primary: the last listed role (%s) takes precedence", c.ID, roles[len(roles)-1]))
-		}
-
-		layers := layersFor(p, c, sc, ch)
 		for _, l := range layers {
 			if _, ok := order[l.name]; !ok {
 				order[l.name] = len(order)
@@ -258,7 +313,12 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		for i, r := range b.To {
 			ids[i] = r.ID
 		}
-		b.Warnings = append(b.Warnings, fmt.Sprintf("several recipients (%s): each was resolved alone, then knobs combined to the strictest and most formal values, rules and approvals unioned", strings.Join(ids, ", ")))
+		if len(chats) > 0 {
+			b.Warnings = append(b.Warnings, fmt.Sprintf("writing to the chat %s: the chat and its key members (%s) were each resolved alone, then knobs combined to the strictest values, rules and approvals unioned; @ the recipients marked mention when they need to act",
+				strings.Join(chats, ", "), strings.Join(ids[1:], ", ")))
+		} else {
+			b.Warnings = append(b.Warnings, fmt.Sprintf("several recipients (%s): each was resolved alone, then knobs combined to the strictest and most formal values, rules and approvals unioned", strings.Join(ids, ", ")))
+		}
 	}
 	var warns []string
 	b.Knobs, warns = combineKnobs(b.To, perKnobs)
@@ -346,6 +406,14 @@ func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *dom
 			ls = append(ls, layer{name: "role:" + id, knobs: r.Knobs, disable: r.DisableRules})
 		}
 	}
+	if c.Familiarity != "" {
+		l := layer{name: "familiarity:" + c.Familiarity}
+		if f := p.Familiarity[c.Familiarity]; f != nil {
+			l.adjust, l.disable = f.Adjust, f.DisableRules
+		}
+		ls = append(ls, l)
+	}
+	ls = append(ls, attrLayers(p, c.Attrs)...)
 	if sc != nil {
 		ls = append(ls, layer{name: "scenario:" + sc.ID, knobs: sc.Knobs, disable: sc.DisableRules})
 	}
@@ -383,6 +451,13 @@ func flatten(k *domain.Knobs) map[string]any {
 func resolveKnobs(ls []layer) map[string]Knob {
 	out := map[string]Knob{}
 	for _, l := range ls {
+		for path, d := range l.adjust.Fields() {
+			// A relative change shifts the value the earlier layers set;
+			// with no value yet there is nothing to shift.
+			if prev, had := out[path]; had {
+				out[path] = Knob{Value: clamp(num(prev.Value)+float64(d), 1, 5), From: prev.From + " + " + l.name}
+			}
+		}
 		for path, v := range flatten(l.knobs) {
 			prev, had := out[path]
 			switch {
@@ -402,6 +477,10 @@ func resolveKnobs(ls []layer) map[string]Knob {
 		}
 	}
 	return out
+}
+
+func clamp(v, lo, hi float64) float64 {
+	return math.Max(lo, math.Min(hi, v))
 }
 
 func num(v any) float64 {
@@ -618,7 +697,7 @@ func tightenChecks(checks []Check) []Check {
 	return out
 }
 
-var layerRank = map[string]int{"global": 0, "locale": 1, "role": 2, "scenario": 3, "channel": 4, "contact": 5}
+var layerRank = map[string]int{"global": 0, "locale": 1, "role": 2, "familiarity": 3, "attr": 4, "group_kind": 5, "scenario": 6, "channel": 7, "group": 8, "contact": 9}
 
 // sortRules orders rules by layer type (global, role, scenario, channel,
 // contact), then by layer position (role chains parent → child, recipients
@@ -634,4 +713,64 @@ func sortRules(rs []*domain.Rule, order map[string]int) {
 		}
 		return a.ID < b.ID
 	})
+}
+
+// attrLayers returns one layer per attribute value, by attribute name. A
+// value's layer carries the knobs and disable_rules its definition gives
+// it; rules reach it by scope attr:<name>=<value>.
+func attrLayers(p *domain.Policy, attrs map[string]string) []layer {
+	names := make([]string, 0, len(attrs))
+	for k := range attrs {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	var out []layer
+	for _, name := range names {
+		l := layer{name: "attr:" + name + "=" + attrs[name]}
+		if d := p.Attribute(name); d != nil {
+			if al := d.Layers[attrs[name]]; al != nil {
+				l.knobs, l.disable = al.Knobs, al.DisableRules
+			}
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// chatLayers lists a chat's own layers: global → locale → group_kind:chat
+// → attributes → scenario → channel → group:<id>.
+func chatLayers(p *domain.Policy, g *domain.Group, sc *domain.Scenario, ch *domain.Channel) []layer {
+	ls := []layer{{name: "global", knobs: p.Knobs}}
+	tag := chatLocale(p, g)
+	loc := layer{name: "locale:" + tag}
+	if l := p.Locales[tag]; l != nil {
+		loc.knobs, loc.disable = l.Knobs, l.DisableRules
+	}
+	ls = append(ls, loc, layer{name: "group_kind:" + g.Kind})
+	ls = append(ls, attrLayers(p, g.Attrs)...)
+	if sc != nil {
+		ls = append(ls, layer{name: "scenario:" + sc.ID, knobs: sc.Knobs, disable: sc.DisableRules})
+	}
+	if ch != nil {
+		ls = append(ls, layer{name: "channel:" + ch.ID, knobs: ch.Knobs, disable: ch.DisableRules})
+	}
+	return append(ls, layer{name: "group:" + g.ID, knobs: g.Knobs, disable: g.DisableRules})
+}
+
+func chatLocale(p *domain.Policy, g *domain.Group) string {
+	if g.Locale != "" {
+		return g.Locale
+	}
+	return p.EffectiveLocale(&domain.Contact{})
+}
+
+// groupAccountsOn returns a chat's accounts on platform, primary first.
+func groupAccountsOn(g *domain.Group, platform string) []domain.Account {
+	var out []domain.Account
+	for _, a := range domain.ByPreference(g.Accounts) {
+		if a.Platform == platform {
+			out = append(out, a)
+		}
+	}
+	return out
 }

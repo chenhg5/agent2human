@@ -1,7 +1,7 @@
 # a2h default policy pack.
 # Loaded by `a2h init`. Edit a copy and load it with `a2h policy apply --file`.
 # Format: docs/policy.md. All names here are generic; add your own contacts.
-version: 2
+version: 3
 
 # 默认 locale：没有设置 locale 的联系人按中文职场习惯处理。
 locale: zh-CN
@@ -32,6 +32,21 @@ knobs:
   emoji: few
   ask_style: options
   timing: {timezone: Asia/Shanghai, quiet_hours: "22:00-09:00"}
+
+# 熟悉程度：和角色无关，只做相对调整（在角色等前面各层的结果上加减，夹在 1-5）。
+# 场景、渠道或联系人自己直接设了语气，就以那一层为准。
+familiarity:
+  stranger:
+    description: 第一次联系或几乎没打过交道
+    adjust: {formality: +1, warmth: -1}
+  acquaintance:
+    description: 认识，偶尔联系；作为基准，不调整
+  familiar:
+    description: 经常合作
+    adjust: {warmth: +1}
+  close:
+    description: 很熟，可以直接说
+    adjust: {formality: -1, warmth: +1}
 
 roles:
   - id: manager
@@ -253,5 +268,33 @@ rules:
     scope: scenario:apologize
     category: tone
     statement: 道歉先承认问题，不先解释原因
+    strength: should
+    enforcement: [guide, judge]
+
+  # --- familiarity rules ---
+  - id: familiarity_stranger_intro
+    scope: familiarity:stranger
+    category: content
+    statement: 第一次联系先说明你是谁、为什么找他，再说事
+    strength: should
+    enforcement: [guide, judge]
+  - id: familiarity_close_skip_pleasantries
+    scope: familiarity:close
+    category: tone
+    statement: 很熟的人可以省掉客套话，直接说事
+    strength: should
+    enforcement: [guide]
+
+  # --- group chat rules ---
+  - id: group_no_private
+    scope: group_kind:chat
+    category: taboo
+    statement: 群里不谈个人隐私、薪资、绩效和私下的承诺，这些单独私聊
+    strength: must
+    enforcement: [guide, judge]
+  - id: group_mention_actor
+    scope: group_kind:chat
+    category: structure
+    statement: 需要某人处理的事，@ 到具体的人，并写清要他做什么、什么时候
     strength: should
     enforcement: [guide, judge]

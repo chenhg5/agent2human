@@ -267,6 +267,13 @@ func (p *Policy) Normalize() []Problem {
 	p.normalizeAttrValues()
 	for i := range p.Rules {
 		r := &p.Rules[i]
+		if name, value, ok := ParseAttrScope(r.ScopeID()); r.ScopeType() == "attr" && ok {
+			if d := p.Attribute(name); d != nil {
+				if n, err := d.NormalizeValue(value); err == nil {
+					r.Scope = "attr:" + name + "=" + n
+				}
+			}
+		}
 		if len(r.Enforcement) == 0 {
 			r.Enforcement = []string{"guide"}
 		}

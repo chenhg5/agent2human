@@ -3,6 +3,7 @@ package app
 import (
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 )
@@ -437,4 +438,38 @@ func directReports(p *domain.Policy, id string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// FamiliarityResult is the answer of SuggestFamiliarity.
+type FamiliarityResult struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	domain.FamiliaritySuggestion
+	Next string `json:"next,omitempty"` // the command to record the suggestion after the user agrees
+}
+
+// SuggestFamiliarity proposes a familiarity level for a contact from the
+// messages logged to them. It never writes.
+func (s *Service) SuggestFamiliarity(id string) (*FamiliarityResult, error) {
+	p, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	c := p.Contact(id)
+	if c == nil {
+		return nil, contactNotFound(id)
+	}
+	msgs, err := s.ListMessages(domain.MessageFilter{To: id, Status: "sent"})
+	if err != nil {
+		return nil, err
+	}
+	var sent []string
+	for _, m := range msgs {
+		sent = append(sent, m.CreatedAt)
+	}
+	out := &FamiliarityResult{ID: c.ID, Name: c.Name, FamiliaritySuggestion: domain.SuggestFamiliarity(c.Familiarity, sent, time.Now().UTC().Format(time.RFC3339))}
+	if out.Change {
+		out.Next = "confirm with the user, then: a2h contact update --id " + c.ID + " --familiarity " + out.Suggestion + " --dry-run"
+	}
+	return out, nil
 }

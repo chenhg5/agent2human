@@ -314,3 +314,110 @@ func TestPlatformListGroupFields(t *testing.T) {
 		}
 	}
 }
+
+type briefOut struct {
+	To []struct {
+		ID, Kind, Via, Honorific, Familiarity string
+		Mention                               bool
+		GroupRole                             string `json:"group_role"`
+	}
+	Knobs map[string]struct {
+		Value any
+		From  string
+	}
+	Must, Should []struct {
+		RuleID string `json:"rule_id"`
+		From   string
+	}
+	Warnings []string
+}
+
+func ruleSet(b briefOut) map[string]bool {
+	out := map[string]bool{}
+	for _, it := range append(b.Must, b.Should...) {
+		out[it.RuleID] = true
+	}
+	return out
+}
+
+func TestChatBriefCLI(t *testing.T) {
+	home := groupHome(t)
+	ok(t, home, nil, "group", "update", "--id", "g_pay_chat", "--locale", "zh-CN")
+	var b briefOut
+	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat", "--scenario", "status_update")
+	if len(b.To) != 2 || b.To[0].Kind != "chat" || b.To[1].ID != "c_zhang" || !b.To[1].Mention || b.To[1].Via != "g_pay_chat" {
+		t.Fatalf("to: %+v", b.To)
+	}
+	rules := ruleSet(b)
+	if !rules["group_no_private"] || !rules["group_mention_actor"] || !rules["boss_no_emoji"] {
+		t.Errorf("rules: %v", rules)
+	}
+	// The boss's line limit (role boss: 6) binds the chat message.
+	if k := b.Knobs["length.max_lines"]; k.Value != float64(6) || k.From != "role:boss" {
+		t.Errorf("max_lines %+v", k)
+	}
+	e := assertError(t, run(t, home, "brief", "get", "--to", "g_pay", "--scenario", "status_update"), ExitNotFound, "not_a_chat")
+	if !strings.Contains(e["suggestion"].(string), "g_pay_chat") {
+		t.Errorf("suggestion %v", e["suggestion"])
+	}
+}
+
+// Same boss, close vs stranger: only formality, warmth and the
+// familiarity rules differ; limits stay.
+func TestFamiliarityBriefCLI(t *testing.T) {
+	home := groupHome(t)
+	get := func(level string) briefOut {
+		ok(t, home, nil, "contact", "update", "--id", "c_zhang", "--familiarity", level)
+		var b briefOut
+		ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "status_update")
+		return b
+	}
+	closeB, strangerB := get("close"), get("stranger")
+	if closeB.Knobs["formality"].Value != float64(3) || strangerB.Knobs["formality"].Value != float64(5) {
+		t.Errorf("formality close=%+v stranger=%+v", closeB.Knobs["formality"], strangerB.Knobs["formality"])
+	}
+	if f := closeB.Knobs["formality"].From; f != "role:boss + familiarity:close" {
+		t.Errorf("from %q", f)
+	}
+	for path := range closeB.Knobs {
+		if path == "formality" || path == "warmth" {
+			continue
+		}
+		if a, b := closeB.Knobs[path], strangerB.Knobs[path]; a.Value != b.Value && path != "timing.quiet_hours" {
+			t.Errorf("%s differs: %v vs %v", path, a.Value, b.Value)
+		}
+	}
+	cr, sr := ruleSet(closeB), ruleSet(strangerB)
+	if !cr["familiarity_close_skip_pleasantries"] || cr["familiarity_stranger_intro"] || !sr["familiarity_stranger_intro"] || sr["familiarity_close_skip_pleasantries"] {
+		t.Errorf("rules close=%v stranger=%v", cr, sr)
+	}
+	delete(cr, "familiarity_close_skip_pleasantries")
+	delete(sr, "familiarity_stranger_intro")
+	if len(cr) != len(sr) {
+		t.Errorf("other rules differ: %v vs %v", cr, sr)
+	}
+}
+
+func TestFamiliaritySuggestCLI(t *testing.T) {
+	home := groupHome(t)
+	var s struct {
+		Current, Suggestion, Next string
+		Change                    bool
+		Sent                      int
+	}
+	ok(t, home, &s, "contact", "familiarity", "suggest", "--id", "c_zhang")
+	if s.Change || s.Sent != 0 {
+		t.Fatalf("no history: %+v", s)
+	}
+	ok(t, home, nil, "message", "log", "add", "--to", "c_zhang", "--text", "x", "--status", "sent", "--method", "api")
+	ok(t, home, &s, "contact", "familiarity", "suggest", "--id", "c_zhang")
+	if !s.Change || s.Suggestion != "acquaintance" || !strings.Contains(s.Next, "--familiarity acquaintance --dry-run") {
+		t.Fatalf("after one message: %+v", s)
+	}
+	var c factsOut
+	ok(t, home, &c, "contact", "get", "--id", "c_zhang")
+	if c.Familiarity != "" {
+		t.Fatal("suggest wrote")
+	}
+	assertError(t, run(t, home, "contact", "familiarity", "suggest", "--id", "c_nobody"), ExitNotFound, "contact_not_found")
+}

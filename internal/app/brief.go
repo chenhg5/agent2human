@@ -65,8 +65,10 @@ func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, 
 	var nf *resolve.NotFoundError
 	if errors.As(err, &nf) {
 		switch nf.Kind {
+		case "chat":
+			return nil, notAChat(p, p.Group(nf.ID))
 		case "contact":
-			return nil, NotFound("contact_not_found", "find the contact id with a2h contact find --query <name> or --role <role>", "%s", nf.Error())
+			return nil, NotFound("contact_not_found", "find the contact id with a2h contact find --query <name> or --role <role>, or a chat with a2h group list --kind chat", "%s", nf.Error())
 		case "scenario":
 			ids := []string{}
 			for _, sc := range p.Scenarios {

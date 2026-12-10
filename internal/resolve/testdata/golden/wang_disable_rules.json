@@ -320,5 +320,7 @@
       "from": "contact:c_wang"
     }
   ],
-  "warnings": []
+  "warnings": [
+    "c_wang has no familiarity: the familiarity layer is skipped; ask the user how well they know 王经理 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_wang --familiarity ... --dry-run"
+  ]
 }

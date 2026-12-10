@@ -441,7 +441,8 @@ func TestCatalogCommands(t *testing.T) {
 		args []string
 		n    int
 	}{
-		{nil, 23},
+		{nil, 27},
+		{[]string{"--scope", "group_kind:chat"}, 2},
 		{[]string{"--scope", "locale:zh-CN"}, 1},
 		{[]string{"--scope", "global"}, 12},
 		{[]string{"--scope", "role:boss"}, 2},

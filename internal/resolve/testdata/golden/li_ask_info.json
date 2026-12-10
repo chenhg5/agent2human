@@ -335,5 +335,7 @@
     "reasons": []
   },
   "disabled": [],
-  "warnings": []
+  "warnings": [
+    "c_li has no familiarity: the familiarity layer is skipped; ask the user how well they know 李工 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_li --familiarity ... --dry-run"
+  ]
 }

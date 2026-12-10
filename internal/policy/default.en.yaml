@@ -5,7 +5,7 @@
 # English-speaking workplaces, not translated: less formal toward
 # executives, more direct, first names instead of titles, and its own list
 # of promise words.
-version: 2
+version: 3
 
 # Default locale: contacts without a locale follow US workplace habits.
 locale: en-US
@@ -43,6 +43,22 @@ knobs:
   emoji: few
   ask_style: options
   timing: {timezone: America/New_York, quiet_hours: "22:00-08:00"}
+
+# Familiarity: independent of role, and only relative: it shifts what the
+# earlier layers produced, clamped to 1-5. A scenario, channel or contact
+# that sets a tone knob outright wins.
+familiarity:
+  stranger:
+    description: First contact, or hardly ever in touch
+    adjust: {formality: +1, warmth: -1}
+  acquaintance:
+    description: Known, in touch now and then; the baseline, no change
+  familiar:
+    description: Work together often
+    adjust: {warmth: +1}
+  close:
+    description: Know each other well; can be direct
+    adjust: {formality: -1, warmth: +1}
 
 roles:
   - id: manager
@@ -264,5 +280,33 @@ rules:
     scope: scenario:apologize
     category: tone
     statement: Start an apology by owning the problem, not by explaining it away
+    strength: should
+    enforcement: [guide, judge]
+
+  # --- familiarity rules ---
+  - id: familiarity_stranger_intro
+    scope: familiarity:stranger
+    category: content
+    statement: On first contact, say who you are and why you are reaching out before the request
+    strength: should
+    enforcement: [guide, judge]
+  - id: familiarity_close_skip_pleasantries
+    scope: familiarity:close
+    category: tone
+    statement: With people you know well, skip the pleasantries and get to the point
+    strength: should
+    enforcement: [guide]
+
+  # --- group chat rules ---
+  - id: group_no_private
+    scope: group_kind:chat
+    category: taboo
+    statement: Keep personal matters, pay, performance and private commitments out of group chats; take them to a direct message
+    strength: must
+    enforcement: [guide, judge]
+  - id: group_mention_actor
+    scope: group_kind:chat
+    category: structure
+    statement: When someone needs to act, @-mention that person and say what they should do and by when
     strength: should
     enforcement: [guide, judge]

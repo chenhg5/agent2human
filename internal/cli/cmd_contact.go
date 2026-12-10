@@ -248,6 +248,18 @@ func contactCommands() []*Command {
 			},
 		},
 		{
+			Name: "contact familiarity suggest", Summary: "Propose a familiarity level from the logged messages; writes nothing",
+			Examples: []Example{
+				{"a2h contact familiarity suggest --id c_li", "then ask the user before contact update --familiarity"},
+				{"a2h contact familiarity suggest --id c_li --format text", ""},
+			},
+			Flags:     []Flag{contactID},
+			ExitCodes: read, Output: "{id, name, current, suggestion, change, reasons[], sent, first_sent_at, last_sent_at, next}",
+			Run: func(ctx *Context) (any, error) {
+				return withService(ctx, func(s svc) (any, error) { return s.SuggestFamiliarity(ctx.String("id")) })
+			},
+		},
+		{
 			Name: "contact merge", Summary: "Merge a duplicate contact into another and delete it",
 			Examples: []Example{
 				{"a2h contact merge --id c_zhang_lark --into c_zhang --dry-run", "preview, with conflicts"},
