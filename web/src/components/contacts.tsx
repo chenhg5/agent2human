@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { Eye, EyeOff, Search } from "lucide-react"
-import { api, type Contact, type Platform } from "../api"
-import { useStrings } from "../strings"
-import { type Catalog, Empty, ErrorNotice, matches, nameOf } from "./common"
+import { api, type Attribute, type Contact, type Platform } from "../api"
+import { familiarityName, useStrings } from "../strings"
+import { type Catalog, DirectoryLink, Empty, ErrorNotice, matches, nameOf } from "./common"
 import { AccountsPanel } from "./accounts"
 import { Avatar, Button, Panel } from "./ui"
 
@@ -18,10 +18,13 @@ const identityNames: Record<string, [string, string]> = {
   lark_union_id: ["Lark union ID", "飞书联合标识"], slack_user_id: ["Slack user ID", "Slack 用户标识"],
 }
 
-export function ContactsView({ data, current, onSelect, titles, platforms }: { data: Catalog; current: string; onSelect: (id: string) => void; titles: Map<string, string>; platforms: Platform[] }) {
+export function ContactsView({ data, current, onSelect, onGroup, titles, platforms, attributes }: {
+  data: Catalog; current: string; onSelect: (id: string) => void; onGroup: (id: string) => void
+  titles: Map<string, string>; platforms: Platform[]; attributes: Attribute[]
+}) {
   const { t } = useStrings()
   const [query, setQuery] = useState("")
-  const visible = data.contacts.filter((c) => matches([c.name, c.org, c.title, nameOf(data.roles, c.primary_role), ...c.tags].join(" "), query))
+  const visible = data.contacts.filter((c) => matches([c.name, c.org, c.title, nameOf(data.roles, c.primary_role), ...c.tags, ...c.aliases, ...c.responsibilities].join(" "), query))
   const groups = new Map<string, Contact[]>()
   for (const contact of visible) {
     const key = contact.primary_role ?? ""
@@ -52,11 +55,17 @@ export function ContactsView({ data, current, onSelect, titles, platforms }: { d
         </button>)}
       </section>)}
     </div>
-    {active ? <ContactDetails key={active.id} contact={active} data={data} titles={titles} platforms={platforms} /> : <Empty>{t("contactEmpty")}</Empty>}
+    {active ? <ContactDetails key={active.id} contact={active} data={data} titles={titles} platforms={platforms} attributes={attributes} onContact={(id) => {
+      setQuery("")
+      onSelect(id)
+    }} onGroup={onGroup} /> : <Empty>{t("contactEmpty")}</Empty>}
   </div>
 }
 
-function ContactDetails({ contact, data, titles, platforms }: { contact: Contact; data: Catalog; titles: Map<string, string>; platforms: Platform[] }) {
+function ContactDetails({ contact, data, titles, platforms, attributes, onContact, onGroup }: {
+  contact: Contact; data: Catalog; titles: Map<string, string>; platforms: Platform[]; attributes: Attribute[]
+  onContact: (id: string) => void; onGroup: (id: string) => void
+}) {
   const { phrasing, settingName, settingValue, t } = useStrings()
   const [revealed, setRevealed] = useState<Contact["identities"]>()
   const [error, setError] = useState<unknown>()
@@ -88,7 +97,36 @@ function ContactDetails({ contact, data, titles, platforms }: { contact: Contact
       </div>
     </div></header>
     <div className="contact-panels">
-      <AccountsPanel contact={contact} platforms={platforms} />
+      <div className="directory-facts">
+        {contact.aliases.length > 0 && <Panel title={t("aliases")}><p className="plain-row">{contact.aliases.join(phrasing(", ", "、"))}</p></Panel>}
+        {contact.responsibilities.length > 0 && <Panel title={t("responsibilities")}>
+          <ul className="plain-row directory-tags">{contact.responsibilities.map((item) => <li className="chip" key={item}>{item}</li>)}</ul>
+        </Panel>}
+        <Panel title={t("familiarity")}><p className="plain-row">
+          {contact.familiarity ? <span className="chip">{t(familiarityName(contact.familiarity))}</span> : <span className="muted">{t("familiarityUnset")}</span>}
+        </p></Panel>
+        {contact.reports_to && <Panel title={t("reportsTo")}><p className="plain-row">
+          <DirectoryLink kind="contacts" id={contact.reports_to} onSelect={onContact}>{nameOf(data.contacts, contact.reports_to)}</DirectoryLink>
+        </p></Panel>}
+        {contact.direct_reports.length > 0 && <Panel title={t("directReports")}><ul>
+          {contact.direct_reports.map((id) => <li className="plain-row" key={id}>
+            <DirectoryLink kind="contacts" id={id} onSelect={onContact}>{nameOf(data.contacts, id)}</DirectoryLink>
+          </li>)}
+        </ul></Panel>}
+        {contact.groups.length > 0 && <Panel title={t("memberships")}><ul>
+          {contact.groups.map((group) => <li className="plain-row directory-row" key={group.group}>
+            <DirectoryLink kind="groups" id={group.group} onSelect={onGroup}>{group.name}</DirectoryLink>
+            <span className="muted">{group.role || t(group.kind)}</span>
+            {group.key && <small className="chip">{t("keyMember")}</small>}
+          </li>)}
+        </ul></Panel>}
+        {Object.keys(contact.attrs ?? {}).length > 0 && <Panel title={t("attributes")}><dl>
+          {Object.entries(contact.attrs ?? {}).map(([name, value]) => <div className="kv" key={name}>
+            <dt title={attributes.find((attribute) => attribute.name === name)?.description}>{name}</dt><dd>{value}</dd>
+          </div>)}
+        </dl></Panel>}
+      </div>
+      <AccountsPanel owner={contact} platforms={platforms} />
       <Panel title={<>{t("identities")}{contact.identities.length > 0 && <Button className="subtle ml-auto" onClick={toggleIdentities} disabled={busy} aria-pressed={!!revealed}>
         {revealed ? <EyeOff size={15} /> : <Eye size={15} />}{t(revealed ? "hide" : "reveal")}
       </Button>}</>}>

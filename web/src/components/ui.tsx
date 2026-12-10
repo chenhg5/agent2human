@@ -29,8 +29,8 @@ export function Fold({ title, children, className = "" }: { title: ReactNode; ch
   return <details className={`fold ${className}`}><summary>{title}<ChevronRight className="fold-arrow" size={15} /></summary><div className="fold-body">{children}</div></details>
 }
 
-export function CommandDialog({ open, onOpenChange, onCloseAutoFocus, children }: {
-  open: boolean; onOpenChange: (open: boolean) => void; onCloseAutoFocus: () => void; children: ReactNode
+export function CommandDialog({ open, onOpenChange, onCloseAutoFocus, children, content }: {
+  open: boolean; onOpenChange: (open: boolean) => void; onCloseAutoFocus: () => void; children: ReactNode; content?: ReactNode
 }) {
   const { t } = useStrings()
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -41,22 +41,24 @@ export function CommandDialog({ open, onOpenChange, onCloseAutoFocus, children }
         event.preventDefault()
         onCloseAutoFocus()
       }}>
-        <Dialog.Title className="sr-only">{t("search")}</Dialog.Title>
+        <Dialog.Title className="sr-only">{t(content ? "findAbout" : "search")}</Dialog.Title>
         <Dialog.Description className="sr-only">{t("actions")}</Dialog.Description>
-        <Command loop>
+        {content ?? <Command loop>
           <div className="command-input-row">
             <Command.Input aria-label={t("search")} placeholder={t("search")} autoFocus />
             <Dialog.Close asChild><Button className="icon-button" aria-label={t("close")}><X size={16} /></Button></Dialog.Close>
           </div>
           <Command.List className="command-list"><Command.Empty>{t("noMatches")}</Command.Empty>{children}</Command.List>
-        </Command>
+        </Command>}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>
 }
 
-export function MultiplePicker({ label, trigger, choices, onToggle }: {
-  label: string; trigger: ReactNode; choices: { id: string; label: string; detail?: string; checked: boolean }[]; onToggle: (id: string) => void
+type PickerChoice = { id: string; label: string; detail?: string; keywords?: string[]; checked: boolean }
+
+export function MultiplePicker({ label, trigger, groups, onToggle }: {
+  label: string; trigger: ReactNode; groups: { label: string; choices: PickerChoice[] }[]; onToggle: (id: string) => void
 }) {
   const { t } = useStrings()
   return <Popover.Root>
@@ -67,10 +69,14 @@ export function MultiplePicker({ label, trigger, choices, onToggle }: {
           <Command.Input placeholder={t("findContact")} aria-label={t("findContact")} />
           <Command.List className="command-list">
             <Command.Empty>{t("noContacts")}</Command.Empty>
-            {choices.map((choice) => <Command.Item key={choice.id} value={choice.id} keywords={[choice.label, choice.detail ?? ""]} onSelect={() => onToggle(choice.id)}>
-              <span className="picker-indicator" aria-hidden="true">{choice.checked && <Check size={13} />}</span>
-              <span>{choice.label}</span><span className="muted ml-auto">{choice.detail}{choice.checked && <span className="sr-only"> · {t("selected")}</span>}</span>
-            </Command.Item>)}
+            {groups.filter(({ choices }) => choices.length).map(({ label, choices }) => <Command.Group key={label} heading={label}>
+              {choices.map((choice) => <Command.Item key={choice.id} value={choice.id}
+                keywords={[choice.label, choice.detail ?? "", ...(choice.keywords ?? [])]} onSelect={() => onToggle(choice.id)}>
+                <span className="picker-indicator" aria-hidden="true">{choice.checked && <Check size={13} />}</span>
+                <span>{choice.label}</span>
+                <span className="muted ml-auto">{choice.detail}{choice.checked && <span className="sr-only"> · {t("selected")}</span>}</span>
+              </Command.Item>)}
+            </Command.Group>)}
           </Command.List>
         </Command>
       </Popover.Content>

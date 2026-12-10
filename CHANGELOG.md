@@ -6,6 +6,7 @@ All notable changes for users of a2h. Each version has the English notes first, 
 
 a2h now knows who handles what, which groups people are in, and how well you know them. Policy packs move to format 3; formats 1 and 2 still load, and a v0.2 database upgrades in place.
 
+- Browse contact facts and groups in the web workbench, preview a group chat’s brief, and find who to ask from the command palette.
 - Switch the web workbench between English, Simplified Chinese, and the system language without losing your current work.
 - **Who handles this?** `a2h contact find --about "<the matter>"` proposes people with a score, reasons and a fallback (their manager), without a model: roles in the groups the question names first, then responsibilities, title, org, aliases, searchable attributes and notes. Nobody matching is an empty list and a suggestion to ask the user. See `docs/contacts.md`.
 - **Facts about people.** Contacts gain `aliases`, `responsibilities`, `familiarity` (stranger, acquaintance, familiar, close) and `reports_to` (`contact get` lists direct reports and the groups a contact is in). Record facts; the policy works out the tone.
@@ -20,6 +21,7 @@ a2h now knows who handles what, which groups people are in, and how well you kno
 
 a2h 现在知道谁负责什么、谁在哪些组里、你和他有多熟。策略包升级到格式 3，格式 1 和 2 仍能读取，v0.2 的数据库原地升级。
 
+- 网页工作台可查看联系人的职责、汇报关系和所在的组，预览群简报，并用命令面板按事情找人。
 - 网页工作台可随时切换中文、英文或跟随系统，保留当前草稿和筛选。
 - **这件事该找谁。** `a2h contact find --about "<事情>"` 给出候选人、得分、理由和替补（汇报对象），不调用大模型：先看问题里提到的组和组内角色，再看职责、职位、组织、别名、可搜索的自定义属性和备注。没有命中时返回空列表，并建议去问用户。见 `docs/contacts.zh-CN.md`。
 - **联系人的事实。** 联系人新增 `aliases`、`responsibilities`、`familiarity`（stranger、acquaintance、familiar、close）和 `reports_to`；`contact get` 会列出直接下属和他所在的组。只录事实，语气由策略来算。

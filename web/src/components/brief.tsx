@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { type Brief, type Rule, type RuleItem } from "../api"
 import { useStrings, type Strings } from "../strings"
-import { type Catalog, Empty, labelSource, nameOf, Source } from "./common"
+import { type Catalog, Empty, labelSource, nameOf, recipientName, Source } from "./common"
 import { Badge, Fold, Panel } from "./ui"
 
 function Meter({ value }: { value: number }) {
@@ -24,6 +24,7 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
   if (!brief) return focusRule ? <div className="brief-view"><SelectedRule rule={focusRule} data={data} /></div> : <Empty>{t("noSelection")}</Empty>
   const chains = new Set(brief.to.flatMap((recipient) =>
     recipient.roles.flatMap((role) => data.roles.find((r) => r.id === role)?.chain ?? [role])))
+  const chats = brief.to.filter((recipient) => recipient.kind === "chat")
   const locales = new Set([brief.locale, ...brief.to.map((recipient) => recipient.locale)])
   const layers = [
     { source: "global", label: t("global"), value: phrasing("All recipients", "全部收件人") },
@@ -31,10 +32,14 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
     ...[...chains].map((role) => ({ source: `role:${role}`, label: t("role"), value: nameOf(data.roles, role) })),
     { source: `scenario:${brief.scenario.id}`, label: t("scenario"), value: brief.scenario.name },
     { source: brief.channel ? `channel:${brief.channel.id}` : "", label: t("channel"), value: brief.channel?.name ?? t("noChannel") },
-    ...brief.to.map((contact) => ({ source: `contact:${contact.id}`, label: t("person"), value: contact.name })),
+    ...(chats.length ? [{ source: "group_kind:chat", label: t("group"), value: t("chat") }] : []),
+    ...chats.map((chat) => ({ source: `group:${chat.id}`, label: t("group"), value: chat.name })),
+    ...brief.to.filter((item) => item.kind !== "chat").map((contact) => ({
+      source: `contact:${contact.id}`, label: t("person"), value: contact.name,
+    })),
   ]
   const currentFilter = layers.some((item) => item.source === filter) ? filter : ""
-  const matches = (source: string) => !currentFilter || source === currentFilter
+  const matches = (source: string) => !currentFilter || source.split(" + ").includes(currentFilter)
   const knobs = Object.entries(brief.knobs).filter(([, knob]) => matches(knob.from) || knob.sources?.some(({ from }) => matches(from)))
   const ruleGroups = (["must", "should", "avoid"] as const).map((strength) => ({
     strength, items: (brief[strength] ?? []).filter((rule) => matches(rule.from)),
@@ -43,6 +48,18 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
   const disabled = (brief.disabled ?? []).filter((rule) => matches(rule.from))
   const visibleRule = ruleGroups.some(({ items }) => items.some((rule) => rule.rule_id === focusRule?.id))
   return <div className="brief-view">
+    {chats.length > 0 && <div className="brief-recipients">
+      <Panel title={t("chats")}><ul>{chats.map((chat) => <li className="plain-row" key={chat.id}>{chat.name}</li>)}</ul></Panel>
+      <Panel title={t("keyMembers")}>{brief.to.some((person) => person.mention) ? <ul>
+        {brief.to.filter((person) => person.mention).map((person) => <li className="plain-row directory-row" key={person.id}>
+          <div><b>{person.name}</b>
+            <div className="muted">{[nameOf(data.groups, person.via), person.group_role].filter(Boolean).join(" · ")}</div>
+            {person.honorific && <div>{t("addressAs")} · {person.honorific}</div>}
+          </div>
+          <span className="chip">{t("mention")}</span>
+        </li>)}
+      </ul> : <p className="plain-row muted">{t("noData")}</p>}</Panel>
+    </div>}
     {focusRule && !visibleRule && <SelectedRule rule={focusRule} data={data} />}
     <div className="section-heading mt-0">{t("layers")}<span>{t("layersSub")}</span></div>
     <div className="layers" role="group" aria-label={t("layers")}>
@@ -58,10 +75,10 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
           {knobs.map(([key, knob]) => <div className="kv" key={key}>
             <span>{settingName(key)}</span>
             <div>{typeof knob.value === "number" && ["warmth", "formality", "directness"].includes(key) && <Meter value={knob.value} />}{settingValue(knob.value)}
-              {knob.recipient && <small className="muted block">{t("recipient")} · {nameOf(data.contacts, knob.recipient)}</small>}
+              {knob.recipient && <small className="muted block">{t("recipient")} · {recipientName(data, knob.recipient)}</small>}
             </div>
             {knob.sources ? <div>{knob.sources.map(({ from, recipient }) => <div className="source" key={recipient}>
-              {nameOf(data.contacts, recipient)} · <Source from={from} data={data} />
+              {recipientName(data, recipient)} · <Source from={from} data={data} />
             </div>)}</div> : <Source from={knob.from} data={data} />}
           </div>)}
           {!knobs.length && <p className="plain-row">{t("noItems")}</p>}
@@ -111,6 +128,8 @@ function briefWarning(warning: string, data: Catalog, strings: Strings) {
     [/^(\S+) has no role:/, (id) => `${contact(id)}没有角色。简报仅使用通用原则、场景、渠道和个人偏好。`],
     [/^(\S+) has several roles and none is primary: the last listed role \(([^)]+)\)/,
       (id, role) => `${contact(id)}有多个角色，但没有主角色。按列表最后一个角色（${nameOf(data.roles, role)}）处理。`],
+    [/^(\S+) has no familiarity:/, (id) => `${contact(id)}的熟悉程度尚未记录，有需要时可向本人确认。`],
+    [/^writing to the chat (\S+):/, (id) => `「${nameOf(data.groups, id)}」的简报已合并群策略和关键成员的要求。`],
     [/^recipients use different locales \(([^)]+)\)/, (locales) => `收件人的语言地区不同（${locales}）。建议按语言地区分别起草。`],
     [/^several recipients \([^)]+\):/, () => "各收件人的策略分别计算。风格限制取最严格、最正式的值，规则和审批要求合并。"],
     [/^(\S+) cannot disable (\S+): (must|should|avoid) rules are not overridable$/,

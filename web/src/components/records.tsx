@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { ChevronRight } from "lucide-react"
 import { api, type MessageDetail, type MessageFlag, type MessageSummary, type Named, type Platform } from "../api"
 import { useStrings, type Strings } from "../strings"
-import { type Catalog, Empty, ErrorNotice, nameOf } from "./common"
+import { type Catalog, Empty, ErrorNotice, nameOf, recipientName } from "./common"
 import { Button, ContextSelect, Panel } from "./ui"
 
 const pageSize = 50
@@ -24,7 +24,7 @@ const statuses: Record<string, [string, string]> = {
 
 const flagName = (flag: MessageFlag, phrasing: Strings["phrasing"]) => phrasing(...flagLabels[flag])
 const label = (labels: Record<string, [string, string]>, key: string, phrasing: Strings["phrasing"]) => labels[key] ? phrasing(...labels[key]) : key
-const recipients = (row: MessageSummary, data: Catalog, phrasing: Strings["phrasing"]) => row.to.map((id) => nameOf(data.contacts, id)).join(phrasing(", ", "、"))
+const recipients = (row: MessageSummary, data: Catalog, phrasing: Strings["phrasing"]) => row.to.map((id) => recipientName(data, id)).join(phrasing(", ", "、"))
 const available = (items: Named[], ids: string[]) =>
   [...items, ...[...new Set(ids)].filter((id) => id && !items.some((item) => item.id === id)).map((id) => ({ id, name: id }))]
 
@@ -53,7 +53,7 @@ export function RecordsView({ data, platforms }: { data: Catalog; platforms: Pla
     enabled: filtered,
   })
   const records = [...(unfiltered.data ?? []), ...rows]
-  const people = available(data.contacts, [filters.to, ...records.flatMap((row) => row.to)])
+  const people = available([...data.contacts, ...data.groups.filter(({ kind }) => kind === "chat")], [filters.to, ...records.flatMap((row) => row.to)])
   const platformChoices = available(platforms, [filters.platform, ...records.map((row) => row.platform),
     ...data.contacts.flatMap((contact) => contact.accounts.map((account) => account.platform))])
   const active = rows.find((row) => row.id === selected) ?? rows[0]

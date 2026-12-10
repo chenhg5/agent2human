@@ -1,15 +1,23 @@
-import type { Contact, Named, Role, Selection } from "../api"
+import type { Contact, Group, Named, Role, Selection, Familiarity } from "../api"
 import { BriefcaseBusiness, ChevronDown } from "lucide-react"
-import { useStrings, type Strings } from "../strings"
+import { familiarityName, useStrings, type Strings } from "../strings"
 import { Avatar, ContextSelect, MultiplePicker } from "./ui"
 
-export type Catalog = { contacts: Contact[]; roles: Role[]; scenarios: Named[]; channels: Named[] }
+export type Catalog = { contacts: Contact[]; groups: Group[]; roles: Role[]; scenarios: Named[]; channels: Named[] }
 export const nameOf = (items: Named[], id?: string) => items.find((item) => item.id === id)?.name ?? id ?? ""
+
+export function recipientName(data: Catalog, id: string) {
+  return data.contacts.find((contact) => contact.id === id)?.name ?? nameOf(data.groups, id)
+}
 
 export function labelSource(source: string, data: Catalog, { t, phrasing }: Strings) {
   const colon = source.indexOf(":")
   const id = source.slice(colon + 1)
   switch (colon === -1 ? source : source.slice(0, colon)) {
+    case "group": return phrasing(`Group · ${nameOf(data.groups, id)}`, `组 · ${nameOf(data.groups, id)}`)
+    case "group_kind": return id === "chat" || id === "team" || id === "project" ? t(id) : source
+    case "attr": return `${t("attributes")} · ${id}`
+    case "familiarity": return `${t("familiarity")} · ${t(familiarityName(id as Familiarity)) ?? id}`
     case "global": return t("global")
     case "role": return phrasing(`${nameOf(data.roles, id)} role`, `${nameOf(data.roles, id)}角色`)
     case "contact": return phrasing(`${nameOf(data.contacts, id)}'s preferences`, `${nameOf(data.contacts, id)}个人`)
@@ -22,22 +30,33 @@ export function labelSource(source: string, data: Catalog, { t, phrasing }: Stri
 
 export function Source({ from, data }: { from: string; data: Catalog }) {
   const strings = useStrings()
-  return <span className="source" title={from}>{labelSource(from, data, strings)}</span>
+  return <span className="source-parts">{from.split(" + ").map((part) =>
+    <span className="source" key={part} title={part}>{labelSource(part, data, strings)}</span>
+  )}</span>
 }
 
 export function ContextBar({ data, value, onChange, children }: {
   data: Catalog; value: Selection; onChange: (value: Selection) => void; children?: React.ReactNode
 }) {
   const { t } = useStrings()
-  const selected = value.to.map((id) => data.contacts.find((contact) => contact.id === id)).filter((c): c is Contact => !!c)
+  const chats = data.groups.filter((group) => group.kind === "chat")
+  const selected = value.to.flatMap((id) => {
+    const contact = data.contacts.find((entry) => entry.id === id)
+    const chat = chats.find((entry) => entry.id === id)
+    return contact ? [{ id, name: contact.name, role: nameOf(data.roles, contact.primary_role) }]
+      : chat ? [{ id, name: chat.name, role: t("chatLabel") }] : []
+  })
   return <div className="context-bar">
     <MultiplePicker label={t("to")} trigger={<>
       <span className="muted">{t("to")}</span>
       {selected.length === 0 && <span>{t("choosePeople")}</span>}
-      {selected.slice(0, 2).map((c) => <span className="recipient" key={c.id}><Avatar name={c.name} />{c.name}{selected.length === 1 && c.primary_role && <span className="chip">{nameOf(data.roles, c.primary_role)}</span>}</span>)}
+      {selected.slice(0, 2).map((c) => <span className="recipient" key={c.id}><Avatar name={c.name} />{c.name}{selected.length === 1 && c.role && <span className="chip">{c.role}</span>}</span>)}
       {selected.length > 2 && <span className="chip">+{selected.length - 2}</span>}
       <ChevronDown size={14} />
-    </>} choices={data.contacts.map((c) => ({ id: c.id, label: c.name, detail: nameOf(data.roles, c.primary_role), checked: value.to.includes(c.id) }))}
+    </>} groups={[
+      { label: t("people"), choices: data.contacts.map((c) => ({ id: c.id, label: c.name, detail: nameOf(data.roles, c.primary_role), checked: value.to.includes(c.id) })) },
+      { label: t("chats"), choices: chats.map((g) => ({ id: g.id, label: g.name, keywords: g.aliases, checked: value.to.includes(g.id) })) },
+    ]}
       onToggle={(id) => onChange({ ...value, to: value.to.includes(id) ? value.to.filter((saved) => saved !== id) : [...value.to, id] })} />
     <ContextSelect label={t("scenario")} empty={t("chooseScenario")} value={value.scenario} choices={data.scenarios}
       onChange={(scenario) => onChange({ ...value, scenario })} />
@@ -45,6 +64,15 @@ export function ContextBar({ data, value, onChange, children }: {
       onChange={(channel) => onChange({ ...value, channel })} />
     {children && <div className="context-actions">{children}</div>}
   </div>
+}
+
+export function DirectoryLink({ kind, id, onSelect, children }: {
+  kind: "contacts" | "groups"; id: string; onSelect: (id: string) => void; children: React.ReactNode
+}) {
+  return <a href={`#${kind}`} className="directory-link" onClick={(event) => {
+    event.preventDefault()
+    onSelect(id)
+  }}>{children}</a>
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {

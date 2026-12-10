@@ -2,13 +2,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { keepPreviousData, QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query"
 import { Command } from "cmdk"
-import { CheckSquare, ChevronDown, Copy, Globe, History, Layers, Moon, Search, Sun, Users } from "lucide-react"
+import { CheckSquare, ChevronDown, Copy, Globe, History, Layers, Moon, Network, Search, Sun, UserSearch, Users } from "lucide-react"
 import { LazyMotion, m, MotionConfig } from "motion/react"
-import { api, briefPath, type Brief, type Contact, type Named, type Page, type Platform, type Policy, type Role, type Rule, type Selection } from "./api"
+import { api, briefPath, type Attribute, type Brief, type Contact, type Group, type Named, type Page, type Platform, type Policy, type Role, type Rule, type Selection } from "./api"
 import { stringsFor, StringsContext, useStrings } from "./strings"
 import { LanguageMenu, useLanguage } from "./components/language"
 import { type Catalog, ContextBar, Empty, ErrorNotice, labelSource } from "./components/common"
 import { BriefView } from "./components/brief"
+import { GroupsView } from "./components/groups"
+import { AboutSearch } from "./components/about"
 import { ContactsView } from "./components/contacts"
 import { RecordsView } from "./components/records"
 import { DraftWorkspace, emptyEditor, useDraftReview } from "./components/draft"
@@ -18,7 +20,7 @@ import "./style.css"
 type Theme = "system" | "light" | "dark"
 const pages = [
   { id: "check", icon: CheckSquare, group: "workbench" }, { id: "brief", icon: Layers, group: null },
-  { id: "records", icon: History, group: null }, { id: "contacts", icon: Users, group: "policy" },
+  { id: "records", icon: History, group: null }, { id: "contacts", icon: Users, group: "policy" }, { id: "groups", icon: Network, group: null },
 ] as const
 const easing = [0.32, 0.72, 0, 1] as const
 const motionFeatures = () => import("./motion-features").then(({ default: features }) => features)
@@ -70,6 +72,8 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
   const [theme, setTheme] = useTheme()
   const [selection, setSelection] = useState<Selection>({ to: [], scenario: "", channel: "" })
   const [selectedContact, setSelectedContact] = useState("")
+  const [selectedGroup, setSelectedGroup] = useState("")
+  const [findMode, setFindMode] = useState(false)
   const [focusedRule, setFocusedRule] = useState<Rule>()
   const [editor, setEditor] = useState(emptyEditor)
   const [commandOpen, setCommandOpen] = useState(false)
@@ -77,12 +81,13 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
   const languageFromCommand = useRef(false)
   const commandTrigger = useRef<HTMLButtonElement>(null)
   const [copyStatus, setCopyStatus] = useState<"copied" | "copyFailed">()
-  const [contactList, roleList, scenarioList, channelList, rules, info, platforms] = useQueries({ queries: [
+  const [contactList, roleList, scenarioList, channelList, rules, info, platforms, groupList, attributes] = useQueries({ queries: [
     query<Contact[]>("contacts"), query<Role[]>("roles"), query<Named[]>("scenarios"),
     query<Named[]>("channels"), query<Rule[]>("rules"), query<Policy>("policy/version"),
     { ...query<Platform[]>(`platforms?lang=${chinese ? "zh" : "en"}`), placeholderData: keepPreviousData },
+    query<Group[]>("groups"), query<Attribute[]>("attributes"),
   ] })
-  const data: Catalog = { contacts: contactList.data ?? [], roles: roleList.data ?? [], scenarios: scenarioList.data ?? [], channels: channelList.data ?? [] }
+  const data: Catalog = { contacts: contactList.data ?? [], groups: groupList.data ?? [], roles: roleList.data ?? [], scenarios: scenarioList.data ?? [], channels: channelList.data ?? [] }
   const titles = new Map((rules.data ?? []).map((rule) => [rule.id, rule.statement]))
   const enabled = !!(selection.to.length && selection.scenario)
   const brief = useQuery({ ...query<Brief>(briefPath(selection)), enabled })
@@ -129,6 +134,18 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
     location.hash = next
     setPage(next)
   }
+  const showContact = (id: string) => {
+    setSelectedContact(id)
+    navigate("contacts")
+  }
+  const showGroup = (id: string) => {
+    setSelectedGroup(id)
+    navigate("groups")
+  }
+  const showGroupBrief = (id: string) => {
+    setSelection((before) => ({ ...before, to: [id] }))
+    navigate("brief")
+  }
   const copy = async () => {
     if (!draftText || disabled) return
     try {
@@ -138,8 +155,8 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
       setCopyStatus("copyFailed")
     }
   }
-  const catalogError = [contactList.error, roleList.error, scenarioList.error, channelList.error, rules.error, info.error].find(Boolean)
-  const loading = contactList.isPending || roleList.isPending || scenarioList.isPending || channelList.isPending
+  const catalogError = [contactList.error, roleList.error, scenarioList.error, channelList.error, rules.error, info.error, groupList.error, attributes.error].find(Boolean)
+  const loading = contactList.isPending || roleList.isPending || scenarioList.isPending || channelList.isPending || groupList.isPending
   return <div className="app-shell">
     <a className="skip" href="#main-content" onClick={(event) => {
       event.preventDefault()
@@ -185,17 +202,24 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
         </ContextBar>}
         {copyStatus === "copyFailed" && <p className="error" role="alert">{t(copyStatus)}</p>}
         {showsContext && brief.error && <div className="content-state"><ErrorNotice error={brief.error} /></div>}
-        {showsContext && !data.contacts.length && <Empty><b>{t("emptyDirectory")}</b><p>{t("init")}</p></Empty>}
+        {showsContext && !data.contacts.length && !data.groups.some((group) => group.kind === "chat") && <Empty><b>{t("emptyDirectory")}</b><p>{t("init")}</p></Empty>}
         <m.div className="page-content" key={page} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
           {page === "check" && <DraftWorkspace editor={editor} onChange={setEditor} brief={brief.data} review={review} data={data} titles={titles} />}
           {page === "brief" && (enabled && brief.isPending ? <p className="content-state muted">{t("loading")}</p> :
             <BriefView brief={brief.data} data={data} focusRule={focusedRule} />)}
-          {page === "contacts" && <ContactsView data={data} current={selectedContact} onSelect={setSelectedContact} titles={titles} platforms={platforms.data ?? []} />}
+          {page === "contacts" && <ContactsView data={data} current={selectedContact} onSelect={setSelectedContact} onGroup={showGroup} titles={titles} platforms={platforms.data ?? []} attributes={attributes.data ?? []} />}
+          {page === "groups" && <GroupsView groups={data.groups} current={selectedGroup} platforms={platforms.data ?? []}
+            onSelect={setSelectedGroup} onContact={showContact} onBrief={showGroupBrief} />}
           {page === "records" && <RecordsView data={data} platforms={platforms.data ?? []} />}
         </m.div>
       </>}
     </main>
-    <CommandDialog open={commandOpen} onOpenChange={setCommandOpen} onCloseAutoFocus={() => {
+    <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}
+      content={findMode ? <AboutSearch onBack={() => setFindMode(false)}
+        onContact={(id) => { showContact(id); setCommandOpen(false) }}
+        onGroup={(id) => { showGroup(id); setCommandOpen(false) }} /> : undefined}
+      onCloseAutoFocus={() => {
+      setFindMode(false)
       if (languageFromCommand.current) {
         languageFromCommand.current = false
         setLanguageOpen(true)
@@ -203,15 +227,22 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
     }}>
       <Command.Group heading={t("actions")}>{pages.map(({ id, icon: Icon }) =>
         <Command.Item key={id} value={`page-${id}`} keywords={[t(id)]} onSelect={() => { navigate(id); setCommandOpen(false) }}><Icon size={15} />{t(id)}</Command.Item>)}
+        <Command.Item value="find-about" keywords={["找人", "who", "responsible"]} onSelect={() => setFindMode(true)}>
+          <UserSearch size={15} />{t("findAbout")}
+        </Command.Item>
         <Command.Item value="change-language" keywords={["Language", "语言"]} onSelect={() => {
           languageFromCommand.current = true
           setCommandOpen(false)
         }}><Globe size={15} />{t("changeLanguage")}</Command.Item>
       </Command.Group>
       <Command.Group heading={t("contacts")}>{data.contacts.map((c) =>
-        <Command.Item key={c.id} value={`contact-${c.id}`} keywords={[c.name, c.org ?? "", c.title ?? ""]} onSelect={() => {
-          setSelectedContact(c.id); navigate("contacts"); setCommandOpen(false)
+        <Command.Item key={c.id} value={`contact-${c.id}`} keywords={[c.name, c.org ?? "", c.title ?? "", ...c.aliases, ...c.responsibilities]} onSelect={() => {
+          showContact(c.id); setCommandOpen(false)
         }}>{c.name}</Command.Item>)}</Command.Group>
+      <Command.Group heading={t("groups")}>{data.groups.map((group) =>
+        <Command.Item key={group.id} value={`group-${group.id}`} keywords={[group.name, group.purpose ?? "", ...group.aliases]} onSelect={() => {
+          showGroup(group.id); setCommandOpen(false)
+        }}>{group.name}</Command.Item>)}</Command.Group>
       <Command.Group heading={t("scenario")}>{data.scenarios.map((s) =>
         <Command.Item key={s.id} value={`scenario-${s.id}`} keywords={[s.name]} onSelect={() => {
           setSelection((before) => ({ ...before, scenario: s.id })); navigate("brief"); setCommandOpen(false)

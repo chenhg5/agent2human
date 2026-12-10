@@ -1,4 +1,4 @@
-export type Page = "check" | "brief" | "contacts" | "records"
+export type Page = "check" | "brief" | "contacts" | "records" | "groups"
 export type Setting = string | number | boolean
 export type Strength = "must" | "should" | "avoid"
 export type Named = { id: string; name: string }
@@ -6,6 +6,7 @@ export type Role = Named & { chain: string[]; knobs?: Record<string, unknown> }
 export type Platform = Named & {
   id_fields: { name: string; description: string }[]
   descriptive_fields: { name: string; description: string }[]
+  group_fields: { name: string; description: string }[]
 }
 export type Account = { platform: string; label?: string; primary: boolean; fields: Record<string, string>; masked?: string[] }
 export type MessageFlag = "text_changed_after_check" | "unchecked" | "approval_missing"
@@ -14,8 +15,21 @@ export type MessageSummary = {
 }
 export type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; policy_version?: string }
 export type Identity = { kind: string; value: string; masked: boolean }
+export type Familiarity = "stranger" | "acquaintance" | "familiar" | "close"
+export type GroupRef = Named & { kind: "chat" | "team" | "project" }
+export type GroupMember = { contact: string; name: string; role?: string; key: boolean }
+export type Group = GroupRef & {
+  aliases: string[]; purpose?: string; members: GroupMember[]; links: GroupRef[]; linked_from: GroupRef[]; accounts: Account[]
+}
+export type Attribute = { name: string; description: string }
+export type AboutResult = {
+  candidates: (Named & { score: number; reasons: string[]; fallback?: { contact: string; name: string; why: string }[] })[]
+  groups: (GroupRef & { term: string; chats: GroupRef[] })[]
+}
 export type Contact = Named & {
   primary_role?: string; roles: { role: string; primary: boolean }[]; locale?: string; org?: string; title?: string
+  aliases: string[]; responsibilities: string[]; familiarity?: Familiarity; reports_to?: string; direct_reports: string[]
+  groups: { group: string; name: string; kind: GroupRef["kind"]; role?: string; key: boolean }[]; attrs?: Record<string, string>
   notes?: string; identities: Identity[]; accounts: Account[]; tags: string[]; knobs?: Record<string, unknown>; rules: string[]
 }
 export type Rule = { id: string; statement: string; scope: string; strength: Strength; enforcement: string[] }
@@ -24,7 +38,8 @@ export type RuleItem = { rule_id: string; text: string; from: string; enforcemen
 export type CheckSpec = { rule_id: string; type: string; strength: Strength; from: string; params: { value?: number } }
 export type Gate = { approval: "required" | "none"; reasons: RuleItem[] }
 export type Brief = {
-  to: (Named & { roles: string[]; primary_role?: string; locale: string; honorific?: string })[]
+  to: (Named & { roles: string[]; primary_role?: string; locale: string; honorific?: string
+    kind?: "chat"; mention?: boolean; via?: string; group_role?: string; familiarity?: Familiarity })[]
   locale: string; scenario: Named; channel: Named | null; policy_version: string; knobs: Record<string, Knob>
   template: string[]; must: RuleItem[]; should: RuleItem[]; avoid: RuleItem[]; checks: CheckSpec[] | null
   gate: Gate; disabled: RuleItem[]; warnings: string[]

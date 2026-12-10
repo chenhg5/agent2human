@@ -1,9 +1,22 @@
 import { createContext, useContext } from "react"
 
 const en = {
-  workbench: "Workbench", policy: "Policy", check: "Draft check", brief: "Brief preview", contacts: "Contacts", records: "Records",
+  workbench: "Workbench", policy: "Policy", check: "Draft check", brief: "Brief preview", contacts: "Contacts", records: "Records", groups: "Groups",
   checkSub: "Pick a recipient and scenario, then check your draft", briefSub: "See the policy behind each choice",
   contactsSub: "People, relationships, and preferences", recordsSub: "Messages and their draft checks", search: "Search people, rules, scenarios",
+  groupsSub: "Chats, teams, and projects", chat: "Group chats", team: "Teams", project: "Projects",
+  aliases: "Aliases", responsibilities: "Responsibilities", familiarity: "Familiarity", stranger: "Stranger",
+  acquaintance: "Acquaintance", familiar: "Familiar", closeContact: "Close",
+  familiarityUnset: "Familiarity is unset. The agent may ask how well you know this person when it matters.",
+  reportsTo: "Reports to", directReports: "Direct reports", memberships: "Group memberships", attributes: "Custom attributes",
+  findGroup: "Search groups", noGroups: "No groups found", groupEmpty: "Select a group to see its details.", purpose: "Purpose",
+  members: "Members", relatedGroups: "Related groups", keyMember: "Key member", keyMembers: "Key members", chatBrief: "Who shapes this chat’s brief",
+  chatBriefNote: "The brief combines the chat’s policy with these key members’ requirements.",
+  noKeyMembers: "This chat’s brief uses the chat’s policy. No key members are configured.",
+  chats: "Group chats", chatLabel: "Group chat", people: "People", group: "Group", mention: "Mention required", addressAs: "Address as",
+  findAbout: "Find who to ask", findPlaceholder: "Describe what you need help with", findSubmit: "Find", findBack: "Back to search",
+  findResults: "People to ask", findGroups: "Relevant groups", fallback: "Fallback", score: "Score", matched: "Matched",
+  noFindResults: "No people or groups matched. Try a project name or a specific responsibility.",
   local: "Local data", loading: "Loading…", theme: "Appearance", system: "System", light: "Light", dark: "Dark",
   interfaceLanguage: "Interface language", changeLanguage: "Change interface language",
   languageNote: "Policy text and draft check explanations stay in the language set by your policy.",
@@ -34,9 +47,22 @@ const en = {
 } as const
 type Key = keyof typeof en
 const zh: Record<Key, string> = {
-  workbench: "工作台", policy: "策略", check: "草稿试检", brief: "简报预览", contacts: "通讯录", records: "记录",
+  workbench: "工作台", policy: "策略", check: "草稿试检", brief: "简报预览", contacts: "通讯录", records: "记录", groups: "组",
   checkSub: "写给谁、什么场景，写完立即检查", briefSub: "查看每一项生效策略的来源",
   contactsSub: "联系人、关系和个人偏好", recordsSub: "查看留存的消息与检查结果", search: "搜索人、规则、场景",
+  groupsSub: "查看聊天群、团队和项目", chat: "聊天群", team: "团队", project: "项目",
+  aliases: "别名", responsibilities: "职责", familiarity: "熟悉程度", stranger: "陌生",
+  acquaintance: "认识", familiar: "熟悉", closeContact: "亲近",
+  familiarityUnset: "还没记录你和这位联系人的熟悉程度。有需要时，代理会向你确认。",
+  reportsTo: "汇报对象", directReports: "直接下属", memberships: "所在的组", attributes: "自定义属性",
+  findGroup: "搜索组", noGroups: "未找到组", groupEmpty: "选择一个组查看详情。", purpose: "用途",
+  members: "成员", relatedGroups: "关联的组", keyMember: "关键成员", keyMembers: "关键成员", chatBrief: "群简报会考虑谁",
+  chatBriefNote: "简报会合并这个群的策略和以下关键成员的要求。",
+  noKeyMembers: "这个群还没有设置关键成员，简报按群策略生成。",
+  chats: "聊天群", chatLabel: "聊天群", people: "联系人", group: "组", mention: "需要 @", addressAs: "称呼",
+  findAbout: "找人", findPlaceholder: "描述一件你需要找人帮忙的事", findSubmit: "查找", findBack: "返回搜索",
+  findResults: "候选联系人", findGroups: "相关的组", fallback: "替补", score: "得分", matched: "匹配到",
+  noFindResults: "没有找到匹配的联系人或组。可以试试项目名称或具体职责。",
   local: "本机数据", loading: "正在加载…", theme: "外观", system: "跟随系统", light: "浅色", dark: "深色",
   interfaceLanguage: "界面语言", changeLanguage: "切换界面语言",
   languageNote: "这里只切换界面文字。策略原文和检查说明仍按沟通策略显示。",
@@ -96,6 +122,10 @@ export function stringsFor(locale: string) {
     checkName: (key: string) => checkNames[key] ? phrasing(...checkNames[key]) : key,
     enforcement: (key: string) => ({ check: t("program"), guide: t("guide"), judge: t("judge"), approval: t("approvalRule") })[key] ?? key,
   }
+}
+
+export function familiarityName(level: import("./api").Familiarity) {
+  return level === "close" ? "closeContact" : level
 }
 
 export type Strings = ReturnType<typeof stringsFor>

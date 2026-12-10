@@ -8,29 +8,6 @@ import (
 	"github.com/chenhg5/agent2human/internal/domain"
 )
 
-func contactAccounts(w http.ResponseWriter, r *http.Request, svc *app.Service) {
-	query := r.URL.Query()
-	reveal := query.Get("reveal") == "1"
-	contact, err := svc.GetContact(r.PathValue("id"), reveal)
-	if err != nil {
-		respond(w, r, nil, err)
-		return
-	}
-	accounts := contact.Accounts
-	if platform := domain.CanonicalPlatform(query.Get("platform")); platform != "" {
-		accounts = make([]app.AccountView, 0)
-		for _, account := range contact.Accounts {
-			if account.Platform == platform {
-				accounts = append(accounts, account)
-			}
-		}
-	}
-	if !reveal {
-		maskAccounts(accounts)
-	}
-	respond(w, r, accounts, nil)
-}
-
 type messageSummary struct {
 	ID        string   `json:"id"`
 	CreatedAt string   `json:"created_at"`
