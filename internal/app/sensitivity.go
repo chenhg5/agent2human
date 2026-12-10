@@ -170,6 +170,9 @@ func (s *Service) DisclosureCheck(to []string, topic string) (*DisclosureResult,
 		who = lim.Name
 	}
 	switch {
+	case len(p.Sensitivity) == 0:
+		out.Reason = i18n.T(lang, "disclosure.no_categories")
+		out.Suggestion = out.Reason
 	case !out.Allowed:
 		out.Reason = i18n.T(lang, "disclosure.denied", above, who, i18n.T(lang, "clearance."+level))
 		out.Suggestion = i18n.T(lang, "disclosure.decline")

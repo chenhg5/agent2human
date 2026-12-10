@@ -24,7 +24,7 @@ Prebuilt binaries for Linux, macOS and Windows (amd64 and arm64) are attached to
 
 ```sh
 a2h_install() {
-  version=${A2H_VERSION:-v0.2.0}
+  version=${A2H_VERSION:-v0.3.0}
   base=${A2H_BASE_URL:-https://github.com/chenhg5/agent2human/releases/download/$version}
   os=$(uname -s | tr '[:upper:]' '[:lower:]')
   case "$os" in linux|darwin) ;; *) echo "unsupported OS $os: download the .zip from the release page" >&2; return 1 ;; esac
@@ -64,7 +64,7 @@ command -v a2h
 test -x "$GOBIN/a2h"
 ```
 
-Expect `command -v` to point to the installed executable in `$GOBIN`. `a2h version` reports the module version (for example `v0.2.0`) when you install a tagged release this way.
+Expect `command -v` to point to the installed executable in `$GOBIN`. `a2h version` reports the module version (for example `v0.3.0`) when you install a tagged release this way.
 
 ### Build from a checkout
 

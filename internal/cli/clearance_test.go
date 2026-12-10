@@ -200,8 +200,14 @@ func TestSensitivityDefaultsAfterUpgrade(t *testing.T) {
 	if !strings.Contains(r.stdout, "no_sensitivity_categories") {
 		t.Fatalf("draft check warning: %s", r.stdout)
 	}
-	if r := run(t, home, "disclosure", "check", "--to", "c_li", "--topic", "年终奖"); !strings.Contains(r.stdout, "no_sensitivity_categories") {
-		t.Fatalf("disclosure check warning: %s", r.stdout)
+	var dc disclosureOut
+	var dw struct{ Warnings []string }
+	r = run(t, home, "disclosure", "check", "--to", "c_li", "--topic", "合同金额")
+	decodeInto(t, r.stdout, &dc)
+	decodeInto(t, r.stdout, &dw)
+	if r.code != ExitOK || !dc.Allowed || len(dw.Warnings) != 1 || !strings.HasPrefix(dw.Warnings[0], "no_sensitivity_categories") ||
+		!strings.HasPrefix(dc.Reason, "无法判断") || strings.Contains(dc.Reason, "可以谈") || !strings.Contains(dc.Suggestion, "sensitivity add --defaults") {
+		t.Fatalf("disclosure check without categories: %d %s", r.code, r.stdout)
 	}
 	var out struct {
 		Lang           string

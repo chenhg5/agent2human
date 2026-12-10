@@ -2,9 +2,11 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
-## Unreleased
+## v0.3.0
 
-a2h now knows who handles what, which groups people are in, and how well you know them. Policy packs move to format 3; formats 1 and 2 still load, and a v0.2 database upgrades in place.
+Released 2026-12-10. a2h now knows the groups and projects people work in and who handles what, so an agent can find the right person for a matter and write to a group chat. It knows what each person may be told and blocks drafts that disclose more, and it sorts replies so that a quick "thanks" does not need the full workflow.
+
+**Upgrading.** The database migrates in place to schema 9 the first time the new a2h opens it; policy packs move to format 3, and formats 1 and 2 still load. **After upgrading from v0.2, run `a2h sensitivity add --defaults`** (try `--dry-run` first; `--lang zh|en`): an upgraded database has no sensitivity categories, so until then nothing is withheld and briefs and checks warn `no_sensitivity_categories`. The first `brief get --if-changed-since` after upgrading may return a full brief once.
 
 - See clearance and its source in the web workbench, inspect withheld categories in briefs, and see which terms caused a draft to be blocked.
 - Browse contact facts and groups in the web workbench, preview a group chat’s brief, and find who to ask from the command palette.
@@ -14,13 +16,14 @@ a2h now knows who handles what, which groups people are in, and how well you kno
 - **Familiarity.** A familiarity layer shifts formality, warmth and directness relative to the role and never changes limits, so a close boss is still kept short. Both default packs set the four levels and add rules for first contact and for people you know well. `contact familiarity suggest` proposes a level from the message log without writing.
 - **Groups and chats.** `a2h group …` manages projects, teams and chats, each member's role in them and key members. A chat is a recipient for `brief get`, `draft check`, `contact reach` and `message log add`: its brief combines the chat with each key member resolved alone, so a boss in the chat still limits the message, and lists who to @. Default packs add `group_no_private` and `group_mention_actor` for chats. Platforms list their group chat fields (`chat_id`, `chatroom_id`, `channel_id`, ...).
 - **Custom attributes.** `a2h attribute define|list|remove` and `--attr name=value`. Every attribute has a description; an undefined name is exit 2 `unknown_attribute` naming the closest ones. Rules can target `attr:<name>=<value>`.
-- After upgrading, the first `brief get --if-changed-since` may return a full brief once, because the policy snapshot now carries format 3.
 - **Short replies.** `draft check --scenario` is optional: without it only general and personal rules apply, the output says `scenario: null` with a `no_scenario` warning, and the check is still recorded (also for `POST /api/draft/check`). Every check reports `ack_only`, a hint that the text is a bare acknowledgement ("Thanks!", "Got it, Dana"); a locale layer's `acknowledgements` replaces the default words (migration 0009). The skill sorts replies into three tiers: bare acknowledgement, short reply, full workflow; agreeing to a request is never a bare acknowledgement.
-- **Clearance and sensitivity.** Each person has a clearance (public, internal, confidential, restricted) from their role, overridable with `contact update --clearance`; raising it warns `clearance_raised`. Sensitivity categories (`a2h sensitivity …`; the default packs ship compensation, fundraising, personnel changes, contract terms, non-public financials and unreleased plans) say which information needs which clearance. Briefs list what is withheld under `disclosure`, and the new `disclosure` check blocks a draft that mentions a withheld category, naming whose clearance limits it; a chat counts as its lowest member. `a2h disclosure check --to <id> --topic "<question>"` answers whether a topic may be discussed before replying. A new role `intern` (public) extends `report`. Migration 0008 gives the default roles of an upgraded store their clearance; sensitivity categories are not added to an upgraded store. **After upgrading from v0.2, run `a2h sensitivity add --defaults` (try `--dry-run` first; `--lang zh|en`)**: until then briefs and checks warn `no_sensitivity_categories` and nothing is withheld.
+- **Clearance and sensitivity.** Each person has a clearance (public, internal, confidential, restricted) from their role, overridable with `contact update --clearance`; raising it warns `clearance_raised`. Sensitivity categories (`a2h sensitivity …`; the default packs ship compensation, fundraising, personnel changes, contract terms, non-public financials and unreleased plans) say which information needs which clearance. Briefs list what is withheld under `disclosure`, and the new `disclosure` check blocks a draft that mentions a withheld category, naming whose clearance limits it; a chat counts as its lowest member. `a2h disclosure check --to <id> --topic "<question>"` answers whether a topic may be discussed before replying. A new role `intern` (public) extends `report`. Migration 0008 gives the default roles of an upgraded store their clearance; sensitivity categories are not added to an upgraded store. After upgrading from v0.2, run `a2h sensitivity add --defaults` (see Upgrading); `disclosure check` then says it cannot tell instead of allowing.
 
 **中文**
 
-a2h 现在知道谁负责什么、谁在哪些组里、你和他有多熟。策略包升级到格式 3，格式 1 和 2 仍能读取，v0.2 的数据库原地升级。
+发布日期：2026-12-10。a2h 现在知道每个人在哪些组和项目里、谁负责什么，agent 可以按事情找到该找的人，也可以往群里发消息。它知道每个人能知道到什么程度，草稿透露得太多会被拦下；回复也分了档，一句「谢谢」不用走完整流程。
+
+**升级说明。** 新版第一次打开数据库时会原地迁移到 schema 9；策略包升级到格式 3，格式 1 和 2 仍能读取。**从 v0.2 升级后请执行 `a2h sensitivity add --defaults`**（可以先加 `--dry-run` 看看；`--lang zh|en`）：升级后的库里没有敏感类别，在那之前什么都不会被拦下，简报和检查都会带 `no_sensitivity_categories` 警告。升级后第一次 `brief get --if-changed-since` 可能会多返回一次完整简报。
 
 - 网页工作台可查看知悉级别及其来源、简报不能提的类别，以及触发草稿拦截的关键词。
 - 网页工作台可查看联系人的职责、汇报关系和所在的组，预览群简报，并用命令面板按事情找人。
@@ -30,9 +33,8 @@ a2h 现在知道谁负责什么、谁在哪些组里、你和他有多熟。策�
 - **熟悉程度。** 熟悉程度层只在角色的基础上调整正式程度、温度和直接程度，不改任何上限，所以再熟的老板也照样要写短。中英默认策略包都给四档设了调整，并加了第一次联系和很熟时的规则。`contact familiarity suggest` 根据消息记录给出建议，不写入。
 - **组和群。** `a2h group …` 管理项目、团队和群，以及每个成员的组内角色和关键成员。群可以作为 `brief get`、`draft check`、`contact reach` 和 `message log add` 的收件对象：群简报把群本身和单独解析的每个关键成员合并起来，老板在群里时群消息也受他的限制，并告诉你该 @ 谁。默认策略包为群加了 `group_no_private` 和 `group_mention_actor` 两条规则。平台注册表列出了群标识字段（`chat_id`、`chatroom_id`、`channel_id` 等）。
 - **自定义属性。** `a2h attribute define|list|remove` 和 `--attr name=value`。每个属性都必须有说明；写入未定义的属性时退出码 2（`unknown_attribute`），并给出最接近的已有属性。规则可以用 `attr:<name>=<value>` 作为作用范围。
-- 升级之后，第一次 `brief get --if-changed-since` 可能会多返回一次完整简报，因为策略快照里的格式号变成了 3。
 - **简短回复。** `draft check` 的 `--scenario` 改为可选：不填时只检查通用规则和个人规则，输出 `scenario: null` 并带 `no_scenario` warning，检查记录照常写入（`POST /api/draft/check` 同样支持）。每次检查都会给出 `ack_only`，提示这段文字是不是纯回应（「好的张总」「Thanks!」）；locale 层的 `acknowledgements` 可以替换默认的回应语列表（迁移 0009）。skill 把回复分成三档：纯回应、简短回复、完整流程；答应请求的回复不算纯回应。
-- **知悉级别和敏感类别。** 每个人都有知悉级别（公开、内部、机密、绝密），默认来自角色，可以用 `contact update --clearance` 单独设置；提升级别会给出 warning `clearance_raised`。敏感类别（`a2h sensitivity …`；默认策略包带薪酬、融资与估值、人事变动、合同金额与商务条款、未公开财务数据、未发布产品计划）规定每类信息需要什么级别。简报在 `disclosure` 里列出不能提的类别，新的 `disclosure` 检查会拦截提到这些类别的草稿，并指出是谁的级别限制了它；群按最低的成员算。回答之前可以用 `a2h disclosure check --to <id> --topic "<问题>"` 先查能不能谈。新增角色 `intern`（实习生，公开级别），继承 `report`。迁移 0008 给升级后的库里的默认角色补上级别；敏感类别不会自动加到升级后的库里。**从 v0.2 升级后请执行 `a2h sensitivity add --defaults`（可以先加 `--dry-run` 看看；`--lang zh|en`）**：在那之前，简报和检查都会带 `no_sensitivity_categories` 警告，也不会拦截任何敏感信息。
+- **知悉级别和敏感类别。** 每个人都有知悉级别（公开、内部、机密、绝密），默认来自角色，可以用 `contact update --clearance` 单独设置；提升级别会给出 warning `clearance_raised`。敏感类别（`a2h sensitivity …`；默认策略包带薪酬、融资与估值、人事变动、合同金额与商务条款、未公开财务数据、未发布产品计划）规定每类信息需要什么级别。简报在 `disclosure` 里列出不能提的类别，新的 `disclosure` 检查会拦截提到这些类别的草稿，并指出是谁的级别限制了它；群按最低的成员算。回答之前可以用 `a2h disclosure check --to <id> --topic "<问题>"` 先查能不能谈。新增角色 `intern`（实习生，公开级别），继承 `report`。迁移 0008 给升级后的库里的默认角色补上级别；敏感类别不会自动加到升级后的库里。从 v0.2 升级后请执行 `a2h sensitivity add --defaults`（见升级说明）；在那之前 `disclosure check` 会说明无法判断，而不是说可以谈。
 
 ## v0.2.0
 
