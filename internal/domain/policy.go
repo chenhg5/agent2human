@@ -302,7 +302,7 @@ func (p *Policy) Validate() []Problem {
 				continue
 			}
 			if owner, dup := identityOwner[n.String()]; dup {
-				add(ip, "identity %s also belongs to contact %q", n, owner)
+				add(ip, "identity %s:%s also belongs to contact %q", n.Kind, MaskValue(n.Kind, n.Value), owner)
 			}
 			identityOwner[n.String()] = c.ID
 		}

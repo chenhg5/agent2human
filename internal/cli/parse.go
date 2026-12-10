@@ -2,6 +2,8 @@ package cli
 
 import (
 	"sort"
+
+	"github.com/chenhg5/agent2human/internal/domain"
 	"strconv"
 	"strings"
 )
@@ -17,37 +19,42 @@ type invocation struct {
 }
 
 func (inv *invocation) input() map[string]any {
-	sensitive := map[string]bool{}
+	masks := map[string]func(string) string{}
 	if inv.cmd != nil {
 		for _, f := range inv.cmd.AllFlags() {
-			if f.Sensitive {
-				sensitive[f.Name] = true
+			switch {
+			case f.Sensitive:
+				masks[f.Name] = func(string) string { return "***" }
+			case f.Identity:
+				masks[f.Name] = domain.MaskArg
 			}
 		}
 	}
-	in := map[string]any{"argv": redactArgv(inv.raw, sensitive)}
+	in := map[string]any{"argv": redactArgv(inv.raw, masks)}
 	if inv.cmd != nil {
 		in["command"] = inv.cmd.Name
 	}
 	return in
 }
 
-// redactArgv replaces the values of sensitive flags with "***", in both
-// the --name value and --name=value forms.
-func redactArgv(argv []string, sensitive map[string]bool) []string {
+// redactArgv masks the values of flags that have a mask (sensitive flags
+// become "***", identity flags keep their kind but hide phone and email
+// values), in both the --name value and --name=value forms.
+func redactArgv(argv []string, masks map[string]func(string) string) []string {
 	out := append([]string{}, argv...)
 	for i := 0; i < len(out); i++ {
 		if !strings.HasPrefix(out[i], "--") {
 			continue
 		}
-		name, _, hasValue := strings.Cut(out[i][2:], "=")
-		if !sensitive[name] {
+		name, value, hasValue := strings.Cut(out[i][2:], "=")
+		mask := masks[name]
+		if mask == nil {
 			continue
 		}
 		if hasValue {
-			out[i] = "--" + name + "=***"
+			out[i] = "--" + name + "=" + mask(value)
 		} else if i+1 < len(out) && !strings.HasPrefix(out[i+1], "--") {
-			out[i+1] = "***"
+			out[i+1] = mask(out[i+1])
 			i++
 		}
 	}

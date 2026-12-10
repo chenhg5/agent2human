@@ -14,7 +14,7 @@ The authoritative, always-current description is `a2h schema` (JSON) and `a2h <c
   {"error":"already_initialized","message":"/home/u/.a2h/a2h.db already exists","suggestion":"a2h is ready to use; to start over, run a2h init --force (deletes all data)","retryable":false,"input":{"argv":["init"],"command":"init"}}
   ```
 
-- Flags marked `sensitive` in `a2h schema` are echoed as `***` in the error's `input.argv`.
+- Flags marked `sensitive` in `a2h schema` are echoed as `***` in the error's `input.argv`. Flags marked `identity` (`--identity`) are echoed masked: `phone:+86138****0000`, `email:z***@example.com`, or `kind:***` when the value does not parse. Error messages never repeat a phone number or email; they name the problem ("unexpected character 'x' at position 11").
 - The database is created owner-only (0600) and tightened to 0600 whenever a2h opens it.
 - a2h never prompts. Missing required input is an error (exit 2).
 - Commands that write accept `--dry-run`: they print a structured diff and exit 10 without writing.
@@ -82,7 +82,7 @@ Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
 | `contact unlink --id <c> --identity <kind>:<value>` | removing the last identity is allowed. Not linked: exit 3 `identity_not_linked` |
 | `contact merge --id <a> --into <b>` | identities, roles, tags, `disable_rules`, knobs and contact rules of `a` move to `b`; `a` is deleted. Where both set a value, `b`'s wins and `conflicts[{field, kept, dropped}]` lists it (`--dry-run` shows them in `details`). Records merge event `me_NNNN` with a snapshot of both contacts and the moved rules (for unmerge in M1) |
 
-**Masking.** Phone numbers and emails are masked in every output (`+86138****0000`, `z***@example.com`; `masked: true`) except `contact get`/`list --reveal`. Error messages mask them too. Other identity kinds are IDs and are shown as stored.
+**Masking.** Phone numbers and emails are masked in every output (`+86138****0000`, `z***@example.com`; `masked: true`) except `contact get`/`list --reveal`. Error messages, `details` and the echoed `input.argv` mask them too. Other identity kinds are IDs and are shown as stored.
 
 **Versions.** Every write that changes something records a policy version with source `cli:<command>` (e.g. `cli:contact merge`), exactly like `policy apply`. `link`, `unlink` and `merge` also record a merge event. `policy export` always reflects the current state.
 

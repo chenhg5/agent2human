@@ -12,6 +12,7 @@ import (
 
 	"github.com/chenhg5/agent2human/internal/adapter/sqlite"
 	"github.com/chenhg5/agent2human/internal/app"
+	"github.com/chenhg5/agent2human/internal/domain"
 )
 
 func exists(path string) bool { _, err := os.Stat(path); return err == nil }
@@ -285,9 +286,11 @@ func TestShortHelpAndHelpCommand(t *testing.T) {
 }
 
 func TestRedactArgv(t *testing.T) {
-	sensitive := map[string]bool{"token-file": true}
-	got := redactArgv([]string{"x", "--token-file", "/secret", "--token-file=/s2", "--file", "a.yaml", "--token-file"}, sensitive)
-	want := []string{"x", "--token-file", "***", "--token-file=***", "--file", "a.yaml", "--token-file"}
+	masks := map[string]func(string) string{"token-file": func(string) string { return "***" }, "identity": domain.MaskArg}
+	got := redactArgv([]string{"x", "--token-file", "/secret", "--token-file=/s2", "--file", "a.yaml", "--token-file",
+		"--identity", "phone:138 0000 0000", "--identity=email:Zhang@Example.com", "--identity", "phone:12345678901x", "--identity", "lark_union_id:on_1"}, masks)
+	want := []string{"x", "--token-file", "***", "--token-file=***", "--file", "a.yaml", "--token-file",
+		"--identity", "phone:+86138****0000", "--identity=email:z***@example.com", "--identity", "phone:***", "--identity", "lark_union_id:on_1"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}

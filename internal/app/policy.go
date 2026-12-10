@@ -171,12 +171,7 @@ func plan(cur *domain.Policy, pack *policy.Pack, prune bool, file string) (*doma
 		return nil, nil, invalidPack(&policy.InvalidError{Problems: pack.Locate(ps)}, file)
 	}
 	if conflicts := merged.IdentityConflicts(); len(conflicts) > 0 {
-		c := conflicts[0]
-		e := Conflict("identity_conflict",
-			"an identity can belong to one contact only; remove it from one of them or merge the contacts",
-			"identity %s is claimed by contacts %v", c.Identity, c.Contacts)
-		e.Details = map[string]any{"conflicts": conflicts}
-		return nil, nil, e
+		return nil, nil, identityConflict(conflicts[0].Identity, conflicts[0].Contacts)
 	}
 	return merged, policy.Diff(cur, merged), nil
 }

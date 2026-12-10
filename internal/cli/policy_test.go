@@ -195,9 +195,9 @@ func TestIdentityConflictIsExit5(t *testing.T) {
 	apply(t, home, "--file", writeFile(t, "team.yaml", teamPack))
 	other := writeFile(t, "o.yaml", "contacts:\n  - id: c_other\n    name: 王五\n    identities: [\"email:ZHANG@example.com\"]\n")
 	e := assertError(t, run(t, home, "policy", "apply", "--file", other), ExitConflict, "identity_conflict")
-	conflicts := e["details"].(map[string]any)["conflicts"].([]any)
-	if c := conflicts[0].(map[string]any); !strings.Contains(canonJSON(c["contacts"]), "c_zhang") {
-		t.Fatalf("conflict should name the existing contact: %v", c)
+	d := e["details"].(map[string]any)
+	if canonJSON(d["contact_ids"]) != `["c_other","c_zhang"]` || d["identity"] != "email:z***@example.com" {
+		t.Fatalf("conflict should name both contacts and mask the identity: %v", d)
 	}
 }
 

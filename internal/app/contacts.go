@@ -240,7 +240,7 @@ func checkRoles(p *domain.Policy, roles []domain.ContactRole) error {
 func parseIdentity(raw string) (domain.Identity, error) {
 	id, err := domain.ParseIdentity(raw)
 	if err != nil {
-		return id, Invalid("invalid_identity", "write it as kind:value, e.g. phone:+8613800000000 or email:zhang@example.com", "%s", err.Error())
+		return id, Invalid("invalid_identity", "write it as kind:value, e.g. phone:+86-138-0000-0000 or email:zhang@example.com", "%s", err.Error())
 	}
 	return id, nil
 }

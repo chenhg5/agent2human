@@ -31,7 +31,7 @@ func (i Identity) String() string { return i.Kind + ":" + i.Value }
 func ParseIdentity(s string) (Identity, error) {
 	kind, value, ok := strings.Cut(strings.TrimSpace(s), ":")
 	if !ok {
-		return Identity{}, fmt.Errorf("identity %q must be kind:value, e.g. phone:+8613800000000; kinds: %s", s, strings.Join(IdentityKinds, ", "))
+		return Identity{}, fmt.Errorf("an identity must be kind:value, e.g. phone:+86-138-0000-0000; kinds: %s", strings.Join(IdentityKinds, ", "))
 	}
 	return NormalizeIdentity(kind, value)
 }
@@ -73,8 +73,9 @@ func NormalizeIdentity(kind, value string) (Identity, error) {
 // A number without a country code is accepted only if it is an 11-digit
 // mainland China mobile number (1xxxxxxxxxx), which gets +86.
 func NormalizePhone(s string) (string, error) {
+	// Error messages never repeat the number: it is personal data.
 	var b strings.Builder
-	for i, r := range strings.TrimSpace(s) {
+	for i, r := range []rune(strings.TrimSpace(s)) {
 		switch {
 		case r >= '0' && r <= '9':
 			b.WriteRune(r)
@@ -82,7 +83,7 @@ func NormalizePhone(s string) (string, error) {
 			b.WriteRune(r)
 		case r == ' ' || r == '-' || r == '.' || r == '(' || r == ')':
 		default:
-			return "", fmt.Errorf("phone %q: unexpected character %q", s, r)
+			return "", fmt.Errorf("phone: unexpected character %q at position %d; use digits, spaces, -, (, ) and a leading +", r, i+1)
 		}
 	}
 	n := b.String()
@@ -93,11 +94,11 @@ func NormalizePhone(s string) (string, error) {
 	case len(n) == 11 && n[0] == '1':
 		n = "+86" + n
 	default:
-		return "", fmt.Errorf("phone %q: add the country code, e.g. +86 or +1", s)
+		return "", fmt.Errorf("phone: add the country code, e.g. +86 or +1")
 	}
 	digits := n[1:]
 	if len(digits) < 8 || len(digits) > 15 || digits[0] == '0' {
-		return "", fmt.Errorf("phone %q: not a valid E.164 number (8-15 digits, no leading 0 after +)", s)
+		return "", fmt.Errorf("phone: not a valid E.164 number (8-15 digits after +, the first not 0; got %d)", len(digits))
 	}
 	return n, nil
 }
@@ -105,10 +106,32 @@ func NormalizePhone(s string) (string, error) {
 func normalizeEmail(s string) (string, error) {
 	s = strings.ToLower(s)
 	local, domain, ok := strings.Cut(s, "@")
-	if !ok || local == "" || domain == "" || strings.Contains(domain, "@") || !strings.Contains(domain, ".") || strings.ContainsAny(s, " \t") {
-		return "", fmt.Errorf("email %q is not a valid address", s)
+	switch {
+	case !ok:
+		return "", fmt.Errorf("email: missing @")
+	case local == "":
+		return "", fmt.Errorf("email: nothing before @")
+	case domain == "" || strings.Contains(domain, "@") || !strings.Contains(domain, "."):
+		return "", fmt.Errorf("email: the part after @ must be one domain such as example.com")
+	case strings.ContainsAny(s, " \t"):
+		return "", fmt.Errorf("email: contains a space")
 	}
 	return s, nil
+}
+
+// MaskArg masks a "kind:value" argument for echoing back (errors, logs):
+// a valid identity becomes kind:<masked value>; anything that does not
+// parse becomes kind:*** so no raw value is repeated.
+func MaskArg(arg string) string {
+	id, err := ParseIdentity(arg)
+	if err == nil {
+		return id.Kind + ":" + MaskValue(id.Kind, id.Value)
+	}
+	kind, _, ok := strings.Cut(strings.TrimSpace(arg), ":")
+	if !ok || kind == "" {
+		return "***"
+	}
+	return kind + ":***"
 }
 
 // MarshalYAML writes the identity as "kind:value".

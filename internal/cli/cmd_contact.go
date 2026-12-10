@@ -47,7 +47,7 @@ var revealFlag = Flag{Name: "reveal", Type: FlagBool, Default: false, Descriptio
 
 func contactCommands() []*Command {
 	contactID := Flag{Name: "id", Type: FlagString, Required: true, Description: "Contact id, e.g. c_zhang"}
-	identity := Flag{Name: "identity", Type: FlagString, Required: true, Description: "kind:value; kinds: " + strings.Join(domain.IdentityKinds, ", ")}
+	identity := Flag{Name: "identity", Type: FlagString, Required: true, Identity: true, Description: "kind:value; kinds: " + strings.Join(domain.IdentityKinds, ", ")}
 	write := []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict, ExitDryRun}
 	read := []int{ExitOK, ExitUsage, ExitNotFound}
 	return []*Command{
@@ -98,7 +98,7 @@ func contactCommands() []*Command {
 				{Name: "title", Type: FlagString, Description: "Job title"},
 				{Name: "notes", Type: FlagString, Description: "Free-form notes"},
 				{Name: "role", Type: FlagString, Repeatable: true, Description: "<role> or <role>:primary; a single role becomes primary"},
-				{Name: "identity", Type: FlagString, Repeatable: true, Description: "kind:value, e.g. phone:+8613800000000"},
+				{Name: "identity", Type: FlagString, Repeatable: true, Identity: true, Description: "kind:value, e.g. phone:+8613800000000"},
 				{Name: "tag", Type: FlagString, Repeatable: true, Description: "Tag"},
 			},
 			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact}",

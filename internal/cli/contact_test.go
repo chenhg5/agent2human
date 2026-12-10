@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -464,5 +465,57 @@ func TestSchemaHasT3Commands(t *testing.T) {
 	}
 	if !strings.Contains(r.stdout, `"repeatable": true`) {
 		t.Error("schema should mark repeatable flags")
+	}
+}
+
+// No error path may echo a phone number: stderr must not contain 7 or more
+// consecutive digits of the test numbers, whatever form they were given in.
+func TestErrorsNeverEchoPhoneNumbers(t *testing.T) {
+	home := initHome(t)
+	ok(t, home, nil, "contact", "add", "--id", "c_zhang", "--name", "张总", "--identity", "phone:+8613800000000", "--identity", "email:zhang@example.com")
+	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工")
+	numbers := []string{"phone:+86 138-0000-0000", "phone:13800000000", "phone:0086 13800000000", "phone:1380000000x", "phone:13900001111", "phone:+0139000011112"}
+	// Any run of 7+ digits taken from the test numbers counts as a leak.
+	var runs []string
+	for _, n := range append(numbers, "phone:+8613800000000") {
+		d := regexp.MustCompile(`\D`).ReplaceAllString(n, "")
+		for i := 0; i+7 <= len(d); i++ {
+			runs = append(runs, regexp.QuoteMeta(d[i:i+7]))
+		}
+	}
+	digits := regexp.MustCompile(strings.Join(runs, "|"))
+	for _, n := range numbers {
+		cases := [][]string{
+			{"contact", "link", "--id", "c_li", "--identity", n},
+			{"contact", "link", "--id", "c_li", "--identity=" + n},
+			{"contact", "add", "--id", "c_wang", "--name", "王", "--identity", n},
+			{"contact", "add", "--id", "c_zhang", "--name", "王", "--identity", n}, // contact_exists
+			{"contact", "unlink", "--id", "c_li", "--identity", n},
+			{"contact", "link", "--id", "c_nobody", "--identity", n},
+			{"contact", "link", "--id", "c_li", "--identity", n, "--bogus"},
+		}
+		for _, args := range cases {
+			r := run(t, home, args...)
+			if r.code == ExitOK {
+				// A valid new number can succeed; undo it so the next case starts clean.
+				run(t, home, "contact", "unlink", "--id", "c_li", "--identity", n)
+				run(t, home, "contact", "delete", "--id", "c_wang", "--yes")
+				continue
+			}
+			if m := digits.FindString(r.stderr); m != "" {
+				t.Errorf("%v: stderr echoes %q:\n%s", args, m, r.stderr)
+			}
+		}
+	}
+	// Policy packs: conflicts and invalid numbers are masked too.
+	pack := "contacts:\n  - id: c_dup\n    name: dup\n    identities: [\"phone:138 0000 0000\"]\n"
+	r := run(t, home, "policy", "apply", "--file", writeFile(t, "p.yaml", pack))
+	if r.code != ExitConflict || digits.MatchString(r.stderr) {
+		t.Errorf("apply conflict: %d %s", r.code, r.stderr)
+	}
+	bad := "contacts:\n  - id: c_bad\n    name: bad\n    identities: [\"phone:0013800000000x\"]\n"
+	r = run(t, home, "policy", "validate", "--file", writeFile(t, "b.yaml", bad))
+	if r.code != ExitUsage || digits.MatchString(r.stderr) {
+		t.Errorf("validate invalid phone: %d %s", r.code, r.stderr)
 	}
 }

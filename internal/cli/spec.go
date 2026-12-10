@@ -21,6 +21,7 @@ type Flag struct {
 	Env         string   `json:"env,omitempty"`
 	Sensitive   bool     `json:"sensitive,omitempty"`  // value is masked as *** when errors echo the input
 	Repeatable  bool     `json:"repeatable,omitempty"` // may be given several times; values collect in order
+	Identity    bool     `json:"identity,omitempty"`   // value is kind:value; echoed masked (phone/email values hidden)
 	Description string   `json:"description"`
 }
 
