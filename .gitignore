@@ -7,3 +7,4 @@
 /web/node_modules/
 /web/test-results/
 /web/playwright-report/
+!internal/cli/testdata/v0.1.0/a2h.db
