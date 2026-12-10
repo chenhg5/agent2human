@@ -25,7 +25,14 @@ func messageFormat(b *Brief, channel *domain.Channel) MessageFormat {
 	if !hasFooter {
 		footer = i18n.T(lang, "format.footer")
 	}
-	f := MessageFormat{Layout: layout, Identity: "agent", Footer: footer,
+	mode, _ := b.Knobs["identity.mode"].Value.(string)
+	if mode == "" {
+		mode = "agent"
+	}
+	if mode == "as_user" {
+		footer = ""
+	}
+	f := MessageFormat{Layout: layout, Identity: mode, Footer: footer,
 		DetailsMaxLines: int(num(b.Knobs["format.details_max_lines"].Value))}
 	if f.Layout == "" {
 		f.Layout = "plain"

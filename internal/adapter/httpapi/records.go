@@ -17,6 +17,7 @@ type messageSummary struct {
 	Method    string   `json:"method"`
 	Status    string   `json:"status"`
 	Flags     []string `json:"flags"`
+	Identity  string   `json:"identity,omitempty"`
 }
 
 // The timeline needs metadata only. The text is fetched on detail selection,
@@ -25,7 +26,7 @@ func summarizeMessage(record domain.MessageRecord) messageSummary {
 	return messageSummary{
 		ID: record.ID, CreatedAt: record.CreatedAt, To: record.To,
 		Platform: record.Platform, Scenario: record.Scenario, Method: record.Method, Status: record.Status,
-		Flags: append([]string{}, record.Flags()...),
+		Flags: append([]string{}, record.Flags()...), Identity: record.Identity,
 	}
 }
 

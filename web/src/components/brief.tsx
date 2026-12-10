@@ -160,7 +160,7 @@ function FormatPanel({ format }: { format: MessageFormat }) {
     {format.max_lines != null && <div className="kv"><span>{t(format.layout === "layered" ? "conclusionLines" : "visibleLines")}</span><span>{format.max_lines}</span></div>}
     {format.max_chars != null && <div className="kv"><span>{t(format.layout === "layered" ? "conclusionChars" : "visibleChars")}</span><span>{format.max_chars}</span></div>}
     {format.details_max_lines != null && <div className="kv"><span>{t("detailLineLimit")}</span><span>{format.details_max_lines}</span></div>}
-    <div className="kv"><span>{t("identityMode")}</span><span>{t("agentMode")}</span></div>
+    <div className="kv"><span>{t("identityMode")}</span><span>{t(format.identity === "as_user" ? "ghostwrittenMode" : "agentMode")}</span></div>
     <div className="kv"><span>{t("footer")}</span><span>{format.footer || t("noFooter")}</span></div>
     <div className="kv"><span>{t("capabilities")}</span><span className="directory-tags">
       {(["card", "collapsible", "footer", "markdown"] as const).filter((key) => format.capabilities[key]).map((key) =>

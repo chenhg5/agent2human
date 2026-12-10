@@ -9,9 +9,10 @@ export type Platform = Named & {
   group_fields: { name: string; description: string }[]
 }
 export type Account = { platform: string; label?: string; primary: boolean; fields: Record<string, string>; masked?: string[] }
+export type MessageIdentity = "agent" | "as_user"
 export type MessageFlag = "text_changed_after_check" | "unchecked" | "approval_missing"
 export type MessageSummary = {
-  id: string; created_at: string; to: string[]; platform: string; scenario: string; method: string; status: string; flags: MessageFlag[]
+  id: string; created_at: string; to: string[]; platform: string; scenario: string; method: string; status: string; flags: MessageFlag[]; identity?: MessageIdentity
 }
 export type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; policy_version?: string }
 export type Identity = { kind: string; value: string; masked: boolean }
@@ -47,7 +48,7 @@ export type Gate = { approval: "required" | "none"; reasons: RuleItem[] }
 export type Capabilities = { card: boolean; collapsible: boolean; footer: boolean; markdown: boolean }
 export type MessageFormat = {
   layout: "plain" | "layered"; max_lines?: number; max_chars?: number; details_max_lines?: number
-  identity: "agent"; footer: string; capabilities: Capabilities; advice: string
+  identity: MessageIdentity; footer: string; capabilities: Capabilities; advice: string
 }
 export type DraftPreview = { visible_text: string; details_text: string; footer: string; capabilities: Capabilities }
 export type Brief = {

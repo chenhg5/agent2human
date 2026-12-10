@@ -96,7 +96,7 @@ export function RecordsView({ data, platforms }: { data: Catalog; platforms: Pla
                     nameOf(data.scenarios, row.scenario) || t("noChannel"),
                     label(methods, row.method, phrasing), label(statuses, row.status, phrasing),
                   ].join(" · ")}</span>
-                  <Flags flags={row.flags} />
+                  <RecordLabels flags={row.flags} identity={row.identity} />
                 </span>
                 <ChevronRight size={15} aria-hidden="true" />
               </button>
@@ -110,10 +110,15 @@ export function RecordsView({ data, platforms }: { data: Catalog; platforms: Pla
   </div>
 }
 
-function Flags({ flags }: { flags: MessageFlag[] }) {
+function RecordLabels({ flags, identity }: { flags: MessageFlag[]; identity: MessageSummary["identity"] }) {
   const { phrasing } = useStrings()
-  if (!flags.length) return null
-  return <span className="record-flags">{flags.map((flag) => <span key={flag} className="chip">{flagName(flag, phrasing)}</span>)}</span>
+  const mode = identity === "agent" ? phrasing("Sent by an agent", "代理代发") :
+    identity === "as_user" ? phrasing("Ghostwritten", "代笔") : ""
+  if (!mode && !flags.length) return null
+  return <span className="record-flags">
+    {mode && <span className="chip">{mode}</span>}
+    {flags.map((flag) => <span key={flag} className="chip">{flagName(flag, phrasing)}</span>)}
+  </span>
 }
 
 function RecordDetails({ id, data, platforms }: { id: string; data: Catalog; platforms: Platform[] }) {
@@ -149,7 +154,7 @@ function RecordDetails({ id, data, platforms }: { id: string; data: Catalog; pla
             <dd>{row.flags.includes("text_changed_after_check") ? phrasing("Yes", "是") : phrasing("No", "否")}</dd></div>
         </dl> : <p className="plain-row muted">{phrasing("No draft check was linked to this entry.", "这条记录没有关联到草稿检查。")}</p>}
       </Panel>
-      <Flags flags={row.flags} />
+      <RecordLabels flags={row.flags} identity={row.identity} />
     </>}
   </aside>
 }

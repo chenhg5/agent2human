@@ -363,6 +363,7 @@ test.describe("English records", () => {
     await expect(rows).toHaveCount(3)
     await expect(rows.nth(0)).toContainText("Jordan Lee")
     await expect(rows.nth(2)).toContainText("Dana Chen")
+    await expect(rows.nth(2)).toContainText("Sent by an agent")
     await timeline.getByRole("button", { name: /Dana Chen/ }).click()
     const detail = page.getByRole("complementary", { name: "Record details" })
     await expect(detail.getByText(sentText)).toBeVisible()
@@ -371,6 +372,7 @@ test.describe("English records", () => {
     await expect(detail.getByText("Yes", { exact: true })).toBeVisible()
     await expect(detail.getByText("Passed", { exact: true })).toBeVisible()
     await expect(detail.getByText("Missing approval", { exact: true })).toBeVisible()
+    await expect(detail.getByText("Sent by an agent", { exact: true })).toBeVisible()
     await expect(page.locator(".page-content")).toHaveCSS("opacity", "1")
     await page.screenshot({ path: info.outputPath("a2h-records-en-dark.png") })
 
