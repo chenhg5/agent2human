@@ -211,9 +211,9 @@ var (
 // External roles: ghostwriting to them needs the contact's own consent.
 var externalRoles = []string{"customer", "partner"}
 
-// isExternal reports whether a contact's roles are, or extend, customer
+// IsExternal reports whether a contact's roles are, or extend, customer
 // or partner.
-func isExternal(p *domain.Policy, c *domain.Contact) bool {
+func IsExternal(p *domain.Policy, c *domain.Contact) bool {
 	for _, r := range c.Roles {
 		for _, id := range p.RoleChain(r.Role) {
 			if domain.Contains(externalRoles, id) {
@@ -229,7 +229,7 @@ func isExternal(p *domain.Policy, c *domain.Contact) bool {
 // warning, or "".
 func externalIdentity(p *domain.Policy, c *domain.Contact, knobs map[string]Knob) string {
 	k, ok := knobs["identity.mode"]
-	if !ok || k.Value != "as_user" || !isExternal(p, c) {
+	if !ok || k.Value != "as_user" || !IsExternal(p, c) {
 		return ""
 	}
 	if k.From == "contact:"+c.ID {

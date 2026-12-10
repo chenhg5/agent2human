@@ -55,7 +55,7 @@
 `setup apply` 既写回答，也写推测，并记住哪些值是推测的。一个值在用户确认之前一直算推测：`setup answer --confirm`、在确认页上改过、或者点了「全部确认」；有人改掉这个值也算。联系人上会显示：
 
 ```json
-{"id": "c_s0003", "confirmed_by_user": false, "guessed": {"role": "report", "familiarity": "acquaintance"},
+{"id": "c_zhao", "confirmed_by_user": false, "guessed": {"role": "report", "familiarity": "acquaintance"},
  "evidence": ["通讯录里对方的上级是你", "95 条私聊（最近 90 天）"]}
 ```
 

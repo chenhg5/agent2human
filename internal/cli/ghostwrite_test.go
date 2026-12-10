@@ -229,6 +229,10 @@ func TestGhostwriteExternalAndMixed(t *testing.T) {
 	if b.Format.Identity != "agent" || !strings.Contains(strings.Join(b.Warnings, "\n"), "as_user_blocked_external") {
 		t.Fatalf("external via role: %+v %v", b.Format, b.Warnings)
 	}
+	// The warning shows already in the dry run the user is asked about.
+	if r := run(t, home, "contact", "update", "--id", "c_cust", "--identity-mode", "as_user", "--dry-run"); r.code != ExitDryRun || !strings.Contains(r.stdout, "as_user_external") {
+		t.Fatalf("dry run without the external warning: %d %s", r.code, r.stdout)
+	}
 	enableAsUser(t, home, "c_cust")
 	b = ghostBriefGet(t, home, "--to", "c_cust", "--scenario", "ask_info")
 	if b.Format.Identity != "as_user" || !strings.Contains(strings.Join(b.Warnings, "\n"), "as_user_external") {

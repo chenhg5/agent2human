@@ -67,7 +67,7 @@ until the user confirms it (`setup answer --confirm`, a change on the review pag
 changes it. Contacts show:
 
 ```json
-{"id": "c_s0003", "confirmed_by_user": false, "guessed": {"role": "report", "familiarity": "acquaintance"},
+{"id": "c_zhao", "confirmed_by_user": false, "guessed": {"role": "report", "familiarity": "acquaintance"},
  "evidence": ["their manager in the directory is you", "95 direct messages in the last 90 days"]}
 ```
 

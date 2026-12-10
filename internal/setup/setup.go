@@ -1042,6 +1042,9 @@ func newID(p *domain.Policy, prefix, name, candID string) string {
 	slug := strings.Trim(slugRE.ReplaceAllString(strings.ToLower(name), "_"), "_")
 	if len(slug) < 2 || !letterRE.MatchString(slug) {
 		slug = strings.Replace(candID, "cand_", "s", 1)
+		if s := surnameSlug(name); s != "" && prefix == "c_" {
+			slug = s
+		}
 	}
 	if len(slug) > 40 {
 		slug = slug[:40]

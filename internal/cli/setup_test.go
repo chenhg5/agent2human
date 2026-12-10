@@ -148,7 +148,7 @@ func TestSetupAnswerApply(t *testing.T) {
 	}
 
 	r := run(t, home, "setup", "apply", "--dry-run")
-	if r.code != ExitDryRun || run(t, home, "contact", "get", "--id", "c_s0001").code != ExitNotFound {
+	if r.code != ExitDryRun || run(t, home, "contact", "get", "--id", "c_wang").code != ExitNotFound {
 		t.Fatalf("apply dry run wrote: %d", r.code)
 	}
 	var a struct {
@@ -163,7 +163,7 @@ func TestSetupAnswerApply(t *testing.T) {
 	// The same person from three platforms: one contact, every account;
 	// answered, so confirmed by the user; their style kept read-only.
 	var c setupContactOut
-	ok(t, home, &c, "contact", "get", "--id", "c_s0001")
+	ok(t, home, &c, "contact", "get", "--id", "c_wang")
 	if c.Name != "王建国" || c.Familiarity != "familiar" || c.Roles[0].Role != "manager" || len(c.Accounts) != 2 || len(c.Identities) != 1 ||
 		strings.Join(c.Aliases, ",") != "王总" || !c.ConfirmedByUser || c.StyleObserved == nil || c.StyleObserved.Address != "王总" {
 		t.Fatalf("merged contact: %+v", c)
@@ -198,7 +198,7 @@ func TestSetupAnswerApply(t *testing.T) {
 		Accounts []struct{ Platform string }
 	}
 	ok(t, home, &g, "group", "get", "--id", "g_s0021")
-	if g.Kind != "chat" || len(g.Accounts) != 1 || len(g.Members) != 4 || g.Members[0].Contact != "c_s0001" || !g.Members[0].Key {
+	if g.Kind != "chat" || len(g.Accounts) != 1 || len(g.Members) != 4 || g.Members[0].Contact != "c_wang" || !g.Members[0].Key {
 		t.Fatalf("group: %+v", g)
 	}
 	// The brief warns about guessed values, without blocking.
@@ -245,7 +245,7 @@ func TestSetupAnswerApply(t *testing.T) {
 	}
 	ok(t, home, nil, "setup", "reset")
 	assertError(t, run(t, home, "setup", "status"), ExitNotFound, "no_setup")
-	if run(t, home, "contact", "get", "--id", "c_s0001").code != ExitOK {
+	if run(t, home, "contact", "get", "--id", "c_wang").code != ExitOK {
 		t.Error("reset removed written contacts")
 	}
 }

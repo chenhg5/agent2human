@@ -636,6 +636,9 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 					c.Knobs.Identity = &domain.IdentityFormat{}
 				}
 				c.Knobs.Identity.Mode = &m
+				if m == "as_user" && resolve.IsExternal(p, c) {
+					warnings = append(warnings, fmt.Sprintf("as_user_external: %s is external (customer or partner); ghostwriting to them needs the user's explicit wish for this person", c.ID))
+				}
 			}
 		}
 		if c.Knobs.IsZero() {
