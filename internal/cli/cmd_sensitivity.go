@@ -114,7 +114,7 @@ func sensitivityCommands() []*Command {
 				{Name: "topic", Type: FlagString, Required: true, Description: "The question or keywords"},
 			},
 			ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound},
-			Output:    "{to[], allowed, clearance, limited_by{id, name, via, from}, matched[{category, name, level, term, above}], reason, suggestion}; exit 0 either way",
+			Output:    "{to[], allowed, clearance, limited_by{id, name, via, from}, matched[{category, name, level, term, above}], reason, suggestion, warnings[]}; exit 0 either way",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) { return s.DisclosureCheck(splitIDs(ctx.String("to")), ctx.String("topic")) })
 			},

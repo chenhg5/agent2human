@@ -200,12 +200,18 @@ func TestSensitivityDefaultsAfterUpgrade(t *testing.T) {
 	if !strings.Contains(r.stdout, "no_sensitivity_categories") {
 		t.Fatalf("draft check warning: %s", r.stdout)
 	}
+	if r := run(t, home, "disclosure", "check", "--to", "c_li", "--topic", "年终奖"); !strings.Contains(r.stdout, "no_sensitivity_categories") {
+		t.Fatalf("disclosure check warning: %s", r.stdout)
+	}
 	var out struct {
 		Lang           string
 		Added, Skipped []string
 		Changed        bool
 	}
 	r = run(t, home, "sensitivity", "add", "--defaults", "--dry-run")
+	if strings.Contains(run(t, home, "sensitivity", "list").stdout, "compensation") {
+		t.Fatal("the dry run wrote")
+	}
 	if r.code != ExitDryRun || !strings.Contains(r.stdout, `"lang": "zh"`) || strings.Count(r.stdout, `"op": "create"`) != 6 {
 		t.Fatalf("dry run: %d %s", r.code, r.stdout)
 	}

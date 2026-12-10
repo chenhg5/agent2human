@@ -115,6 +115,7 @@ type DisclosureResult struct {
 	Matched    []DisclosureMatch  `json:"matched"`
 	Reason     string             `json:"reason"`
 	Suggestion string             `json:"suggestion"`
+	Warnings   []string           `json:"warnings,omitempty"`
 }
 
 // DisclosureCheck says whether a topic may be discussed with the
@@ -144,6 +145,9 @@ func (s *Service) DisclosureCheck(to []string, topic string) (*DisclosureResult,
 		lang = "en"
 	}
 	out := &DisclosureResult{To: to, Allowed: true, Clearance: level, LimitedBy: lim, Matched: []DisclosureMatch{}}
+	if len(p.Sensitivity) == 0 {
+		out.Warnings = append(out.Warnings, "no_sensitivity_categories: the policy has no sensitivity categories, so this check cannot find anything; add the defaults with a2h sensitivity add --defaults --dry-run")
+	}
 	lt := strings.ToLower(topic)
 	var above []string
 	for _, c := range p.Sensitivity {
