@@ -1,5 +1,7 @@
 package port
 
+import "github.com/chenhg5/agent2human/internal/domain"
+
 // Checker is a programmatic draft check (max_chars, forbid_terms, ...).
 // Checkers register themselves by name in check.Checkers; a rule's check
 // spec selects one by its type. Checkers are pure: no I/O.
@@ -18,19 +20,21 @@ type CheckInput struct {
 	Params map[string]any // the rule's check params, without "type"
 }
 
-// CheckResult is one checker's verdict.
+// CheckResult is one checker's verdict. Text for people is returned as
+// messages (catalog keys and arguments) and rendered in the brief's
+// language by the caller; checkers never hard-code a language.
 type CheckResult struct {
 	Pass       bool
 	Evidence   []Evidence
-	Suggestion string // concrete next step when Pass is false
+	Suggestion domain.Message // concrete next step when Pass is false
 }
 
 // Evidence points at the part of the text that failed (or, for a missing
 // term, explains what is missing).
 type Evidence struct {
-	Snippet string `json:"snippet"`        // the matched text; secrets are masked
-	Start   int    `json:"start"`          // rune offset in Text (or in the fact, see In)
-	End     int    `json:"end"`            // rune offset, exclusive
-	In      string `json:"in,omitempty"`   // "facts[i]" when the match is in a fact
-	Note    string `json:"note,omitempty"` // what was measured, e.g. "6 lines"
+	Snippet string         `json:"snippet"`      // the matched text; secrets are masked
+	Start   int            `json:"start"`        // rune offset in Text (or in the fact, see In)
+	End     int            `json:"end"`          // rune offset, exclusive
+	In      string         `json:"in,omitempty"` // "facts[i]" when the match is in a fact
+	Note    domain.Message `json:"-"`            // what was measured, e.g. "6 lines, limit 3"; rendered by the caller
 }

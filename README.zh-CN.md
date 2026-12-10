@@ -5,7 +5,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26 or later"></a>
 </p>
-<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="INSTALL.md">安装指南</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="INSTALL.zh-CN.md">安装指南</a></p>
 
 Claude Code 和 Codex 都能替你起草消息。一群 Agent 一起干活，一个找错人，一个把同一件事问了三遍，另一个跟客户说「周四一定交」。老板收到长篇汇报，客户收到随手写的消息，内部排期或 token 还可能被发出去。通讯录、个人偏好和可执行的规则，靠一段提示词很难管住。
 
@@ -43,21 +43,25 @@ Agent 给张总汇报延期：
 
 ## 为什么用 a2h
 
-### 👥 看人下菜
+### 看人下菜
 
 用名字或角色找到张总、李工。给老板汇报延期可以限定三行、不用表情，和同级沟通则可以多问几个问题。Agent 每次写之前都能查到当前适用的偏好。
 
-### 🔎 每项检查都能追溯
+### 每项检查都能追溯
 
 简报显示规则或风格设置的来源。检查结果给出规则 ID、草稿原文里的证据和修改建议。数值上限按最严格的适用限制合成。纯文本和结构化 JSON 草稿使用同一组检查。
 
-### 🤖 为 Agent 设计的 CLI
+### 为 Agent 设计的 CLI
 
 遵循 [agent-cli-guide](https://github.com/Johnixr/agent-cli-guide)。用 `schema` 发现命令，标准输出返回数据，错误走 stderr，写操作可用 `--dry-run` 预览。Agent 可以按退出码决定下一步，CLI 全程不交互。
 
-### 🔒 数据保存在本地
+### 数据保存在本地
 
 数据库在 `$A2H_HOME/a2h.db`，默认是 `~/.a2h/a2h.db`。CLI 和程序化检查都在本地运行，无需账号、API token 或模型调用。策略包支持 YAML 导入导出。
+
+### 中文或英文
+
+`a2h init` 载入中文默认策略，`a2h init --lang en` 载入英文默认策略。检查结果、修改建议和下一步提示都跟随策略里的 `language` 设置：中文团队看到的全是中文，英文团队看到的全是英文。
 
 ## 五分钟上手
 
@@ -92,7 +96,7 @@ test "$rc" -eq 22
 a2h draft check --to c_zhang --scenario bad_news --file "$A2H_HOME/after.json" --format json
 ```
 
-**给 Agent 安装请看 [INSTALL.md](INSTALL.md)。** 里面有两种安装方式、Skill 安装和验证步骤。更多可运行案例见[上手教程](docs/quickstart.md)和[示例](examples/README.md)。
+**给 Agent 安装请看 [INSTALL.zh-CN.md](INSTALL.zh-CN.md)。** 里面有两种安装方式、Skill 安装和验证步骤。更多可运行案例见[上手教程](docs/quickstart.zh-CN.md)和[示例](examples/README.zh-CN.md)。
 
 ## 工作原理
 

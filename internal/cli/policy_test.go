@@ -234,3 +234,33 @@ func TestValidateWarnsWhenTemplateCannotFit(t *testing.T) {
 		t.Fatalf("default pack warnings: %v", out["warnings"])
 	}
 }
+
+func TestInitEnglish(t *testing.T) {
+	home := t.TempDir()
+	r := run(t, home, "init", "--lang", "en")
+	out := decode(t, r.stdout)
+	pp := out["policy_pack"].(map[string]any)
+	if r.code != ExitOK || pp["name"] != "default.en" || pp["language"] != "en" {
+		t.Fatalf("init --lang en: %d %v", r.code, pp)
+	}
+	var role struct{ Name string }
+	ok(t, home, &role, "role", "get", "--id", "boss")
+	if role.Name != "Executive" {
+		t.Fatalf("English roles expected, got %q", role.Name)
+	}
+	ok(t, home, nil, "contact", "add", "--id", "c_dana", "--name", "Dana Chen", "--role", "boss")
+	r = run(t, home, "draft", "check", "--to", "c_dana", "--scenario", "bad_news", "--file",
+		writeFile(t, "d.json", `{"text": "Hi Dana! 🙂 We'll definitely ship Thursday."}`))
+	if r.code != ExitBlocked {
+		t.Fatalf("exit %d: %s", r.code, r.stdout)
+	}
+	for _, ch := range r.stdout {
+		if ch >= 0x4E00 && ch <= 0x9FFF {
+			t.Fatalf("English check output contains CJK:\n%s", r.stdout)
+		}
+	}
+	if !strings.Contains(r.stdout, `Remove the promise \"definitely\"`) || !strings.Contains(r.stdout, "Blocked by must rules (no_commitment)") {
+		t.Fatalf("English messages expected:\n%s", r.stdout)
+	}
+	assertError(t, run(t, t.TempDir(), "init", "--lang", "fr"), ExitUsage, "invalid_flag_value")
+}

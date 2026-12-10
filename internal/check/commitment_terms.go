@@ -1,6 +1,9 @@
 package check
 
-import "github.com/chenhg5/agent2human/internal/port"
+import (
+	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/port"
+)
 
 func init() { Checkers.Register("commitment_terms", commitmentTerms{}) }
 
@@ -24,5 +27,5 @@ func (commitmentTerms) Check(in port.CheckInput) port.CheckResult {
 		return port.CheckResult{Pass: true}
 	}
 	return port.CheckResult{Evidence: ev,
-		Suggestion: "去掉承诺用语" + quoteList(uniqueSnippets(ev)) + "：未经本人确认的日期、价格和范围改成「预计」「计划」，并说明确认后再答复"}
+		Suggestion: domain.Msg("commitment.suggest", uniqueSnippets(ev))}
 }

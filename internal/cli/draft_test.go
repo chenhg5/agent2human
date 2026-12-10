@@ -89,7 +89,7 @@ func TestDraftCheckGoldenZhangBadNews(t *testing.T) {
 	if evidence != 3 {
 		t.Fatalf("want three pieces of evidence (一定, 😀, the 4th line), got %d", evidence)
 	}
-	if !strings.Contains(d.Next, "blocked by must rules (no_commitment)") || !strings.Contains(d.Next, "a2h draft check --to c_zhang") {
+	if !strings.Contains(d.Next, "被 must 规则拦截（no_commitment）") || !strings.Contains(d.Next, "a2h draft check --to c_zhang") {
 		t.Fatalf("next %q", d.Next)
 	}
 	path := filepath.Join("testdata", "golden", "draft_zhang_bad_news.json")
@@ -138,7 +138,7 @@ func TestDraftCheckVerdictsAndExitCodes(t *testing.T) {
 	// Passing for a boss still needs approval.
 	r := run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "bad_news", "--file", writeFile(t, "d.json", `{"summary": "支付推迟到周二。"}`))
 	d := decodeDraft(t, r)
-	if r.code != ExitOK || d.Gate.Approval != "required" || !strings.Contains(d.Next, "Approval is required") {
+	if r.code != ExitOK || d.Gate.Approval != "required" || !strings.Contains(d.Next, "需要审批") {
 		t.Fatalf("boss pass: %d %+v", r.code, d)
 	}
 }

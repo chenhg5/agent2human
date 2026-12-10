@@ -1,9 +1,9 @@
 package check
 
 import (
-	"fmt"
 	"regexp"
 
+	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/port"
 )
 
@@ -28,5 +28,5 @@ func (mentionMax) Check(in port.CheckInput) port.CheckResult {
 		return port.CheckResult{Pass: true}
 	}
 	return port.CheckResult{Evidence: ev,
-		Suggestion: fmt.Sprintf("@ 最多 %d 人（现在 %d 人）：只 @ 需要行动的人", limit, len(ev))}
+		Suggestion: domain.Msg("mention.suggest", limit, len(ev))}
 }

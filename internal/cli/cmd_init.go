@@ -33,6 +33,7 @@ func initCommand() *Command {
 		Summary: "Create the data directory and database and load the default policy pack",
 		Examples: []Example{
 			{"a2h init", "set up $A2H_HOME (default ~/.a2h)"},
+			{"a2h init --lang en", "English default policy"},
 			{"a2h init --dry-run", "preview; exits 10, writes nothing"},
 			{"a2h init --force", "delete and recreate an existing database"},
 			{"A2H_HOME=/tmp/a2h-test a2h init", "use another directory"},
@@ -40,6 +41,8 @@ func initCommand() *Command {
 		Flags: []Flag{
 			{Name: "force", Type: FlagBool, Default: false,
 				Description: "Recreate the database if it exists (deletes all data in it)"},
+			{Name: "lang", Type: FlagString, Default: "zh", Enum: []string{"zh", "en"},
+				Description: "Language of the default policy pack and of check messages"},
 		},
 		Mutates:   true,
 		ExitCodes: []int{ExitOK, ExitError, ExitUsage, ExitConflict, ExitDryRun},
@@ -50,13 +53,13 @@ func initCommand() *Command {
 				return nil, err
 			}
 			if ctx.DryRun {
-				changes, _, _, err := svc.PlanInit(ctx.Bool("force"))
+				changes, _, _, err := svc.PlanInit(ctx.Bool("force"), ctx.String("lang"))
 				if err != nil {
 					return nil, err
 				}
 				return &DryRun{DryRun: true, Command: "init", Changes: changes}, nil
 			}
-			return svc.Init(ctx.Bool("force"))
+			return svc.Init(ctx.Bool("force"), ctx.String("lang"))
 		},
 	}
 }

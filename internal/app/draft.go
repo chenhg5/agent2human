@@ -6,6 +6,7 @@ import (
 
 	"github.com/chenhg5/agent2human/internal/check"
 	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/i18n"
 	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
@@ -58,8 +59,9 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 			}
 		}
 	}
-	text := d.Render()
-	results, err := check.Run(specs, text, d.FactTexts())
+	lang := i18n.Lang(b.Knobs["language"].Value)
+	text := d.Render(lang)
+	results, err := check.Run(specs, text, d.FactTexts(), lang)
 	if err != nil {
 		return nil, Internal(err, "the stored policy names a check this a2h does not have; upgrade a2h or fix the rule")
 	}
@@ -72,7 +74,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	r := &DraftReport{Verdict: check.Verdict(results), Checks: results, Judge: b.JudgeItems, Gate: b.Gate,
 		Text: mask(text), PolicyVersion: b.PolicyVersion}
-	r.Next = nextStep(r, in)
+	r.Next = nextStep(r, in, lang)
 	return r, nil
 }
 
@@ -84,8 +86,8 @@ func maskProblems(ps []domain.Problem) []domain.Problem {
 	return out
 }
 
-// nextStep says what to do now, with a command to run.
-func nextStep(r *DraftReport, in DraftCheckInput) string {
+// nextStep says what to do now, with a command to run, in lang.
+func nextStep(r *DraftReport, in DraftCheckInput, lang string) string {
 	cmd := fmt.Sprintf("a2h draft check --to %s --scenario %s", strings.Join(in.To, ","), in.Scenario)
 	if in.Channel != "" {
 		cmd += " --channel " + in.Channel
@@ -99,17 +101,16 @@ func nextStep(r *DraftReport, in DraftCheckInput) string {
 				ids = append(ids, c.RuleID)
 			}
 		}
-		return fmt.Sprintf("blocked by must rules (%s): do not rephrase to get around them; stop and tell the person why. After changing the content, check again: %s",
-			strings.Join(ids, ", "), cmd)
+		return i18n.T(lang, "next.blocked", strings.Join(ids, ", "), cmd)
 	case check.Revise:
-		return "revise the draft following each failed check's suggestion, then check again: " + cmd
+		return i18n.T(lang, "next.revise", cmd)
 	}
 	judge := ""
 	if len(r.Judge) > 0 {
-		judge = fmt.Sprintf("; the %d judge items were not evaluated (M0), so re-read the draft against them yourself", len(r.Judge))
+		judge = i18n.T(lang, "next.judge_pending", len(r.Judge))
 	}
 	if r.Gate.Approval == "required" {
-		return "passed the programmatic checks" + judge + ". Approval is required: hand the text to the person to review and send (M0 does not send messages)"
+		return i18n.T(lang, "next.pass_approval", judge)
 	}
-	return "passed the programmatic checks" + judge + ". Hand the text to the person or an existing channel to send (M0 does not send messages)"
+	return i18n.T(lang, "next.pass", judge)
 }

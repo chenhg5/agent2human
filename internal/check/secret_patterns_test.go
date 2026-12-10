@@ -42,7 +42,7 @@ func TestSecretsInFactsAndNeverEchoed(t *testing.T) {
 			t.Fatalf("evidence leaks the token: %q", e.Snippet)
 		}
 	}
-	if strings.Contains(r.Suggestion, "ghp_A") {
+	if strings.Contains(zh(r.Suggestion), "ghp_A") {
 		t.Fatal("suggestion leaks the token")
 	}
 }

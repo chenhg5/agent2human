@@ -1,9 +1,9 @@
 package check
 
 import (
-	"fmt"
 	"strings"
 
+	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/port"
 )
 
@@ -33,7 +33,7 @@ func (maxLines) Check(in port.CheckInput) port.CheckResult {
 	if count <= limit {
 		return port.CheckResult{Pass: true}
 	}
-	first.Note = fmt.Sprintf("%d lines, limit %d; first extra line shown", count, limit)
+	first.Note = domain.Msg("max_lines.note", count, limit)
 	return port.CheckResult{Evidence: []port.Evidence{*first},
-		Suggestion: fmt.Sprintf("压缩到 %d 行：结论 + 影响 + 请求，现在 %d 行", limit, count)}
+		Suggestion: domain.Msg("max_lines.suggest", limit, count)}
 }

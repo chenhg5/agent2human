@@ -92,23 +92,24 @@ func (d *Draft) Validate() []Problem {
 	return ps
 }
 
-// Render returns the text the recipient will read. A plain-text draft is
-// returned as is. A structured draft becomes, with blank lines between the
-// sections that are present:
+// Render returns the text the recipient will read, in lang ("zh" or "en";
+// only the deadline wording depends on it). A plain-text draft is returned
+// as is. A structured draft becomes, with blank lines between the sections
+// that are present:
 //
 //	<summary>
 //
 //	- <point>
 //	- <point>
 //
-//	<question>（截止：<deadline>）
+//	<question> (due: <deadline>)   [zh: <question>（截止：<deadline>）]
 //	1. <option>
 //	2. <option>
 //
 //	<title>: <url>
 //
 // Facts are not rendered: they are never sent.
-func (d *Draft) Render() string {
+func (d *Draft) Render(lang string) string {
 	if d.Text != "" {
 		return d.Text
 	}
@@ -124,7 +125,11 @@ func (d *Draft) Render() string {
 	if d.Ask != nil {
 		q := strings.TrimSpace(d.Ask.Question)
 		if d.Ask.Deadline != "" {
-			q += "（截止：" + strings.TrimSpace(d.Ask.Deadline) + "）"
+			if lang == "en" {
+				q += " (due: " + strings.TrimSpace(d.Ask.Deadline) + ")"
+			} else {
+				q += "（截止：" + strings.TrimSpace(d.Ask.Deadline) + "）"
+			}
 		}
 		lines := []string{q}
 		for i, o := range d.Ask.Options {
@@ -169,24 +174,28 @@ var askSections = map[string]bool{"ask": true, "question": true, "options": true
 // ask (or as a point when there is no ask), every other section as a
 // point. It contains no promises, emoji or credentials. Policy consistency
 // checks use it to see whether a template fits a role's limits.
-func CanonicalDraft(template []string) Draft {
+func CanonicalDraft(template []string, lang string) Draft {
+	sentence, question, optA, optB, due := "：一句话说明。", "选方案 A 还是方案 B？", "方案 A", "方案 B", "周三 18:00"
+	if lang == "en" {
+		sentence, question, optA, optB, due = ": one sentence.", "Option A or option B?", "Option A", "Option B", "Wednesday 18:00"
+	}
 	var d Draft
 	for i, sec := range template {
 		switch {
 		case i == 0:
-			d.Summary = sec + "：一句话说明。"
+			d.Summary = sec + sentence
 		case askSections[sec]:
 			if d.Ask == nil {
-				d.Ask = &Ask{Question: "选方案 A 还是方案 B？", Options: []string{"方案 A", "方案 B"}}
+				d.Ask = &Ask{Question: question, Options: []string{optA, optB}}
 			}
 		case sec == "deadline" && d.Ask != nil:
-			d.Ask.Deadline = "周三 18:00"
+			d.Ask.Deadline = due
 		default:
-			d.Points = append(d.Points, sec+"：一句话说明。")
+			d.Points = append(d.Points, sec+sentence)
 		}
 	}
 	if d.Summary == "" {
-		d.Summary = "一句话说明。"
+		d.Summary = "summary" + sentence
 	}
 	return d
 }
@@ -194,9 +203,9 @@ func CanonicalDraft(template []string) Draft {
 // TemplateMinLines is the number of non-blank lines a well-formed draft
 // for the template needs (see CanonicalDraft).
 func TemplateMinLines(template []string) int {
-	d := CanonicalDraft(template)
+	d := CanonicalDraft(template, "zh")
 	n := 0
-	for _, line := range strings.Split(d.Render(), "\n") {
+	for _, line := range strings.Split(d.Render("zh"), "\n") {
 		if strings.TrimSpace(line) != "" {
 			n++
 		}

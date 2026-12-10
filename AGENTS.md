@@ -30,6 +30,7 @@ Tests must not touch the real home directory: construct `cli.App` with an inject
 | `internal/resolve` | core (pure) | merges policy layers into a brief (`a2h brief get`) |
 | `internal/check` | core (pure) | draft checkers, one file each, registered in `check.Checkers` |
 | `internal/registry` | core | generic name → implementation registry |
+| `internal/i18n` | core (pure) | message catalog (zh, en); renders `domain.Message` in the brief's language |
 | `internal/adapter/<kind>/<name>` | adapter | implementations of ports: `adapter/sqlite` (modernc.org/sqlite, numbered migrations in `migrations/NNNN_name.sql`) |
 | `internal/archtest` | test | the architecture test |
 
@@ -65,6 +66,7 @@ These are enforced by `internal/archtest` (it parses every import; `go test ./..
 2. Create `internal/check/<type>.go` implementing `port.Checker` and registering itself in `init()` with `Checkers.Register`. Keep it pure.
 3. Create `internal/check/<type>_test.go` using `runCases`, which also runs `checktest.Run`: passing, failing and boundary cases, with the expected evidence snippets. `TestRegistryMatchesPolicyFormat` fails until steps 1 and 2 agree.
 4. Evidence offsets are rune offsets into the rendered text; never put a credential in a snippet or suggestion unmasked.
+5. Return suggestions and notes as `domain.Msg(key, args...)` and add the key to both languages in `internal/i18n/catalog.go`; `TestCatalogsMatch` and `TestCheckerMessagesRenderInBothLanguages` enforce it. Never hard-code user-facing text.
 
 ## CLI rules (checklist)
 
@@ -77,6 +79,10 @@ These are enforced by `internal/archtest` (it parses every import; `go test ./..
 - [ ] Every write supports `--dry-run`.
 - [ ] Schema changes are new migration files; never edit an applied migration.
 - [ ] Policy format changes update docs/policy.md and keep `export` → `apply --prune` an empty diff (tested).
+
+## Languages
+
+User-facing output (check suggestions, notes, `next`) is rendered by `internal/i18n` in the brief's `knobs.language` (`en` or `zh`). Default packs exist for both (`internal/policy/default.yaml`, `default.en.yaml`; `a2h init --lang`), with examples in `examples/` and `examples/en/`. Docs are monolingual: English files have no CJK, `*.zh-CN.md` files have no English prose (`internal/archtest/docs_test.go`).
 
 ## Data rules
 

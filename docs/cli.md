@@ -40,9 +40,9 @@ Codes 4, 6, 7 and 21 are reserved for later milestones (permission, wait timeout
 
 ## Commands (M0 so far)
 
-### `a2h init`
+### `a2h init [--lang zh|en]`
 
-Creates `$A2H_HOME` (default `~/.a2h`, mode 0700) and `a2h.db`, applies migrations and loads the default policy pack (8 roles, 8 scenarios, 12 general principles plus role and scenario rules), recording policy version `pv_0001`.
+Creates `$A2H_HOME` (default `~/.a2h`, mode 0700) and `a2h.db`, applies migrations and loads the default policy pack for `--lang` (`zh` by default, `en` for English; the packs have the same roles, scenarios and rule ids) (8 roles, 8 scenarios, 12 general principles plus role and scenario rules), recording policy version `pv_0001`.
 
 - Already initialized: exit 5 `already_initialized`.
 - `--force`: delete and recreate the database.
@@ -125,15 +125,17 @@ Resolves the same brief as `brief get` and runs exactly its `checks` (rule check
 `draft.json` is either structured or plain text (unknown fields are an error, exit 2 `invalid_draft`):
 
 ```json
-{"summary": "结论：支付推迟到下周二上线",
- "points": ["原因：回调字段变了", "影响：周五 demo 改到下周一"],
- "ask": {"question": "demo 改到下周一可以吗？", "options": ["可以", "保留周五，缩小范围"], "deadline": "周三 18:00"},
- "links": [{"title": "变更记录", "url": "https://example.com/changes"}],
- "facts": [{"text": "回调字段变更", "source": "task-42"}]}
+{"summary": "Bottom line: the payment launch moves to next Tuesday",
+ "points": ["Reason: the callback fields changed", "Impact: Friday's demo moves to next Monday"],
+ "ask": {"question": "Can we move the demo to next Monday?", "options": ["Yes", "Keep Friday with a smaller scope"], "deadline": "Wednesday 6 pm"},
+ "links": [{"title": "Change log", "url": "https://example.com/changes"}],
+ "facts": [{"text": "Callback fields changed", "source": "task-42"}]}
 ```
 or `{"text": "..."}`.
 
-What is checked is the text the recipient will read. A structured draft renders as: summary; blank line; each point as `- point`; blank line; the question (with `（截止：deadline）`) and numbered options; blank line; links as `title: url`. Facts are never sent and are not checked, except for credentials.
+What is checked is the text the recipient will read. A structured draft renders as: summary; blank line; each point as `- point`; blank line; the question (with ` (due: deadline)` in English policies, or the full-width Chinese equivalent in Chinese ones) and numbered options; blank line; links as `title: url`. Facts are never sent and are not checked, except for credentials.
+
+Suggestions, notes and `next` are in the brief's `language` (`knobs.language`: `en` gives English, anything else Chinese), so the whole report is in one language.
 
 Output:
 
@@ -157,10 +159,10 @@ Checkers (one file each in `internal/check`, registered by name):
 | `require_any` | `terms` | at least one listed term must appear |
 | `regex_forbid` | `patterns` | Go RE2 regular expressions; invalid ones are rejected by `policy apply` |
 | `emoji_max` | `value` | emoji; ZWJ sequences, skin tones, variation selectors and flags count as one |
-| `question_max` | `value` | `?` and `？`; a run of them counts as one question |
+| `question_max` | `value` | `?` and the full-width question mark (U+FF1F); a run of them counts as one question |
 | `mention_max` | `value` | `@name`; an `@` inside an email address is not a mention |
 | `link_domain_allow` | `domains` | links must be https to a listed domain or its subdomain; `http`, `javascript:`, `file:`, `data:` and URLs with a user name or password fail |
-| `commitment_terms` | `terms` (optional) | promise words; built-in list 保证, 一定, 肯定能, 绝对, 百分之百, 100%, 包在我身上, 没问题, guarantee, promise, definitely, for sure (the rule's terms replace it) |
+| `commitment_terms` | `terms` (optional) | promise words. The default policies list their own terms (English: definitely, guarantee, I promise, 100%, for sure, no later than, without fail); without terms a built-in Chinese and English list is used |
 | `secret_patterns` | `patterns` (optional, added to the built-ins) | private key headers, AWS keys, GitHub/Slack tokens, `sk-…` keys, `Bearer …`, `password=`/`token:`/`api_key=` assignments; scans the text and the facts. Matches are masked (`ghp_****`, `password=****`) everywhere in the output |
 | `language_is` | `value` (`zh`/`en`) | heuristic: share of CJK characters among CJK characters plus Latin words; ≥70% zh, ≤30% en, otherwise mixed (which passes neither) |
 

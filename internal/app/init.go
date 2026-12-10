@@ -21,14 +21,15 @@ type InitResult struct {
 
 // PackInfo identifies a policy pack.
 type PackInfo struct {
-	Name   string `json:"name"`
-	SHA256 string `json:"sha256"`
-	Counts Counts `json:"counts"`
+	Name     string `json:"name"`
+	Language string `json:"language"`
+	SHA256   string `json:"sha256"`
+	Counts   Counts `json:"counts"`
 }
 
 // PlanInit returns what Init would change. An existing database is a
 // conflict unless force is set.
-func (s *Service) PlanInit(force bool) ([]Change, *PackInfo, *policy.Pack, error) {
+func (s *Service) PlanInit(force bool, lang string) ([]Change, *PackInfo, *policy.Pack, error) {
 	dbPath := s.DBPath()
 	dbExists := exists(dbPath)
 	if dbExists && !force {
@@ -48,20 +49,27 @@ func (s *Service) PlanInit(force bool) ([]Change, *PackInfo, *policy.Pack, error
 	for _, m := range s.Stores.Migrations() {
 		changes = append(changes, Change{Op: "apply", Kind: "migration", Target: fmt.Sprintf("%04d_%s", m.Version, m.Name)})
 	}
-	raw := policy.DefaultPack()
+	if lang == "" {
+		lang = "zh"
+	}
+	raw := policy.DefaultPackFor(lang)
 	pack, err := policy.Parse(raw)
 	if err != nil {
 		return nil, nil, nil, Internal(err, "the embedded default policy pack is invalid; report this as a bug")
 	}
-	info := &PackInfo{Name: "default", SHA256: policy.Hash(raw), Counts: countsOf(pack.Policy)}
-	changes = append(changes, Change{Op: "apply", Kind: "policy_pack", Target: "default", Detail: info.Counts.String()})
+	name := "default" // the Chinese pack keeps its original name
+	if lang == "en" {
+		name = "default.en"
+	}
+	info := &PackInfo{Name: name, Language: lang, SHA256: policy.Hash(raw), Counts: countsOf(pack.Policy)}
+	changes = append(changes, Change{Op: "apply", Kind: "policy_pack", Target: name, Detail: info.Counts.String()})
 	return changes, info, pack, nil
 }
 
 // Init creates the home directory (0700) and the database (0600), applies
-// migrations and loads the default policy pack.
-func (s *Service) Init(force bool) (*InitResult, error) {
-	changes, info, pack, err := s.PlanInit(force)
+// migrations and loads the default policy pack for lang ("zh" or "en").
+func (s *Service) Init(force bool, lang string) (*InitResult, error) {
+	changes, info, pack, err := s.PlanInit(force, lang)
 	if err != nil {
 		return nil, err
 	}
@@ -88,13 +96,14 @@ func (s *Service) Init(force bool) (*InitResult, error) {
 		return nil, err
 	}
 	defer st.Close()
-	if _, err := s.applyPack(ctx, st, pack, "default", false, false, "init:default"); err != nil {
+	if _, err := s.applyPack(ctx, st, pack, info.Name, false, false, "init:"+info.Name); err != nil {
 		return nil, err
 	}
 	for k, v := range map[string]string{
 		"initialized_at":        time.Now().UTC().Format(time.RFC3339),
 		"a2h_version":           s.Version,
 		"default_policy_pack":   info.Name,
+		"language":              info.Language,
 		"default_policy_sha256": info.SHA256,
 	} {
 		if err := st.SetMeta(ctx, k, v); err != nil {

@@ -1,8 +1,9 @@
 package check
 
 import (
-	"fmt"
 	"unicode/utf8"
+
+	"github.com/chenhg5/agent2human/internal/domain"
 
 	"github.com/chenhg5/agent2human/internal/port"
 )
@@ -69,7 +70,7 @@ func (emojiMax) Check(in port.CheckInput) port.CheckResult {
 		return port.CheckResult{Pass: true}
 	}
 	if limit == 0 {
-		return port.CheckResult{Evidence: ev, Suggestion: fmt.Sprintf("去掉全部表情（现在 %d 个）", len(ev))}
+		return port.CheckResult{Evidence: ev, Suggestion: domain.Msg("emoji.none", len(ev))}
 	}
-	return port.CheckResult{Evidence: ev, Suggestion: fmt.Sprintf("表情最多 %d 个（现在 %d 个）", limit, len(ev))}
+	return port.CheckResult{Evidence: ev, Suggestion: domain.Msg("emoji.max", limit, len(ev))}
 }

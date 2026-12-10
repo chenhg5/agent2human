@@ -23,7 +23,7 @@ func TestLinkDomainAllow(t *testing.T) {
 		{"stops at CJK punctuation", "见https://example.com/a，谢谢", true, nil},
 	})
 	r := linkDomainAllow{}.Check(port.CheckInput{Text: "http://x.io", Params: map[string]any{"domains": []any{"example.com"}}})
-	if !strings.Contains(r.Evidence[0].Note, "scheme http") || !strings.Contains(r.Suggestion, "example.com") {
+	if !strings.Contains(en(r.Evidence[0].Note), "the http scheme is not allowed") || !strings.Contains(en(r.Suggestion), `"example.com"`) || !strings.Contains(zh(r.Suggestion), "「example.com」") {
 		t.Fatalf("%+v", r)
 	}
 }

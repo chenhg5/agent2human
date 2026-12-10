@@ -1,5 +1,7 @@
 # Install a2h for an agent
 
+[Chinese version](INSTALL.zh-CN.md)
+
 Run these commands in a POSIX shell (Linux, macOS, or WSL) on the machine where the agent runs. Commands are non-interactive. Keep the same shell for the steps below so the exported variables stay available.
 
 ## 1. Check prerequisites
@@ -56,12 +58,12 @@ Use an isolated data directory to try the synthetic examples. Keep this `A2H_HOM
 
 ```sh
 export A2H_HOME="$(mktemp -d)"
-a2h init --format json
+a2h init --lang en --format json
 test -f "$A2H_HOME/a2h.db"
 ls -ld "$A2H_HOME" "$A2H_HOME/a2h.db"
 ```
 
-Expect exit `0` and the database path in the result. The directory should show `drwx------` (0700) and the database `-rw-------` (0600) on POSIX filesystems.
+Expect exit `0` and the database path in the result. `--lang en` loads the English default policy, so check results and suggestions are in English; leave it out for the Chinese policy. The directory should show `drwx------` (0700) and the database `-rw-------` (0600) on POSIX filesystems.
 
 ## 4. Install the skill
 
@@ -103,13 +105,13 @@ Expect `cmp` to exit `0` with no output. In a new local Codex session, invoke `$
 The address book contains synthetic people only. Use the scratch database from step 3.
 
 ```sh
-a2h policy validate --file "$A2H_SRC/examples/people.yaml" --format json
-a2h policy apply --file "$A2H_SRC/examples/people.yaml" --format json
-a2h contact find --query '张' --format json
-a2h brief get --to c_zhang --scenario bad_news --format json
+a2h policy validate --file "$A2H_SRC/examples/en/people.yaml" --format json
+a2h policy apply --file "$A2H_SRC/examples/en/people.yaml" --format json
+a2h contact find --query Dana --format json
+a2h brief get --to c_dana --scenario bad_news --format json
 ```
 
-Expect exit `0` from each command, `"valid": true` from validation, `c_zhang` in the contact results, and a brief with a three-line limit and required approval.
+Expect exit `0` from each command, `"valid": true` from validation, `c_dana` in the contact results, and a brief with a three-line limit and required approval.
 
 ```sh
 check_example() {
@@ -119,13 +121,13 @@ check_example() {
   example=$4
   rc=0
   a2h draft check --to "$contact" --scenario "$scenario" \
-    --file "$A2H_SRC/examples/drafts/$example.json" --format json || rc=$?
+    --file "$A2H_SRC/examples/en/drafts/$example.json" --format json || rc=$?
   printf '%s: exit %s (expected %s)\n' "$example" "$rc" "$expected"
   test "$rc" -eq "$expected"
 }
-check_example 0 c_li ask_info pass &&
-  check_example 20 c_zhang status_update revise &&
-  check_example 22 c_zhang bad_news blocked
+check_example 0 c_alex ask_info pass &&
+  check_example 20 c_dana status_update revise &&
+  check_example 22 c_dana bad_news blocked
 ```
 
 The JSON verdicts should be `pass` (0), `revise` (20), and `blocked` (22). The function captures expected nonzero statuses so it works in scripts with `set -e`. CLI errors such as invalid arguments use separate exit codes and JSON on stderr. [Complete exit code reference](docs/cli.md#exit-codes)
@@ -139,8 +141,8 @@ The JSON verdicts should be `pass` (0), `revise` (20), and `blocked` (22). The f
 
 ```sh
 export A2H_HOME="$(mktemp -d)"
-a2h init --format json
+a2h init --lang en --format json
 test -f "$A2H_HOME/a2h.db"
 ```
 
-Expect exit `0` and a new database seeded with the default policy.
+Expect exit `0` and a new database seeded with the English default policy.

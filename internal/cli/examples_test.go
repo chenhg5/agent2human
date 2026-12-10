@@ -42,3 +42,49 @@ func TestExamples(t *testing.T) {
 		t.Errorf("disable_rules on 李工 should allow several questions: %d %s", r.code, r.stdout)
 	}
 }
+
+// The English examples give the same outcomes on the English default pack,
+// and their output contains no CJK.
+func TestExamplesEnglish(t *testing.T) {
+	home := t.TempDir()
+	if r := run(t, home, "init", "--lang", "en"); r.code != ExitOK {
+		t.Fatal(r.stderr)
+	}
+	people, err := os.ReadFile("../../examples/en/people.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := apply(t, home, "--file", writeFile(t, "people.yaml", string(people)))
+	if a.Summary["create"] != 8 {
+		t.Fatalf("apply examples/en/people.yaml: %+v", a.Summary)
+	}
+	var dana contactOut
+	ok(t, home, &dana, "contact", "get", "--id", "c_dana")
+	if len(dana.Identities) != 3 {
+		t.Fatalf("Dana should have three identities: %+v", dana.Identities)
+	}
+	cases := []struct {
+		draft, to, scenario string
+		exit                int
+	}{
+		{"pass.json", "c_alex", "ask_info", ExitOK},
+		{"revise.json", "c_dana", "status_update", ExitRevise},
+		{"blocked.json", "c_dana", "bad_news", ExitBlocked},
+	}
+	for _, tc := range cases {
+		r := run(t, home, "draft", "check", "--to", tc.to, "--scenario", tc.scenario, "--file", "../../examples/en/drafts/"+tc.draft)
+		if r.code != tc.exit {
+			t.Errorf("%s: exit %d, want %d\n%s%s", tc.draft, r.code, tc.exit, r.stdout, r.stderr)
+		}
+		for _, ch := range r.stdout {
+			if ch >= 0x4E00 && ch <= 0x9FFF {
+				t.Errorf("%s: output contains CJK", tc.draft)
+				break
+			}
+		}
+	}
+	r := run(t, home, "draft", "check", "--to", "c_alex", "--scenario", "ask_info", "--file", writeFile(t, "q.json", `{"text": "Where is the doc? Who owns it? When did it change? What does it affect?"}`))
+	if r.code != ExitOK {
+		t.Errorf("disable_rules on Alex should allow several questions: %d %s", r.code, r.stdout)
+	}
+}

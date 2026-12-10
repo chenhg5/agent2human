@@ -18,7 +18,7 @@ func TestCommitmentTerms(t *testing.T) {
 		{"rule term", "肯定行", false, []string{"肯定"}},
 	})
 	r := commitmentTerms{}.Check(port.CheckInput{Text: "一定", Params: map[string]any{}})
-	if !strings.Contains(r.Suggestion, "预计") {
-		t.Fatalf("suggestion %q", r.Suggestion)
+	if !strings.Contains(zh(r.Suggestion), "预计") {
+		t.Fatalf("suggestion %q", zh(r.Suggestion))
 	}
 }

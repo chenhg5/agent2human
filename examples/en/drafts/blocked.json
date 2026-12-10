@@ -1,0 +1,5 @@
+{
+  "summary": "Bottom line: the payment API integration slips by 2 days, and we will definitely start Thursday.",
+  "points": ["Reason: the auth fields changed and need rechecking with the backend team", "Impact: Friday's demo moves to next Monday"],
+  "ask": {"question": "Can we move the demo to next Monday?", "options": ["Yes", "Keep Friday with a smaller scope"]}
+}

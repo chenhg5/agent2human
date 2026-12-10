@@ -25,10 +25,25 @@ import (
 const FormatVersion = domain.PolicyFormat
 
 //go:embed default.yaml
-var defaultPack []byte
+var defaultPackZH []byte
 
-// DefaultPack returns the embedded default policy pack.
-func DefaultPack() []byte { return append([]byte{}, defaultPack...) }
+//go:embed default.en.yaml
+var defaultPackEN []byte
+
+// DefaultLanguages are the languages a default pack exists for.
+var DefaultLanguages = []string{"zh", "en"}
+
+// DefaultPack returns the embedded Chinese default policy pack.
+func DefaultPack() []byte { return DefaultPackFor("zh") }
+
+// DefaultPackFor returns the embedded default pack for a language ("zh" or
+// "en"; anything else gives the Chinese pack).
+func DefaultPackFor(lang string) []byte {
+	if lang == "en" {
+		return append([]byte{}, defaultPackEN...)
+	}
+	return append([]byte{}, defaultPackZH...)
+}
 
 // Hash returns the hex SHA-256 of b.
 func Hash(b []byte) string {

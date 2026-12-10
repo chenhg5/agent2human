@@ -14,7 +14,7 @@ func TestMaxChars(t *testing.T) {
 		{"long overflow is truncated", "12345" + strings.Repeat("x", 30), false, []string{strings.Repeat("x", 20) + "…"}},
 	})
 	r := maxChars{}.Check(inputOf("一二三四五六七", 5))
-	if !strings.Contains(r.Suggestion, "5 字以内（现在 7 字）") || r.Evidence[0].Start != 5 {
+	if !strings.Contains(zh(r.Suggestion), "5 字以内（现在 7 字）") || r.Evidence[0].Start != 5 {
 		t.Fatalf("%+v", r)
 	}
 }

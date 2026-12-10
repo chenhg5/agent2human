@@ -3,6 +3,7 @@ package check
 import (
 	"regexp"
 
+	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/port"
 )
 
@@ -31,5 +32,5 @@ func (regexForbid) Check(in port.CheckInput) port.CheckResult {
 		return port.CheckResult{Pass: true}
 	}
 	sortEvidence(ev)
-	return port.CheckResult{Evidence: ev, Suggestion: "删除或改写" + quoteList(uniqueSnippets(ev))}
+	return port.CheckResult{Evidence: ev, Suggestion: domain.Msg("terms.suggest", uniqueSnippets(ev))}
 }

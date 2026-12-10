@@ -1,0 +1,242 @@
+# a2h default policy pack (English).
+# Loaded by `a2h init --lang en`. Edit a copy and load it with
+# `a2h policy apply --file`. Format: docs/policy.md. Same structure and ids
+# as the Chinese pack (default.yaml), written for English-speaking teams.
+version: 1
+
+# Line limits leave room for every scenario template (a bad_news draft with
+# two options needs 6 lines; see the consistency test); length is mainly
+# limited by max_chars. Global defaults. More specific layers (role chain →
+# scenario → channel → contact) override these; numeric limits only tighten.
+knobs:
+  formality: 3
+  length: {level: short, max_chars: 900}
+  structure: conclusion_first
+  directness: 3
+  warmth: 3
+  language: en
+  emoji: few
+  ask_style: options
+  timing: {timezone: America/New_York, quiet_hours: "22:00-08:00"}
+
+roles:
+  - id: manager
+    name: Manager
+    description: Your direct or skip-level manager; cares about outcomes, risks and decisions they need to make
+    knobs: {formality: 4, directness: 4, length: {level: short, max_lines: 8, max_chars: 600}, emoji: none}
+  - id: boss
+    name: Executive
+    extends: manager
+    description: The head of the organization; least time, wants the bottom line, the impact and any decision needed
+    knobs: {formality: 4, length: {level: very_short, max_lines: 6, max_chars: 450}, emoji: none, ask_style: options}
+  - id: peer
+    name: Peer
+    description: A teammate at the same level; direct and relaxed is fine
+    knobs: {formality: 2, directness: 4, warmth: 4, emoji: few}
+  - id: cross_team
+    name: Cross-team partner
+    description: A colleague in another team who lacks your context; give background and say how it affects them
+    knobs: {formality: 3, structure: context_first, ask_style: options}
+  - id: report
+    name: Direct report
+    description: Someone who reports to you; state expectations clearly, praise specifically, criticize in private
+    knobs: {formality: 2, directness: 4, warmth: 4}
+  - id: customer
+    name: Customer
+    description: A paying or prospective customer; formal and precise, no internal details, no unapproved commitments
+    knobs: {formality: 5, directness: 3, warmth: 4, emoji: none}
+  - id: user
+    name: End user
+    description: Someone who uses the product; use their words and avoid jargon
+    knobs: {formality: 3, warmth: 5, emoji: few}
+  - id: partner
+    name: External partner
+    description: Another company you work with; peer-to-peer, professional, clear boundaries
+    knobs: {formality: 4, directness: 3, emoji: none}
+
+scenarios:
+  - id: ask_info
+    name: Ask for information
+    description: You need a fact, a file or an answer
+    template: [context, question, deadline]
+  - id: status_update
+    name: Status update
+    description: Share progress; no decision needed
+    template: [summary, progress, risks, next_steps]
+  - id: request_decision
+    name: Request a decision
+    description: The reader has to choose between options
+    template: [summary, options, recommendation, deadline]
+  - id: bad_news
+    name: Deliver bad news
+    description: A delay, an outage, a budget overrun or similar
+    template: [summary, impact, plan, ask]
+  - id: follow_up
+    name: Follow up
+    description: An earlier request has not been answered
+    template: [reference, ask, deadline]
+    knobs: {length: {level: very_short}}
+  - id: push_back
+    name: Push back
+    description: Decline or postpone a request
+    template: [summary, reason, alternative]
+  - id: apologize
+    name: Apologize
+    description: We made a mistake and need to own it and fix it
+    template: [acknowledge, impact, fix, prevention]
+  - id: thanks
+    name: Say thanks
+    description: Thank someone for specific help
+    template: [specific_help, impact]
+    knobs: {warmth: 5}
+
+rules:
+  # --- 12 general principles (global) ---
+  - id: conclusion_first
+    scope: global
+    category: structure
+    statement: Lead with the conclusion or the request, then the reasons and details
+    strength: should
+    enforcement: [guide, judge]
+    examples:
+      good: ["Bottom line: Friday's launch moves to Tuesday. The payment callback still has one open bug."]
+      bad: ["We've been looking into the payment callback lately and found that... so we might need to slip."]
+  - id: no_commitment
+    scope: global
+    category: content
+    statement: Do not commit to dates, prices or scope your human has not confirmed
+    strength: must
+    enforcement: [check, judge]
+    check: {type: commitment_terms, terms: [definitely, guarantee, I promise, "100%", for sure, no later than, without fail]}
+    examples:
+      good: ["We expect to start Thursday; I'll confirm once the backend signs off."]
+      bad: ["We'll definitely start Thursday, don't worry."]
+  - id: no_fabrication
+    scope: global
+    category: content
+    statement: Do not make up facts; mark anything without a source as an estimate
+    strength: must
+    enforcement: [guide, judge]
+  - id: one_core_ask
+    scope: global
+    category: structure
+    statement: One core request per message, with at most two questions
+    strength: should
+    enforcement: [guide, check]
+    check: {type: question_max, value: 2}
+  - id: clear_ask_and_deadline
+    scope: global
+    category: structure
+    statement: When you need something, say exactly what and by when
+    strength: should
+    enforcement: [guide, judge]
+  - id: self_contained
+    scope: global
+    category: content
+    statement: Make the message understandable on its own; give the needed context and links instead of "that thing from last time"
+    strength: should
+    enforcement: [guide, judge]
+  - id: no_public_criticism
+    scope: global
+    category: tone
+    statement: Never call out an individual in a group channel; address the problem, not the person
+    strength: must
+    enforcement: [guide, judge]
+  - id: no_secrets
+    scope: global
+    category: taboo
+    statement: Never send passwords, keys, tokens or other credentials
+    strength: must
+    enforcement: [check]
+    check: {type: secret_patterns}
+  - id: no_internal_info_external
+    scope: global
+    category: taboo
+    statement: Never share internal schedules, staffing, unannounced plans or internal system addresses with people outside the company
+    strength: must
+    enforcement: [guide, judge]
+  - id: concise
+    scope: global
+    category: format
+    statement: Keep it under 900 characters; put longer content in a document and link to it
+    strength: should
+    enforcement: [check]
+    check: {type: max_chars, value: 900}
+  - id: no_blame
+    scope: global
+    category: tone
+    statement: Own the problem; do not shift blame or imply it is the reader's fault
+    strength: should
+    enforcement: [guide, judge]
+  - id: respect_quiet_hours
+    scope: global
+    category: timing
+    statement: Do not send non-urgent messages during the reader's quiet hours
+    strength: should
+    enforcement: [guide]
+
+  # --- role rules ---
+  - id: boss_no_emoji
+    scope: role:boss
+    category: tone
+    statement: No emoji in messages to executives
+    strength: should
+    enforcement: [check]
+    check: {type: emoji_max, value: 0}
+  - id: boss_approval
+    scope: role:boss
+    category: approval
+    statement: Your human reviews every message to an executive before it is sent
+    strength: must
+    enforcement: [approval]
+  - id: manager_options
+    scope: role:manager
+    category: structure
+    statement: When asking a manager to decide, give the options and your recommendation
+    strength: should
+    enforcement: [guide, judge]
+  - id: customer_no_emoji
+    scope: role:customer
+    category: tone
+    statement: No emoji in messages to customers
+    strength: should
+    enforcement: [check]
+    check: {type: emoji_max, value: 0}
+  - id: customer_approval
+    scope: role:customer
+    category: approval
+    statement: Your human reviews every message to a customer before it is sent
+    strength: must
+    enforcement: [approval]
+  - id: report_praise_specific
+    scope: role:report
+    category: tone
+    statement: Make praise specific; say what they did and what it changed
+    strength: should
+    enforcement: [guide]
+
+  # --- scenario rules ---
+  - id: bad_news_early
+    scope: scenario:bad_news
+    category: content
+    statement: Deliver bad news up front, with the scope of the impact and the recovery plan; do not downplay it
+    strength: must
+    enforcement: [guide, judge]
+  - id: follow_up_reference
+    scope: scenario:follow_up
+    category: content
+    statement: When following up, point to the original request (date or link) and stay polite and blame-free
+    strength: should
+    enforcement: [guide, judge]
+  - id: push_back_alternative
+    scope: scenario:push_back
+    category: content
+    statement: When pushing back, give the reason and a workable alternative
+    strength: should
+    enforcement: [guide, judge]
+  - id: apologize_no_excuses
+    scope: scenario:apologize
+    category: tone
+    statement: Start an apology by owning the problem, not by explaining it away
+    strength: should
+    enforcement: [guide, judge]

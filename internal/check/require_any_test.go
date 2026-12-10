@@ -15,7 +15,7 @@ func TestRequireAny(t *testing.T) {
 		{"empty", "", false, nil},
 	})
 	r := requireAny{}.Check(port.CheckInput{Text: "x", Params: map[string]any{"terms": []any{"截止"}}})
-	if !strings.Contains(r.Suggestion, "「截止」") {
-		t.Fatalf("suggestion %q", r.Suggestion)
+	if !strings.Contains(zh(r.Suggestion), "「截止」") {
+		t.Fatalf("suggestion %q", zh(r.Suggestion))
 	}
 }

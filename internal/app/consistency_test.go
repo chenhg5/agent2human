@@ -9,9 +9,11 @@ import (
 	"github.com/chenhg5/agent2human/internal/policy"
 )
 
-func defaultPolicy(t *testing.T) *domain.Policy {
+func defaultPolicy(t *testing.T) *domain.Policy { return defaultPolicyFor(t, "zh") }
+
+func defaultPolicyFor(t *testing.T, lang string) *domain.Policy {
 	t.Helper()
-	pack, err := policy.Parse(policy.DefaultPack())
+	pack, err := policy.Parse(policy.DefaultPackFor(lang))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +25,13 @@ func defaultPolicy(t *testing.T) *domain.Policy {
 // default role (the gate may still require approval). If this fails, the
 // pack's limits contradict its own templates.
 func TestDefaultPackTemplatesPassForEveryRole(t *testing.T) {
-	p := defaultPolicy(t)
+	for _, lang := range policy.DefaultLanguages {
+		t.Run(lang, func(t *testing.T) { templatesPassForEveryRole(t, lang) })
+	}
+}
+
+func templatesPassForEveryRole(t *testing.T, lang string) {
+	p := defaultPolicyFor(t, lang)
 	if len(p.Roles) != 8 || len(p.Scenarios) != 8 {
 		t.Fatalf("expected 8 roles and 8 scenarios, got %d and %d", len(p.Roles), len(p.Scenarios))
 	}
@@ -33,12 +41,12 @@ func TestDefaultPackTemplatesPassForEveryRole(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			d := domain.CanonicalDraft(sc.Template)
+			d := domain.CanonicalDraft(sc.Template, lang)
 			specs := make([]check.Spec, 0, len(b.Checks))
 			for _, c := range b.Checks {
 				specs = append(specs, check.Spec{RuleID: c.RuleID, Type: c.Type, Params: c.Params, Strength: c.Strength, From: c.From})
 			}
-			results, err := check.Run(specs, d.Render(), d.FactTexts())
+			results, err := check.Run(specs, d.Render(lang), d.FactTexts(), lang)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -49,7 +57,7 @@ func TestDefaultPackTemplatesPassForEveryRole(t *testing.T) {
 						failed = append(failed, res.RuleID+" ("+res.Suggestion+")")
 					}
 				}
-				t.Errorf("%s × %s: %s; failed %s\n%s", r.ID, sc.ID, v, strings.Join(failed, "; "), d.Render())
+				t.Errorf("%s × %s: %s; failed %s\n%s", r.ID, sc.ID, v, strings.Join(failed, "; "), d.Render(lang))
 			}
 		}
 	}
@@ -72,5 +80,44 @@ func TestTemplateFitWarnings(t *testing.T) {
 	}
 	if strings.Contains(w, "role peer") {
 		t.Fatalf("peer has no line limit: %s", w)
+	}
+}
+
+// The English pack mirrors the Chinese one: same roles, scenarios, rule
+// ids, templates and enforcement, and no CJK text.
+func TestEnglishPackMirrorsChinese(t *testing.T) {
+	zh, en := defaultPolicyFor(t, "zh"), defaultPolicyFor(t, "en")
+	ids := func(p *domain.Policy) string {
+		var out []string
+		for _, r := range p.Roles {
+			out = append(out, "role:"+r.ID+"<"+r.Extends)
+		}
+		for _, s := range p.Scenarios {
+			out = append(out, "scenario:"+s.ID+strings.Join(s.Template, ","))
+		}
+		for _, r := range p.Rules {
+			out = append(out, "rule:"+r.ID+"@"+r.Scope+"/"+r.Strength+"/"+strings.Join(r.Enforcement, ","))
+		}
+		return strings.Join(out, "\n")
+	}
+	if ids(zh) != ids(en) {
+		t.Fatalf("packs differ:\nzh:\n%s\n\nen:\n%s", ids(zh), ids(en))
+	}
+	global := 0
+	for _, r := range en.Rules {
+		if r.Scope == "global" {
+			global++
+		}
+	}
+	if len(en.Roles) != 8 || len(en.Scenarios) != 8 || global != 12 {
+		t.Fatalf("en pack: %d roles, %d scenarios, %d principles", len(en.Roles), len(en.Scenarios), global)
+	}
+	for _, r := range string(policy.DefaultPackFor("en")) {
+		if r >= 0x2E80 && r <= 0x9FFF || r >= 0xFF00 && r <= 0xFFEF {
+			t.Fatalf("English pack contains CJK %q", r)
+		}
+	}
+	if v := en.Knobs.Language; v == nil || *v != "en" {
+		t.Fatal("English pack must set language: en")
 	}
 }

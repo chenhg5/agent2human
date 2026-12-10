@@ -1,6 +1,6 @@
 # Policy packs
 
-A policy pack is a YAML file that declares communication policy: global style knobs, roles, scenarios, channels, contacts and rules. `a2h policy apply --file pack.yaml` loads it; `a2h policy export` prints the stored policy in the same format. `a2h init` loads the built-in default pack (`internal/policy/default.yaml`).
+A policy pack is a YAML file that declares communication policy: global style knobs, roles, scenarios, channels, contacts and rules. `a2h policy apply --file pack.yaml` loads it; `a2h policy export` prints the stored policy in the same format. `a2h init` loads the built-in Chinese default pack (`internal/policy/default.yaml`); `a2h init --lang en` loads the English one (`internal/policy/default.en.yaml`). Both have the same roles, scenarios and rule ids.
 
 ```sh
 a2h policy validate --file team.yaml          # check only
@@ -15,47 +15,48 @@ a2h policy export > policy.yaml               # everything, as a pack
 version: 1
 knobs:                       # global layer; omit to leave the stored one unchanged
   formality: 3
-  length: {max_chars: 400}
+  length: {max_chars: 600}
   structure: conclusion_first
+  language: en               # language of check messages: en or zh
   emoji: few
 roles:
   - id: manager
-    name: 上级
-    knobs: {formality: 4, length: {max_lines: 6}}
+    name: Manager
+    knobs: {formality: 4, length: {max_lines: 8}}
   - id: boss
-    name: 老板
+    name: Executive
     extends: manager           # parent role; its knobs and rules apply first
-    knobs: {length: {max_lines: 4}, emoji: none}
+    knobs: {length: {max_lines: 6}, emoji: none}
 scenarios:
   - id: bad_news
-    name: 汇报坏消息
+    name: Deliver bad news
     template: [summary, impact, plan, ask]
 channels:
-  - id: lark
-    name: 飞书
-    knobs: {length: {max_chars: 300}}
+  - id: slack
+    name: Slack
+    knobs: {length: {max_chars: 500}}
 contacts:
-  - id: c_zhang
-    name: 张总
-    org: 示例科技
+  - id: c_dana
+    name: Dana Chen
+    org: Example Corp
     title: CEO
     roles: [{role: boss, primary: true}]
-    identities: ["phone:+86 138 0000 0000", "email:zhang@example.com", "lark_union_id:on_xxx"]
+    identities: ["phone:+1 415 555 0100", "email:dana@example.com", "slack_user_id:U0EXAMPLE1"]
     knobs: {length: {max_lines: 3}}
-    tags: [只看结论]
+    tags: [bottom line only]
     disable_rules: [one_core_ask]   # turn off an overridable rule for this contact
 rules:
   - id: no_commitment
     scope: global
     category: content
-    statement: 未经本人确认，不承诺日期、价格和范围
+    statement: Do not commit to dates, prices or scope your human has not confirmed
     strength: must
     enforcement: [check, judge]
-    check: {type: commitment_terms, terms: [保证, 一定, 肯定能]}
+    check: {type: commitment_terms, terms: [definitely, guarantee, I promise]}
   - id: boss_no_emoji
     scope: role:boss
     category: tone
-    statement: 不使用表情
+    statement: No emoji in messages to executives
     strength: should
     enforcement: [check]
     check: {type: emoji_max, value: 0}
@@ -81,8 +82,8 @@ Every object has an `id`: lowercase letters, digits and `_`, starting with a let
 | `formality`, `directness`, `warmth` | 1–5 |
 | `length` | `{level: very_short\|short\|medium\|long, max_chars: n, max_lines: n}` |
 | `structure` | `conclusion_first`, `context_first`, `bullets` |
-| `language` | `zh`, `en`, `mixed` |
-| `honorific` | free text, e.g. `张总` |
+| `language` | `zh`, `en`, `mixed`; also selects the language of check results (`en` gives English, anything else Chinese) |
+| `honorific` | free text, e.g. `Dana` |
 | `emoji` | `none`, `few`, `free` |
 | `ask_style` | `options`, `open` |
 | `timing` | `{timezone: Asia/Shanghai, quiet_hours: "22:00-09:00", cooldown_minutes: n}` |

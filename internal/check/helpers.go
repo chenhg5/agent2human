@@ -2,7 +2,6 @@ package check
 
 import (
 	"regexp"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/chenhg5/agent2human/internal/port"
@@ -65,15 +64,6 @@ func sortEvidence(ev []port.Evidence) {
 			ev[j], ev[j-1] = ev[j-1], ev[j]
 		}
 	}
-}
-
-// quoteList renders terms as 「a」、「b」.
-func quoteList(terms []string) string {
-	q := make([]string, len(terms))
-	for i, t := range terms {
-		q[i] = "「" + t + "」"
-	}
-	return strings.Join(q, "、")
 }
 
 // uniqueSnippets lists distinct evidence snippets, in order.

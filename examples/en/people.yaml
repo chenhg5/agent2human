@@ -1,0 +1,74 @@
+# Synthetic address book for trying a2h in English. Every person, number and
+# id here is made up. Load it on top of the English default policy:
+#   a2h init --lang en && a2h policy apply --file examples/en/people.yaml
+version: 1
+
+channels:
+  - id: slack
+    name: Slack
+    description: Slack direct message
+    knobs: {length: {max_chars: 500}}
+  - id: email
+    name: Email
+    knobs: {structure: context_first}
+
+contacts:
+  # Executive: three identities on three platforms, personal limits, quiet hours, a personal rule.
+  - id: c_dana
+    name: Dana Chen
+    org: Example Corp
+    title: CEO
+    roles: [{role: boss, primary: true}]
+    identities:
+      - "phone:+1 415 555 0100"
+      - "email:dana@example.com"
+      - "slack_user_id:U0EXAMPLE1"
+    knobs: {length: {max_lines: 3}, honorific: Dana, timing: {quiet_hours: "21:00-09:00"}}
+    tags: [bottom line only, decision maker]
+    notes: Check budget items with her before sending
+
+  # Manager
+  - id: c_sam
+    name: Sam Patel
+    org: Example Corp
+    title: Engineering Manager
+    roles: [{role: manager, primary: true}]
+    identities: ["email:sam@example.com"]
+    knobs: {honorific: Sam}
+
+  # Peer: prefers several questions in one message, so turns off an overridable rule.
+  - id: c_alex
+    name: Alex Kim
+    org: Example Corp
+    title: Backend Engineer
+    roles: [{role: peer, primary: true}]
+    identities: ["email:alex@example.com", "slack_user_id:U0EXAMPLE2"]
+    knobs: {honorific: Alex, emoji: free}
+    tags: [backend, payments]
+    disable_rules: [one_core_ask]
+
+  # Direct report
+  - id: c_riley
+    name: Riley Park
+    org: Example Corp
+    title: Frontend Engineer
+    roles: [{role: report, primary: true}]
+    identities: ["email:riley@example.com"]
+    knobs: {honorific: Riley}
+
+  # External customer
+  - id: c_jordan
+    name: Jordan Lee
+    org: Example Customer Inc.
+    title: Head of Procurement
+    roles: [{role: customer, primary: true}]
+    identities: ["email:jordan@customer.example.com"]
+    knobs: {honorific: Jordan}
+
+rules:
+  - id: dana_no_weekend
+    scope: contact:c_dana
+    category: timing
+    statement: No non-urgent messages on weekends
+    strength: should
+    enforcement: [guide]

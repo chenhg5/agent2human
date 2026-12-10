@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/i18n"
 	"github.com/chenhg5/agent2human/internal/port"
 	"github.com/chenhg5/agent2human/internal/port/checktest"
 )
@@ -60,5 +61,60 @@ func TestRegistryMatchesPolicyFormat(t *testing.T) {
 	}
 	if _, err := Lookup("nope"); err == nil || !strings.Contains(err.Error(), "max_chars") {
 		t.Fatalf("unknown checker error should list the available ones: %v", err)
+	}
+}
+
+func zh(m domain.Message) string { return i18n.Render("zh", m) }
+func en(m domain.Message) string { return i18n.Render("en", m) }
+
+// Every message a checker can produce exists in both languages, and the
+// English rendering has no CJK text of its own (snippets aside).
+func TestCheckerMessagesRenderInBothLanguages(t *testing.T) {
+	inputs := map[string]struct {
+		params map[string]any
+		text   string
+	}{
+		"max_chars":         {map[string]any{"value": 1}, "abc"},
+		"max_lines":         {map[string]any{"value": 1}, "a\nb"},
+		"forbid_terms":      {map[string]any{"terms": []any{"x"}}, "x"},
+		"require_any":       {map[string]any{"terms": []any{"x"}}, "y"},
+		"regex_forbid":      {map[string]any{"patterns": []any{"x"}}, "x"},
+		"emoji_max":         {map[string]any{"value": 0}, "😀"},
+		"question_max":      {map[string]any{"value": 0}, "a?"},
+		"mention_max":       {map[string]any{"value": 0}, "@a"},
+		"link_domain_allow": {map[string]any{"domains": []any{"example.com"}}, "http://x.io https://u:p@example.com https://evil.io"},
+		"commitment_terms":  {map[string]any{}, "guarantee"},
+		"secret_patterns":   {map[string]any{}, "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 password=hunter2pass"},
+		"language_is":       {map[string]any{"value": "zh"}, "all english"},
+	}
+	for _, name := range Checkers.Names() {
+		in, ok := inputs[name]
+		if !ok {
+			t.Errorf("%s: add a failing input to this test", name)
+			continue
+		}
+		c, _ := Lookup(name)
+		r := c.Check(port.CheckInput{Text: in.text, Params: in.params})
+		if r.Pass {
+			t.Errorf("%s: input should fail", name)
+			continue
+		}
+		msgs := []domain.Message{r.Suggestion}
+		for _, e := range r.Evidence {
+			msgs = append(msgs, e.Note)
+		}
+		for _, m := range msgs {
+			for _, lang := range []string{"zh", "en"} {
+				if s := i18n.Render(lang, m); strings.Contains(s, "[missing:") {
+					t.Errorf("%s %s: %s", name, lang, s)
+				}
+			}
+			for _, r := range en(m) {
+				if r >= 0x4E00 && r <= 0x9FFF || r == 0x300C {
+					t.Errorf("%s: English text contains CJK: %s", name, en(m))
+					break
+				}
+			}
+		}
 	}
 }

@@ -49,7 +49,7 @@ func Run(t *testing.T, c port.Checker, lookup Lookup, params map[string]any) {
 				t.Errorf("%s on %.20q: evidence %+v outside the text (%d runes)", c.Name(), text, e, n)
 			}
 		}
-		if !r.Pass && r.Suggestion == "" {
+		if !r.Pass && r.Suggestion.IsZero() {
 			t.Errorf("%s on %.20q: failed without a suggestion", c.Name(), text)
 		}
 		if again := c.Check(in); again.Pass != r.Pass || len(again.Evidence) != len(r.Evidence) {

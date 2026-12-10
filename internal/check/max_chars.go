@@ -1,8 +1,7 @@
 package check
 
 import (
-	"fmt"
-
+	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/port"
 )
 
@@ -32,7 +31,7 @@ func (maxChars) Check(in port.CheckInput) port.CheckResult {
 	if r := []rune(ev.Snippet); len(r) > 20 {
 		ev.Snippet = string(r[:20]) + "…"
 	}
-	ev.Note = fmt.Sprintf("%d characters, limit %d", count, limit)
+	ev.Note = domain.Msg("max_chars.note", count, limit)
 	return port.CheckResult{Evidence: []port.Evidence{ev},
-		Suggestion: fmt.Sprintf("压缩到 %d 字以内（现在 %d 字）：保留结论和请求，细节放到文档里给链接", limit, count)}
+		Suggestion: domain.Msg("max_chars.suggest", limit, count)}
 }

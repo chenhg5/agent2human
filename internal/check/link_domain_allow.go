@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/port"
 )
 
@@ -22,41 +23,39 @@ var linkRE = regexp.MustCompile(`(?i)\b(?:https?|ftp|file|javascript|data|vbscri
 func (linkDomainAllow) Check(in port.CheckInput) port.CheckResult {
 	domains := stringsParam(in.Params, "domains")
 	var ev []port.Evidence
-	var reasons []string
 	for _, m := range linkRE.FindAllStringIndex(in.Text, -1) {
 		raw := in.Text[m[0]:m[1]]
-		if reason := linkProblem(raw, domains); reason != "" {
+		if reason := linkProblem(raw, domains); !reason.IsZero() {
 			e := evidenceAt(in.Text, m[0], m[1])
 			e.Note = reason
 			ev = append(ev, e)
-			reasons = append(reasons, reason)
 		}
 	}
 	if len(ev) == 0 {
 		return port.CheckResult{Pass: true}
 	}
 	return port.CheckResult{Evidence: ev,
-		Suggestion: "只用 https 链接，并且域名属于：" + strings.Join(domains, "、") + "；不要在链接里带用户名或密码"}
+		Suggestion: domain.Msg("link.suggest", domains)}
 }
 
-// linkProblem explains why a link is not allowed, or returns "".
-func linkProblem(raw string, domains []string) string {
+// linkProblem explains why a link is not allowed, or returns a zero message.
+func linkProblem(raw string, domains []string) domain.Message {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "not a valid URL"
+		return domain.Msg("link.invalid")
 	}
 	if !strings.EqualFold(u.Scheme, "https") {
-		return "scheme " + strings.ToLower(u.Scheme) + " is not allowed; use https"
+		return domain.Msg("link.scheme", strings.ToLower(u.Scheme))
 	}
 	if u.User != nil {
-		return "URLs with a user name or password are not allowed"
+		return domain.Msg("link.credentials")
 	}
 	host := strings.ToLower(u.Hostname())
 	for _, d := range domains {
 		d = strings.ToLower(strings.TrimPrefix(d, "."))
 		if host == d || strings.HasSuffix(host, "."+d) {
-			return ""
+			return domain.Message{}
 		}
 	}
-	return "domain " + host + " is not in the allowed list"
+	return domain.Msg("link.domain", host)
 }

@@ -39,16 +39,19 @@ func TestRender(t *testing.T) {
 		Links: []Link{{Title: "记录", URL: "https://example.com/a"}, {URL: "https://example.com/b"}},
 		Facts: []Fact{{Text: "回调字段变更", Source: "task-42"}}}
 	want := "结论：上线推迟到周二\n\n- 原因：回调有问题\n- 影响：demo 改期\n\n可以吗？（截止：周三 18:00）\n1. 可以\n2. 保留周五\n\n记录: https://example.com/a\nhttps://example.com/b"
-	if got := d.Render(); got != want {
+	if got := d.Render("zh"); got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
-	if strings.Contains(d.Render(), "task-42") {
+	if en := d.Render("en"); !strings.Contains(en, "可以吗？ (due: 周三 18:00)") {
+		t.Fatalf("en deadline: %s", en)
+	}
+	if strings.Contains(d.Render("zh"), "task-42") {
 		t.Fatal("facts must not be rendered")
 	}
-	if got := (&Draft{Summary: "只有结论"}).Render(); got != "只有结论" {
+	if got := (&Draft{Summary: "只有结论"}).Render("zh"); got != "只有结论" {
 		t.Fatalf("summary only: %q", got)
 	}
-	if got := (&Draft{Text: " 原样\n保留 "}).Render(); got != " 原样\n保留 " {
+	if got := (&Draft{Text: " 原样\n保留 "}).Render("en"); got != " 原样\n保留 " {
 		t.Fatalf("text: %q", got)
 	}
 	if got := d.FactTexts(); len(got) != 1 || got[0] != "回调字段变更 (task-42)" {
@@ -69,12 +72,12 @@ func TestCanonicalDraft(t *testing.T) {
 		{nil, 1},
 	}
 	for _, tc := range cases {
-		d := CanonicalDraft(tc.template)
+		d := CanonicalDraft(tc.template, "zh")
 		if ps := d.Validate(); len(ps) > 0 {
 			t.Fatalf("%v: canonical draft invalid: %v", tc.template, ps)
 		}
 		if got := TemplateMinLines(tc.template); got != tc.lines {
-			t.Errorf("%v: %d lines, want %d\n%s", tc.template, got, tc.lines, d.Render())
+			t.Errorf("%v: %d lines, want %d\n%s", tc.template, got, tc.lines, d.Render("zh"))
 		}
 	}
 }

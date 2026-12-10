@@ -1,9 +1,9 @@
 package check
 
 import (
-	"fmt"
 	"strings"
 
+	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/port"
 )
 
@@ -57,7 +57,7 @@ func (questionMax) Check(in port.CheckInput) port.CheckResult {
 		return port.CheckResult{Pass: true}
 	}
 	return port.CheckResult{Evidence: ev,
-		Suggestion: fmt.Sprintf("一条消息最多问 %d 个问题（现在 %d 个）：合并成一个核心请求，或把次要问题放到后续消息", limit, len(ev))}
+		Suggestion: domain.Msg("question.suggest", limit, len(ev))}
 }
 
 func firstRune(s string) (rune, int) {

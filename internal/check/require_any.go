@@ -1,6 +1,9 @@
 package check
 
-import "github.com/chenhg5/agent2human/internal/port"
+import (
+	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/port"
+)
 
 func init() { Checkers.Register("require_any", requireAny{}) }
 
@@ -15,7 +18,7 @@ func (requireAny) Check(in port.CheckInput) port.CheckResult {
 		return port.CheckResult{Pass: true}
 	}
 	return port.CheckResult{
-		Evidence:   []port.Evidence{{Note: "none of the required terms appears"}},
-		Suggestion: "加入以下之一：" + quoteList(terms),
+		Evidence:   []port.Evidence{{Note: domain.Msg("require_any.note")}},
+		Suggestion: domain.Msg("require_any.suggest", terms),
 	}
 }

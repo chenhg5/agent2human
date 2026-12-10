@@ -1,6 +1,9 @@
 package check
 
-import "github.com/chenhg5/agent2human/internal/port"
+import (
+	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/port"
+)
 
 func init() { Checkers.Register("forbid_terms", forbidTerms{}) }
 
@@ -14,5 +17,5 @@ func (forbidTerms) Check(in port.CheckInput) port.CheckResult {
 	if len(ev) == 0 {
 		return port.CheckResult{Pass: true}
 	}
-	return port.CheckResult{Evidence: ev, Suggestion: "删除或改写" + quoteList(uniqueSnippets(ev))}
+	return port.CheckResult{Evidence: ev, Suggestion: domain.Msg("terms.suggest", uniqueSnippets(ev))}
 }

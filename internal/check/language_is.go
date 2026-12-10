@@ -1,9 +1,9 @@
 package check
 
 import (
-	"fmt"
 	"unicode"
 
+	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/port"
 )
 
@@ -53,9 +53,8 @@ func (languageIs) Check(in port.CheckInput) port.CheckResult {
 	if got == want || got == "" {
 		return port.CheckResult{Pass: true}
 	}
-	name := map[string]string{"zh": "中文", "en": "英文"}[want]
 	return port.CheckResult{
-		Evidence:   []port.Evidence{{Note: fmt.Sprintf("detected %s (CJK share %.0f%%), want %s", got, share*100, want)}},
-		Suggestion: fmt.Sprintf("改用%s写；专有名词可以保留原文", name),
+		Evidence:   []port.Evidence{{Note: domain.Msg("language.note", domain.Msg("language."+got), share*100, domain.Msg("language."+want))}},
+		Suggestion: domain.Msg("language.suggest", domain.Msg("language."+want)),
 	}
 }
