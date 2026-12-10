@@ -5,11 +5,15 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/chenhg5/agent2human/internal/app"
+	"github.com/chenhg5/agent2human/internal/port"
 )
 
 // App holds everything a command run needs from the outside world, so tests
@@ -18,7 +22,8 @@ type App struct {
 	Stdout   io.Writer
 	Stderr   io.Writer
 	Getenv   func(string) string
-	IsTTY    bool // stdout is a terminal
+	IsTTY    bool              // stdout is a terminal
+	Stores   port.StoreFactory // the store implementation, chosen by cmd/a2h
 	commands []*Command
 }
 
@@ -40,10 +45,11 @@ func (c *Context) Bool(name string) bool { b, _ := c.Flags[name].(bool); return 
 // Int returns an int flag value.
 func (c *Context) Int(name string) int { i, _ := c.Flags[name].(int); return i }
 
-// Main runs a2h with the process environment and returns the exit code.
-func Main(args []string) int {
-	app := &App{Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout)}
-	return app.Run(args)
+// Main runs a2h with the process environment and the given store
+// implementation, and returns the exit code. cmd/a2h calls it.
+func Main(args []string, stores port.StoreFactory) int {
+	a := &App{Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout), Stores: stores}
+	return a.Run(args)
 }
 
 func isTerminal(f *os.File) bool {
@@ -131,10 +137,7 @@ func (a *App) write(v any, format string) error {
 // fail writes err as JSON to stderr and returns its exit code. Errors are
 // always JSON, whatever --format says, so callers can parse them.
 func (a *App) fail(err error, inv *invocation) int {
-	e, ok := err.(*Error)
-	if !ok {
-		e = Internal(err, "")
-	}
+	e := toCLIError(err)
 	if e.Input == nil {
 		e.Input = inv.input()
 	}
@@ -145,6 +148,23 @@ func (a *App) fail(err error, inv *invocation) int {
 	enc.SetEscapeHTML(false)
 	enc.Encode(e)
 	return e.Exit
+}
+
+// toCLIError maps use-case errors to CLI errors and exit codes.
+func toCLIError(err error) *Error {
+	var e *Error
+	if errors.As(err, &e) {
+		return e
+	}
+	var ae *app.Error
+	if !errors.As(err, &ae) {
+		return Internal(err, "")
+	}
+	exit := map[app.Kind]int{app.KindInvalid: ExitUsage, app.KindNotFound: ExitNotFound, app.KindConflict: ExitConflict}[ae.Kind]
+	if exit == 0 {
+		exit = ExitError
+	}
+	return &Error{Code: ae.Code, Message: ae.Message, Suggestion: ae.Suggestion, Details: ae.Details, Exit: exit}
 }
 
 // renderText renders a result for a human on a terminal: an indented,

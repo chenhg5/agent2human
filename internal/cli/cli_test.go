@@ -9,7 +9,12 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/chenhg5/agent2human/internal/adapter/sqlite"
+	"github.com/chenhg5/agent2human/internal/app"
 )
+
+func exists(path string) bool { _, err := os.Stat(path); return err == nil }
 
 type result struct {
 	code   int
@@ -23,8 +28,8 @@ func run(t *testing.T, home string, args ...string) result {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	env := map[string]string{"A2H_HOME": home}
-	app := &App{Stdout: &out, Stderr: &errOut, Getenv: func(k string) string { return env[k] }}
-	code := app.Run(args)
+	a := &App{Stdout: &out, Stderr: &errOut, Getenv: func(k string) string { return env[k] }, Stores: sqlite.Factory{}}
+	code := a.Run(args)
 	return result{code, out.String(), errOut.String()}
 }
 
@@ -122,7 +127,7 @@ func TestTextFormat(t *testing.T) {
 }
 
 func TestSchemaListsEveryCommand(t *testing.T) {
-	app := &App{Getenv: func(string) string { return "" }}
+	a := &App{Getenv: func(string) string { return "" }}
 	r := run(t, t.TempDir(), "schema")
 	if r.code != ExitOK {
 		t.Fatalf("exit %d: %s", r.code, r.stderr)
@@ -140,8 +145,8 @@ func TestSchemaListsEveryCommand(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &s); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Commands) != len(app.Commands()) {
-		t.Fatalf("schema has %d commands, table has %d", len(s.Commands), len(app.Commands()))
+	if len(s.Commands) != len(a.Commands()) {
+		t.Fatalf("schema has %d commands, table has %d", len(s.Commands), len(a.Commands()))
 	}
 	if len(s.ExitCodes) != len(ExitCodes) || len(s.GlobalFlags) != len(GlobalFlags) {
 		t.Fatal("schema must list all exit codes and global flags")
@@ -172,9 +177,9 @@ func TestSchemaOneCommand(t *testing.T) {
 }
 
 func TestHelp(t *testing.T) {
-	app := &App{Getenv: func(string) string { return "" }}
+	a := &App{Getenv: func(string) string { return "" }}
 	pages := [][]string{{}, {"--help"}}
-	for _, c := range app.Commands() {
+	for _, c := range a.Commands() {
 		pages = append(pages, append(strings.Fields(c.Name), "--help"))
 	}
 	for _, args := range pages {
@@ -196,7 +201,7 @@ func TestHelp(t *testing.T) {
 
 func TestInitLifecycle(t *testing.T) {
 	home := filepath.Join(t.TempDir(), "a2h")
-	db := filepath.Join(home, DBFile)
+	db := filepath.Join(home, app.DBFile)
 
 	// Dry run on a fresh home: exit 10, structured diff, nothing written.
 	r := run(t, home, "init", "--dry-run")
@@ -242,8 +247,8 @@ func TestInitLifecycle(t *testing.T) {
 
 func TestInitWithoutHome(t *testing.T) {
 	var out, errOut bytes.Buffer
-	app := &App{Stdout: &out, Stderr: &errOut, Getenv: func(string) string { return "" }}
-	assertError(t, result{app.Run([]string{"init"}), out.String(), errOut.String()}, ExitError, "no_home")
+	a := &App{Stdout: &out, Stderr: &errOut, Getenv: func(string) string { return "" }, Stores: sqlite.Factory{}}
+	assertError(t, result{a.Run([]string{"init"}), out.String(), errOut.String()}, ExitError, "no_home")
 }
 
 func TestHelpWithoutCommandNeverHangs(t *testing.T) {
@@ -290,14 +295,14 @@ func TestRedactArgv(t *testing.T) {
 
 func TestSensitiveFlagIsMaskedInErrors(t *testing.T) {
 	var out, errOut bytes.Buffer
-	app := &App{Stdout: &out, Stderr: &errOut, Getenv: func(string) string { return "" }}
-	app.Commands() // build the table, then add a command with a sensitive flag
-	app.commands = append(app.commands, &Command{Name: "probe", Summary: "s", Examples: []Example{{"a2h probe", ""}},
+	a := &App{Stdout: &out, Stderr: &errOut, Getenv: func(string) string { return "" }, Stores: sqlite.Factory{}}
+	a.Commands() // build the table, then add a command with a sensitive flag
+	a.commands = append(a.commands, &Command{Name: "probe", Summary: "s", Examples: []Example{{"a2h probe", ""}},
 		Flags: []Flag{{Name: "secret", Type: FlagString, Sensitive: true, Description: "d"}},
 		Run: func(*Context) (any, error) {
 			return nil, &Error{Code: "boom", Message: "m", Suggestion: "s", Exit: ExitError}
 		}})
-	app.Run([]string{"probe", "--secret", "hunter2"})
+	a.Run([]string{"probe", "--secret", "hunter2"})
 	if strings.Contains(errOut.String(), "hunter2") || !strings.Contains(errOut.String(), `"***"`) {
 		t.Fatalf("secret not masked: %s", errOut.String())
 	}
@@ -306,14 +311,14 @@ func TestSensitiveFlagIsMaskedInErrors(t *testing.T) {
 func TestDatabaseIsOwnerOnly(t *testing.T) {
 	home := t.TempDir()
 	run(t, home, "init")
-	fi, err := os.Stat(filepath.Join(home, DBFile))
+	fi, err := os.Stat(filepath.Join(home, app.DBFile))
 	if err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("a2h.db mode %v, want 0600 (%v)", fi.Mode().Perm(), err)
 	}
 	// An existing world-readable database is tightened when opened.
-	os.Chmod(filepath.Join(home, DBFile), 0o644)
+	os.Chmod(filepath.Join(home, app.DBFile), 0o644)
 	run(t, home, "policy", "export")
-	if fi, _ := os.Stat(filepath.Join(home, DBFile)); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(filepath.Join(home, app.DBFile)); fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode after open %v, want 0600", fi.Mode().Perm())
 	}
 }

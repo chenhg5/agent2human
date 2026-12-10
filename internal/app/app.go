@@ -1,0 +1,59 @@
+// Package app holds a2h's use cases (init, policy validate/apply/export,
+// ...). It orchestrates the pure core (domain, policy, resolve, check)
+// and the ports (port.Store); it never sees a concrete adapter and never
+// parses command lines. internal/cli calls it; cmd/a2h wires its ports.
+package app
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+
+	"github.com/chenhg5/agent2human/internal/port"
+)
+
+// DBFile is the database file name inside the a2h home.
+const DBFile = "a2h.db"
+
+// Service runs use cases against one a2h home directory.
+type Service struct {
+	Home    string // data directory, e.g. ~/.a2h
+	Stores  port.StoreFactory
+	Version string // a2h build version, recorded at init
+}
+
+// DBPath is the database file of this home.
+func (s *Service) DBPath() string { return filepath.Join(s.Home, DBFile) }
+
+// Change is one entry of a structured diff (dry runs, apply results).
+type Change struct {
+	Op     string   `json:"op"` // create, update, delete, replace, apply
+	Kind   string   `json:"kind"`
+	Target string   `json:"target"`
+	Detail string   `json:"detail,omitempty"`
+	Fields []string `json:"fields,omitempty"` // for update: fields that change
+}
+
+// open opens the initialized store and applies pending migrations.
+func (s *Service) open() (port.Store, error) {
+	path := s.DBPath()
+	if !exists(path) {
+		return nil, NotFound("not_initialized", "run a2h init first (or set A2H_HOME to an initialized directory)",
+			"no a2h database at %s", path)
+	}
+	st, err := s.Stores.Open(path)
+	if err != nil {
+		return nil, Internal(err, "check that "+path+" is readable")
+	}
+	if _, err := st.Migrate(context.Background()); err != nil {
+		st.Close()
+		return nil, Internal(err, "the database could not be upgraded; back it up and report this")
+	}
+	return st, nil
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil || !errors.Is(err, os.ErrNotExist)
+}

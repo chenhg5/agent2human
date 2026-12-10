@@ -1,7 +1,7 @@
-// Package store is the SQLite persistence layer. Schema changes are numbered
+// Package sqlite implements port.Store on SQLite (modernc.org/sqlite, no cgo). Schema changes are numbered
 // SQL migrations embedded in the binary (migrations/NNNN_name.sql) and are
 // applied in order; applied versions are recorded in schema_migrations.
-package store
+package sqlite
 
 import (
 	"context"
@@ -15,26 +15,45 @@ import (
 	"strings"
 	"time"
 
+	"github.com/chenhg5/agent2human/internal/port"
 	_ "modernc.org/sqlite" // pure-Go SQLite driver, registered as "sqlite"
 )
 
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Migration is one numbered schema change.
-type Migration struct {
-	Version int    `json:"version"`
-	Name    string `json:"name"`
-	SQL     string `json:"-"`
+// migration is one numbered schema change.
+type migration struct {
+	Version int
+	Name    string
+	SQL     string
 }
 
-// Migrations returns all embedded migrations in version order.
-func Migrations() []Migration {
+// Factory opens SQLite stores. It implements port.StoreFactory.
+type Factory struct{}
+
+var _ port.StoreFactory = Factory{}
+var _ port.Store = (*Store)(nil)
+
+// Open opens (creating if needed) the database file at path.
+func (Factory) Open(path string) (port.Store, error) { return Open(path) }
+
+// Migrations lists the embedded migrations.
+func (Factory) Migrations() []port.Migration {
+	var out []port.Migration
+	for _, m := range migrations() {
+		out = append(out, port.Migration{Version: m.Version, Name: m.Name})
+	}
+	return out
+}
+
+// migrations returns all embedded migrations in version order.
+func migrations() []migration {
 	entries, err := fs.ReadDir(migrationFS, "migrations")
 	if err != nil {
 		panic(err)
 	}
-	var out []Migration
+	var out []migration
 	for _, e := range entries {
 		base := strings.TrimSuffix(e.Name(), ".sql")
 		num, name, ok := strings.Cut(base, "_")
@@ -46,7 +65,7 @@ func Migrations() []Migration {
 		if err != nil {
 			panic(err)
 		}
-		out = append(out, Migration{Version: v, Name: name, SQL: string(body)})
+		out = append(out, migration{Version: v, Name: name, SQL: string(body)})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Version < out[j].Version })
 	for i, m := range out {
@@ -56,9 +75,6 @@ func Migrations() []Migration {
 	}
 	return out
 }
-
-// LatestVersion is the schema version a fully migrated database has.
-func LatestVersion() int { return len(Migrations()) }
 
 // Store wraps an open SQLite database.
 type Store struct {
@@ -93,14 +109,14 @@ func restrictPermissions(path string) {
 // Close closes the database.
 func (s *Store) Close() error { return s.DB.Close() }
 
-// Pending returns the migrations not yet applied.
-func (s *Store) Pending(ctx context.Context) ([]Migration, error) {
+// pending returns the migrations not yet applied.
+func (s *Store) pending(ctx context.Context) ([]migration, error) {
 	current, err := s.SchemaVersion(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []Migration
-	for _, m := range Migrations() {
+	var out []migration
+	for _, m := range migrations() {
 		if m.Version > current {
 			out = append(out, m)
 		}
@@ -124,7 +140,7 @@ func (s *Store) SchemaVersion(ctx context.Context) (int, error) {
 }
 
 // Migrate applies all pending migrations, each in its own transaction.
-func (s *Store) Migrate(ctx context.Context) ([]Migration, error) {
+func (s *Store) Migrate(ctx context.Context) ([]port.Migration, error) {
 	if _, err := s.DB.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version    INTEGER PRIMARY KEY,
 		name       TEXT NOT NULL,
@@ -132,10 +148,11 @@ func (s *Store) Migrate(ctx context.Context) ([]Migration, error) {
 	)`); err != nil {
 		return nil, err
 	}
-	pending, err := s.Pending(ctx)
+	pending, err := s.pending(ctx)
 	if err != nil {
 		return nil, err
 	}
+	var applied []port.Migration
 	for _, m := range pending {
 		tx, err := s.DB.BeginTx(ctx, nil)
 		if err != nil {
@@ -153,8 +170,9 @@ func (s *Store) Migrate(ctx context.Context) ([]Migration, error) {
 		if err := tx.Commit(); err != nil {
 			return nil, err
 		}
+		applied = append(applied, port.Migration{Version: m.Version, Name: m.Name})
 	}
-	return pending, nil
+	return applied, nil
 }
 
 // SetMeta stores a metadata value.

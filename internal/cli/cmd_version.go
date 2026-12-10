@@ -4,7 +4,6 @@ import (
 	"runtime"
 
 	"github.com/chenhg5/agent2human/internal/policy"
-	"github.com/chenhg5/agent2human/internal/store"
 )
 
 // Build information, set with -ldflags "-X ...cli.Version=v0.1.0".
@@ -24,7 +23,7 @@ type VersionInfo struct {
 	PolicyFormat  int    `json:"policy_format"`
 }
 
-func versionCommand() *Command {
+func versionCommand(a *App) *Command {
 	return &Command{
 		Name:      "version",
 		Summary:   "Show the a2h version, database schema version and policy format version",
@@ -37,7 +36,7 @@ func versionCommand() *Command {
 				Commit:        Commit,
 				Date:          Date,
 				Go:            runtime.Version(),
-				SchemaVersion: store.LatestVersion(),
+				SchemaVersion: len(a.Stores.Migrations()),
 				PolicyFormat:  policy.FormatVersion,
 			}, nil
 		},

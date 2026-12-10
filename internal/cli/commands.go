@@ -4,7 +4,7 @@ package cli
 // generated from these declarations; there is no other source.
 func commandTable(a *App) []*Command {
 	cmds := []*Command{
-		versionCommand(),
+		versionCommand(a),
 		schemaCommand(a),
 		initCommand(),
 		helpCommand(a),

@@ -1,12 +1,10 @@
 package cli
 
 import (
-	"context"
-	"encoding/json"
+	"io"
+	"os"
 
-	"github.com/chenhg5/agent2human/internal/domain"
-	"github.com/chenhg5/agent2human/internal/policy"
-	"github.com/chenhg5/agent2human/internal/store"
+	"github.com/chenhg5/agent2human/internal/app"
 )
 
 func policyCommands() []*Command {
@@ -22,7 +20,13 @@ func policyCommands() []*Command {
 			Flags:     []Flag{fileFlag},
 			ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict},
 			Output:    "{valid, file, sha256, counts}; problems are an exit-2 error whose details.problems list line, path and message",
-			Run:       runPolicyValidate,
+			Run: func(ctx *Context) (any, error) {
+				svc, data, err := serviceAndFile(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return svc.ValidatePack(data, ctx.String("file"))
+			},
 		},
 		{
 			Name:    "policy apply",
@@ -37,7 +41,17 @@ func policyCommands() []*Command {
 			Mutates:   true,
 			ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict, ExitDryRun},
 			Output:    "{changed, changes[], summary{create,update,delete}, policy_version}",
-			Run:       runPolicyApply,
+			Run: func(ctx *Context) (any, error) {
+				svc, data, err := serviceAndFile(ctx)
+				if err != nil {
+					return nil, err
+				}
+				res, err := svc.ApplyPack(data, ctx.String("file"), app.ApplyOptions{Prune: ctx.Bool("prune"), DryRun: ctx.DryRun})
+				if err != nil || !ctx.DryRun {
+					return res, err
+				}
+				return &DryRun{DryRun: true, Command: "policy apply", Changes: res.Changes}, nil
+			},
 		},
 		{
 			Name:    "policy export",
@@ -50,126 +64,38 @@ func policyCommands() []*Command {
 				Description: "Pack format (this command's --format replaces the global one)"}},
 			ExitCodes: []int{ExitOK, ExitNotFound},
 			Output:    "the policy pack (YAML by default)",
-			Run:       runPolicyExport,
+			Run: func(ctx *Context) (any, error) {
+				svc, err := ctx.App.service()
+				if err != nil {
+					return nil, err
+				}
+				raw, err := svc.ExportPolicy(ctx.String("format"))
+				return Raw(raw), err
+			},
 		},
 	}
 }
 
-// ValidateResult is the output of `a2h policy validate`.
-type ValidateResult struct {
-	Valid  bool   `json:"valid"`
-	File   string `json:"file"`
-	SHA256 string `json:"sha256"`
-	Counts Counts `json:"counts"`
+func serviceAndFile(ctx *Context) (*app.Service, []byte, error) {
+	svc, err := ctx.App.service()
+	if err != nil {
+		return nil, nil, err
+	}
+	data, err := readInput(ctx.String("file"))
+	return svc, data, err
 }
 
-func runPolicyValidate(ctx *Context) (any, error) {
-	file := ctx.String("file")
-	data, err := readInput(file)
-	if err != nil {
-		return nil, err
+// readInput reads --file; "-" means stdin, which is only read when asked for.
+func readInput(path string) ([]byte, error) {
+	if path == "-" {
+		return io.ReadAll(os.Stdin)
 	}
-	pack, err := parsePack(data, file)
+	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
-	}
-	// Check references against the stored policy when there is one, so a
-	// pack that only adds contacts can refer to existing roles.
-	cur := &domain.Policy{Version: domain.PolicyFormat}
-	if s, err := ctx.App.openStore(); err == nil {
-		defer s.Close()
-		if cur, err = s.LoadPolicy(context.Background()); err != nil {
-			return nil, Internal(err, "")
+		if os.IsNotExist(err) {
+			return nil, NotFound("file_not_found", "check the path passed to --file", "%s does not exist", path)
 		}
+		return nil, Internal(err, "check that "+path+" is readable")
 	}
-	if _, _, err := plan(cur, pack, false, file); err != nil {
-		return nil, err
-	}
-	return ValidateResult{Valid: true, File: file, SHA256: policy.Hash(data), Counts: countsOf(pack.Policy)}, nil
-}
-
-// ApplyResult is the output of `a2h policy apply`.
-type ApplyResult struct {
-	Changed       bool                 `json:"changed"`
-	Changes       []Change             `json:"changes"`
-	Summary       map[string]int       `json:"summary"`
-	PolicyVersion *store.PolicyVersion `json:"policy_version"`
-}
-
-func runPolicyApply(ctx *Context) (any, error) {
-	file := ctx.String("file")
-	data, err := readInput(file)
-	if err != nil {
-		return nil, err
-	}
-	pack, err := parsePack(data, file)
-	if err != nil {
-		return nil, err
-	}
-	s, err := ctx.App.openStore()
-	if err != nil {
-		return nil, err
-	}
-	defer s.Close()
-	return applyPack(ctx, s, pack, file, ctx.Bool("prune"), "apply:"+file)
-}
-
-func applyPack(ctx *Context, s *store.Store, pack *policy.Pack, file string, prune bool, source string) (any, error) {
-	bg := context.Background()
-	cur, err := s.LoadPolicy(bg)
-	if err != nil {
-		return nil, Internal(err, "")
-	}
-	merged, changes, err := plan(cur, pack, prune, file)
-	if err != nil {
-		return nil, err
-	}
-	if ctx != nil && ctx.DryRun {
-		return &DryRun{DryRun: true, Command: "policy apply", Changes: toChanges(changes)}, nil
-	}
-	res := ApplyResult{Changed: len(changes) > 0, Changes: toChanges(changes), Summary: map[string]int{"create": 0, "update": 0, "delete": 0}}
-	for _, c := range changes {
-		res.Summary[c.Op]++
-	}
-	if len(changes) == 0 {
-		res.PolicyVersion, err = s.LatestPolicyVersion(bg)
-		if err != nil {
-			return nil, Internal(err, "")
-		}
-		return res, nil
-	}
-	_, hash := policy.Snapshot(merged)
-	pv, err := s.SavePolicy(bg, merged, hash, source, changes)
-	if err != nil {
-		return nil, Internal(err, "nothing was changed; report this as a bug")
-	}
-	res.PolicyVersion = pv
-	return res, nil
-}
-
-func runPolicyExport(ctx *Context) (any, error) {
-	s, err := ctx.App.openStore()
-	if err != nil {
-		return nil, err
-	}
-	defer s.Close()
-	p, err := s.LoadPolicy(context.Background())
-	if err != nil {
-		return nil, Internal(err, "")
-	}
-	if ctx.String("format") == "json" {
-		for i := range p.Rules {
-			p.Rules[i].Version = 0
-		}
-		raw, err := json.MarshalIndent(p, "", "  ")
-		if err != nil {
-			return nil, Internal(err, "")
-		}
-		return Raw(append(raw, '\n')), nil
-	}
-	raw, err := policy.Marshal(p)
-	if err != nil {
-		return nil, Internal(err, "")
-	}
-	return Raw(raw), nil
+	return data, nil
 }

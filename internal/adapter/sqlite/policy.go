@@ -1,4 +1,4 @@
-package store
+package sqlite
 
 import (
 	"context"
@@ -9,18 +9,6 @@ import (
 
 	"github.com/chenhg5/agent2human/internal/domain"
 )
-
-// PolicyVersion is one recorded policy change.
-type PolicyVersion struct {
-	ID           int64  `json:"-"`
-	Name         string `json:"id"` // pv_0001
-	CreatedAt    string `json:"created_at"`
-	SnapshotHash string `json:"snapshot_hash"`
-	Source       string `json:"source"`
-}
-
-// VersionName formats a policy version id.
-func VersionName(id int64) string { return fmt.Sprintf("pv_%04d", id) }
 
 type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
@@ -179,7 +167,7 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 // SavePolicy replaces the stored policy with p in one transaction and, when
 // changes is non-empty, records a policy version. It returns the version
 // written (nil if none).
-func (s *Store) SavePolicy(ctx context.Context, p *domain.Policy, hash, source string, changes any) (*PolicyVersion, error) {
+func (s *Store) SavePolicy(ctx context.Context, p *domain.Policy, hash, source string, changes any) (*domain.PolicyVersion, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -191,7 +179,7 @@ func (s *Store) SavePolicy(ctx context.Context, p *domain.Policy, hash, source s
 	if err := writePolicy(ctx, tx, p); err != nil {
 		return nil, err
 	}
-	var pv *PolicyVersion
+	var pv *domain.PolicyVersion
 	if changes != nil {
 		raw, _ := json.Marshal(changes)
 		now := time.Now().UTC().Format(time.RFC3339)
@@ -201,7 +189,7 @@ func (s *Store) SavePolicy(ctx context.Context, p *domain.Policy, hash, source s
 			return nil, err
 		}
 		id, _ := res.LastInsertId()
-		pv = &PolicyVersion{ID: id, Name: VersionName(id), CreatedAt: now, SnapshotHash: hash, Source: source}
+		pv = &domain.PolicyVersion{Seq: id, ID: domain.PolicyVersionID(id), CreatedAt: now, SnapshotHash: hash, Source: source}
 	}
 	return pv, tx.Commit()
 }
@@ -311,17 +299,17 @@ func putContact(ctx context.Context, tx *sql.Tx, c domain.Contact) error {
 }
 
 // LatestPolicyVersion returns the newest policy version, or nil if none.
-func (s *Store) LatestPolicyVersion(ctx context.Context) (*PolicyVersion, error) {
-	var pv PolicyVersion
+func (s *Store) LatestPolicyVersion(ctx context.Context) (*domain.PolicyVersion, error) {
+	var pv domain.PolicyVersion
 	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, snapshot_hash, source FROM policy_versions ORDER BY id DESC LIMIT 1`).
-		Scan(&pv.ID, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source)
+		Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	pv.Name = VersionName(pv.ID)
+	pv.ID = domain.PolicyVersionID(pv.Seq)
 	return &pv, nil
 }
 

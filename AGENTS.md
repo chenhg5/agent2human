@@ -12,27 +12,49 @@ make build   # bin/a2h
 
 CI (`.github/workflows/ci.yml`) runs the same three targets on Linux for every push to main.
 
-Tests must not touch the real home directory: construct `cli.App` with an injected `Getenv` that sets `A2H_HOME` to `t.TempDir()` (see `internal/cli/cli_test.go`).
+Tests must not touch the real home directory: construct `cli.App` with an injected `Getenv` that sets `A2H_HOME` to `t.TempDir()` and `Stores: sqlite.Factory{}` (see `internal/cli/cli_test.go`).
 
 ## Layout
 
-| Path | What |
-|---|---|
-| `cmd/a2h` | `main`; only calls `cli.Main` |
-| `internal/domain` | entities, identity normalization, validation; imports nothing else from a2h |
-| `internal/store` | SQLite (`modernc.org/sqlite`, no cgo); numbered migrations in `migrations/NNNN_name.sql` |
-| `internal/policy` | YAML policy packs: parse with located errors, marshal, merge, diff; the embedded default pack (`default.yaml`) |
-| `internal/resolve` | merges policy layers into a brief (`a2h brief get`) |
-| `internal/check` | draft checkers (`a2h draft check`) |
-| `internal/cli` | command table, parsing, output, errors, exit codes |
+| Path | Layer | What |
+|---|---|---|
+| `cmd/a2h` | composition root | `main`: picks the adapters (`sqlite.Factory{}`) and calls `cli.Main`. The only place that wires implementations |
+| `internal/cli` | cli | command table, parsing, help, output, errors, exit codes; maps `app.Error` kinds to exit codes |
+| `internal/app` | app | use cases (`Init`, `ValidatePack`, `ApplyPack`, `ExportPolicy`, ...); orchestrates core + ports |
+| `internal/domain` | domain | entities, identity normalization, validation; imports nothing from a2h |
+| `internal/port` | port | interfaces: `Store`/`StoreFactory`, `Checker` (later `Channel`, `Renderer`, `Judge`, `DirectorySource`) |
+| `internal/port/<x>test` | contract | contract tests every implementation runs: `storetest.Run`, `checktest.Run` |
+| `internal/policy` | core | YAML policy packs: parse with located errors, marshal, merge, diff; the embedded default pack |
+| `internal/resolve` | core (pure) | merges policy layers into a brief (`a2h brief get`) |
+| `internal/check` | core (pure) | draft checkers, one file each, registered in `check.Checkers` |
+| `internal/registry` | core | generic name → implementation registry |
+| `internal/adapter/<kind>/<name>` | adapter | implementations of ports: `adapter/sqlite` (modernc.org/sqlite, numbered migrations in `migrations/NNNN_name.sql`) |
+| `internal/archtest` | test | the architecture test |
+
+## Architecture rules
+
+These are enforced by `internal/archtest` (it parses every import; `go test ./...` fails on a violation).
+
+1. **Dependencies point inward.** `cmd` → `cli` → `app` → `core` + `port` → `domain`. Adapters depend only on `port`, `domain` and core packages.
+   - `domain` imports nothing from a2h.
+   - `port` imports only `domain`.
+   - `adapter` never imports `app` or `cli`.
+   - Only `cmd/a2h` imports adapters; `cli` and `app` see interfaces only. (Tests of `cli` may use `adapter/sqlite` to run end to end.)
+   - A new package must be added to the layer table in `internal/archtest` and here.
+2. **Definitions apart from implementations.** Interfaces live in `internal/port`; implementations in `internal/adapter/<kind>/<name>`. No core package names a concrete adapter type. Extract interface methods from what callers use today; do not add speculative ones.
+3. **Pluggable through registries.** Every pluggable kind (checkers now; channels, renderers, judges, directory sources later) has a `registry.Registry[T]`. Implementations register themselves by name (`init()`), configuration selects them by name, and an unknown name is an error that lists the available names. Registries are the only allowed global mutable state.
+4. **Pure core, effects at the edge.** `domain`, `resolve` and `check` take data and return data: no files, network, database or clock reads (the test bans `os`, `net`, `database/sql`, ... imports). Test them table-driven, with golden files where output is large.
+5. **Contract tests.** Each port has a shared test suite in `internal/port/<x>test`; every implementation calls it (`storetest.Run(t, sqlite.Factory{})`, `checktest.Run(t, checker, check.Lookup)`).
+6. **Small units.** One checker per file with its own test; one responsibility per package; no import cycles.
+7. **Versioned external formats.** Policy packs carry `version`; schema changes are new migrations; CLI JSON output and plugin protocols only ever add fields, never remove or rename them.
 
 ## Adding a command
 
-1. Write a `func xxxCommand() *Command` in `internal/cli/cmd_<noun>.go` and add it to `commandTable` in `commands.go`. The declaration is the only source: help text and `a2h schema` are generated from it.
+1. Put the use case in `internal/app` (returning `*app.Error` with a kind: invalid, not found, conflict, internal). Then write a `func xxxCommand() *Command` in `internal/cli/cmd_<noun>.go` that parses flags, calls the use case and returns its result and add it to `commandTable` in `commands.go`. The declaration is the only source: help text and `a2h schema` are generated from it.
 2. Name it noun-verb (`contact find`). Only `init`, `version` and `schema` are top-level.
 3. Give at least two examples; they print first in `--help`. Help must stay within 50 lines (a test enforces it).
 4. If it writes anything, set `Mutates: true`. It then gets `--dry-run`; when `ctx.DryRun` is true, return `*DryRun` with the changes and write nothing. The CLI exits 10.
-5. Return errors as `*cli.Error` (helpers: `NotFound`, `Conflict`, `Internal`, `usageError`) with a concrete `suggestion`.
+5. Return errors as `*app.Error` from use cases, or `*cli.Error` for CLI-only problems, always with a concrete `suggestion`.
 6. Add tests for the success path, each error exit code, and dry-run.
 
 ## CLI rules (checklist)
