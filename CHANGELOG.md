@@ -9,6 +9,9 @@ All notable changes for users of a2h. Each version has the English notes first, 
 - **Guesses stay marked.** Values setup guessed show `confirmed_by_user: false` with `guessed` and `evidence` on contacts until the user confirms or changes them, and briefs that use them warn `guessed_values` without blocking.
 - **Avatars.** Setup imports avatars (`avatar_file`, or an https `avatar_url` with `--fetch-avatars`; a2h makes no network request otherwise); `contact update --avatar <file>` and `--avatar-clear`; PNG, JPEG or WebP up to 256 KB, told by their bytes. Avatars stay on this machine and are not exported.
 - **Observed writing style.** With the user's consent, setup keeps statistics of how the user writes (lengths, punctuation and emoji habits, openings and closings, catchphrases, how they address each person) as a read-only `style_observed` on contacts; never message text, never exported.
+- **Ghostwriting.** `identity.mode: as_user` (on a role, contact, group or channel, never globally) lets the agent write in the user's own voice, without the footer. `a2h contact update --identity-mode as_user` turns it on for one person and is refused unless the same change ran with `--dry-run` first, so the agent asks the user. Briefs then carry a `voice` section (length, punctuation, emoji, openings and closings, how the user addresses the person, example sentences, each with its source), and draft checks add a `voice_match` hint that never changes the verdict. Guardrails: customers and partners are not ghostwritten for unless their own contact entry says so; one message is ghostwritten only if every recipient is; ghostwritten bad news, push-back, apologies, decisions, commitments, money, personnel and sensitive topics need the user's approval; `message log list --identity as_user` lists ghostwritten messages. See `docs/policy.md`.
+- **Never deny being an agent.** Every brief, in every mode, has the must rule `no_denying_agent`: drafts like "I'm not a bot" or "this is really me", in English or Chinese, are blocked.
+- **Writing style.** `a2h style show [--contact <id>]` shows how the user writes (statistics from setup and the example sentences the user picked); `a2h style example add|remove` manages the examples (at most 50 characters each). Kept on this machine only.
 - Migration 0011 adds setup sessions, guess marks and observed style.
 
 **中文**
@@ -18,6 +21,9 @@ All notable changes for users of a2h. Each version has the English notes first, 
 - **推测值有标记。** setup 推测的值，在用户确认或修改之前，联系人上显示 `confirmed_by_user: false`，并带 `guessed` 和 `evidence`；简报用到时给出 `guessed_values` 警告，不阻断。
 - **头像。** setup 可以导入头像（`avatar_file`，或者加 `--fetch-avatars` 下载 https 的 `avatar_url`；除此之外 a2h 不联网）；`contact update --avatar <文件>` 和 `--avatar-clear`。只收不超过 256 KB 的 PNG、JPEG、WebP，按文件内容判断。头像只留在本机，不导出。
 - **说话习惯。** 在用户同意的前提下，setup 记下用户写消息的统计（长度、标点和表情的习惯、开头和结尾、口头禅、对每个人的称呼），作为联系人上只读的 `style_observed`；不存消息正文，也不导出。
+- **代笔。** `identity.mode: as_user`（只能设在角色、联系人、组或渠道上，不能全局设置）让 agent 用用户自己的口吻写，不带页脚。`a2h contact update --identity-mode as_user` 为某个人打开代笔；没有先用 `--dry-run` 跑过同样的改动会被拒绝，所以 agent 必须先问用户。代笔时简报多了 `voice` 一节（长度、标点、表情、开头和结尾、对这个人的称呼、例句，每项都标明来源），草稿检查多了 `voice_match` 提示，不影响结论。护栏：客户和外部合作方默认不代笔，除非在他们自己的联系人上打开；一条消息只有所有收件人都是代笔时才代笔；代笔的坏消息、反驳、道歉、决策、承诺、涉及钱、人事和敏感类别的内容都要用户本人审批；`message log list --identity as_user` 可以查看代笔发出的消息。见 `docs/policy.md`。
+- **不否认自己是 agent。** 所有简报、任何模式下都有 must 规则 `no_denying_agent`：「我不是机器人」「我是本人」这类中英文草稿会被拦下。
+- **说话习惯。** `a2h style show [--contact <id>]` 显示用户的写法（setup 记下的统计和用户挑的例句）；`a2h style example add|remove` 管理例句（每句不超过 50 字）。只留在本机。
 - 迁移 0011 新增 setup 会话、推测标记和说话习惯。
 
 ## v0.3.0

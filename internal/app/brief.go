@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/port"
 	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
@@ -59,6 +61,7 @@ func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, 
 		return nil, Internal(err, "")
 	}
 	in := resolve.Input{To: to, Scenario: scenario, Channel: channel, Guessed: map[string]map[string]string{}}
+	in.Voice = loadVoice(ctx, st, to)
 	if marks, err := st.GuessMarks(ctx); err == nil {
 		for _, m := range marks {
 			if m.Kind == "contact" {
@@ -145,3 +148,17 @@ func (s *Service) briefSnapshot(etag string) (*resolve.Brief, error) {
 
 // CompactBrief shortens a brief (brief get --compact).
 func CompactBrief(b *resolve.Brief) *resolve.CompactBrief { return resolve.Compact(b) }
+
+// loadVoice reads how the user writes, for ghostwriting briefs. Errors
+// leave it out: the brief then has an empty voice section.
+func loadVoice(ctx context.Context, st port.Store, to []string) *resolve.VoiceInput {
+	v := &resolve.VoiceInput{PerContact: map[string]*domain.UserStyle{}}
+	v.Overall, _ = st.StyleObserved(ctx, "")
+	for _, id := range to {
+		if s, _ := st.StyleObserved(ctx, id); s != nil {
+			v.PerContact[id] = s
+		}
+	}
+	v.Examples, _ = st.StyleExamples(ctx)
+	return v
+}

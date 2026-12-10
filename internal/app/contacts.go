@@ -470,7 +470,8 @@ func parseIdentity(raw string) (domain.Identity, error) {
 // ContactUpdate is the input of UpdateContact; nil or empty fields are left alone.
 type ContactUpdate struct {
 	ID                                          string
-	AvatarFile                                  string // an image to use as the avatar
+	AvatarFile                                  string  // an image to use as the avatar
+	IdentityMode                                *string // agent | as_user | "" (back to the layers above)
 	AvatarClear                                 bool
 	Name, Org, Title, Notes                     *string
 	Locale                                      *string              // "" resets to the policy default
@@ -488,7 +489,7 @@ type ContactUpdate struct {
 
 // Empty reports whether the update changes nothing.
 func (in ContactUpdate) Empty() bool {
-	return in.AvatarFile == "" && !in.AvatarClear && in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil && in.Clearance == nil &&
+	return in.AvatarFile == "" && !in.AvatarClear && in.IdentityMode == nil && in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil && in.Clearance == nil &&
 		len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags)+len(in.Accounts)+len(in.AddAliases)+len(in.RemoveAliases)+
 			len(in.AddResponsibilities)+len(in.RemoveResponsibilities)+len(in.Attrs)+len(in.RemoveAttrs) == 0
 }
@@ -614,6 +615,28 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 		before := clearanceOf(p, c)
 		if err := setClearance(c, in.Clearance); err != nil {
 			return nil, err
+		}
+		if in.IdentityMode != nil {
+			m := strings.TrimSpace(*in.IdentityMode)
+			if m != "" && !domain.Contains(domain.IdentityModes, m) {
+				return nil, Invalid("invalid_identity", "use agent, as_user (ghostwriting in the user's voice) or \"\" to clear", "unknown identity mode %q", m)
+			}
+			if c.Knobs == nil {
+				c.Knobs = &domain.Knobs{}
+			}
+			if m == "" {
+				if c.Knobs.Identity != nil {
+					c.Knobs.Identity.Mode = nil
+					if c.Knobs.Identity.Footer == nil {
+						c.Knobs.Identity = nil
+					}
+				}
+			} else {
+				if c.Knobs.Identity == nil {
+					c.Knobs.Identity = &domain.IdentityFormat{}
+				}
+				c.Knobs.Identity.Mode = &m
+			}
 		}
 		if c.Knobs.IsZero() {
 			c.Knobs = nil

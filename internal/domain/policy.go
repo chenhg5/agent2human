@@ -331,6 +331,43 @@ type knobsRef struct {
 	v    **Knobs
 }
 
+func asUserAllowed(path string) bool {
+	for _, prefix := range []string{"roles[", "contacts[", "groups[", "channels["} {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// AsUserLayers lists the layers that turn ghostwriting on, as
+// role:<id>, contact:<id>, group:<id> and channel:<id>, sorted.
+func (p *Policy) AsUserLayers() []string {
+	var out []string
+	for _, r := range p.Roles {
+		if r.Knobs.IsAsUser() {
+			out = append(out, "role:"+r.ID)
+		}
+	}
+	for _, c := range p.Contacts {
+		if c.Knobs.IsAsUser() {
+			out = append(out, "contact:"+c.ID)
+		}
+	}
+	for _, g := range p.Groups {
+		if g.Knobs.IsAsUser() {
+			out = append(out, "group:"+g.ID)
+		}
+	}
+	for _, c := range p.Channels {
+		if c.Knobs.IsAsUser() {
+			out = append(out, "channel:"+c.ID)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (p *Policy) allKnobs() []knobsRef {
 	refs := []knobsRef{{"knobs", &p.Knobs}}
 	tags := make([]string, 0, len(p.Locales))
@@ -397,6 +434,9 @@ func (p *Policy) Validate() []Problem {
 	for _, k := range p.allKnobs() {
 		if *k.v != nil {
 			ps = append(ps, (*k.v).Validate(k.path)...)
+			if (*k.v).IsAsUser() && !asUserAllowed(k.path) {
+				add(k.path+".identity.mode", "as_user (ghostwriting) can only be set on a role, contact, group or channel, never here")
+			}
 		}
 	}
 

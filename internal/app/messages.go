@@ -72,8 +72,8 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 	if in.Layout != "" && !domain.Contains([]string{"plain", "layered"}, in.Layout) {
 		return nil, Invalid("invalid_layout", "use --layout plain or layered", "unknown message layout")
 	}
-	if in.Identity != "" && in.Identity != "agent" {
-		return nil, Invalid("invalid_identity", "use --identity agent; as_user is planned for v0.5", "unknown message identity")
+	if in.Identity != "" && !domain.Contains(domain.IdentityModes, in.Identity) {
+		return nil, Invalid("invalid_identity", "use --identity agent or as_user (ghostwritten in the user's voice)", "unknown message identity")
 	}
 	m := &domain.MessageRecord{Layout: in.Layout, Identity: in.Identity, Actor: in.Actor, To: in.To, Platform: domain.CanonicalPlatform(in.Platform), Scenario: in.Scenario, Channel: in.Channel,
 		TextSHA256: domain.TextHash(in.Text), ApprovedBy: strings.TrimSpace(in.ApprovedBy), ApprovedAt: in.ApprovedAt, Method: in.Method, Status: in.Status,
@@ -220,6 +220,9 @@ func (s *Service) ListMessages(f domain.MessageFilter) ([]domain.MessageRecord, 
 		f.Flag = "text_changed_after_check"
 	default:
 		return nil, Invalid("invalid_flag", "use --flag text_changed|unchecked|approval_missing", "unknown flag %q", f.Flag)
+	}
+	if f.Identity != "" && !domain.Contains(domain.IdentityModes, f.Identity) {
+		return nil, Invalid("invalid_identity", "use --identity agent or as_user", "unknown identity %q", f.Identity)
 	}
 	if f.Status != "" && !domain.Contains(domain.MessageStatuses, f.Status) {
 		return nil, Invalid("invalid_status", "use --status "+strings.Join(domain.MessageStatuses, "|"), "unknown status %q", f.Status)

@@ -149,7 +149,7 @@ func TestFormatPolicyRoundTripAndBriefEtag(t *testing.T) {
 	}
 	unsupported := writeFile(t, "mode.yaml", "version: 3\nknobs:\n  identity: {mode: as_user}\n")
 	result := run(t, home, "policy", "apply", "--file", unsupported)
-	if result.code == ExitOK || !strings.Contains(result.stderr, "v0.5") {
-		t.Fatalf("expected version hint for as_user: %d %s", result.code, result.stderr)
+	if result.code != ExitUsage || !strings.Contains(result.stderr, "never here") {
+		t.Fatalf("global as_user must be refused: %d %s", result.code, result.stderr)
 	}
 }

@@ -119,6 +119,7 @@ type MessageFilter struct {
 	Platform string
 	Status   string
 	Flag     string // one of MessageFlags
+	Identity string // agent (also records without one) | as_user
 	Since    string // RFC 3339; created_at >= Since
 	Before   string // RFC 3339; created_at < Before
 	Limit    int

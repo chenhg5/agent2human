@@ -52,6 +52,16 @@ var (
 
 var quietHoursRE = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$`)
 
+// IdentityModes: agent writes as the user's agent (with a footer); as_user
+// ghostwrites in the user's voice. as_user may be set on a role, contact,
+// group or channel, never globally.
+var IdentityModes = []string{"agent", "as_user"}
+
+// IsAsUser reports whether k sets identity.mode as_user.
+func (k *Knobs) IsAsUser() bool {
+	return k != nil && k.Identity != nil && k.Identity.Mode != nil && *k.Identity.Mode == "as_user"
+}
+
 // IsZero reports whether no knob is set.
 func (k *Knobs) IsZero() bool { return k == nil || *k == (Knobs{}) }
 
@@ -97,11 +107,7 @@ func (k *Knobs) Validate(path string) []Problem {
 		positive("format.details_max_lines", f.DetailsMaxLines)
 	}
 	if id := k.Identity; id != nil && id.Mode != nil {
-		if *id.Mode == "as_user" {
-			ps = append(ps, Problem{path + ".identity.mode", "as_user is planned for v0.5; use agent for now"})
-		} else {
-			enum("identity.mode", id.Mode, []string{"agent"})
-		}
+		enum("identity.mode", id.Mode, IdentityModes)
 	}
 	if t := k.Timing; t != nil {
 		if t.Timezone != nil && *t.Timezone == "" {

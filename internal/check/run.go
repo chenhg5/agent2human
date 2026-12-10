@@ -10,7 +10,7 @@ type Spec struct {
 	RuleID   string
 	Type     string
 	Params   map[string]any
-	Strength string // must | should | avoid
+	Strength string // must | should | avoid | hint (a2h's own hints; never change the verdict)
 	From     string
 }
 
@@ -72,7 +72,7 @@ func Run(specs []Spec, text string, facts []string, lang, locale string) ([]Resu
 func Verdict(results []Result) string {
 	v := Pass
 	for _, r := range results {
-		if r.Pass {
+		if r.Pass || r.Strength == "hint" { // hints never change the verdict
 			continue
 		}
 		if r.Strength == "must" {

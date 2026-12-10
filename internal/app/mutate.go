@@ -60,6 +60,9 @@ func (s *Service) mutateFrom(source string, dryRun bool, fn edit) (*MutationResu
 	merged := policy.Merge(cur, next, true) // carries rule versions over
 	changes := policy.Diff(cur, merged)
 	res := &MutationResult{Changed: len(changes) > 0, Changes: toChanges(changes), DryRun: dryRun}
+	if err := s.guardAsUser(cur, merged, dryRun); err != nil {
+		return nil, nil, err
+	}
 	if dryRun {
 		return res, merged, nil
 	}

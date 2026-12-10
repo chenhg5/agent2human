@@ -89,6 +89,13 @@ type Store interface {
 	SaveStyleObserved(ctx context.Context, scope string, s *domain.UserStyle, at string) error
 	// StyleObserved returns the statistics for scope, or nil.
 	StyleObserved(ctx context.Context, scope string) (*domain.UserStyle, error)
+	// AddStyleExample stores an example sentence and returns it with its
+	// new id (se_NNNN).
+	AddStyleExample(ctx context.Context, e domain.StyleExample) (*domain.StyleExample, error)
+	// RemoveStyleExample deletes one; false when there is no such id.
+	RemoveStyleExample(ctx context.Context, id string) (bool, error)
+	// StyleExamples lists every example, oldest first.
+	StyleExamples(ctx context.Context) ([]domain.StyleExample, error)
 }
 
 // PolicyRecord describes a policy change for SavePolicy.

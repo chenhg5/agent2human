@@ -30,6 +30,7 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("Setup", func(t *testing.T) { setupSessions(t, f) })
 	t.Run("GuessMarks", func(t *testing.T) { guessMarks(t, f) })
 	t.Run("StyleObserved", func(t *testing.T) { styleObserved(t, f) })
+	t.Run("StyleExamples", func(t *testing.T) { styleExamples(t, f) })
 }
 
 func open(t *testing.T, f port.StoreFactory) port.Store {
@@ -558,5 +559,34 @@ func styleObserved(t *testing.T, f port.StoreFactory) {
 	}
 	if st, _ := s.StyleObserved(ctx, "c_wang"); st != nil {
 		t.Fatalf("not deleted: %+v", st)
+	}
+}
+
+// styleExamples: ids count up, removal reports whether it found one, the
+// list keeps insertion order.
+func styleExamples(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	if l, err := s.StyleExamples(ctx); err != nil || len(l) != 0 {
+		t.Fatalf("empty: %v %v", l, err)
+	}
+	a, err := s.AddStyleExample(ctx, domain.StyleExample{Text: "收到，我看下", CreatedAt: "2026-12-10T00:00:00Z"})
+	if err != nil || a.ID != "se_0001" {
+		t.Fatalf("add: %+v %v", a, err)
+	}
+	b, _ := s.AddStyleExample(ctx, domain.StyleExample{Contact: "c_wang", Text: "王总，好的", CreatedAt: "2026-12-10T00:00:00Z"})
+	if b.ID != "se_0002" {
+		t.Fatalf("second id %s", b.ID)
+	}
+	if ok, err := s.RemoveStyleExample(ctx, "se_0001"); !ok || err != nil {
+		t.Fatalf("remove: %v %v", ok, err)
+	}
+	if ok, _ := s.RemoveStyleExample(ctx, "se_0001"); ok {
+		t.Fatal("removed twice")
+	}
+	c, _ := s.AddStyleExample(ctx, domain.StyleExample{Text: "ok", CreatedAt: "2026-12-10T00:00:00Z"})
+	l, _ := s.StyleExamples(ctx)
+	if c.ID != "se_0003" || len(l) != 2 || l[0].Contact != "c_wang" || l[1].Text != "ok" {
+		t.Fatalf("list %+v (new id %s)", l, c.ID)
 	}
 }

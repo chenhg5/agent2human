@@ -162,6 +162,14 @@ func (s *Store) ListMessages(ctx context.Context, f domain.MessageFilter) ([]dom
 	if domain.Contains(domain.MessageFlags, f.Flag) {
 		where = append(where, "m."+f.Flag+" = 1")
 	}
+	switch f.Identity {
+	case "agent": // records from before identity was kept count as agent
+		where = append(where, "(m.identity = 'agent' OR m.identity = '')")
+	case "":
+	default:
+		where = append(where, "m.identity = ?")
+		args = append(args, f.Identity)
+	}
 	q := `SELECT ` + messageColumns + ` FROM message_log m`
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")

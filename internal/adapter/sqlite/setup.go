@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 )
@@ -181,4 +182,45 @@ func (s *Store) StyleObserved(ctx context.Context, scope string) (*domain.UserSt
 		return nil, err
 	}
 	return &st, nil
+}
+
+// AddStyleExample stores an example sentence with the next se_NNNN id.
+func (s *Store) AddStyleExample(ctx context.Context, e domain.StyleExample) (*domain.StyleExample, error) {
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT COALESCE(MAX(CAST(substr(id, 4) AS INTEGER)), 0) FROM style_examples`).Scan(&n); err != nil {
+		return nil, err
+	}
+	e.ID = fmt.Sprintf("se_%04d", n+1)
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO style_examples(id, contact_id, text, created_at) VALUES (?, ?, ?, ?)`, e.ID, e.Contact, e.Text, e.CreatedAt); err != nil {
+		return nil, err
+	}
+	return &e, nil
+}
+
+// RemoveStyleExample deletes one example.
+func (s *Store) RemoveStyleExample(ctx context.Context, id string) (bool, error) {
+	res, err := s.DB.ExecContext(ctx, `DELETE FROM style_examples WHERE id = ?`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// StyleExamples lists every example, oldest first.
+func (s *Store) StyleExamples(ctx context.Context) ([]domain.StyleExample, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, contact_id, text, created_at FROM style_examples ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.StyleExample{}
+	for rows.Next() {
+		var e domain.StyleExample
+		if err := rows.Scan(&e.ID, &e.Contact, &e.Text, &e.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
 }

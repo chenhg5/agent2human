@@ -106,6 +106,9 @@ func (s *Service) applyPack(ctx context.Context, st port.Store, pack *policy.Pac
 	for _, c := range changes {
 		res.Summary[c.Op]++
 	}
+	if err := s.guardAsUser(cur, merged, dryRun); err != nil {
+		return nil, err
+	}
 	if dryRun {
 		return res, nil
 	}

@@ -87,6 +87,7 @@ func TestCheckerMessagesRenderInBothLanguages(t *testing.T) {
 		"secret_patterns":   {map[string]any{}, "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 password=hunter2pass"},
 		"language_is":       {map[string]any{"value": "zh"}, "all english"},
 		"no_agent_denial":   {map[string]any{}, "I am not a bot"},
+		"voice_match":       {map[string]any{"avg_chars": 1, "emoji": "never", "address": "Dana"}, "hello there 😀"},
 		"disclosure":        {map[string]any{"clearance": "public", "recipient": "Sam", "categories": []any{map[string]any{"id": "pay", "name": "Pay", "level": "confidential", "terms": []any{"salary"}}}}, "salary"},
 	}
 	for _, name := range Checkers.Names() {

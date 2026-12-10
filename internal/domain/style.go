@@ -11,6 +11,22 @@ const (
 	MaxStylePhrases     = 10 // per list
 )
 
+// Limits on example sentences the user chose as typical of them.
+const (
+	MaxStyleExampleRunes      = 50
+	MaxStyleExamplesOverall   = 10
+	MaxStyleExamplesPerPerson = 5
+)
+
+// StyleExample is a sentence the user picked as "this is how I write",
+// overall (Contact empty) or to one person. Kept on this machine only.
+type StyleExample struct {
+	ID        string `json:"id"` // se_0001
+	Contact   string `json:"contact,omitempty"`
+	Text      string `json:"text"`
+	CreatedAt string `json:"created_at"`
+}
+
 // Punctuation and emoji habits.
 var (
 	StylePunctuation = []string{"none", "light", "standard"}
@@ -67,4 +83,59 @@ func ValidateUserStyle(path string, s *UserStyle) []Problem {
 		add(path+".address", "longer than %d characters", MaxStylePhraseRunes)
 	}
 	return ps
+}
+
+// MergeStyle combines the overall style with the style towards one
+// person: a field the person's style sets wins. sources names, per field,
+// "contact" or "overall".
+func MergeStyle(overall, person *UserStyle) (*UserStyle, map[string]string) {
+	if overall == nil && person == nil {
+		return nil, nil
+	}
+	out, src := &UserStyle{}, map[string]string{}
+	pick := func(field string, set func(*UserStyle) bool) {
+		switch {
+		case person != nil && set(person):
+			src[field] = "contact"
+		case overall != nil && set(overall):
+			src[field] = "overall"
+		}
+	}
+	from := func(field string) *UserStyle {
+		if src[field] == "contact" {
+			return person
+		}
+		return overall
+	}
+	pick("length", func(s *UserStyle) bool { return s.AvgChars > 0 })
+	pick("punctuation", func(s *UserStyle) bool { return s.Punctuation != "" })
+	pick("emoji", func(s *UserStyle) bool { return s.Emoji != "" })
+	pick("openings", func(s *UserStyle) bool { return len(s.Openings) > 0 })
+	pick("closings", func(s *UserStyle) bool { return len(s.Closings) > 0 })
+	pick("phrases", func(s *UserStyle) bool { return len(s.Phrases) > 0 })
+	pick("address", func(s *UserStyle) bool { return s.Address != "" })
+	if s := from("length"); src["length"] != "" {
+		out.Messages, out.AvgChars, out.P90Chars = s.Messages, s.AvgChars, s.P90Chars
+	}
+	if s := from("punctuation"); src["punctuation"] != "" {
+		out.Punctuation = s.Punctuation
+	}
+	if s := from("emoji"); src["emoji"] != "" {
+		out.Emoji, out.EmojiCommon = s.Emoji, s.EmojiCommon
+	}
+	if s := from("openings"); src["openings"] != "" {
+		out.Openings = s.Openings
+	}
+	if s := from("closings"); src["closings"] != "" {
+		out.Closings = s.Closings
+	}
+	if s := from("phrases"); src["phrases"] != "" {
+		out.Phrases = s.Phrases
+	}
+	if src["address"] == "contact" { // an address is never overall
+		out.Address = person.Address
+	} else {
+		delete(src, "address")
+	}
+	return out, src
 }

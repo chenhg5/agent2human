@@ -341,7 +341,21 @@ channels:
 
 The default layout is `plain`. With `layered`, the summary and ask form the conclusion, while points and links form the details. Line and character limits apply to the conclusion, and the smallest configured `details_max_lines` caps the details across policy layers. Facts count toward the details limit and stay private. Other content checks continue to cover the whole draft.
 
-The identity mode is `agent`. Setting `as_user` reports that support is planned for v0.5. An omitted footer uses the recipient locale's default. An explicit empty string omits the footer.
+The default identity mode is `agent`: the agent writes as itself, with the footer. An omitted footer uses the recipient locale's default; an explicit empty string omits it.
+
+### Ghostwriting (`identity.mode: as_user`)
+
+With `as_user` the agent writes in the user's own voice, without a footer. Guardrails:
+
+- **Where.** Only on a role, contact, group or channel; at the top level, a locale, scenario or attribute it is an error.
+- **Consent.** A change that turns it on for a layer is refused (exit 2 `dry_run_required`) unless the same change ran with `--dry-run` within the hour. The agent shows the user the dry run and asks first. `a2h contact update --id <c> --identity-mode as_user` is the usual way; turning it off needs nothing.
+- **External people.** For contacts whose role is, or extends, `customer` or `partner`, ghostwriting set on a role, group or channel does not apply (warning `as_user_blocked_external`); only their own contact entry can turn it on, and the brief then warns `as_user_external`.
+- **One voice per message.** With several recipients, the message is ghostwritten only if every one of them is set to `as_user` (otherwise warning `as_user_mixed`). A chat counts as itself, not as its key members.
+- **Never deny being an agent.** In every mode, the built-in rule `no_denying_agent` blocks drafts such as "I'm not a bot" (exit 22).
+- **Approval.** A ghostwritten `bad_news`, `push_back`, `apologize` or `request_decision` message needs the user's approval, and so does any ghostwritten draft that makes a commitment, touches a sensitivity category, money or personnel matters (gate reason `as_user_high_risk`).
+- **Records.** `message log add --identity as_user` (or a check made while ghostwriting) records it; `message log list --identity as_user` lists them.
+
+A ghostwriting brief has a `voice` section: average and 90th-percentile length, punctuation, emoji, openings, closings, phrases, how the user addresses this person, and the user's example sentences, each with its source (`overall` or `contact:<id>`). The statistics come from setup (`style_observed`), the examples from `a2h style example add`; neither is in policy packs. The draft check adds a `voice_match` hint (strength `hint`): more than twice the user's average length, emoji from someone who never uses them, or another form of address. A hint never changes the verdict.
 
 Feishu supports cards, collapsible sections, Markdown and footers. Slack supports Markdown and footers and places layered details in a thread. Email is Markdown-capable. WeChat and SMS use plain text. Omit `capabilities` to use the built-in defaults for that channel. In an explicit mapping, omitted flags are false.
 

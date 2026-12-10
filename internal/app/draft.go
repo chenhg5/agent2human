@@ -105,6 +105,27 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	r := &DraftReport{Verdict: check.Verdict(results), Checks: results, Judge: b.JudgeItems, Gate: b.Gate,
 		Text: mask(text), PolicyVersion: b.PolicyVersion}
+	r.Gate.Reasons = append([]resolve.GateReason{}, b.Gate.Reasons...)
+	pol, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	if b.Format.Identity == "as_user" {
+		// Ghostwriting: commitments, sensitive topics, money and personnel
+		// need the user's own approval.
+		for _, risk := range check.GhostwriteRisks(text, b.Locale, pol.Sensitivity) {
+			what := i18n.T(lang, "ghostwrite."+risk)
+			if id, ok := strings.CutPrefix(risk, "sensitive:"); ok {
+				name := id
+				if c := pol.SensitivityCategory(id); c != nil {
+					name = c.Name
+				}
+				what = i18n.T(lang, "ghostwrite.sensitive", name)
+			}
+			r.Gate.Approval = "required"
+			r.Gate.Reasons = append(r.Gate.Reasons, resolve.GateReason{RuleID: resolve.GhostwriteRuleID, Text: i18n.T(lang, "ghostwrite.risk", what), From: "identity:as_user"})
+		}
+	}
 	safePlan := plan
 	safePlan.Visible, safePlan.Details, safePlan.Footer = mask(plan.Visible), mask(plan.Details), mask(plan.Footer)
 	if plan.Layout == "layered" {
@@ -141,15 +162,13 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	for _, to := range b.To {
 		ack.Honorifics = append(ack.Honorifics, to.Honorific, to.Name)
 	}
-	if p, err := s.load(); err == nil {
-		if l := p.Locales[b.Locale]; l != nil && len(l.Acknowledgements) > 0 {
-			ack.Words = l.Acknowledgements
-		}
+	if l := pol.Locales[b.Locale]; l != nil && len(l.Acknowledgements) > 0 {
+		ack.Words = l.Acknowledgements
 	}
 	r.AckOnly = ack.Text != "" && check.AckOnly(ack)
 	if in.Record {
 		rec := &domain.CheckRecord{To: in.To, Scenario: in.Scenario, Channel: in.Channel, TextSHA256: domain.TextHash(text),
-			Verdict: r.Verdict, Approval: b.Gate.Approval, PolicyVersion: b.PolicyVersion}
+			Verdict: r.Verdict, Approval: r.Gate.Approval, PolicyVersion: b.PolicyVersion}
 		// A failed check retains audit metadata without retaining draft text.
 		rec.Render = &domain.RenderPlan{Layout: plan.Layout, Identity: plan.Identity}
 		if r.Verdict == check.Pass {

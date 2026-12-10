@@ -32,7 +32,7 @@ func summarizeMessage(record domain.MessageRecord) messageSummary {
 
 func listMessages(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 	query := r.URL.Query()
-	filter := domain.MessageFilter{To: query.Get("to"), Platform: query.Get("platform"), Flag: query.Get("flag")}
+	filter := domain.MessageFilter{To: query.Get("to"), Platform: query.Get("platform"), Flag: query.Get("flag"), Identity: query.Get("identity")}
 	if query.Has("limit") {
 		limit, err := strconv.Atoi(query.Get("limit"))
 		if err != nil || limit <= 0 {

@@ -42,6 +42,8 @@ type Input struct {
 	// Guessed maps contact ids to the fields whose value setup guessed and
 	// the user has not confirmed; the brief warns about them.
 	Guessed map[string]map[string]string
+	// Voice is how the user writes, used when the brief ghostwrites.
+	Voice *VoiceInput
 }
 
 // NotFoundError reports an unknown contact, scenario or channel.
@@ -55,6 +57,7 @@ func (e *NotFoundError) Error() string { return fmt.Sprintf("no %s %q", e.Kind, 
 // Brief is the effective policy for writing to To in Scenario.
 type Brief struct {
 	Format        MessageFormat   `json:"format"`
+	Voice         *Voice          `json:"voice,omitempty"` // only when ghostwriting (format.identity as_user)
 	To            []Recipient     `json:"to"`
 	Locale        string          `json:"locale"` // the recipients' locale (the first one's if they differ)
 	Scenario      Ref             `json:"scenario"`
@@ -205,6 +208,74 @@ var (
 	maxKnobs = map[string]bool{"timing.cooldown_minutes": true}
 )
 
+// External roles: ghostwriting to them needs the contact's own consent.
+var externalRoles = []string{"customer", "partner"}
+
+// isExternal reports whether a contact's roles are, or extend, customer
+// or partner.
+func isExternal(p *domain.Policy, c *domain.Contact) bool {
+	for _, r := range c.Roles {
+		for _, id := range p.RoleChain(r.Role) {
+			if domain.Contains(externalRoles, id) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// externalIdentity keeps ghostwriting away from external people unless
+// their own contact entry turns it on; it rewrites knobs and returns a
+// warning, or "".
+func externalIdentity(p *domain.Policy, c *domain.Contact, knobs map[string]Knob) string {
+	k, ok := knobs["identity.mode"]
+	if !ok || k.Value != "as_user" || !isExternal(p, c) {
+		return ""
+	}
+	if k.From == "contact:"+c.ID {
+		return fmt.Sprintf("as_user_external: %s is external and ghostwriting is turned on for them explicitly; make sure the user wants that", c.ID)
+	}
+	knobs["identity.mode"] = Knob{Value: "agent", From: "a2h:external"}
+	return fmt.Sprintf("as_user_blocked_external: %s is external, so %s's ghostwriting does not apply; write as the agent (to ghostwrite, turn it on in %s's own contact entry)", c.ID, k.From, c.ID)
+}
+
+// combineIdentity ghostwrites only when every direct recipient (a chat,
+// or a contact not reached through a chat) is set to as_user; otherwise
+// the brief writes as the agent.
+func combineIdentity(b *Brief, per []map[string]Knob) string {
+	var modes []Knob
+	for i, r := range b.To {
+		if r.Via != "" {
+			continue
+		}
+		k, ok := per[i]["identity.mode"]
+		if !ok {
+			k = Knob{Value: "agent", From: "default"}
+		}
+		modes = append(modes, k)
+	}
+	asUser, agent := 0, -1
+	for i, k := range modes {
+		if k.Value == "as_user" {
+			asUser++
+		} else if agent < 0 {
+			agent = i
+		}
+	}
+	switch {
+	case asUser == 0:
+		if _, ok := b.Knobs["identity.mode"]; ok {
+			b.Knobs["identity.mode"] = modes[0]
+		}
+		return ""
+	case asUser == len(modes):
+		b.Knobs["identity.mode"] = modes[0]
+		return ""
+	}
+	b.Knobs["identity.mode"] = Knob{Value: "agent", From: "a2h:mixed"}
+	return "as_user_mixed: only some recipients are set to as_user; one message cannot be both, so it is written as the agent"
+}
+
 // guessedContact is a recipient with values setup guessed.
 type guessedContact struct {
 	name   string
@@ -336,6 +407,13 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		}
 		knobs := resolveKnobs(layers)
 		cur := &b.To[len(b.To)-1]
+		if !t.chatFor {
+			if c := p.Contact(id); c != nil {
+				if w := externalIdentity(p, c, knobs); w != "" {
+					b.Warnings = append(b.Warnings, w)
+				}
+			}
+		}
 		if t.chatFor {
 			knobs["clearance"], cur.limit = ChatClearance(p, p.Group(id))
 		} else {
@@ -390,6 +468,9 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	}
 	var warns []string
 	b.Knobs, warns = combineKnobs(b.To, perKnobs)
+	if w := combineIdentity(b, perKnobs); w != "" {
+		warns = append(warns, w)
+	}
 	b.Warnings = append(b.Warnings, warns...)
 
 	rules := make([]*domain.Rule, 0, len(active))
@@ -475,6 +556,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		b.Disabled = append(b.Disabled, Disabled{RuleID: r.ID, Text: r.Statement, Scope: r.Scope, From: disabledBy[r.ID]})
 	}
 	b.Format = messageFormat(b, ch)
+	ghostwrite(b, in)
 	if b.Format.Layout == "layered" && b.Format.DetailsMaxLines > 0 {
 		b.Checks = append(b.Checks, Check{RuleID: DetailsLimitRule, Type: "max_lines", Strength: "must",
 			From:   b.Knobs["format.details_max_lines"].From,

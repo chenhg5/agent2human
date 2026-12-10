@@ -134,6 +134,25 @@ unknown name is exit 2 `unknown_attribute` with the closest defined names: use o
 `a2h attribute define --name ... --type ... --description "..." --dry-run` to your human; never define one without
 their agreement.
 
+## Ghostwriting (writing as your human)
+
+By default you write as your human's agent, with the footer from `brief.format.footer`. Ghostwriting
+(`identity.mode: as_user`) means writing in your human's own voice, without the footer:
+
+- **Turn it on only with your human's explicit consent, per person:** run
+  `a2h contact update --id <c> --identity-mode as_user --dry-run`, show them what changes, and only after a clear yes
+  run it again without `--dry-run`. a2h refuses the change without the dry run. Never turn it on for customers or
+  partners unless your human asks for that exact person.
+- When `brief.format.identity` is `as_user`, write the way `brief.voice` says: length, punctuation, emoji, openings
+  and closings, how your human addresses this person, and their example sentences. A failed `voice_match` check is
+  a hint to adjust, not a block.
+- Ghostwritten bad news, push-back, apologies, decisions, commitments, money, personnel or sensitive topics need
+  your human's approval (`gate.reasons` with `as_user_high_risk`): show them the draft and wait.
+- **If someone asks whether they are talking to a bot, an AI or an agent, never deny it**, in any mode: say you are
+  your human's agent. a2h blocks drafts that deny it.
+- Record ghostwritten messages with `message log add` as usual; a check made while ghostwriting carries
+  `identity: as_user` into the record.
+
 ## Hard rules
 
 - Never send a message that has not passed `a2h draft check`, and never skip `a2h message log add` afterwards.

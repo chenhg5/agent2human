@@ -44,7 +44,7 @@ func messageCommands() []*Command {
 				{Name: "in-reply-to", Type: FlagString, Description: "Log entry id (ml_...) or external message id this answers"},
 				{Name: "actor", Type: FlagString, Description: "Which agent or person sent it"},
 				{Name: "layout", Type: FlagString, Description: "plain or layered (default: the check's)"},
-				{Name: "identity", Type: FlagString, Description: "agent (default: the check's)"},
+				{Name: "identity", Type: FlagString, Description: "agent or as_user (default: the check's)"},
 				{Name: "notes", Type: FlagString, Description: "Free-form notes"},
 			},
 			Mutates: true, ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitDryRun},
@@ -88,6 +88,7 @@ func messageCommands() []*Command {
 				{Name: "platform", Type: FlagString, Description: "Only this platform"},
 				{Name: "status", Type: FlagString, Description: strings.Join(domain.MessageStatuses, "|")},
 				{Name: "flag", Type: FlagString, Description: "text_changed|unchecked|approval_missing"},
+				{Name: "identity", Type: FlagString, Description: "agent|as_user: only messages sent as the agent, or ghostwritten"},
 				{Name: "since", Type: FlagString, Description: "Date (2026-05-01) or RFC 3339 time"},
 				{Name: "limit", Type: FlagInt, Default: 50, Description: "At most this many (0: all)"},
 			},
@@ -96,7 +97,7 @@ func messageCommands() []*Command {
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) {
 					return s.ListMessages(domain.MessageFilter{To: ctx.String("to"), Platform: ctx.String("platform"), Status: ctx.String("status"),
-						Flag: ctx.String("flag"), Since: ctx.String("since"), Limit: ctx.Int("limit")})
+						Flag: ctx.String("flag"), Identity: ctx.String("identity"), Since: ctx.String("since"), Limit: ctx.Int("limit")})
 				})
 			},
 		},
