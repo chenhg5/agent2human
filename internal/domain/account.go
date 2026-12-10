@@ -433,3 +433,24 @@ func (c *Contact) account(platform, label string) *Account {
 	}
 	return nil
 }
+
+// RemoveAccountValue removes the identifier field value ref from the
+// contact's accounts, dropping accounts left without fields. It reports
+// whether anything was removed.
+func (c *Contact) RemoveAccountValue(ref AccountRef) bool {
+	removed := false
+	var kept Accounts
+	for _, a := range c.Accounts {
+		if a.Platform == ref.Platform && a.Fields[ref.Field] == ref.Value {
+			a = a.Clone()
+			delete(a.Fields, ref.Field)
+			removed = true
+			if len(a.Fields) == 0 {
+				continue
+			}
+		}
+		kept = append(kept, a)
+	}
+	c.Accounts = kept
+	return removed
+}

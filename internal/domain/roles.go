@@ -68,7 +68,13 @@ func (p *Policy) Rule(id string) *Rule {
 }
 
 // IdentityOwner returns the id of the contact that has identity, or "".
+// A v0.1 kind (lark_open_id, ...) is looked up among platform accounts.
 func (p *Policy) IdentityOwner(id Identity) string {
+	if platform, field, ok := LegacyAccountField(id.Kind); ok {
+		if owner := p.AccountOwner(AccountRef{platform, field, id.Value}); owner != "" {
+			return owner
+		}
+	}
 	for _, c := range p.Contacts {
 		for _, ci := range c.Identities {
 			if ci == id {

@@ -1,7 +1,7 @@
 # a2h default policy pack.
 # Loaded by `a2h init`. Edit a copy and load it with `a2h policy apply --file`.
 # Format: docs/policy.md. All names here are generic; add your own contacts.
-version: 1
+version: 2
 
 # 默认 locale：没有设置 locale 的联系人按中文职场习惯处理。
 locale: zh-CN

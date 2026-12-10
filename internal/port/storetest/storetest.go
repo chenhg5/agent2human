@@ -7,6 +7,7 @@ package storetest
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/chenhg5/agent2human/internal/domain"
@@ -22,6 +23,7 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("PolicyRoundTrip", func(t *testing.T) { policyRoundTrip(t, f) })
 	t.Run("EmptyPolicy", func(t *testing.T) { emptyPolicy(t, f) })
 	t.Run("MergeEvents", func(t *testing.T) { mergeEvents(t, f) })
+	t.Run("Accounts", func(t *testing.T) { accounts(t, f) })
 }
 
 func open(t *testing.T, f port.StoreFactory) port.Store {
@@ -110,7 +112,12 @@ func policyRoundTrip(t *testing.T, f port.StoreFactory) {
 	want.Contacts = []domain.Contact{{ID: "c_zhang", Name: "张总", Locale: "zh-CN", Org: "示例科技", Tags: []string{"只看结论"},
 		Roles:      []domain.ContactRole{{Role: "boss", Primary: true}, {Role: "partner"}},
 		Identities: []domain.Identity{{Kind: "email", Value: "zhang@example.com"}, {Kind: "phone", Value: "+8613800000000"}},
-		Knobs:      &domain.Knobs{Length: &domain.Length{MaxLines: ptr(3)}}}}
+		Accounts: domain.Accounts{
+			{Platform: "lark", Fields: map[string]string{"open_id": "ou_zhang", "name": "张三"}},
+			{Platform: "wechat", Primary: true, Fields: map[string]string{"wxid": "wxid_zhang", "remark": "张总-示例科技"}},
+			{Platform: "wechat", Label: "personal", Fields: map[string]string{"wechat_id": "zhang_personal"}},
+		},
+		Knobs: &domain.Knobs{Length: &domain.Length{MaxLines: ptr(3)}}}}
 	want.Sort()
 	_, hash := policy.Snapshot(want)
 	pv, err := s.SavePolicy(ctx, want, port.PolicyRecord{Hash: hash, Source: "test", Changes: []string{"x"}})
@@ -192,6 +199,73 @@ func mergeEvents(t *testing.T, f port.StoreFactory) {
 	if got.ID != "me_0001" || got.Kind != "merge" || len(got.ContactIDs) != 2 || len(got.Identities) != 1 ||
 		string(got.Snapshot) != `{"from":{"id":"c_a"}}` || got.PolicyVersion != pv.ID {
 		t.Fatalf("event round trip: %+v", got)
+	}
+}
+
+// accounts: identifier fields are unique per platform across contacts,
+// descriptive fields are not, and ContactByAccount finds the owner.
+func accounts(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	acc := func(platform, label string, kv ...string) domain.Account {
+		a := domain.Account{Platform: platform, Label: label, Fields: map[string]string{}}
+		for i := 0; i+1 < len(kv); i += 2 {
+			a.Fields[kv[i]] = kv[i+1]
+		}
+		return a
+	}
+	p := &domain.Policy{Contacts: []domain.Contact{
+		{ID: "c_li", Name: "李工", Accounts: domain.Accounts{acc("wechat", "", "wxid", "wxid_li", "remark", "同名")}},
+		{ID: "c_zhang", Name: "张总", Accounts: domain.Accounts{
+			acc("wechat", "", "wxid", "wxid_zhang", "remark", "同名"), // same remark is fine
+			acc("slack", "", "user_id", "U0EXAMPLE1"),
+			acc("line", "", "id", "line_zhang"), // unregistered platform
+		}},
+	}}
+	domain.SortAccounts(p.Contacts[1].Accounts) // stores return accounts by platform, label
+	if _, err := s.SavePolicy(ctx, p, port.PolicyRecord{Hash: "h1", Source: "test", Changes: []string{"x"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		ref  domain.AccountRef
+		want string
+	}{
+		{domain.AccountRef{Platform: "wechat", Field: "wxid", Value: "wxid_zhang"}, "c_zhang"},
+		{domain.AccountRef{Platform: "wechat", Field: "wxid", Value: "wxid_li"}, "c_li"},
+		{domain.AccountRef{Platform: "slack", Field: "user_id", Value: "U0EXAMPLE1"}, "c_zhang"},
+		{domain.AccountRef{Platform: "line", Field: "id", Value: "line_zhang"}, "c_zhang"},
+		{domain.AccountRef{Platform: "wechat", Field: "remark", Value: "同名"}, ""},     // descriptive: not a lookup key
+		{domain.AccountRef{Platform: "lark", Field: "wxid", Value: "wxid_zhang"}, ""}, // other platform
+		{domain.AccountRef{Platform: "wechat", Field: "wxid", Value: "wxid_nobody"}, ""},
+	} {
+		if got, err := s.ContactByAccount(ctx, c.ref); err != nil || got != c.want {
+			t.Errorf("ContactByAccount(%s) = %q, %v; want %q", c.ref, got, err, c.want)
+		}
+	}
+	got, err := s.LoadPolicy(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := policy.Diff(p, got); len(d) != 0 {
+		t.Fatalf("accounts round trip: %+v", d)
+	}
+
+	// The same identifier on two contacts is refused, and nothing is saved.
+	dup := policy.Clone(p)
+	dup.Contacts[0].Accounts = append(dup.Contacts[0].Accounts, acc("slack", "", "user_id", "U0EXAMPLE1"))
+	if _, err := s.SavePolicy(ctx, dup, port.PolicyRecord{Hash: "h2", Source: "test", Changes: []string{"x"}}); err == nil {
+		t.Fatal("duplicate slack user_id across contacts was saved")
+	} else if strings.Contains(err.Error(), "U0EXAMPLE1") {
+		t.Errorf("error repeats the identifier: %v", err)
+	}
+	if after, _ := s.LoadPolicy(ctx); len(policy.Diff(got, after)) != 0 {
+		t.Fatal("a refused save changed the store")
+	}
+	// The same identifier on two platforms is fine.
+	other := policy.Clone(p)
+	other.Contacts[0].Accounts = append(other.Contacts[0].Accounts, acc("line", "", "id", "wxid_zhang"))
+	if _, err := s.SavePolicy(ctx, other, port.PolicyRecord{Hash: "h3", Source: "test", Changes: []string{"x"}}); err != nil {
+		t.Fatalf("same value on another platform: %v", err)
 	}
 }
 

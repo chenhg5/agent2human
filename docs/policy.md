@@ -12,7 +12,7 @@ a2h policy export > policy.yaml               # everything, as a pack
 ## Example
 
 ```yaml
-version: 1
+version: 2
 knobs:                       # global layer; omit to leave the stored one unchanged
   formality: 3
   length: {max_chars: 600}
@@ -41,7 +41,10 @@ contacts:
     org: Example Corp
     title: CEO
     roles: [{role: boss, primary: true}]
-    identities: ["phone:+1 415 555 0100", "email:dana@example.com", "slack_user_id:U0EXAMPLE1"]
+    identities: ["phone:+1 415 555 0100", "email:dana@example.com"]
+    accounts:
+      - {platform: slack, user_id: U0EXAMPLE1, display_name: dana, primary: true}
+      - {platform: whatsapp, phone: "+1 415 555 0100", name: Dana}
     knobs: {length: {max_lines: 3}}
     tags: [bottom line only]
     disable_rules: [one_core_ask]   # turn off an overridable rule for this contact
@@ -74,7 +77,7 @@ Every object has an `id`: lowercase letters, digits and `_`, starting with a let
 | `roles[]` | `id`, `name`, `extends` (parent role id), `description`, `knobs`, `disable_rules` |
 | `scenarios[]` | `id`, `name`, `description`, `template` (ordered section names), `knobs`, `disable_rules` |
 | `channels[]` | `id`, `name`, `description`, `knobs`, `disable_rules` |
-| `contacts[]` | `id`, `name`, `locale`, `org`, `title`, `notes`, `roles[]` (`{role, primary}`; at most one primary), `identities[]`, `tags[]`, `knobs`, `disable_rules` |
+| `contacts[]` | `id`, `name`, `locale`, `org`, `title`, `notes`, `roles[]` (`{role, primary}`; at most one primary), `identities[]`, `accounts[]`, `tags[]`, `knobs`, `disable_rules` |
 | `rules[]` | see below |
 
 ### Knobs
@@ -94,13 +97,48 @@ When a brief is built, the most specific layer that sets a knob wins (global →
 
 ### Identities
 
-Written `kind:value`. Kinds: `phone`, `email`, `lark_open_id`, `lark_union_id`, `slack_user_id`. Values are stored normalized:
+Written `kind:value`. Kinds: `phone` and `email`, the identifiers that work across platforms. Values are stored normalized:
 
 - `phone`: E.164. Spaces, dashes, dots and brackets are dropped, a leading `00` becomes `+`, and an 11-digit number starting with 1 without a country code is taken as a mainland China mobile (`+86`). Anything else needs a country code.
 - `email`: lower-cased.
-- `slack_user_id`: upper-cased.
 
 One identity (kind + normalized value) belongs to at most one contact; a pack that would give an identity to a second contact is rejected with exit 5 `identity_conflict`.
+
+Format 1 also had the kinds `lark_open_id`, `lark_union_id` and `slack_user_id`. They are still accepted and become account fields (`lark.open_id`, `lark.union_id`, `slack.user_id`); see below.
+
+### Accounts
+
+How to find the person on each platform. A contact can have any number of accounts, also several on one platform:
+
+```yaml
+accounts:
+  - platform: lark          # feishu is accepted as an alias
+    open_id: ou_example
+    union_id: on_example
+    name: Zhang San
+  - platform: wechat
+    wxid: wxid_example
+    remark: Mr Zhang (Example Corp)
+    primary: true           # the platform to use by default; at most one
+  - platform: slack
+    user_id: U0EXAMPLE1
+    label: client workspace # tells apart two accounts on one platform
+```
+
+For a single account per platform, the map form also works: `accounts: {lark: {open_id: ou_example}}`. Export always writes the list.
+
+- `platform`: an open string, `[a-z][a-z0-9_]*`. `a2h platform list` shows the known platforms (lark, slack, wechat, wecom, dingtalk, teams, telegram, whatsapp, discord) and their fields.
+- `label`: required when a contact has a second account on the same platform; `(platform, label)` is unique per contact.
+- Every other key is a platform field, `[a-z][a-z0-9_]*`, with a string value.
+
+Fields are of two kinds:
+
+| Kind | Examples | Behaviour |
+|---|---|---|
+| Identifier | `open_id`, `union_id`, `user_id`, `wxid`, `email`, `phone` | Normalized (email lower-cased, phone E.164, Slack `user_id` upper-cased, no spaces); unique per `(platform, field, value)` across contacts (exit 5 `identity_conflict` otherwise); used for reverse lookup (`contact find --account`); masked by default |
+| Descriptive | `name`, `nickname`, `remark`, `display_name`, `handle`, `workspace` | Not unique, searchable, never masked; for finding the person in an app's interface |
+
+The registry decides for known platforms. For any other field, and on unknown platforms, a field named `id`, `email` or `phone`, or ending in `_id`, is an identifier; everything else is descriptive.
 
 ### Rules
 
@@ -194,6 +232,10 @@ Problems are reported together as one exit-2 error whose `details.problems` list
 ```
 
 Paths index lists by position as written (`roles[0]`) or, for reference problems found after merging with the stored policy, by id (`roles[vip].extends`). YAML syntax errors carry the line the YAML parser reports, which can be a line before the actual mistake.
+
+## Format versions
+
+`version: 2` (a2h v0.2) added `accounts`. a2h writes format 2 and reads 1 and 2. In a format 1 pack, the identities `lark_open_id`, `lark_union_id` and `slack_user_id` become account fields; a contact's first value of each kind goes to the unlabelled account of that platform, further values to accounts labelled `migrated_2`, `migrated_3`, ... The database migration (0005) does the same for stored contacts.
 
 ## Changes from the M0 plan draft
 

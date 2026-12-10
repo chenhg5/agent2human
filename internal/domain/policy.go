@@ -10,8 +10,10 @@ import (
 	"strings"
 )
 
-// PolicyFormat is the policy pack format version.
-const PolicyFormat = 1
+// PolicyFormat is the policy pack format version this a2h writes. Format 2
+// added platform accounts; packs in format 1 are still read, and their
+// lark_open_id, lark_union_id and slack_user_id identities become accounts.
+const PolicyFormat = 2
 
 // Policy is a complete or partial policy: what a YAML pack declares and
 // what the database holds.
@@ -160,9 +162,7 @@ var idRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 // identities that cannot be normalized.
 func (p *Policy) Normalize() []Problem {
 	var ps []Problem
-	if p.Version == 0 {
-		p.Version = PolicyFormat
-	}
+	p.Version = PolicyFormat
 	p.Locale = CanonicalLocale(p.Locale)
 	if len(p.Locales) > 0 {
 		locales := map[string]*LocaleLayer{}
@@ -202,6 +202,7 @@ func (p *Policy) Normalize() []Problem {
 			c.Identities[j] = n
 		}
 		sort.SliceStable(c.Identities, func(a, b int) bool { return c.Identities[a].String() < c.Identities[b].String() })
+		c.migrateLegacyIdentities()
 		for j, a := range c.Accounts {
 			n, err := NormalizeAccount(a)
 			if err != nil {

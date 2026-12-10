@@ -19,7 +19,7 @@ func TestExamples(t *testing.T) {
 	}
 	var zhang contactOut
 	ok(t, home, &zhang, "contact", "get", "--id", "c_zhang")
-	if len(zhang.Identities) != 3 {
+	if len(zhang.Identities)+len(zhang.Accounts) != 3 {
 		t.Fatalf("张总 should have three identities: %+v", zhang.Identities)
 	}
 	cases := []struct {
@@ -60,7 +60,7 @@ func TestExamplesEnglish(t *testing.T) {
 	}
 	var dana contactOut
 	ok(t, home, &dana, "contact", "get", "--id", "c_dana")
-	if len(dana.Identities) != 3 {
+	if len(dana.Identities)+len(dana.Accounts) != 3 {
 		t.Fatalf("Dana should have three identities: %+v", dana.Identities)
 	}
 	cases := []struct {

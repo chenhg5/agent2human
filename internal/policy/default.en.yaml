@@ -5,7 +5,7 @@
 # English-speaking workplaces, not translated: less formal toward
 # executives, more direct, first names instead of titles, and its own list
 # of promise words.
-version: 1
+version: 2
 
 # Default locale: contacts without a locale follow US workplace habits.
 locale: en-US

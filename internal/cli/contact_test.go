@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -40,6 +41,12 @@ type contactOut struct {
 		Kind, Value string
 		Masked      bool
 	}
+	Accounts []struct {
+		Platform, Label string
+		Primary         bool
+		Fields          map[string]string
+		Masked          []string
+	}
 	Tags     []string
 	Rules    []string
 	Warnings []string
@@ -59,11 +66,19 @@ type writeOut struct {
 	Event      string
 }
 
+// identities lists a contact's identities and account identifier fields as
+// kind:value, accounts written platform.field:value, sorted.
 func identities(c *contactOut) string {
 	var out []string
 	for _, i := range c.Identities {
 		out = append(out, i.Kind+":"+i.Value)
 	}
+	for _, a := range c.Accounts {
+		for k, v := range a.Fields {
+			out = append(out, a.Platform+"."+k+":"+v)
+		}
+	}
+	sort.Strings(out)
 	return strings.Join(out, " ")
 }
 
@@ -82,8 +97,8 @@ func TestContactAddGetMasking(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"contact", "get", "--id", "c_zhang"}, "email:z***@example.com lark_union_id:on_zhang phone:+86138****0000"},
-		{[]string{"contact", "get", "--id", "c_zhang", "--reveal"}, "email:zhang@example.com lark_union_id:on_zhang phone:+8613800000000"},
+		{[]string{"contact", "get", "--id", "c_zhang"}, "email:z***@example.com lark.union_id:on_***ng phone:+86138****0000"},
+		{[]string{"contact", "get", "--id", "c_zhang", "--reveal"}, "email:zhang@example.com lark.union_id:on_zhang phone:+8613800000000"},
 	}
 	for _, tc := range cases {
 		var c contactOut
@@ -149,12 +164,12 @@ func TestContactIdentityConflictsAndLinks(t *testing.T) {
 	}
 	// Link, then unlink every identity, including the last one.
 	ok(t, home, &w, "contact", "link", "--id", "c_li", "--identity", "slack_user_id:u0001")
-	if !w.Changed || w.PolicyVersion.Source != "cli:contact link" || !strings.Contains(identities(w.Contact), "slack_user_id:U0001") {
+	if !w.Changed || w.PolicyVersion.Source != "cli:contact link" || !strings.Contains(identities(w.Contact), "slack.user_id:***") {
 		t.Fatalf("link: %+v", w)
 	}
 	ok(t, home, nil, "contact", "unlink", "--id", "c_li", "--identity", "slack_user_id:U0001")
 	ok(t, home, &w, "contact", "unlink", "--id", "c_li", "--identity", "email:LI@example.com")
-	if len(w.Contact.Identities) != 0 {
+	if len(w.Contact.Identities) != 0 || len(w.Contact.Accounts) != 0 {
 		t.Fatalf("last identity not removed: %+v", w.Contact)
 	}
 	assertError(t, run(t, home, "contact", "unlink", "--id", "c_li", "--identity", "email:li@example.com"), ExitNotFound, "identity_not_linked")
@@ -238,7 +253,7 @@ func TestContactMerge(t *testing.T) {
 		t.Fatalf("conflicts: %v", conflicts)
 	}
 	c := w.Contact
-	if c.Org != "示例科技" || c.PrimaryRole != "boss" || len(c.Roles) != 2 || len(c.Identities) != 3 || canonJSON(c.Tags) != `["只看结论","飞书"]` ||
+	if c.Org != "示例科技" || c.PrimaryRole != "boss" || len(c.Roles) != 2 || len(c.Identities)+len(c.Accounts) != 3 || canonJSON(c.Tags) != `["只看结论","飞书"]` ||
 		canonJSON(c.Rules) != `["zhang_no_weekend"]` {
 		t.Fatalf("merged contact: %+v", c)
 	}

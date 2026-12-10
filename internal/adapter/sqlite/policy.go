@@ -154,6 +154,41 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 	if err != nil {
 		return nil, err
 	}
+	accounts := map[string]*domain.Account{}
+	err = each(ctx, q, `SELECT contact_id, platform, label, is_primary FROM accounts ORDER BY contact_id, platform, label`, func(rows *sql.Rows) error {
+		var cid string
+		var a domain.Account
+		if err := rows.Scan(&cid, &a.Platform, &a.Label, &a.Primary); err != nil {
+			return err
+		}
+		if c := contacts[cid]; c != nil {
+			a.Fields = map[string]string{}
+			c.Accounts = append(c.Accounts, a)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range contacts {
+		for i := range c.Accounts {
+			accounts[c.ID+"\x00"+c.Accounts[i].Key()] = &c.Accounts[i]
+		}
+	}
+	err = each(ctx, q, `SELECT contact_id, platform, label, field, value FROM account_fields`, func(rows *sql.Rows) error {
+		var cid, field, value string
+		var a domain.Account
+		if err := rows.Scan(&cid, &a.Platform, &a.Label, &field, &value); err != nil {
+			return err
+		}
+		if acc := accounts[cid+"\x00"+a.Key()]; acc != nil {
+			acc.Fields[field] = value
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
 	err = each(ctx, q, `SELECT id, scope_type, scope_id, category, statement, strength, enforcement_json,
 		COALESCE(check_spec_json, ''), COALESCE(rubric_json, ''), overridable, COALESCE(examples_json, ''), enabled, version
 		FROM rules ORDER BY id`, func(rows *sql.Rows) error {
@@ -260,7 +295,7 @@ func nonNil(ids []domain.Identity) []domain.Identity {
 }
 
 func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
-	for _, t := range []string{"identities", "contact_roles", "knobs", "rules", "contacts", "channels", "scenarios", "roles", "locales", "policy_settings"} {
+	for _, t := range []string{"account_fields", "accounts", "identities", "contact_roles", "knobs", "rules", "contacts", "channels", "scenarios", "roles", "locales", "policy_settings"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+t); err != nil {
 			return err
 		}
@@ -371,6 +406,19 @@ func putContact(ctx context.Context, tx *sql.Tx, c domain.Contact) error {
 			return fmt.Errorf("contact %s identity %s: %w", c.ID, id, err)
 		}
 	}
+	for _, a := range c.Accounts {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO accounts(contact_id, platform, label, is_primary) VALUES (?, ?, ?, ?)`,
+			c.ID, a.Platform, a.Label, a.Primary); err != nil {
+			return fmt.Errorf("contact %s account %s: %w", c.ID, a.Key(), err)
+		}
+		for _, k := range a.FieldNames() {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO account_fields(contact_id, platform, label, field, value, is_id) VALUES (?, ?, ?, ?, ?, ?)`,
+				c.ID, a.Platform, a.Label, k, a.Fields[k], domain.IsIDField(a.Platform, k)); err != nil {
+				// The message names the field, never its value (personal data).
+				return fmt.Errorf("contact %s account %s field %s: %w", c.ID, a.Key(), k, err)
+			}
+		}
+	}
 	if !c.Knobs.IsZero() {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO knobs(scope_type, scope_id, knobs_json) VALUES ('contact', ?, ?)`, c.ID, jsonStr(c.Knobs)); err != nil {
 			return err
@@ -449,4 +497,16 @@ func strList(raw string) []string {
 		return nil
 	}
 	return out
+}
+
+// ContactByAccount returns the id of the contact owning the identifier
+// field value ref, or "" if none.
+func (s *Store) ContactByAccount(ctx context.Context, ref domain.AccountRef) (string, error) {
+	var id string
+	err := s.DB.QueryRowContext(ctx, `SELECT contact_id FROM account_fields WHERE platform = ? AND field = ? AND value = ? AND is_id = 1`,
+		ref.Platform, ref.Field, ref.Value).Scan(&id)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return id, err
 }

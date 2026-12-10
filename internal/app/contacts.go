@@ -16,6 +16,32 @@ type IdentityView struct {
 	Masked bool   `json:"masked"`
 }
 
+// AccountView is a platform account as shown to callers: identifier fields
+// are masked unless revealed (Masked lists them); descriptive fields are
+// shown as they are.
+type AccountView struct {
+	Platform string            `json:"platform"`
+	Label    string            `json:"label,omitempty"`
+	Primary  bool              `json:"primary"`
+	Fields   map[string]string `json:"fields"`
+	Masked   []string          `json:"masked,omitempty"`
+}
+
+func viewAccount(a domain.Account, reveal bool) AccountView {
+	v := AccountView{Platform: a.Platform, Label: a.Label, Primary: a.Primary, Fields: map[string]string{}}
+	for _, k := range a.FieldNames() {
+		val := a.Fields[k]
+		if !reveal && domain.IsIDField(a.Platform, k) {
+			if m := domain.MaskField(a.Platform, k, val); m != val {
+				val = m
+				v.Masked = append(v.Masked, k)
+			}
+		}
+		v.Fields[k] = val
+	}
+	return v
+}
+
 // ContactView is a contact as shown to callers.
 type ContactView struct {
 	ID           string               `json:"id"`
@@ -27,6 +53,7 @@ type ContactView struct {
 	PrimaryRole  string               `json:"primary_role,omitempty"`
 	Roles        []domain.ContactRole `json:"roles"`
 	Identities   []IdentityView       `json:"identities"`
+	Accounts     []AccountView        `json:"accounts"`
 	Tags         []string             `json:"tags"`
 	Knobs        *domain.Knobs        `json:"knobs,omitempty"`
 	DisableRules []string             `json:"disable_rules,omitempty"`
@@ -37,7 +64,7 @@ type ContactView struct {
 func viewContact(p *domain.Policy, c *domain.Contact, reveal bool) ContactView {
 	v := ContactView{ID: c.ID, Name: c.Name, Locale: c.Locale, Org: c.Org, Title: c.Title, Notes: c.Notes, PrimaryRole: c.PrimaryRole(),
 		Roles: c.Roles, Tags: c.Tags, Knobs: c.Knobs, DisableRules: c.DisableRules, Rules: scopedRules(p, "contact:"+c.ID),
-		Identities: []IdentityView{}}
+		Identities: []IdentityView{}, Accounts: []AccountView{}}
 	if v.Roles == nil {
 		v.Roles = []domain.ContactRole{}
 	}
@@ -50,6 +77,9 @@ func viewContact(p *domain.Policy, c *domain.Contact, reveal bool) ContactView {
 			iv.Value, iv.Masked = domain.MaskValue(id.Kind, id.Value), true
 		}
 		v.Identities = append(v.Identities, iv)
+	}
+	for _, a := range c.Accounts {
+		v.Accounts = append(v.Accounts, viewAccount(a, reveal))
 	}
 	if len(c.Roles) == 0 {
 		v.Warnings = append(v.Warnings, "no role: briefs fall back to global defaults")
@@ -367,6 +397,9 @@ func (s *Service) UnlinkIdentity(contactID, raw string, dryRun bool) (*ContactRe
 		}
 		before := *c
 		kept := filter(c.Identities, func(i domain.Identity) bool { return i != id })
+		if platform, field, ok := domain.LegacyAccountField(id.Kind); ok && c.RemoveAccountValue(domain.AccountRef{Platform: platform, Field: field, Value: id.Value}) {
+			return identityEvent("unlink", before, id), nil
+		}
 		if len(kept) == len(c.Identities) {
 			return nil, NotFound("identity_not_linked", "see the contact's identities with a2h contact get --id "+contactID+" --reveal",
 				"contact %q has no identity %s:%s", contactID, id.Kind, domain.MaskValue(id.Kind, id.Value))

@@ -50,6 +50,9 @@ type Store interface {
 	GetPolicyVersion(ctx context.Context, id string) (*domain.PolicyVersion, error)
 	// MergeEvents returns recorded merge/link/unlink events, oldest first.
 	MergeEvents(ctx context.Context) ([]domain.MergeEvent, error)
+	// ContactByAccount returns the id of the contact that has an account
+	// whose identifier field matches ref (normalized), or "" if none.
+	ContactByAccount(ctx context.Context, ref domain.AccountRef) (string, error)
 }
 
 // PolicyRecord describes a policy change for SavePolicy.

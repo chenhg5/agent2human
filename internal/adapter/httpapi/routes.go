@@ -7,9 +7,11 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/chenhg5/agent2human/internal/app"
+	"github.com/chenhg5/agent2human/internal/domain"
 )
 
 func routes(svc *app.Service, assets fs.FS) http.Handler {
@@ -146,6 +148,16 @@ func maskPlatformIDs(contact *app.ContactView) {
 		if !identity.Masked {
 			identity.Value, identity.Masked = "••••", true
 		}
+	}
+	for i := range contact.Accounts {
+		account := &contact.Accounts[i]
+		for field := range account.Fields {
+			if domain.IsIDField(account.Platform, field) && !domain.Contains(account.Masked, field) {
+				account.Fields[field] = "••••"
+				account.Masked = append(account.Masked, field)
+			}
+		}
+		sort.Strings(account.Masked)
 	}
 }
 
