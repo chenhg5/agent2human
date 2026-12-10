@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react"
 import { Eye, EyeOff, Search } from "lucide-react"
-import { api, type Contact } from "../api"
+import { api, type Contact, type Platform } from "../api"
 import { phrasing, settingName, settingValue, t } from "../strings"
 import { type Catalog, Empty, ErrorNotice, matches, nameOf } from "./common"
+import { AccountsPanel } from "./accounts"
 import { Avatar, Button, Panel } from "./ui"
 
 function flatten(value?: Record<string, unknown>, prefix = ""): [string, unknown][] {
@@ -17,7 +18,7 @@ const identityNames: Record<string, [string, string]> = {
   lark_union_id: ["Lark union ID", "飞书联合标识"], slack_user_id: ["Slack user ID", "Slack 用户标识"],
 }
 
-export function ContactsView({ data, current, onSelect, titles }: { data: Catalog; current: string; onSelect: (id: string) => void; titles: Map<string, string> }) {
+export function ContactsView({ data, current, onSelect, titles, platforms }: { data: Catalog; current: string; onSelect: (id: string) => void; titles: Map<string, string>; platforms: Platform[] }) {
   const [query, setQuery] = useState("")
   const visible = data.contacts.filter((c) => matches([c.name, c.org, c.title, nameOf(data.roles, c.primary_role), ...c.tags].join(" "), query))
   const groups = new Map<string, Contact[]>()
@@ -50,11 +51,11 @@ export function ContactsView({ data, current, onSelect, titles }: { data: Catalo
         </button>)}
       </section>)}
     </div>
-    {active ? <ContactDetails key={active.id} contact={active} data={data} titles={titles} /> : <Empty>{t("contactEmpty")}</Empty>}
+    {active ? <ContactDetails key={active.id} contact={active} data={data} titles={titles} platforms={platforms} /> : <Empty>{t("contactEmpty")}</Empty>}
   </div>
 }
 
-function ContactDetails({ contact, data, titles }: { contact: Contact; data: Catalog; titles: Map<string, string> }) {
+function ContactDetails({ contact, data, titles, platforms }: { contact: Contact; data: Catalog; titles: Map<string, string>; platforms: Platform[] }) {
   const [revealed, setRevealed] = useState<Contact["identities"]>()
   const [error, setError] = useState<unknown>()
   const request = useRef<AbortController | null>(null)
@@ -85,6 +86,7 @@ function ContactDetails({ contact, data, titles }: { contact: Contact; data: Cat
       </div>
     </div></header>
     <div className="contact-panels">
+      <AccountsPanel contact={contact} platforms={platforms} />
       <Panel title={<>{t("identities")}{contact.identities.length > 0 && <Button className="subtle ml-auto" onClick={toggleIdentities} disabled={busy} aria-pressed={!!revealed}>
         {revealed ? <EyeOff size={15} /> : <Eye size={15} />}{t(revealed ? "hide" : "reveal")}
       </Button>}</>}>

@@ -1,12 +1,22 @@
-export type Page = "check" | "brief" | "contacts"
+export type Page = "check" | "brief" | "contacts" | "records"
 export type Setting = string | number | boolean
 export type Strength = "must" | "should" | "avoid"
 export type Named = { id: string; name: string }
 export type Role = Named & { chain: string[]; knobs?: Record<string, unknown> }
+export type Platform = Named & {
+  id_fields: { name: string; description: string }[]
+  descriptive_fields: { name: string; description: string }[]
+}
+export type Account = { platform: string; label?: string; primary: boolean; fields: Record<string, string>; masked?: string[] }
+export type MessageFlag = "text_changed_after_check" | "unchecked" | "approval_missing"
+export type MessageSummary = {
+  id: string; created_at: string; to: string[]; platform: string; scenario: string; method: string; status: string; flags: MessageFlag[]
+}
+export type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; policy_version?: string }
 export type Identity = { kind: string; value: string; masked: boolean }
 export type Contact = Named & {
   primary_role?: string; roles: { role: string; primary: boolean }[]; locale?: string; org?: string; title?: string
-  notes?: string; identities: Identity[]; tags: string[]; knobs?: Record<string, unknown>; rules: string[]
+  notes?: string; identities: Identity[]; accounts: Account[]; tags: string[]; knobs?: Record<string, unknown>; rules: string[]
 }
 export type Rule = { id: string; statement: string; scope: string; strength: Strength; enforcement: string[] }
 export type Knob = { value: Setting; from: string; recipient?: string; sources?: { from: string; recipient: string }[] }

@@ -66,6 +66,7 @@ code, pre, .database-path { overflow-wrap: anywhere; }
 .btn.subtle { background: transparent; border-color: transparent; color: var(--secondary); padding: 0 6px; min-height: 27px; font-size: 12px; }
 .btn.icon-button { width: 32px; padding: 0; border-color: transparent; background: transparent; }
 .btn.quick-search { width: 240px; margin-left: auto; justify-content: start; color: var(--secondary); font-size: 12.5px; font-weight: 400; }
+.quick-search > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .quick-search kbd { margin-left: auto; font: inherit; font-size: 11px; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; }
 .theme-select { display: flex; align-items: center; gap: 5px; position: relative; min-height: 32px; color: var(--secondary); }
 .theme-select select { appearance: none; background: transparent; padding: 3px 0; }
@@ -270,4 +271,44 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+
+.accounts-panel { display: grid; gap: 9px; }
+.accounts-panel > h3 { font-size: 13px; font-weight: 600; margin: 0 2px 1px; }
+.account-card-header { @apply flex items-center justify-between; gap: 10px; padding: 6px 14px; min-height: 38px; border-bottom: 1px solid var(--line); }
+.account-card-header h4 { font-weight: 600; }
+.account-entry { padding: 9px 14px 11px; }
+.account-entry + .account-entry { border-top: 1px solid var(--line); }
+.account-meta { @apply flex flex-wrap items-center; gap: 8px; color: var(--secondary); font-size: 12px; margin-bottom: 4px; }
+.account-field { display: grid; grid-template-columns: minmax(90px, 115px) minmax(0, 1fr); gap: 8px; padding-block: 3px; }
+.account-field dt { color: var(--secondary); overflow-wrap: anywhere; }
+.account-field dd { overflow-wrap: anywhere; }
+
+.records-view { padding: 23px 27px 32px; }
+.record-filters { @apply flex flex-wrap items-center; gap: 8px; margin-bottom: 22px; }
+.records-layout { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(320px, 1fr); align-items: start; gap: 22px; }
+.timeline ol { padding-left: 11px; border-left: 1px solid var(--line); }
+.timeline li { position: relative; }
+.timeline li::before { content: ""; position: absolute; left: -15px; bottom: 17px; width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
+.timeline h2 { margin: 12px 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.timeline li:first-child h2 { margin-top: 0; }
+.record-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: start; gap: 8px; width: 100%; padding: 9px 10px; text-align: left; border: 1px solid transparent; border-radius: var(--radius-control); }
+.record-row:hover { background: var(--surface-2); }
+.record-row[aria-current="true"] { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow); }
+.record-row time, .record-row > svg, .record-meta { color: var(--secondary); font-size: 12px; }
+.record-row time { white-space: nowrap; }
+.record-summary > b, .record-meta { display: block; overflow-wrap: anywhere; }
+.record-flags { @apply flex flex-wrap; gap: 5px; margin-top: 5px; }
+.record-details { display: grid; align-content: start; gap: 12px; border-left: 1px solid var(--line); padding-left: 20px; min-width: 0; }
+.record-detail-heading { @apply flex justify-between items-start; gap: 8px; }
+.record-detail-heading h2 { font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
+.record-text { padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; }
+.record-check > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: 10px; padding: 7px 14px; }
+.record-check > div + div { border-top: 1px solid var(--line); }
+.record-check dt { color: var(--secondary); }
+.record-check dd { overflow-wrap: anywhere; }
+@media (max-width: 950px) {
+  .records-view { padding-inline: 15px; }
+  .records-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .record-details { border-left: 0; border-top: 1px solid var(--line); padding: 12px 0 0; }
 }

@@ -2,20 +2,22 @@ import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query"
 import { Command } from "cmdk"
-import { CheckSquare, ChevronDown, Copy, Layers, Moon, Search, Sun, Users } from "lucide-react"
+import { CheckSquare, ChevronDown, Copy, History, Layers, Moon, Search, Sun, Users } from "lucide-react"
 import { LazyMotion, m, MotionConfig } from "motion/react"
-import { api, briefPath, type Brief, type Contact, type Named, type Page, type Policy, type Role, type Rule, type Selection } from "./api"
+import { api, briefPath, type Brief, type Contact, type Named, type Page, type Platform, type Policy, type Role, type Rule, type Selection } from "./api"
 import { chinese, t } from "./strings"
 import { type Catalog, ContextBar, Empty, ErrorNotice, labelSource } from "./components/common"
 import { BriefView } from "./components/brief"
 import { ContactsView } from "./components/contacts"
+import { RecordsView } from "./components/records"
 import { DraftWorkspace, emptyEditor, useDraftReview } from "./components/draft"
 import { Button, CommandDialog } from "./components/ui"
 import "./style.css"
 
 type Theme = "system" | "light" | "dark"
 const pages = [
-  { id: "check", icon: CheckSquare }, { id: "brief", icon: Layers }, { id: "contacts", icon: Users },
+  { id: "check", icon: CheckSquare, group: "workbench" }, { id: "brief", icon: Layers, group: null },
+  { id: "records", icon: History, group: null }, { id: "contacts", icon: Users, group: "policy" },
 ] as const
 const easing = [0.32, 0.72, 0, 1] as const
 const motionFeatures = () => import("./motion-features").then(({ default: features }) => features)
@@ -61,9 +63,10 @@ function App() {
   const [editor, setEditor] = useState(emptyEditor)
   const [commandOpen, setCommandOpen] = useState(false)
   const [copyStatus, setCopyStatus] = useState<"copied" | "copyFailed">()
-  const [contactList, roleList, scenarioList, channelList, rules, info] = useQueries({ queries: [
+  const [contactList, roleList, scenarioList, channelList, rules, info, platforms] = useQueries({ queries: [
     query<Contact[]>("contacts"), query<Role[]>("roles"), query<Named[]>("scenarios"),
     query<Named[]>("channels"), query<Rule[]>("rules"), query<Policy>("policy/version"),
+    query<Platform[]>(`platforms?lang=${chinese ? "zh" : "en"}`),
   ] })
   const data: Catalog = { contacts: contactList.data ?? [], roles: roleList.data ?? [], scenarios: scenarioList.data ?? [], channels: channelList.data ?? [] }
   const titles = new Map((rules.data ?? []).map((rule) => [rule.id, rule.statement]))
@@ -72,6 +75,7 @@ function App() {
   const review = useDraftReview(selection, editor)
   const draftText = review.report?.text
   const disabled = !draftText || review.running
+  const showsContext = page === "check" || page === "brief"
 
   useEffect(() => {
     document.documentElement.lang = chinese ? "zh-CN" : "en"
@@ -117,7 +121,7 @@ function App() {
       setCopyStatus("copyFailed")
     }
   }
-  const catalogError = [contactList.error, roleList.error, scenarioList.error, channelList.error, rules.error, info.error].find(Boolean)
+  const catalogError = [contactList.error, roleList.error, scenarioList.error, channelList.error, rules.error, info.error, platforms.error].find(Boolean)
   const loading = contactList.isPending || roleList.isPending || scenarioList.isPending || channelList.isPending
   return <div className="app-shell">
     <a className="skip" href="#main-content" onClick={(event) => {
@@ -127,8 +131,8 @@ function App() {
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark">a2h</span><b>agent2human</b></div>
       <nav aria-label={t("actions")}>
-        {pages.map(({ id, icon: Icon }, index) => <div key={id}>
-          {(index === 0 || index === 2) && <div className="nav-group">{t(index === 0 ? "workbench" : "policy")}</div>}
+        {pages.map(({ id, icon: Icon, group }) => <div key={id}>
+          {group && <div className="nav-group">{t(group)}</div>}
           <a className="navigation" href={`#${id}`} aria-current={page === id ? "page" : undefined} onClick={() => { if (id === "brief") setFocusedRule(undefined) }}>
             <Icon size={16} />{t(id)}{id === "contacts" && <span className="ml-auto muted">{data.contacts.length}</span>}
           </a>
@@ -152,7 +156,7 @@ function App() {
         </label>
       </header>
       {catalogError ? <div className="content-state"><ErrorNotice error={catalogError} /></div> : loading ? <p className="content-state muted" role="status">{t("loading")}</p> : <>
-        {page !== "contacts" && <ContextBar data={data} value={selection} onChange={(value) => { setSelection(value); setFocusedRule(undefined) }}>
+        {showsContext && <ContextBar data={data} value={selection} onChange={(value) => { setSelection(value); setFocusedRule(undefined) }}>
           {page === "check" && <>
             <Button onClick={() => navigate("brief")}>{t("viewBrief")}</Button>
             <Button disabled={!review.enabled} onClick={() => void review.run()} title="⌘↵ / ⌃↵" aria-keyshortcuts="Meta+Enter Control+Enter">{t("run")}</Button>
@@ -161,13 +165,14 @@ function App() {
           </>}
         </ContextBar>}
         {copyStatus === "copyFailed" && <p className="error" role="alert">{t(copyStatus)}</p>}
-        {page !== "contacts" && brief.error && <div className="content-state"><ErrorNotice error={brief.error} /></div>}
-        {page !== "contacts" && !data.contacts.length && <Empty><b>{t("emptyDirectory")}</b><p>{t("init")}</p></Empty>}
+        {showsContext && brief.error && <div className="content-state"><ErrorNotice error={brief.error} /></div>}
+        {showsContext && !data.contacts.length && <Empty><b>{t("emptyDirectory")}</b><p>{t("init")}</p></Empty>}
         <m.div className="page-content" key={page} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
           {page === "check" && <DraftWorkspace editor={editor} onChange={setEditor} brief={brief.data} review={review} data={data} titles={titles} />}
           {page === "brief" && (enabled && brief.isPending ? <p className="content-state muted">{t("loading")}</p> :
             <BriefView brief={brief.data} data={data} focusRule={focusedRule} />)}
-          {page === "contacts" && <ContactsView data={data} current={selectedContact} onSelect={setSelectedContact} titles={titles} />}
+          {page === "contacts" && <ContactsView data={data} current={selectedContact} onSelect={setSelectedContact} titles={titles} platforms={platforms.data ?? []} />}
+          {page === "records" && <RecordsView data={data} platforms={platforms.data ?? []} />}
         </m.div>
       </>}
     </main>

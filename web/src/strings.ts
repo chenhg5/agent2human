@@ -1,7 +1,7 @@
 const en = {
-  workbench: "Workbench", policy: "Policy", check: "Draft check", brief: "Brief preview", contacts: "Contacts",
+  workbench: "Workbench", policy: "Policy", check: "Draft check", brief: "Brief preview", contacts: "Contacts", records: "Records",
   checkSub: "Pick a recipient and scenario, then check your draft", briefSub: "See the policy behind each choice",
-  contactsSub: "People, relationships, and preferences", search: "Search people, rules, scenarios",
+  contactsSub: "People, relationships, and preferences", recordsSub: "Messages and their draft checks", search: "Search people, rules, scenarios",
   local: "Local data", loading: "Loading…", theme: "Appearance", system: "System", light: "Light", dark: "Dark",
   to: "To", scenario: "Scenario", channel: "Channel", choosePeople: "Select recipients", chooseScenario: "Select a scenario",
   noChannel: "None", viewBrief: "View brief", copy: "Copy result", copied: "Copied", copyFailed: "Could not copy the result.",
@@ -30,9 +30,9 @@ const en = {
 } as const
 type Key = keyof typeof en
 const zh: Record<Key, string> = {
-  workbench: "工作台", policy: "策略", check: "草稿试检", brief: "简报预览", contacts: "通讯录",
+  workbench: "工作台", policy: "策略", check: "草稿试检", brief: "简报预览", contacts: "通讯录", records: "记录",
   checkSub: "写给谁、什么场景，写完立即检查", briefSub: "查看每一项生效策略的来源",
-  contactsSub: "联系人、关系和个人偏好", search: "搜索人、规则、场景",
+  contactsSub: "联系人、关系和个人偏好", recordsSub: "查看留存的消息与检查结果", search: "搜索人、规则、场景",
   local: "本机数据", loading: "正在加载…", theme: "外观", system: "跟随系统", light: "浅色", dark: "深色",
   to: "发给", scenario: "场景", channel: "渠道", choosePeople: "选择收件人", chooseScenario: "选择场景",
   noChannel: "未指定", viewBrief: "查看简报", copy: "复制结果", copied: "已复制", copyFailed: "无法复制结果。",
