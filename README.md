@@ -130,10 +130,14 @@ The resolver combines the relevant layers into a brief with source information, 
 
 See the [CLI reference](docs/cli.md) and [policy pack format](docs/policy.md) for flags and examples.
 
+## Local web interface
+
+Run `a2h ui` to open the local workbench. Check drafts with live evidence, inspect the sources behind a brief, and browse the address book. See the [web interface guide](docs/ui.md).
+
 ## Roadmap
 
-- **M0, available today.** Local Go CLI and SQLite policy store, layered briefs, deterministic draft checks, agent skill, and synthetic examples. Sending, a server, a web UI, and model scoring are outside the current implementation.
-- **Planned.** Local web policy management and preview, model-based review with calibration, then tracked requests and human approval. Channel sending and reply handling are optional later integrations.
+- **Available today.** Local Go CLI and SQLite policy store, layered briefs, deterministic draft checks, agent skill, synthetic examples, and a local web workbench.
+- **Planned.** Editing policies and contacts in the browser, model-based review with calibration, then tracked requests and human approval. Channel sending and reply handling are optional later integrations.
 
 ## License
 

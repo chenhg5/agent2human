@@ -4,7 +4,7 @@ The authoritative, always-current description is `a2h schema` (JSON) and `a2h <c
 
 ## Conventions
 
-- Commands are noun-verb (`a2h contact find`); `init`, `version` and `schema` are top-level.
+- Commands are noun-verb (`a2h contact find`); `init`, `ui`, `version` and `schema` are top-level.
 - Long flags only: `--name value` or `--name=value`; booleans as `--force` or `--force=false`. The one short flag is `-h`.
 - Help: `a2h <command> --help`, `a2h <command> -h` and `a2h help <command>` print the same text (exit 0).
 - `--format auto|json|text` (env `A2H_FORMAT`). `auto` prints text on a terminal and JSON otherwise. Text output has no colour codes, so `NO_COLOR` needs no special handling.
@@ -39,6 +39,10 @@ The authoritative, always-current description is `a2h schema` (JSON) and `a2h <c
 Codes 4, 6, 7 and 21 are reserved for later milestones (permission, wait timeout, service unavailable, approval required).
 
 ## Commands (M0 so far)
+
+### `a2h ui [--no-open] [--port <n>]`
+
+Starts the [local web interface](ui.md). It listens on IPv4 loopback and opens the one-time URL in the default browser. Use `--no-open` to print the URL without opening a browser. JSON output includes `url` and `pid`. The command stays running until stopped.
 
 ### `a2h init [--lang zh|en]`
 

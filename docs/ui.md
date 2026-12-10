@@ -1,0 +1,43 @@
+# Local web interface
+
+`a2h ui` opens a local workbench for checking drafts and inspecting communication policy. Use the same initialized database as the CLI.
+
+```sh
+a2h init --lang en
+a2h policy apply --file examples/en/people.yaml
+a2h ui
+```
+
+The example directory contains fictional contacts. If you already use a2h, start with `a2h ui` to keep your existing policy. Set `A2H_HOME` to test with a separate database.
+
+## Start and stop
+
+- `a2h ui` opens a browser on a free IPv4 loopback port.
+- `a2h ui --no-open` prints the entry URL without opening a browser. With non-terminal stdout or `--format json`, the startup response is an object with `url` and `pid`.
+- `a2h ui --port 8080` requests port 8080. The default `0` selects a free port.
+- Press Ctrl+C to stop the server. `a2h ui --help` and `a2h schema ui` describe the command.
+
+Treat the URL printed at startup as a temporary credential. The first visit exchanges its token for an HttpOnly session cookie and redirects to a clean URL. Reload the clean URL in that browser. Restart a2h to get a new entry URL. The server binds only to `127.0.0.1`, checks the request Host, and requires its own Origin on draft checks.
+
+## Use the workbench
+
+- **Draft check.** Pick one or more people, a scenario, and optionally a channel. Enter a structured draft or plain text. Changes run after a short pause. Use Command+Enter or Ctrl+Enter to check now. The preview numbers non-blank lines and highlights evidence. Focus or hover a failed check to emphasize its evidence. Copy result copies the checked text. A passing verdict can still require a person's approval.
+- **Brief preview.** Select a layer to filter the resolved rules, style settings, and checks. Hover a source label for its machine ID. When recipients differ, the merged style settings identify whose value was used.
+- **Contacts.** Search the address book and browse by role. Arrow keys or J and K move through the list. Identity values are masked by default. Show identities reveals values in the current detail view, and Hide identities or leaving that contact removes them from the view.
+- **Search and appearance.** Command+K or Ctrl+K opens search, and Escape closes it. Appearance defaults to the system setting. Interface copy follows the browser language, while configured policy text stays in its original language.
+
+The UI checks drafts locally and displays approval guidance. It has no send action, policy editing, or model scoring.
+
+## Build and verify
+
+The compiled assets are checked in and embedded by Go. A normal Go build or release uses those assets directly. For frontend changes, use Node.js 22.12 or newer and run:
+
+```sh
+make web
+cd web
+npx playwright install chromium
+cd ..
+make web-test
+```
+
+The frontend build checks the gzip budget. Browser tests start the real Go CLI with a temporary policy database.
