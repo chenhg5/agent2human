@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"syscall"
 
+	"github.com/chenhg5/agent2human/internal/adapter/fetch/httpsfetch"
 	"github.com/chenhg5/agent2human/internal/adapter/httpapi"
 	"github.com/chenhg5/agent2human/internal/adapter/sqlite"
 	"github.com/chenhg5/agent2human/internal/app"
@@ -20,7 +21,7 @@ import (
 	"github.com/chenhg5/agent2human/internal/web"
 )
 
-func main() { os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, runUI)) }
+func main() { os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, runUI)) }
 
 func runUI(svc *app.Service, port int, noOpen bool, page string, announce func(string, int) error) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

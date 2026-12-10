@@ -20,7 +20,8 @@ const DBFile = "a2h.db"
 type Service struct {
 	Home    string // data directory, e.g. ~/.a2h
 	Stores  port.StoreFactory
-	Version string // a2h build version, recorded at init
+	Version string       // a2h build version, recorded at init
+	Fetch   port.Fetcher // downloads avatars when asked; nil: none
 }
 
 // DBPath is the database file of this home.

@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -205,6 +207,7 @@ func (s *Service) loadSetup() (*domain.SetupSession, []domain.SetupCandidate, er
 			if err := st.ResetSetup(ctx); err != nil {
 				return nil, nil, Internal(err, "")
 			}
+			os.RemoveAll(filepath.Join(s.avatarDir(), "setup"))
 			if len(exclude) > 0 { // the exclude list outlives the session
 				ss = &domain.SetupSession{ID: ss.ID, Status: domain.SetupConfirmed, Exclude: exclude, Sources: []string{}, CreatedAt: ss.CreatedAt, UpdatedAt: ss.UpdatedAt}
 				return ss, nil, st.SaveSetup(ctx, ss, nil)
@@ -240,10 +243,12 @@ func (s *Service) policyLang(p *domain.Policy) string {
 
 // SetupImportResult is the outcome of SetupImport.
 type SetupImportResult struct {
-	Session *domain.SetupSession `json:"session"`
-	Stats   setup.Stats          `json:"stats"`
-	Plan    setup.Plan           `json:"plan"`
-	DryRun  bool                 `json:"-"`
+	Session  *domain.SetupSession `json:"session"`
+	Stats    setup.Stats          `json:"stats"`
+	Plan     setup.Plan           `json:"plan"`
+	Avatars  int                  `json:"avatars"` // avatars stored for candidates
+	Warnings []string             `json:"warnings,omitempty"`
+	DryRun   bool                 `json:"-"`
 }
 
 // ParseSetupFile decodes candidates.json strictly: unknown fields (a
@@ -275,7 +280,7 @@ func ParseSetupFile(data []byte) (*domain.SetupFile, error) {
 // SetupImport merges, matches, ranks and guesses the candidates in
 // candidates.json, keeps answers from an earlier import of the same people,
 // and returns the question plan. With dryRun nothing is stored.
-func (s *Service) SetupImport(data []byte, dryRun bool) (*SetupImportResult, error) {
+func (s *Service) SetupImport(data []byte, dryRun, fetchAvatars bool) (*SetupImportResult, error) {
 	f, err := ParseSetupFile(data)
 	if err != nil {
 		return nil, err
@@ -309,6 +314,12 @@ func (s *Service) SetupImport(data []byte, dryRun bool) (*SetupImportResult, err
 	}
 	res := &SetupImportResult{Session: sess, Stats: stats, Plan: setup.MakePlan(p, cands, lang), DryRun: dryRun}
 	if !dryRun {
+		res.Warnings = s.importAvatars(cands, fetchAvatars)
+		for _, c := range cands {
+			if c.Avatar != "" {
+				res.Avatars++
+			}
+		}
 		if err := s.saveSetup(sess, cands); err != nil {
 			return nil, err
 		}
@@ -625,6 +636,7 @@ func (s *Service) saveSetupEffects(ss *domain.SetupSession, cands []domain.Setup
 			return Internal(err, "")
 		}
 	}
+	s.placeAvatars(cands)
 	for _, c := range cands {
 		if c.UserStyle != nil && c.ContactID != "" {
 			if err := st.SaveStyleObserved(ctx, c.ContactID, c.UserStyle, at); err != nil {
@@ -656,6 +668,7 @@ func (s *Service) SetupReset(dryRun bool) (*SetupProgress, error) {
 	if err := st.ResetSetup(context.Background()); err != nil {
 		return nil, Internal(err, "")
 	}
+	os.RemoveAll(filepath.Join(s.avatarDir(), "setup"))
 	return &pr, nil
 }
 

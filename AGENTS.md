@@ -24,15 +24,15 @@ Tests must not touch the real home directory: construct `cli.App` with an inject
 | `internal/cli` | cli | command table, parsing, help, output, errors, exit codes; maps `app.Error` kinds to exit codes |
 | `internal/app` | app | use cases (`Init`, `ValidatePack`, `ApplyPack`, `ExportPolicy`, ...); orchestrates core + ports |
 | `internal/domain` | domain | entities, identity normalization, validation; imports nothing from a2h |
-| `internal/port` | port | interfaces: `Store`/`StoreFactory`, `Checker` (later `Channel`, `Renderer`, `Judge`, `DirectorySource`) |
-| `internal/port/<x>test` | contract | contract tests every implementation runs: `storetest.Run`, `checktest.Run` |
+| `internal/port` | port | interfaces: `Store`/`StoreFactory`, `Checker`, `Fetcher` (later `Channel`, `Renderer`, `Judge`, `DirectorySource`) |
+| `internal/port/<x>test` | contract | contract tests every implementation runs: `storetest.Run`, `checktest.Run`, `fetchtest.Run` |
 | `internal/policy` | core | YAML policy packs: parse with located errors, marshal, merge, diff; the embedded default pack |
 | `internal/resolve` | core (pure) | merges policy layers into a brief (`a2h brief get`) |
 | `internal/check` | core (pure) | draft checkers, one file each, registered in `check.Checkers` |
 | `internal/registry` | core | generic name → implementation registry |
 | `internal/setup` | core (pure) | guided setup: merges candidates across platforms, matches existing contacts, ranks, guesses with evidence, plans questions, builds the policy changes |
 | `internal/i18n` | core (pure) | message catalog (zh, en); renders `domain.Message` in the brief's language |
-| `internal/adapter/<kind>/<name>` | adapter | implementations of ports: `adapter/sqlite` (modernc.org/sqlite, numbered migrations in `migrations/NNNN_name.sql`) |
+| `internal/adapter/<kind>/<name>` | adapter | implementations of ports: `adapter/sqlite` (modernc.org/sqlite, numbered migrations in `migrations/NNNN_name.sql`), `adapter/fetch/httpsfetch` (avatar downloads, only on `--fetch-avatars`) |
 | `internal/web` | assets | embedded frontend built from `web/` |
 | `internal/archtest` | test | the architecture test |
 | `evals/harness` | tool | `a2h-eval`, the A/B eval (`evals/README.md`); drives the a2h binary, imports no a2h package; never in CI |

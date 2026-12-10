@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/chenhg5/agent2human/internal/app"
 )
 
 func TestSetupEndpointsRequireSession(t *testing.T) {
@@ -32,7 +34,7 @@ func TestSetupReviewFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.SetupImport(data, false); err != nil {
+	if _, err := svc.SetupImport(data, false, false); err != nil {
 		t.Fatal(err)
 	}
 	res, body := do(t, client, "GET", base+"/api/setup", "", "", "", http.StatusOK)
@@ -110,5 +112,33 @@ func TestSetupReviewFlow(t *testing.T) {
 	_, body = do(t, client, "GET", base+"/api/setup", "", "", "", http.StatusOK)
 	if err := json.Unmarshal([]byte(body), &view); err != nil || !view.Done {
 		t.Fatalf("edit after confirm lost confirmation: %s", body)
+	}
+}
+
+func TestContactAvatarEndpoint(t *testing.T) {
+	entry, base, svc := startTestServer(t)
+	client := testClient(t)
+	res, _ := do(t, client, "GET", base+"/api/contacts/c_zhang/avatar", "", "", "", http.StatusUnauthorized)
+	if res.Header.Get("Cache-Control") != "no-store" {
+		t.Fatal("401 without no-store")
+	}
+	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	do(t, client, "GET", base+"/api/contacts/c_zhang/avatar", "", "", "", http.StatusNotFound)
+	do(t, client, "GET", base+"/api/contacts/c_nobody/avatar", "", "", "", http.StatusNotFound)
+	img := []byte("RIFF\x00\x00\x00\x00WEBPVP8 ")
+	path := t.TempDir() + "/a.webp"
+	if err := os.WriteFile(path, img, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UpdateContact(app.ContactUpdate{ID: "c_zhang", AvatarFile: path}, false); err != nil {
+		t.Fatal(err)
+	}
+	res, body := do(t, client, "GET", base+"/api/contacts/c_zhang/avatar", "", "", "", http.StatusOK)
+	if body != string(img) || res.Header.Get("Content-Type") != "image/webp" || res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("avatar response: %q %v", body, res.Header)
+	}
+	_, body = do(t, client, "GET", base+"/api/contacts/c_zhang", "", "", "", http.StatusOK)
+	if !strings.Contains(body, `"has_avatar":true`) {
+		t.Fatalf("contact without has_avatar: %s", body)
 	}
 }

@@ -32,16 +32,17 @@ func setupCommands() []*Command {
 				{"a2h setup import --file candidates.json --dry-run", "stats and question plan, nothing stored"},
 				{"a2h setup import --file candidates.json", "starts (or restarts) the setup session; earlier answers carry over"},
 			},
-			Flags:   []Flag{{Name: "file", Type: FlagString, Required: true, Description: "candidates.json (a2h setup schema); - reads stdin"}},
+			Flags: []Flag{{Name: "file", Type: FlagString, Required: true, Description: "candidates.json (a2h setup schema); - reads stdin"},
+				{Name: "fetch-avatars", Type: FlagBool, Default: false, Description: "Download avatar_url images (https, 5 s, 256 KB); otherwise a2h stays offline"}},
 			Mutates: true, ExitCodes: write,
-			Output: "{session, stats{people, merged, matched, excluded, groups, kept}, plan{questions[{id, name, text, options[], evidence[], ask[], suggest[]}], open[], guessed, deferred, remaining}}",
+			Output: "{session, stats{people, merged, matched, excluded, groups, kept}, plan{questions[{id, name, text, options[], evidence[], ask[], suggest[]}], open[], guessed, deferred, remaining}, avatars, warnings[]}",
 			Run: func(ctx *Context) (any, error) {
 				data, err := readInput(ctx.String("file"))
 				if err != nil {
 					return nil, err
 				}
 				return withService(ctx, func(s svc) (any, error) {
-					res, err := s.SetupImport(data, ctx.DryRun)
+					res, err := s.SetupImport(data, ctx.DryRun, ctx.Bool("fetch-avatars"))
 					if err != nil {
 						return nil, err
 					}

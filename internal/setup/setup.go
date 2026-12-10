@@ -285,6 +285,8 @@ func mergePeople(all []domain.SetupPerson, idx []int) domain.SetupCandidate {
 				c.Groups = append(c.Groups, g)
 			}
 		}
+		fill(&c.AvatarFile, pe.AvatarFile)
+		fill(&c.AvatarURL, pe.AvatarURL)
 		if pe.UserStyle != nil && (c.UserStyle == nil || pe.UserStyle.Messages > c.UserStyle.Messages) {
 			st := *pe.UserStyle
 			c.UserStyle = &st

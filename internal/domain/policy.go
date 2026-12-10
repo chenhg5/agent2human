@@ -179,6 +179,9 @@ func (p Problem) Error() string { return p.Path + ": " + p.Message }
 
 var idRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
+// ValidID reports whether id is a well-formed policy id (c_zhang).
+func ValidID(id string) bool { return idRE.MatchString(id) }
+
 // Normalize fills defaults, canonicalizes identities and sorts every list by
 // id so that equal policies compare equal. It returns problems for
 // identities that cannot be normalized.

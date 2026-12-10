@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -73,6 +74,7 @@ type ContactView struct {
 	// ConfirmedByUser is false while a value setup guessed is still in
 	// place (Guessed names them, Evidence says why).
 	ConfirmedByUser bool              `json:"confirmed_by_user"`
+	HasAvatar       bool              `json:"has_avatar"` // GET /api/contacts/{id}/avatar
 	Guessed         map[string]string `json:"guessed,omitempty"`
 	Evidence        []string          `json:"evidence,omitempty"`
 	// StyleObserved is how the user writes to this contact, from setup
@@ -80,30 +82,40 @@ type ContactView struct {
 	StyleObserved *domain.UserStyle `json:"style_observed,omitempty"`
 }
 
-// guesses returns setup's guess marks of contacts by id; none on error
-// (a view without marks reads as confirmed, the state before setup).
-func (s *Service) guesses() map[string]domain.GuessMark {
+// viewCtx is what contact views need besides the policy: setup's guess
+// marks and which contacts have an avatar.
+type viewCtx struct {
+	marks  map[string]domain.GuessMark
+	avatar func(id string) bool
+}
+
+// guesses loads the view context; without marks (none, or an error) a view
+// reads as confirmed, the state before setup.
+func (s *Service) guesses() *viewCtx {
+	v := &viewCtx{marks: map[string]domain.GuessMark{}, avatar: func(id string) bool { return s.avatarPath(id) != "" }}
 	st, err := s.open()
 	if err != nil {
-		return nil
+		return v
 	}
 	defer st.Close()
 	marks, err := st.GuessMarks(context.Background())
 	if err != nil {
-		return nil
+		return v
 	}
-	out := map[string]domain.GuessMark{}
 	for _, m := range marks {
 		if m.Kind == "contact" {
-			out[m.ID] = m
+			v.marks[m.ID] = m
 		}
 	}
-	return out
+	return v
 }
 
 // liveGuesses returns the fields of contact id still holding setup's guess.
-func liveGuesses(p *domain.Policy, g map[string]domain.GuessMark, id string) (map[string]string, []string) {
-	m, ok := g[id]
+func liveGuesses(p *domain.Policy, g *viewCtx, id string) (map[string]string, []string) {
+	if g == nil {
+		return nil, nil
+	}
+	m, ok := g.marks[id]
 	if !ok {
 		return nil, nil
 	}
@@ -114,7 +126,7 @@ func liveGuesses(p *domain.Policy, g map[string]domain.GuessMark, id string) (ma
 	return live, m.Evidence
 }
 
-func viewContact(p *domain.Policy, g map[string]domain.GuessMark, c *domain.Contact, reveal bool) ContactView {
+func viewContact(p *domain.Policy, g *viewCtx, c *domain.Contact, reveal bool) ContactView {
 	v := ContactView{ID: c.ID, Name: c.Name, Locale: c.Locale, Org: c.Org, Title: c.Title, Notes: c.Notes, PrimaryRole: c.PrimaryRole(),
 		Roles: c.Roles, Tags: c.Tags, Knobs: c.Knobs, DisableRules: c.DisableRules, Rules: scopedRules(p, "contact:"+c.ID),
 		Identities: []IdentityView{}, Accounts: []AccountView{},
@@ -126,6 +138,7 @@ func viewContact(p *domain.Policy, g map[string]domain.GuessMark, c *domain.Cont
 	v.Clearance, v.ClearanceFrom = resolve.ContactClearance(p, c)
 	v.Guessed, v.Evidence = liveGuesses(p, g, c.ID)
 	v.ConfirmedByUser = len(v.Guessed) == 0
+	v.HasAvatar = g != nil && g.avatar(c.ID)
 	if v.Roles == nil {
 		v.Roles = []domain.ContactRole{}
 	}
@@ -457,6 +470,8 @@ func parseIdentity(raw string) (domain.Identity, error) {
 // ContactUpdate is the input of UpdateContact; nil or empty fields are left alone.
 type ContactUpdate struct {
 	ID                                          string
+	AvatarFile                                  string // an image to use as the avatar
+	AvatarClear                                 bool
 	Name, Org, Title, Notes                     *string
 	Locale                                      *string              // "" resets to the policy default
 	AddRoles                                    []domain.ContactRole // a role marked primary becomes the only primary
@@ -473,7 +488,7 @@ type ContactUpdate struct {
 
 // Empty reports whether the update changes nothing.
 func (in ContactUpdate) Empty() bool {
-	return in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil && in.Clearance == nil &&
+	return in.AvatarFile == "" && !in.AvatarClear && in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil && in.Clearance == nil &&
 		len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags)+len(in.Accounts)+len(in.AddAliases)+len(in.RemoveAliases)+
 			len(in.AddResponsibilities)+len(in.RemoveResponsibilities)+len(in.Attrs)+len(in.RemoveAttrs) == 0
 }
@@ -513,6 +528,17 @@ func setFacts(p *domain.Policy, c *domain.Contact, familiarity, reportsTo *strin
 // UpdateContact edits a contact's profile, roles and tags.
 func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, error) {
 	var warnings []string
+	var avatar []byte
+	if in.AvatarFile != "" && in.AvatarClear {
+		return nil, Invalid("conflicting_flags", "pass --avatar or --avatar-clear, not both", "both an avatar and clearing it were requested")
+	}
+	if in.AvatarFile != "" {
+		data, err := readAvatar(in.AvatarFile)
+		if err != nil {
+			return nil, Invalid("invalid_avatar", fmt.Sprintf("use a PNG, JPEG or WebP image of at most %d KB", domain.MaxAvatarBytes>>10), "avatar: %v", err)
+		}
+		avatar = data
+	}
 	res, p, err := s.mutate("contact update", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		c := p.Contact(in.ID)
 		if c == nil {
@@ -598,6 +624,21 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 	if err != nil {
 		return nil, err
 	}
+	if avatar != nil || (in.AvatarClear && s.avatarPath(in.ID) != "") {
+		op := "update"
+		if in.AvatarClear {
+			op = "delete"
+		}
+		res.Changes = append(res.Changes, Change{Op: op, Kind: "avatar", Target: in.ID, Detail: "kept on this machine only; not in the policy"})
+		res.Changed = true
+		if !dryRun {
+			if in.AvatarClear {
+				s.removeAvatar(in.ID)
+			} else if _, err := s.writeAvatar(in.ID, avatar); err != nil {
+				return nil, Internal(err, "check that "+s.avatarDir()+" is writable")
+			}
+		}
+	}
 	out := s.contactResult(res, p, in.ID)
 	out.Warnings = warnings
 	return out, nil
@@ -623,6 +664,9 @@ func (s *Service) DeleteContact(id string, dryRun bool) (*MutationResult, error)
 		}
 		return nil, nil
 	})
+	if err == nil && !dryRun {
+		s.removeAvatar(id)
+	}
 	return res, err
 }
 

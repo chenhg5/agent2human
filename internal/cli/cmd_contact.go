@@ -178,6 +178,8 @@ func contactCommands() []*Command {
 				{Name: "attr", Type: FlagString, Repeatable: true, Description: "name=value of a defined attribute (a2h attribute list)"},
 				{Name: "remove-attr", Type: FlagString, Repeatable: true, Description: "Attribute name to clear"},
 				{Name: "clearance", Type: FlagString, Description: "public, internal, confidential or restricted; \"\" goes back to the role's. Raising it warns clearance_raised: confirm with the user first"},
+				{Name: "avatar", Type: FlagString, Description: "PNG, JPEG or WebP image (at most 256 KB); kept on this machine, never exported"},
+				{Name: "avatar-clear", Type: FlagBool, Default: false, Description: "Remove the avatar"},
 			},
 			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact}",
 			Run: func(ctx *Context) (any, error) {
@@ -189,9 +191,9 @@ func contactCommands() []*Command {
 					Notes: ctx.Optional("notes"), AddRoles: addRoles, RemoveRoles: ctx.Strings("remove-role"), AddTags: ctx.Strings("add-tag"), RemoveTags: ctx.Strings("remove-tag"), Accounts: ctx.Strings("account"),
 					AddAliases: ctx.Strings("alias"), RemoveAliases: ctx.Strings("remove-alias"), AddResponsibilities: ctx.Strings("responsibility"), RemoveResponsibilities: ctx.Strings("remove-responsibility"),
 					Familiarity: ctx.Optional("familiarity"), ReportsTo: ctx.Optional("reports-to"), Attrs: ctx.Strings("attr"), RemoveAttrs: ctx.Strings("remove-attr"),
-					Clearance: ctx.Optional("clearance")}
+					Clearance: ctx.Optional("clearance"), AvatarFile: ctx.String("avatar"), AvatarClear: ctx.Bool("avatar-clear")}
 				if in.Empty() {
-					return nil, usageError("nothing_to_update", "pass at least one field flag, e.g. --title, --add-role, --alias, --responsibility, --familiarity, --reports-to or --attr (a2h contact update --help)", "no change requested")
+					return nil, usageError("nothing_to_update", "pass at least one field flag, e.g. --title, --add-role, --alias, --responsibility, --familiarity, --reports-to, --attr or --avatar (a2h contact update --help)", "no change requested")
 				}
 				return withService(ctx, func(s svc) (any, error) {
 					res, err := s.UpdateContact(in, ctx.DryRun)

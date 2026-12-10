@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/chenhg5/agent2human/internal/app"
@@ -36,6 +37,17 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 			}
 		}
 		respond(w, r, contact, err)
+	})
+	mux.HandleFunc("GET /api/contacts/{id}/avatar", func(w http.ResponseWriter, r *http.Request) {
+		data, contentType, err := svc.ContactAvatar(r.PathValue("id"))
+		if err != nil {
+			respond(w, r, nil, err)
+			return
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		w.WriteHeader(http.StatusOK)
+		w.Write(data)
 	})
 	mux.HandleFunc("GET /api/contacts/{id}/accounts", func(w http.ResponseWriter, r *http.Request) {
 		contactAccounts(w, r, svc)

@@ -84,8 +84,10 @@ type SetupPerson struct {
 	DMOut        int        `json:"dm_count_out,omitempty"`
 	LastContact  string     `json:"last_contact,omitempty"` // YYYY-MM-DD or RFC 3339
 	SharedGroups []string   `json:"shared_groups,omitempty"`
-	Hints        []string   `json:"hints,omitempty"`      // conclusions, at most 80 characters each; never quotes
-	UserStyle    *UserStyle `json:"user_style,omitempty"` // how the user writes to this person
+	Hints        []string   `json:"hints,omitempty"`       // conclusions, at most 80 characters each; never quotes
+	UserStyle    *UserStyle `json:"user_style,omitempty"`  // how the user writes to this person
+	AvatarFile   string     `json:"avatar_file,omitempty"` // a local image the agent saved with its own connection
+	AvatarURL    string     `json:"avatar_url,omitempty"`  // https; fetched only with --fetch-avatars
 }
 
 // SetupGroup is one group chat the user takes part in.
@@ -153,6 +155,12 @@ type SetupCandidate struct {
 	Origin      string       `json:"origin"` // imported | user (added while answering)
 	// ConfirmedByUser is true once every value used comes from the user.
 	ConfirmedByUser bool `json:"confirmed_by_user"`
+	// Avatar is the image stored at import, relative to $A2H_HOME/avatars.
+	Avatar string `json:"avatar,omitempty"`
+	// AvatarFile and AvatarURL are where the import takes the avatar from;
+	// never stored.
+	AvatarFile string `json:"-"`
+	AvatarURL  string `json:"-"`
 }
 
 // Used returns the values setup writes for c: the user's answer where
@@ -319,6 +327,9 @@ func ValidateSetupFile(f *SetupFile) []Problem {
 			}
 		}
 		ps = append(ps, ValidateUserStyle(path+".user_style", p.UserStyle)...)
+		if p.AvatarURL != "" && !strings.HasPrefix(p.AvatarURL, "https://") {
+			add(path+".avatar_url", "must be an https URL")
+		}
 	}
 	for i, g := range f.Groups {
 		path := fmt.Sprintf("groups[%d]", i)
