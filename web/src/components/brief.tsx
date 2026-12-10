@@ -1,7 +1,8 @@
 import { useState } from "react"
-import { type Brief, type Rule, type RuleItem } from "../api"
+import { type Brief, type Sensitivity, type Rule, type RuleItem } from "../api"
 import { useStrings, type Strings } from "../strings"
 import { type Catalog, Empty, labelSource, nameOf, recipientName, Source } from "./common"
+import { ClearancePanel } from "./clearance"
 import { Badge, Fold, Panel } from "./ui"
 
 function Meter({ value }: { value: number }) {
@@ -17,7 +18,7 @@ function SelectedRule({ rule, data }: { rule: Rule; data: Catalog }) {
   </Panel>
 }
 
-export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Catalog; focusRule?: Rule }) {
+export function BriefView({ brief, data, focusRule, categories }: { brief?: Brief; data: Catalog; focusRule?: Rule; categories: Sensitivity[] }) {
   const strings = useStrings()
   const { checkName, phrasing, settingName, settingValue, t } = strings
   const [filter, setFilter] = useState("")
@@ -40,7 +41,7 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
   ]
   const currentFilter = layers.some((item) => item.source === filter) ? filter : ""
   const matches = (source: string) => !currentFilter || source.split(" + ").includes(currentFilter)
-  const knobs = Object.entries(brief.knobs).filter(([, knob]) => matches(knob.from) || knob.sources?.some(({ from }) => matches(from)))
+  const knobs = Object.entries(brief.knobs).filter(([key]) => key !== "clearance").filter(([, knob]) => matches(knob.from) || knob.sources?.some(({ from }) => matches(from)))
   const ruleGroups = (["must", "should", "avoid"] as const).map((strength) => ({
     strength, items: (brief[strength] ?? []).filter((rule) => matches(rule.from)),
   })).filter(({ items }) => items.length > 0)
@@ -49,10 +50,10 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
   const visibleRule = ruleGroups.some(({ items }) => items.some((rule) => rule.rule_id === focusRule?.id))
   return <div className="brief-view">
     {chats.length > 0 && <div className="brief-recipients">
-      <Panel title={t("chats")}><ul>{chats.map((chat) => <li className="plain-row" key={chat.id}>{chat.name}</li>)}</ul></Panel>
+      <Panel title={t("chats")}><ul>{chats.map((chat) => <li className="plain-row" key={chat.id}>{chat.name} <span className="chip">{t(chat.clearance)}</span></li>)}</ul></Panel>
       <Panel title={t("keyMembers")}>{brief.to.some((person) => person.mention) ? <ul>
         {brief.to.filter((person) => person.mention).map((person) => <li className="plain-row directory-row" key={person.id}>
-          <div><b>{person.name}</b>
+          <div><b>{person.name}</b> <span className="chip">{t(person.clearance)}</span>
             <div className="muted">{[nameOf(data.groups, person.via), person.group_role].filter(Boolean).join(" · ")}</div>
             {person.honorific && <div>{t("addressAs")} · {person.honorific}</div>}
           </div>
@@ -92,6 +93,8 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
         </Panel>
       </div>
       <div>
+        <ClearancePanel level={brief.disclosure.clearance} from={brief.disclosure.limited_by?.from}
+          limitedBy={brief.disclosure.limited_by} withheld={brief.disclosure.withheld} categories={categories} data={data} />
         <Panel title={t("rules")}>
           {ruleGroups.map(({ strength, items }) => <div key={strength}>
             <h4 className="rule-group">{t(strength)} <span>{items.length}</span></h4>

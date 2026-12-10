@@ -94,3 +94,23 @@ func TestDirectoryAttributesAndFind(t *testing.T) {
 	}
 	do(t, client, "GET", base+"/api/find?about=", "", "", "", http.StatusBadRequest)
 }
+
+func TestSensitivityEndpoint(t *testing.T) {
+	entry, base, svc := startTestServer(t)
+	client := testClient(t)
+	path := base + "/api/sensitivity"
+	do(t, client, "GET", path, "", "", "", http.StatusUnauthorized)
+	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	res, body := do(t, client, "GET", path, "", "", "", http.StatusOK)
+	expected, err := svc.ListSensitivity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := json.Marshal(expected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(expected) == 0 || strings.TrimSpace(body) != string(want) || res.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("unexpected sensitivity response: %s", body)
+	}
+}

@@ -1,4 +1,4 @@
-export type Page = "check" | "brief" | "contacts" | "records" | "groups"
+export type Page = "check" | "brief" | "contacts" | "records" | "groups" | "sensitivity"
 export type Setting = string | number | boolean
 export type Strength = "must" | "should" | "avoid"
 export type Named = { id: string; name: string }
@@ -18,7 +18,13 @@ export type Identity = { kind: string; value: string; masked: boolean }
 export type Familiarity = "stranger" | "acquaintance" | "familiar" | "close"
 export type GroupRef = Named & { kind: "chat" | "team" | "project" }
 export type GroupMember = { contact: string; name: string; role?: string; key: boolean }
+export type Clearance = "public" | "internal" | "confidential" | "restricted"
+export type LimitedBy = Named & { via?: string; from: string }
+export type Withheld = Named & { level: Clearance }
+export type Sensitivity = Withheld & { terms: string[]; description?: string }
+export type Disclosure = { clearance: Clearance; limited_by?: LimitedBy; withheld: Withheld[] }
 export type Group = GroupRef & {
+  clearance: Clearance; limited_by?: LimitedBy
   aliases: string[]; purpose?: string; members: GroupMember[]; links: GroupRef[]; linked_from: GroupRef[]; accounts: Account[]
 }
 export type Attribute = { name: string; description: string }
@@ -28,6 +34,7 @@ export type AboutResult = {
 }
 export type Contact = Named & {
   primary_role?: string; roles: { role: string; primary: boolean }[]; locale?: string; org?: string; title?: string
+  clearance: Clearance; clearance_from: string
   aliases: string[]; responsibilities: string[]; familiarity?: Familiarity; reports_to?: string; direct_reports: string[]
   groups: { group: string; name: string; kind: GroupRef["kind"]; role?: string; key: boolean }[]; attrs?: Record<string, string>
   notes?: string; identities: Identity[]; accounts: Account[]; tags: string[]; knobs?: Record<string, unknown>; rules: string[]
@@ -39,7 +46,8 @@ export type CheckSpec = { rule_id: string; type: string; strength: Strength; fro
 export type Gate = { approval: "required" | "none"; reasons: RuleItem[] }
 export type Brief = {
   to: (Named & { roles: string[]; primary_role?: string; locale: string; honorific?: string
-    kind?: "chat"; mention?: boolean; via?: string; group_role?: string; familiarity?: Familiarity })[]
+    clearance: Clearance; kind?: "chat"; mention?: boolean; via?: string; group_role?: string; familiarity?: Familiarity })[]
+  disclosure: Disclosure
   locale: string; scenario: Named; channel: Named | null; policy_version: string; knobs: Record<string, Knob>
   template: string[]; must: RuleItem[]; should: RuleItem[]; avoid: RuleItem[]; checks: CheckSpec[] | null
   gate: Gate; disabled: RuleItem[]; warnings: string[]

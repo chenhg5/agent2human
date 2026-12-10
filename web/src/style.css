@@ -360,3 +360,11 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 @media (max-width: 760px) {
   .brief-recipients { grid-template-columns: 1fr; }
 }
+
+.information-boundary { margin-bottom: 16px; }
+.boundary-label { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.boundary-category { padding: 5px 0; }
+.boundary-category summary { cursor: pointer; }
+.boundary-category[open] > p, .boundary-category[open] > .category-keywords { margin: 5px 0 0 12px; }
+.category-keywords { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.sensitivity-list { display: grid; gap: 12px; max-width: 850px; }

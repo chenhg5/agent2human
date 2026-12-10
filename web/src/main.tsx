@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { keepPreviousData, QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query"
 import { Command } from "cmdk"
-import { CheckSquare, ChevronDown, Copy, Globe, History, Layers, Moon, Network, Search, Sun, UserSearch, Users } from "lucide-react"
+import { CheckSquare, ChevronDown, Copy, Globe, History, Layers, Moon, Network, Search, Shield, Sun, UserSearch, Users } from "lucide-react"
 import { LazyMotion, m, MotionConfig } from "motion/react"
-import { api, briefPath, type Attribute, type Brief, type Contact, type Group, type Named, type Page, type Platform, type Policy, type Role, type Rule, type Selection } from "./api"
+import { api, briefPath, type Attribute, type Brief, type Contact, type Group, type Named, type Page, type Platform, type Policy, type Role, type Rule, type Selection, type Sensitivity } from "./api"
 import { stringsFor, StringsContext, useStrings } from "./strings"
 import { LanguageMenu, useLanguage } from "./components/language"
 import { type Catalog, ContextBar, Empty, ErrorNotice, labelSource } from "./components/common"
 import { BriefView } from "./components/brief"
+import { SensitivityView } from "./components/clearance"
 import { GroupsView } from "./components/groups"
 import { AboutSearch } from "./components/about"
 import { ContactsView } from "./components/contacts"
@@ -21,6 +22,7 @@ type Theme = "system" | "light" | "dark"
 const pages = [
   { id: "check", icon: CheckSquare, group: "workbench" }, { id: "brief", icon: Layers, group: null },
   { id: "records", icon: History, group: null }, { id: "contacts", icon: Users, group: "policy" }, { id: "groups", icon: Network, group: null },
+  { id: "sensitivity", icon: Shield, group: null },
 ] as const
 const easing = [0.32, 0.72, 0, 1] as const
 const motionFeatures = () => import("./motion-features").then(({ default: features }) => features)
@@ -81,11 +83,11 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
   const languageFromCommand = useRef(false)
   const commandTrigger = useRef<HTMLButtonElement>(null)
   const [copyStatus, setCopyStatus] = useState<"copied" | "copyFailed">()
-  const [contactList, roleList, scenarioList, channelList, rules, info, platforms, groupList, attributes] = useQueries({ queries: [
+  const [contactList, roleList, scenarioList, channelList, rules, info, platforms, groupList, attributes, sensitivity] = useQueries({ queries: [
     query<Contact[]>("contacts"), query<Role[]>("roles"), query<Named[]>("scenarios"),
     query<Named[]>("channels"), query<Rule[]>("rules"), query<Policy>("policy/version"),
     { ...query<Platform[]>(`platforms?lang=${chinese ? "zh" : "en"}`), placeholderData: keepPreviousData },
-    query<Group[]>("groups"), query<Attribute[]>("attributes"),
+    query<Group[]>("groups"), query<Attribute[]>("attributes"), query<Sensitivity[]>("sensitivity"),
   ] })
   const data: Catalog = { contacts: contactList.data ?? [], groups: groupList.data ?? [], roles: roleList.data ?? [], scenarios: scenarioList.data ?? [], channels: channelList.data ?? [] }
   const titles = new Map((rules.data ?? []).map((rule) => [rule.id, rule.statement]))
@@ -206,10 +208,13 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
         <m.div className="page-content" key={page} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
           {page === "check" && <DraftWorkspace editor={editor} onChange={setEditor} brief={brief.data} review={review} data={data} titles={titles} />}
           {page === "brief" && (enabled && brief.isPending ? <p className="content-state muted">{t("loading")}</p> :
-            <BriefView brief={brief.data} data={data} focusRule={focusedRule} />)}
+            <BriefView brief={brief.data} data={data} focusRule={focusedRule} categories={sensitivity.data ?? []} />)}
           {page === "contacts" && <ContactsView data={data} current={selectedContact} onSelect={setSelectedContact} onGroup={showGroup} titles={titles} platforms={platforms.data ?? []} attributes={attributes.data ?? []} />}
-          {page === "groups" && <GroupsView groups={data.groups} current={selectedGroup} platforms={platforms.data ?? []}
+          {page === "groups" && <GroupsView data={data} current={selectedGroup} platforms={platforms.data ?? []}
             onSelect={setSelectedGroup} onContact={showContact} onBrief={showGroupBrief} />}
+          {page === "sensitivity" && (sensitivity.error ? <ErrorNotice error={sensitivity.error} />
+            : sensitivity.isPending ? <p className="content-state muted" role="status">{t("loading")}</p>
+            : <SensitivityView categories={sensitivity.data} />)}
           {page === "records" && <RecordsView data={data} platforms={platforms.data ?? []} />}
         </m.div>
       </>}

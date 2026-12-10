@@ -3,16 +3,17 @@ import { ArrowRight, Search, Users } from "lucide-react"
 import type { Group, Platform } from "../api"
 import { useStrings } from "../strings"
 import { AccountsPanel } from "./accounts"
-import { DirectoryLink, Empty, matches } from "./common"
+import { ClearancePanel } from "./clearance"
+import { type Catalog, DirectoryLink, Empty, matches } from "./common"
 import { Button, Panel } from "./ui"
 
-export function GroupsView({ groups, current, onSelect, onContact, onBrief, platforms }: {
-  groups: Group[]; current: string; platforms: Platform[]
+export function GroupsView({ data, current, onSelect, onContact, onBrief, platforms }: {
+  data: Catalog; current: string; platforms: Platform[]
   onSelect: (id: string) => void; onContact: (id: string) => void; onBrief: (id: string) => void
 }) {
   const { t } = useStrings()
   const [query, setQuery] = useState("")
-  const visible = groups.filter((group) => matches([group.name, group.purpose, ...group.aliases].join(" "), query))
+  const visible = data.groups.filter((group) => matches([group.name, group.purpose, ...group.aliases].join(" "), query))
   const active = visible.find((group) => group.id === current) ?? visible[0]
   return <div className="contacts-view">
     <div className="contact-list">
@@ -34,15 +35,15 @@ export function GroupsView({ groups, current, onSelect, onContact, onBrief, plat
         </section>
       })}
     </div>
-    {active ? <GroupDetails key={active.id} group={active} platforms={platforms} onContact={onContact} onGroup={(id) => {
+    {active ? <GroupDetails key={active.id} group={active} data={data} platforms={platforms} onContact={onContact} onGroup={(id) => {
       setQuery("")
       onSelect(id)
     }} onBrief={onBrief} /> : <Empty>{t("groupEmpty")}</Empty>}
   </div>
 }
 
-function GroupDetails({ group, platforms, onContact, onGroup, onBrief }: {
-  group: Group; platforms: Platform[]
+function GroupDetails({ group, data, platforms, onContact, onGroup, onBrief }: {
+  group: Group; data: Catalog; platforms: Platform[]
   onContact: (id: string) => void; onGroup: (id: string) => void; onBrief: (id: string) => void
 }) {
   const { t, phrasing } = useStrings()
@@ -55,6 +56,7 @@ function GroupDetails({ group, platforms, onContact, onGroup, onBrief }: {
     </header>
     <div className="contact-panels">
       <div className="directory-facts">
+        <ClearancePanel level={group.clearance} from={group.limited_by?.from} limitedBy={group.limited_by} data={data} />
         {group.purpose && <Panel title={t("purpose")}><p className="plain-row">{group.purpose}</p></Panel>}
         {group.aliases.length > 0 && <Panel title={t("aliases")}><p className="plain-row">{group.aliases.join(phrasing(", ", "、"))}</p></Panel>}
         {group.kind === "chat" && <Panel title={t("chatBrief")}>

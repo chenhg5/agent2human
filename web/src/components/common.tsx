@@ -18,6 +18,7 @@ export function labelSource(source: string, data: Catalog, { t, phrasing }: Stri
     case "group_kind": return id === "chat" || id === "team" || id === "project" ? t(id) : source
     case "attr": return `${t("attributes")} · ${id}`
     case "familiarity": return `${t("familiarity")} · ${t(familiarityName(id as Familiarity)) ?? id}`
+    case "clearance": return t("informationBoundary")
     case "global": return t("global")
     case "role": return phrasing(`${nameOf(data.roles, id)} role`, `${nameOf(data.roles, id)}角色`)
     case "contact": return phrasing(`${nameOf(data.contacts, id)}'s preferences`, `${nameOf(data.contacts, id)}个人`)

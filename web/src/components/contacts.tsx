@@ -3,6 +3,7 @@ import { Eye, EyeOff, Search } from "lucide-react"
 import { api, type Attribute, type Contact, type Platform } from "../api"
 import { familiarityName, useStrings } from "../strings"
 import { type Catalog, DirectoryLink, Empty, ErrorNotice, matches, nameOf } from "./common"
+import { ClearancePanel } from "./clearance"
 import { AccountsPanel } from "./accounts"
 import { Avatar, Button, Panel } from "./ui"
 
@@ -98,6 +99,7 @@ function ContactDetails({ contact, data, titles, platforms, attributes, onContac
     </div></header>
     <div className="contact-panels">
       <div className="directory-facts">
+        <ClearancePanel level={contact.clearance} from={contact.clearance_from} data={data} />
         {contact.aliases.length > 0 && <Panel title={t("aliases")}><p className="plain-row">{contact.aliases.join(phrasing(", ", "、"))}</p></Panel>}
         {contact.responsibilities.length > 0 && <Panel title={t("responsibilities")}>
           <ul className="plain-row directory-tags">{contact.responsibilities.map((item) => <li className="chip" key={item}>{item}</li>)}</ul>

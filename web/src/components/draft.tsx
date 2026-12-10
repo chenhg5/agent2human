@@ -260,7 +260,7 @@ export function DraftWorkspace({ editor, onChange, brief, review, data, titles }
           onPointerEnter={() => setActive(check.rule_id)} onPointerLeave={() => setActive(undefined)}
           onFocus={() => setActive(check.rule_id)} onBlur={() => setActive(undefined)}>
           <CheckTitle check={check} data={data} titles={titles} />
-          {check.evidence?.map((e, i) => <p className="evidence" key={i}>{e.note && <span>{e.note} </span>}{e.snippet && <q>{e.snippet}</q>}</p>)}
+          {check.evidence?.map((e, i) => <p className="evidence" key={i}>{e.note && <span>{e.note} </span>}{e.snippet && (check.type === "disclosure" ? <q><mark className="must">{e.snippet}</mark></q> : <q>{e.snippet}</q>)}</p>)}
           {check.suggestion && <div className="suggestion"><ArrowRight size={14} /><span>{check.suggestion}</span></div>}
         </m.article>)}
         <Fold title={<><Tick className="pass-icon" size={16} />{t("passed")} · {passed.length}</>}>

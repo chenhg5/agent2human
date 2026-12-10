@@ -24,6 +24,10 @@ func registerDirectoryRoutes(mux *http.ServeMux, svc *app.Service) {
 		}
 		respond(w, r, accountResponse(r, group.Accounts, reveal), nil)
 	})
+	mux.HandleFunc("GET /api/sensitivity", func(w http.ResponseWriter, r *http.Request) {
+		categories, err := svc.ListSensitivity()
+		respond(w, r, categories, err)
+	})
 	mux.HandleFunc("GET /api/attributes", func(w http.ResponseWriter, r *http.Request) {
 		attributes, err := svc.ListAttributes()
 		respond(w, r, attributes, err)

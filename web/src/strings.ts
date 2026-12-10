@@ -2,6 +2,11 @@ import { createContext, useContext } from "react"
 
 const en = {
   workbench: "Workbench", policy: "Policy", check: "Draft check", brief: "Brief preview", contacts: "Contacts", records: "Records", groups: "Groups",
+  sensitivity: "Sensitive information", sensitivitySub: "Review the categories defined in your policy",
+  clearance: "Clearance", informationBoundary: "Information boundary", withheld: "Categories to leave out",
+  noWithheld: "No categories are withheld at this clearance.", keywords: "Keywords",
+  public: "Public", internal: "Internal", confidential: "Confidential", restricted: "Restricted",
+  defaultClearance: "Default clearance", groupSetting: "Group setting", personalSetting: "Personal setting",
   checkSub: "Pick a recipient and scenario, then check your draft", briefSub: "See the policy behind each choice",
   contactsSub: "People, relationships, and preferences", recordsSub: "Messages and their draft checks", search: "Search people, rules, scenarios",
   groupsSub: "Chats, teams, and projects", chat: "Group chats", team: "Teams", project: "Projects",
@@ -48,6 +53,11 @@ const en = {
 type Key = keyof typeof en
 const zh: Record<Key, string> = {
   workbench: "工作台", policy: "策略", check: "草稿试检", brief: "简报预览", contacts: "通讯录", records: "记录", groups: "组",
+  sensitivity: "敏感信息", sensitivitySub: "查看策略中定义的敏感类别",
+  clearance: "知悉级别", informationBoundary: "信息边界", withheld: "不能提的类别",
+  noWithheld: "当前知悉级别下没有需要避开的类别。", keywords: "关键词",
+  public: "公开", internal: "内部", confidential: "机密", restricted: "绝密",
+  defaultClearance: "默认知悉级别", groupSetting: "群设置", personalSetting: "个人设置",
   checkSub: "写给谁、什么场景，写完立即检查", briefSub: "查看每一项生效策略的来源",
   contactsSub: "联系人、关系和个人偏好", recordsSub: "查看留存的消息与检查结果", search: "搜索人、规则、场景",
   groupsSub: "查看聊天群、团队和项目", chat: "聊天群", team: "团队", project: "项目",
@@ -106,6 +116,7 @@ const settingValues: Record<string, [string, string]> = {
   bullets: ["Bullet points", "要点列表"], options: ["Offer options", "给选项"], open: ["Open question", "开放式提问"],
 }
 const checkNames: Record<string, [string, string]> = {
+  disclosure: ["Sensitive information", "敏感信息"],
   max_lines: ["Line limit", "行数上限"], max_chars: ["Character limit", "字数上限"], emoji_max: ["Emoji limit", "表情上限"],
   question_max: ["Question limit", "问题数上限"], mention_max: ["Mention limit", "提及上限"], commitment_terms: ["Commitment language", "承诺用语"],
   secret_patterns: ["Credentials", "凭证"], link_domain_allow: ["Allowed links", "链接域名"], language_is: ["Language", "语言"],
