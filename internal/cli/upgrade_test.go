@@ -20,9 +20,13 @@ import (
 //
 // All data is synthetic.
 
-func upgradedHome(t *testing.T) string {
+func upgradedHome(t *testing.T, version ...string) string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("testdata", "v0.1.0", "a2h.db"))
+	dir := "v0.1.0"
+	if len(version) > 0 {
+		dir = version[0]
+	}
+	raw, err := os.ReadFile(filepath.Join("testdata", dir, "a2h.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,5 +145,103 @@ func TestUpgradeFromV010(t *testing.T) {
 	ok(t, home, &v, "version")
 	if v.SchemaVersion != 7 || v.PolicyFormat != 3 {
 		t.Errorf("version after upgrade: %+v", v)
+	}
+}
+
+// testdata/v0.2.0/a2h.db was written by a2h built from the v0.2.0 tag
+// (f2bf432; schema 6, policy format 2):
+//
+//	a2h init --lang zh
+//	a2h contact add --id c_zhang --name 张总 --role boss --identity phone:+8613800000000 --identity email:zhang@example.com \
+//	  --tag 只看结论 --account wechat:wxid=wxid_zhang,remark=张总-示例科技,primary=true --account lark:open_id=ou_zhang,name=张三
+//	a2h contact add --id c_li --name 李工 --role peer --title 后端负责人 --identity email:li@example.com \
+//	  --account lark:open_id=ou_li,name=李四 --account slack:user_id=U0EXAMPLE1
+//	a2h contact account set --id c_li --platform slack --label client --field user_id=U0EXAMPLE2 --field workspace=客户工作区
+//	a2h contact add --id c_liu --name 刘总 --role customer --locale zh-CN --org 示例客户 --account wecom:external_userid=wmEXAMPLE,name=刘总
+//	a2h draft check --to c_zhang --scenario bad_news --file d1.json                      # ck_0001
+//	a2h message log add --check-id ck_0001 --to c_zhang --scenario bad_news --platform wechat \
+//	  --method computer_use --status sent --text-file t1.txt --approved-by 用户          # ml_0001
+//	a2h message log add --to c_li --platform lark --method api --status sent --text 今晚联调，八点开始  # ml_0002
+//	a2h policy export > testdata/v0.2.0/export-v0.2.0.yaml
+//
+// All data is synthetic.
+func TestUpgradeFromV020(t *testing.T) {
+	home := upgradedHome(t, "v0.2.0")
+	before, err := os.ReadFile(filepath.Join("testdata", "v0.2.0", "export-v0.2.0.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := run(t, home, "policy", "export")
+	if r.code != ExitOK {
+		t.Fatalf("export after upgrade: %d %s", r.code, r.stderr)
+	}
+	// Line for line the v0.2.0 export, except the format number.
+	want := strings.Replace(string(before), "version: 2\n", "version: 3\n", 1)
+	if r.stdout != want {
+		gl, wl := strings.Split(r.stdout, "\n"), strings.Split(want, "\n")
+		for i := 0; i < len(gl) && i < len(wl); i++ {
+			if gl[i] != wl[i] {
+				t.Fatalf("export after upgrade differs at line %d:\n got: %s\nwant: %s", i+1, gl[i], wl[i])
+			}
+		}
+		t.Fatalf("export after upgrade has %d lines, want %d", len(gl), len(wl))
+	}
+
+	// The message log and its check survive, text and flags included.
+	var logs []struct {
+		ID, Text, Platform, Verdict, Status string
+		To                                  []string
+		CheckID                             string `json:"check_id"`
+		ApprovedBy                          string `json:"approved_by"`
+		Unchecked                           bool
+	}
+	ok(t, home, &logs, "message", "log", "list")
+	if len(logs) != 2 || logs[1].ID != "ml_0001" || logs[1].CheckID != "ck_0001" || logs[1].Verdict != "pass" || logs[1].ApprovedBy != "用户" ||
+		!strings.HasPrefix(logs[1].Text, "张总，接口要延期到周四") || logs[0].ID != "ml_0002" || !logs[0].Unchecked || logs[0].To[0] != "c_li" {
+		t.Fatalf("message log after upgrade: %+v", logs)
+	}
+
+	// Accounts keep their identifiers; new fields start empty.
+	var c factsOut
+	ok(t, home, &c, "contact", "get", "--id", "c_li")
+	if len(c.Aliases)+len(c.Responsibilities)+len(c.Groups) != 0 || c.Familiarity != "" {
+		t.Errorf("new fields after upgrade: %+v", c)
+	}
+	var found []struct{ ID string }
+	ok(t, home, &found, "contact", "find", "--account", "slack.user_id=U0EXAMPLE2")
+	if len(found) != 1 || found[0].ID != "c_li" {
+		t.Errorf("account lookup after upgrade: %+v", found)
+	}
+
+	// v0.3 features work on the upgraded store, and history continues.
+	var w writeOut
+	ok(t, home, &w, "contact", "update", "--id", "c_li", "--responsibility", "支付接口", "--familiarity", "familiar")
+	if w.PolicyVersion.ID != "pv_0006" {
+		t.Errorf("next policy version %s, want pv_0006", w.PolicyVersion.ID)
+	}
+	ok(t, home, nil, "group", "add", "--id", "g_pay", "--name", "支付项目", "--kind", "project")
+	ok(t, home, nil, "group", "member", "add", "--id", "g_pay", "--contact", "c_li", "--role", "后端负责人")
+	var about struct{ Candidates []struct{ ID string } }
+	ok(t, home, &about, "contact", "find", "--about", "支付项目的后端负责人是谁")
+	if len(about.Candidates) == 0 || about.Candidates[0].ID != "c_li" {
+		t.Errorf("find --about after upgrade: %+v", about)
+	}
+	var v struct {
+		SchemaVersion int `json:"schema_version"`
+		PolicyFormat  int `json:"policy_format"`
+	}
+	ok(t, home, &v, "version")
+	if v.SchemaVersion != 7 || v.PolicyFormat != 3 {
+		t.Errorf("version after upgrade: %+v", v)
+	}
+
+	// Applying the v0.2.0 export (format 2) to a fresh store gives the same
+	// policy as the upgrade did.
+	fresh := initHome(t)
+	if r := run(t, fresh, "policy", "apply", "--file", filepath.Join("testdata", "v0.2.0", "export-v0.2.0.yaml"), "--prune"); r.code != ExitOK {
+		t.Fatalf("apply v0.2.0 export: %d %s", r.code, r.stderr)
+	}
+	if got := run(t, fresh, "policy", "export").stdout; got != want {
+		t.Errorf("fresh apply of the v0.2.0 export differs from the upgraded store")
 	}
 }

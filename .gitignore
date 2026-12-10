@@ -8,3 +8,4 @@
 /web/test-results/
 /web/playwright-report/
 !internal/cli/testdata/v0.1.0/a2h.db
+!internal/cli/testdata/v0.2.0/a2h.db
