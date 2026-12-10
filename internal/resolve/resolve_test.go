@@ -125,7 +125,7 @@ func TestRulesUnionAndDisable(t *testing.T) {
 	p.Roles[0].DisableRules = []string{"c_rule"}              // a role may not disable a contact rule
 	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
 	var got []string
-	for _, it := range append(b.Do, b.Dont...) {
+	for _, it := range append(b.Must, b.Should...) {
 		got = append(got, it.RuleID)
 	}
 	if strings.Join(got, ",") != "g_hard,m_rule,b_rule,s_rule,c_rule" {
@@ -146,7 +146,7 @@ func TestDisabledRuleIsAllowed(t *testing.T) {
 	r.Enabled = bp(false)
 	p.Rules = []domain.Rule{r}
 	b := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"})
-	if len(b.Do)+len(b.Dont) != 0 {
+	if len(b.Must)+len(b.Should)+len(b.Avoid) != 0 {
 		t.Fatal("rules with enabled: false must not apply")
 	}
 }
@@ -227,7 +227,7 @@ func TestChecksJudgeGate(t *testing.T) {
 	if b.Gate.Approval != "required" {
 		t.Fatal("gate")
 	}
-	for _, it := range append(b.Do, b.Dont...) {
+	for _, it := range append(b.Must, b.Should...) {
 		if it.RuleID == "needs_ok" {
 			t.Fatal("approval-only rules belong in the gate, not in do/dont")
 		}
@@ -238,22 +238,38 @@ func TestChecksJudgeGate(t *testing.T) {
 	}
 }
 
-func TestDoDont(t *testing.T) {
-	cases := []struct {
-		statement, strength, category string
-		dont                          bool
-	}{
-		{"先说结论", "should", "structure", false},
-		{"不使用表情", "should", "tone", true},
-		{"未经确认不承诺日期", "must", "content", true},
-		{"Never share tokens", "must", "content", true},
-		{"给出选项", "avoid", "structure", true},
-		{"凭证不外发", "must", "taboo", true},
+func TestItemsGroupedByStrength(t *testing.T) {
+	p := base()
+	p.Rules = []domain.Rule{rule("m", "global", "must"), rule("s", "global", "should"), rule("a", "global", "avoid"),
+		rule("m_check", "global", "must", "check", "guide")}
+	p.Rules[3].Check = map[string]any{"type": "secret_patterns"}
+	b := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"})
+	ids := func(items []Item) string {
+		var out []string
+		for _, it := range items {
+			out = append(out, it.RuleID)
+		}
+		return strings.Join(out, ",")
 	}
-	for _, tc := range cases {
-		r := &domain.Rule{Statement: tc.statement, Strength: tc.strength, Category: tc.category}
-		if isDont(r) != tc.dont {
-			t.Errorf("%q: dont=%v", tc.statement, !tc.dont)
+	if ids(b.Must) != "m,m_check" || ids(b.Should) != "s" || ids(b.Avoid) != "a" {
+		t.Fatalf("must=%s should=%s avoid=%s", ids(b.Must), ids(b.Should), ids(b.Avoid))
+	}
+}
+
+func TestHonorificStaysPerRecipient(t *testing.T) {
+	p := base()
+	p.Contacts[0].Knobs.Honorific = sp("王总")
+	p.Contacts[1].Knobs = &domain.Knobs{Honorific: sp("小李")}
+	for _, to := range [][]string{{"c_boss"}, {"c_boss", "c_peer"}} {
+		b := mustResolve(t, p, Input{To: to, Scenario: "s"})
+		if b.To[0].Honorific != "王总" || (len(b.To) > 1 && b.To[1].Honorific != "小李") {
+			t.Fatalf("%v: recipients %+v", to, b.To)
+		}
+		if _, ok := b.Knobs["honorific"]; ok {
+			t.Fatalf("%v: honorific must not be a merged knob", to)
+		}
+		if strings.Contains(strings.Join(b.Warnings, ""), "honorific") {
+			t.Fatalf("%v: no honorific warning expected: %v", to, b.Warnings)
 		}
 	}
 }
@@ -356,7 +372,7 @@ func TestGoldenBriefsDiffer(t *testing.T) {
 				t.Fatal("knob without source")
 			}
 		}
-		for _, it := range append(b.Do, b.Dont...) {
+		for _, it := range append(append(b.Must, b.Should...), b.Avoid...) {
 			if it.From == "" || it.RuleID == "" || it.RuleVersion == 0 {
 				t.Fatalf("item without source: %+v", it)
 			}

@@ -22,13 +22,13 @@ func TestBriefGetEndToEnd(t *testing.T) {
 			From  string
 		}
 		Gate struct{ Approval string }
-		Dont []struct {
+		Must []struct {
 			RuleID string `json:"rule_id"`
 		}
 		Warnings []string
 	}
 	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "bad_news")
-	if b.PolicyVersion != "pv_0002" || b.Gate.Approval != "required" || b.Knobs["emoji"].From != "role:boss" || len(b.Dont) == 0 {
+	if b.PolicyVersion != "pv_0002" || b.Gate.Approval != "required" || b.Knobs["emoji"].From != "role:boss" || len(b.Must) == 0 {
 		t.Fatalf("brief: %+v", b)
 	}
 	ok(t, home, &b, "brief", "get", "--to", " c_zhang , c_li ", "--scenario", "status_update")

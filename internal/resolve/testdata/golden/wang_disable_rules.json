@@ -64,68 +64,11 @@
       "from": "global"
     }
   },
-  "do": [
-    {
-      "rule_id": "clear_ask_and_deadline",
-      "rule_version": 1,
-      "text": "需要对方做事时，写清请求是什么、什么时候要",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide",
-        "judge"
-      ]
-    },
-    {
-      "rule_id": "conclusion_first",
-      "rule_version": 1,
-      "text": "先说结论或请求，再说原因和细节",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide",
-        "judge"
-      ]
-    },
-    {
-      "rule_id": "respect_quiet_hours",
-      "rule_version": 1,
-      "text": "非紧急消息不在对方免打扰时段发送",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide"
-      ]
-    },
-    {
-      "rule_id": "self_contained",
-      "rule_version": 1,
-      "text": "消息要能独立看懂：给出必要背景和链接，不说「上次那个」",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide",
-        "judge"
-      ]
-    }
-  ],
-  "dont": [
-    {
-      "rule_id": "no_blame",
-      "rule_version": 1,
-      "text": "不推卸责任，不暗示是对方的错",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide",
-        "judge"
-      ]
-    },
+  "must": [
     {
       "rule_id": "no_commitment",
       "rule_version": 1,
       "text": "未经本人确认，不承诺日期、价格和范围",
-      "strength": "must",
       "from": "global",
       "enforcement": [
         "check",
@@ -136,7 +79,6 @@
       "rule_id": "no_fabrication",
       "rule_version": 1,
       "text": "不编造事实；没有来源的信息要标明是推测",
-      "strength": "must",
       "from": "global",
       "enforcement": [
         "guide",
@@ -147,7 +89,6 @@
       "rule_id": "no_internal_info_external",
       "rule_version": 1,
       "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址",
-      "strength": "must",
       "from": "global",
       "enforcement": [
         "guide",
@@ -158,7 +99,6 @@
       "rule_id": "no_public_criticism",
       "rule_version": 1,
       "text": "不在群里点名批评个人；问题对事不对人",
-      "strength": "must",
       "from": "global",
       "enforcement": [
         "guide",
@@ -169,13 +109,64 @@
       "rule_id": "no_secrets",
       "rule_version": 1,
       "text": "不发送密码、密钥、令牌等凭证",
-      "strength": "must",
       "from": "global",
       "enforcement": [
         "check"
       ]
     }
   ],
+  "should": [
+    {
+      "rule_id": "clear_ask_and_deadline",
+      "rule_version": 1,
+      "text": "需要对方做事时，写清请求是什么、什么时候要",
+      "from": "global",
+      "enforcement": [
+        "guide",
+        "judge"
+      ]
+    },
+    {
+      "rule_id": "conclusion_first",
+      "rule_version": 1,
+      "text": "先说结论或请求，再说原因和细节",
+      "from": "global",
+      "enforcement": [
+        "guide",
+        "judge"
+      ]
+    },
+    {
+      "rule_id": "no_blame",
+      "rule_version": 1,
+      "text": "不推卸责任，不暗示是对方的错",
+      "from": "global",
+      "enforcement": [
+        "guide",
+        "judge"
+      ]
+    },
+    {
+      "rule_id": "respect_quiet_hours",
+      "rule_version": 1,
+      "text": "非紧急消息不在对方免打扰时段发送",
+      "from": "global",
+      "enforcement": [
+        "guide"
+      ]
+    },
+    {
+      "rule_id": "self_contained",
+      "rule_version": 1,
+      "text": "消息要能独立看懂：给出必要背景和链接，不说「上次那个」",
+      "from": "global",
+      "enforcement": [
+        "guide",
+        "judge"
+      ]
+    }
+  ],
+  "avoid": [],
   "template": [
     "summary",
     "options",

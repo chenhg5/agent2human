@@ -6,7 +6,8 @@
       "roles": [
         "boss"
       ],
-      "primary_role": "boss"
+      "primary_role": "boss",
+      "honorific": "张总"
     },
     {
       "id": "c_li",
@@ -14,7 +15,8 @@
       "roles": [
         "peer"
       ],
-      "primary_role": "peer"
+      "primary_role": "peer",
+      "honorific": "李工"
     }
   ],
   "scenario": {
@@ -39,10 +41,6 @@
     "formality": {
       "value": 4,
       "from": "role:boss"
-    },
-    "honorific": {
-      "value": "张总",
-      "from": "contact:c_zhang"
     },
     "language": {
       "value": "zh",
@@ -77,120 +75,11 @@
       "from": "global"
     }
   },
-  "do": [
-    {
-      "rule_id": "clear_ask_and_deadline",
-      "rule_version": 1,
-      "text": "需要对方做事时，写清请求是什么、什么时候要",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide",
-        "judge"
-      ]
-    },
-    {
-      "rule_id": "concise",
-      "rule_version": 1,
-      "text": "篇幅不超过 600 字；更长的内容放文档，消息里给链接",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "check"
-      ]
-    },
-    {
-      "rule_id": "conclusion_first",
-      "rule_version": 1,
-      "text": "先说结论或请求，再说原因和细节",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide",
-        "judge"
-      ]
-    },
-    {
-      "rule_id": "one_core_ask",
-      "rule_version": 1,
-      "text": "一条消息只提一个核心请求，问题不超过 2 个",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide",
-        "check"
-      ]
-    },
-    {
-      "rule_id": "respect_quiet_hours",
-      "rule_version": 1,
-      "text": "非紧急消息不在对方免打扰时段发送",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide"
-      ]
-    },
-    {
-      "rule_id": "self_contained",
-      "rule_version": 1,
-      "text": "消息要能独立看懂：给出必要背景和链接，不说「上次那个」",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide",
-        "judge"
-      ]
-    },
-    {
-      "rule_id": "manager_options",
-      "rule_version": 1,
-      "text": "请上级做决定时，给出选项和你的推荐",
-      "strength": "should",
-      "from": "role:manager",
-      "enforcement": [
-        "guide",
-        "judge"
-      ]
-    },
-    {
-      "rule_id": "boss_no_emoji",
-      "rule_version": 1,
-      "text": "给老板的消息不使用表情",
-      "strength": "should",
-      "from": "role:boss",
-      "enforcement": [
-        "check"
-      ]
-    },
-    {
-      "rule_id": "zhang_no_weekend",
-      "rule_version": 1,
-      "text": "周末不发非紧急消息",
-      "strength": "should",
-      "from": "contact:c_zhang",
-      "enforcement": [
-        "guide"
-      ]
-    }
-  ],
-  "dont": [
-    {
-      "rule_id": "no_blame",
-      "rule_version": 1,
-      "text": "不推卸责任，不暗示是对方的错",
-      "strength": "should",
-      "from": "global",
-      "enforcement": [
-        "guide",
-        "judge"
-      ]
-    },
+  "must": [
     {
       "rule_id": "no_commitment",
       "rule_version": 1,
       "text": "未经本人确认，不承诺日期、价格和范围",
-      "strength": "must",
       "from": "global",
       "enforcement": [
         "check",
@@ -201,7 +90,6 @@
       "rule_id": "no_fabrication",
       "rule_version": 1,
       "text": "不编造事实；没有来源的信息要标明是推测",
-      "strength": "must",
       "from": "global",
       "enforcement": [
         "guide",
@@ -212,7 +100,6 @@
       "rule_id": "no_internal_info_external",
       "rule_version": 1,
       "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址",
-      "strength": "must",
       "from": "global",
       "enforcement": [
         "guide",
@@ -223,7 +110,6 @@
       "rule_id": "no_public_criticism",
       "rule_version": 1,
       "text": "不在群里点名批评个人；问题对事不对人",
-      "strength": "must",
       "from": "global",
       "enforcement": [
         "guide",
@@ -234,13 +120,111 @@
       "rule_id": "no_secrets",
       "rule_version": 1,
       "text": "不发送密码、密钥、令牌等凭证",
-      "strength": "must",
       "from": "global",
       "enforcement": [
         "check"
       ]
     }
   ],
+  "should": [
+    {
+      "rule_id": "clear_ask_and_deadline",
+      "rule_version": 1,
+      "text": "需要对方做事时，写清请求是什么、什么时候要",
+      "from": "global",
+      "enforcement": [
+        "guide",
+        "judge"
+      ]
+    },
+    {
+      "rule_id": "concise",
+      "rule_version": 1,
+      "text": "篇幅不超过 600 字；更长的内容放文档，消息里给链接",
+      "from": "global",
+      "enforcement": [
+        "check"
+      ]
+    },
+    {
+      "rule_id": "conclusion_first",
+      "rule_version": 1,
+      "text": "先说结论或请求，再说原因和细节",
+      "from": "global",
+      "enforcement": [
+        "guide",
+        "judge"
+      ]
+    },
+    {
+      "rule_id": "no_blame",
+      "rule_version": 1,
+      "text": "不推卸责任，不暗示是对方的错",
+      "from": "global",
+      "enforcement": [
+        "guide",
+        "judge"
+      ]
+    },
+    {
+      "rule_id": "one_core_ask",
+      "rule_version": 1,
+      "text": "一条消息只提一个核心请求，问题不超过 2 个",
+      "from": "global",
+      "enforcement": [
+        "guide",
+        "check"
+      ]
+    },
+    {
+      "rule_id": "respect_quiet_hours",
+      "rule_version": 1,
+      "text": "非紧急消息不在对方免打扰时段发送",
+      "from": "global",
+      "enforcement": [
+        "guide"
+      ]
+    },
+    {
+      "rule_id": "self_contained",
+      "rule_version": 1,
+      "text": "消息要能独立看懂：给出必要背景和链接，不说「上次那个」",
+      "from": "global",
+      "enforcement": [
+        "guide",
+        "judge"
+      ]
+    },
+    {
+      "rule_id": "manager_options",
+      "rule_version": 1,
+      "text": "请上级做决定时，给出选项和你的推荐",
+      "from": "role:manager",
+      "enforcement": [
+        "guide",
+        "judge"
+      ]
+    },
+    {
+      "rule_id": "boss_no_emoji",
+      "rule_version": 1,
+      "text": "给老板的消息不使用表情",
+      "from": "role:boss",
+      "enforcement": [
+        "check"
+      ]
+    },
+    {
+      "rule_id": "zhang_no_weekend",
+      "rule_version": 1,
+      "text": "周末不发非紧急消息",
+      "from": "contact:c_zhang",
+      "enforcement": [
+        "guide"
+      ]
+    }
+  ],
+  "avoid": [],
   "template": [
     "summary",
     "progress",
@@ -394,7 +378,6 @@
   "disabled": [],
   "warnings": [
     "several recipients (c_zhang, c_li): each was resolved alone, then knobs combined to the strictest and most formal values, rules and approvals unioned",
-    "knob honorific differs between recipients; using c_zhang's value (most formal)",
     "knob warmth differs between recipients; using c_zhang's value (most formal)"
   ]
 }

@@ -94,24 +94,24 @@ The effective policy for writing to these people in this scenario. Every item sa
 
 | Field | Content |
 |---|---|
-| `to[]` | `{id, name, roles[], primary_role}` |
+| `to[]` | `{id, name, roles[], primary_role, honorific}`: the honorific is per recipient and never merged |
 | `scenario`, `channel` | `{id, name}` (`channel` is `null` without `--channel`) |
 | `policy_version` | the stored policy version the brief was built from |
 | `knobs` | dotted path → `{value, from}`, e.g. `"length.max_lines": {"value": 3, "from": "contact:c_zhang"}` |
-| `do[]`, `dont[]` | `{rule_id, rule_version, text, strength, from, enforcement[]}`. `dont` holds `avoid` rules, `taboo` rules and statements phrased as prohibitions (不…, 禁止…, 避免…, 未经…, never…) |
+| `must[]`, `should[]`, `avoid[]` | the active rules grouped by strength: `{rule_id, rule_version, text, from, enforcement[]}` |
 | `template` | the scenario's sections, in order |
 | `checks[]` | `{rule_id, type, params, strength, from, covers[]}`: what `draft check` will run. Knob limits become checks too (`rule_id: "knob:length.max_lines"`, strength `should`; `emoji: none` → `emoji_max 0`) |
 | `judge_items[]` | rules for model review, `status: "not_evaluated"` in M0 |
-| `gate` | `{approval: required\|none, reasons[{rule_id, text, from}]}` from rules with `approval` enforcement (those rules are not repeated in do/dont) |
+| `gate` | `{approval: required\|none, reasons[{rule_id, text, from}]}` from rules with `approval` enforcement (those rules are not repeated in must/should/avoid) |
 | `disabled[]` | `{rule_id, text, scope, from}`: rules a layer turned off with `disable_rules` |
 | `warnings[]` | e.g. a contact without a role, several recipients, knobs that differ between recipients |
 
 How layers merge:
 
-1. **Knobs**: global → role chain (parent → child; secondary roles first, the primary role last so it wins) → scenario → channel → contact. The most specific layer that sets a knob wins.
+1. **Knobs** (all but `honorific`, which stays on each recipient in `to[]`): global → role chain (parent → child; secondary roles first, the primary role last so it wins) → scenario → channel → contact. The most specific layer that sets a knob wins.
 2. **Rules**: union of every layer's enabled rules. `disable_rules` on a layer turns off an overridable rule defined on the same or a less specific layer; must rules cannot be turned off (a pack that tries is rejected by `policy apply`).
 3. **Limits only tighten**: `length.max_chars` and `length.max_lines` take the smallest value across layers, `timing.cooldown_minutes` the largest; `from` names the deciding layer. Numeric checks of one type (`max_chars`, `max_lines`, `emoji_max`, `question_max`, `mention_max`) fold to the tightest; a looser one stays only if it is stronger (should ≤300 and must ≤600 both stay). Folded rule ids are in `covers`.
-4. **Several recipients**: each is resolved alone; knobs combine to the strictest (smallest limits, highest formality, most conservative emoji, shortest length level, others from the most formal recipient), rules and approval requirements are unioned. A warning says so.
+4. **Several recipients**: each is resolved alone; knobs combine to the strictest (smallest limits, highest formality, most conservative emoji, shortest length level, others from the most formal recipient, with a warning when they differ), rules and approval requirements are unioned. A warning says so.
 5. **Order** is deterministic: layer type, then layer position (role chain parent → child, recipients in `--to` order), then rule id.
 
 Unknown contact, scenario or channel: exit 3 (`contact_not_found` suggests `a2h contact find`, `scenario_not_found` lists the scenario ids).

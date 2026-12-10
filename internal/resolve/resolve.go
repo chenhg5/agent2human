@@ -2,7 +2,7 @@
 // `a2h brief get`. It is pure: a policy snapshot and a request in, a Brief
 // out; no I/O. Merge rules (a2h-design 2.3):
 //
-//  1. Knobs: layers apply global → role chain (parent → child; secondary
+//  1. Knobs (except honorific, which stays on each recipient): layers apply global → role chain (parent → child; secondary
 //     roles first, the primary role last so it wins) → scenario → channel
 //     → contact; the most specific layer that sets a knob wins.
 //  2. Rules: union of every layer's rules. A layer's disable_rules turns
@@ -52,8 +52,9 @@ type Brief struct {
 	Channel       *Ref            `json:"channel"`
 	PolicyVersion string          `json:"policy_version"`
 	Knobs         map[string]Knob `json:"knobs"` // dotted path → value and source
-	Do            []Item          `json:"do"`
-	Dont          []Item          `json:"dont"`
+	Must          []Item          `json:"must"`  // rules by strength; approval-only rules are in Gate
+	Should        []Item          `json:"should"`
+	Avoid         []Item          `json:"avoid"`
 	Template      []string        `json:"template"`
 	Checks        []Check         `json:"checks"`
 	JudgeItems    []JudgeItem     `json:"judge_items"`
@@ -68,6 +69,7 @@ type Recipient struct {
 	Name        string   `json:"name"`
 	Roles       []string `json:"roles"`
 	PrimaryRole string   `json:"primary_role,omitempty"`
+	Honorific   string   `json:"honorific,omitempty"` // how to address this person; per recipient, never merged
 }
 
 // Ref names a scenario or channel.
@@ -82,12 +84,11 @@ type Knob struct {
 	From  string `json:"from"`
 }
 
-// Item is one do or don't, from a rule.
+// Item is one rule in the brief's must/should/avoid lists.
 type Item struct {
 	RuleID      string   `json:"rule_id"`
 	RuleVersion int      `json:"rule_version"`
 	Text        string   `json:"text"`
-	Strength    string   `json:"strength"`
 	From        string   `json:"from"`
 	Enforcement []string `json:"enforcement"`
 }
@@ -167,7 +168,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		return nil, &NotFoundError{"contact", ""}
 	}
 	b := &Brief{Scenario: Ref{sc.ID, sc.Name}, PolicyVersion: in.PolicyVersion, Template: sc.Template,
-		Do: []Item{}, Dont: []Item{}, Checks: []Check{}, JudgeItems: []JudgeItem{}, Disabled: []Disabled{}, Warnings: []string{},
+		Must: []Item{}, Should: []Item{}, Avoid: []Item{}, Checks: []Check{}, JudgeItems: []JudgeItem{}, Disabled: []Disabled{}, Warnings: []string{},
 		Gate: Gate{Approval: "none", Reasons: []GateReason{}}}
 	if b.Template == nil {
 		b.Template = []string{}
@@ -208,7 +209,14 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 				order[l.name] = len(order)
 			}
 		}
-		perKnobs = append(perKnobs, resolveKnobs(layers))
+		knobs := resolveKnobs(layers)
+		// The honorific addresses one person: it goes on the recipient and
+		// never merges across recipients.
+		if h, ok := knobs["honorific"]; ok {
+			b.To[len(b.To)-1].Honorific, _ = h.Value.(string)
+			delete(knobs, "honorific")
+		}
+		perKnobs = append(perKnobs, knobs)
 		act, dis, warns := resolveRules(p, layers)
 		b.Warnings = append(b.Warnings, warns...)
 		for id, r := range act {
@@ -240,11 +248,14 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	for _, r := range rules {
 		approvalOnly := len(r.Enforcement) == 1 && r.Has("approval")
 		if !approvalOnly {
-			it := Item{RuleID: r.ID, RuleVersion: r.Version, Text: r.Statement, Strength: r.Strength, From: r.Scope, Enforcement: r.Enforcement}
-			if isDont(r) {
-				b.Dont = append(b.Dont, it)
-			} else {
-				b.Do = append(b.Do, it)
+			it := Item{RuleID: r.ID, RuleVersion: r.Version, Text: r.Statement, From: r.Scope, Enforcement: r.Enforcement}
+			switch r.Strength {
+			case "must":
+				b.Must = append(b.Must, it)
+			case "avoid":
+				b.Avoid = append(b.Avoid, it)
+			default:
+				b.Should = append(b.Should, it)
 			}
 		}
 		if r.Has("check") && r.Check != nil {
@@ -581,21 +592,4 @@ func sortRules(rs []*domain.Rule, order map[string]int) {
 		}
 		return a.ID < b.ID
 	})
-}
-
-var dontPrefixes = []string{"不", "禁止", "避免", "别", "勿", "切勿", "严禁", "未经", "never", "don't", "do not", "avoid", "no "}
-
-// isDont sorts a rule into dont: avoid-strength and taboo rules, and
-// statements phrased as prohibitions.
-func isDont(r *domain.Rule) bool {
-	if r.Strength == "avoid" || r.Category == "taboo" {
-		return true
-	}
-	s := strings.ToLower(strings.TrimSpace(r.Statement))
-	for _, p := range dontPrefixes {
-		if strings.HasPrefix(s, p) {
-			return true
-		}
-	}
-	return false
 }
