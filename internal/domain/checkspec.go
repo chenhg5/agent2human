@@ -24,6 +24,9 @@ var CheckTypes = map[string]map[string]string{
 	// disclosure is added to briefs by a2h from the recipients' clearance
 	// and the policy's sensitivity categories; rules rarely need it.
 	"disclosure": {"clearance": "clearance", "categories": "categories", "recipient": "text?", "via": "text?", "negations": "locale_strings?"},
+	// no_agent_denial is added to every brief by a2h: a draft never denies
+	// being an agent or claims to be the user in person.
+	"no_agent_denial": {},
 }
 
 // CheckTypeNames returns the checker names, sorted.

@@ -56,6 +56,14 @@
       "suggestion": "压缩到 3 行：结论 + 影响 + 请求，现在 6 行"
     },
     {
+      "rule_id": "no_denying_agent",
+      "type": "no_agent_denial",
+      "strength": "must",
+      "from": "a2h",
+      "pass": true,
+      "evidence": []
+    },
+    {
       "rule_id": "one_core_ask",
       "type": "question_max",
       "strength": "should",
@@ -163,5 +171,5 @@
     "name": "汇报坏消息"
   },
   "ack_only": false,
-  "brief_etag": "be_636e9943caa92d8b"
+  "brief_etag": "be_10566c8b1154388f"
 }

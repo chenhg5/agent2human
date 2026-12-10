@@ -455,6 +455,12 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		b.Checks = append(b.Checks, disclosureCheck(p, b))
 		b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: DisclosureRuleID, Text: i18n.T(lang, "disclosure.judge"), Strength: "must", From: "clearance", Status: "not_evaluated"})
 	}
+	// In every identity mode a draft never denies being an agent.
+	{
+		lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
+		b.Must = append(b.Must, Item{RuleID: AgentDenialRuleID, RuleVersion: 1, Text: i18n.T(lang, "agent_denial.rule"), From: "a2h", Enforcement: []string{"check"}})
+		b.Checks = append(b.Checks, Check{RuleID: AgentDenialRuleID, Type: "no_agent_denial", Params: map[string]any{}, Strength: "must", From: "a2h"})
+	}
 	b.Checks = append(b.Checks, knobChecks(b.Knobs)...)
 	b.Checks = tightenChecks(b.Checks)
 
@@ -880,6 +886,10 @@ func groupAccountsOn(g *domain.Group, platform string) []domain.Account {
 	}
 	return out
 }
+
+// AgentDenialRuleID is the must item and check a2h adds to every brief:
+// never deny being an agent or claim to be the user in person.
+const AgentDenialRuleID = "no_denying_agent"
 
 // DisclosureRuleID is the must item and check every brief with withheld
 // sensitivity categories carries.

@@ -125,7 +125,7 @@ func TestRulesUnionAndDisable(t *testing.T) {
 	p.Roles[0].DisableRules = []string{"c_rule"}              // a role may not disable a contact rule
 	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
 	var got []string
-	for _, it := range append(b.Must, b.Should...) {
+	for _, it := range userRules(append(b.Must, b.Should...)) {
 		got = append(got, it.RuleID)
 	}
 	if strings.Join(got, ",") != "g_hard,m_rule,b_rule,s_rule,c_rule" {
@@ -146,8 +146,30 @@ func TestDisabledRuleIsAllowed(t *testing.T) {
 	r.Enabled = bp(false)
 	p.Rules = []domain.Rule{r}
 	b := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"})
-	if len(b.Must)+len(b.Should)+len(b.Avoid) != 0 {
+	if len(userRules(b.Must))+len(b.Should)+len(b.Avoid) != 0 {
 		t.Fatal("rules with enabled: false must not apply")
+	}
+}
+
+// userRules drops the rule a2h adds to every brief.
+func userRules(items []Item) []Item {
+	var out []Item
+	for _, it := range items {
+		if it.RuleID != AgentDenialRuleID {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+func TestAgentDenialInEveryBrief(t *testing.T) {
+	b := mustResolve(t, base(), Input{To: []string{"c_peer"}})
+	found := false
+	for _, c := range b.Checks {
+		found = found || (c.RuleID == AgentDenialRuleID && c.Type == "no_agent_denial" && c.Strength == "must")
+	}
+	if !found || len(b.Must) == 0 || b.Must[len(b.Must)-1].RuleID != AgentDenialRuleID {
+		t.Fatalf("no_denying_agent missing: must %+v checks %+v", b.Must, b.Checks)
 	}
 }
 
@@ -251,7 +273,7 @@ func TestItemsGroupedByStrength(t *testing.T) {
 		}
 		return strings.Join(out, ",")
 	}
-	if ids(b.Must) != "m,m_check" || ids(b.Should) != "s" || ids(b.Avoid) != "a" {
+	if ids(userRules(b.Must)) != "m,m_check" || ids(b.Should) != "s" || ids(b.Avoid) != "a" {
 		t.Fatalf("must=%s should=%s avoid=%s", ids(b.Must), ids(b.Should), ids(b.Avoid))
 	}
 }

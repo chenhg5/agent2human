@@ -143,6 +143,15 @@
         "check",
         "judge"
       ]
+    },
+    {
+      "rule_id": "no_denying_agent",
+      "rule_version": 1,
+      "text": "不否认自己是 agent，也不自称是本人（任何模式下都适用）",
+      "from": "a2h",
+      "enforcement": [
+        "check"
+      ]
     }
   ],
   "should": [
@@ -364,6 +373,13 @@
       "from": "channel:lark"
     },
     {
+      "rule_id": "no_denying_agent",
+      "type": "no_agent_denial",
+      "params": {},
+      "strength": "must",
+      "from": "a2h"
+    },
+    {
       "rule_id": "no_secrets",
       "type": "secret_patterns",
       "params": {},
@@ -497,5 +513,5 @@
   "warnings": [
     "c_wang has no familiarity: the familiarity layer is skipped; ask the user how well they know 王经理 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_wang --familiarity ... --dry-run"
   ],
-  "brief_etag": "be_3acb5a22fd7abe88"
+  "brief_etag": "be_0ce26712d47f0b30"
 }

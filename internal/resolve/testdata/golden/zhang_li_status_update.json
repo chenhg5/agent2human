@@ -170,6 +170,15 @@
         "check",
         "judge"
       ]
+    },
+    {
+      "rule_id": "no_denying_agent",
+      "rule_version": 1,
+      "text": "不否认自己是 agent，也不自称是本人（任何模式下都适用）",
+      "from": "a2h",
+      "enforcement": [
+        "check"
+      ]
     }
   ],
   "should": [
@@ -449,6 +458,13 @@
       "from": "contact:c_zhang"
     },
     {
+      "rule_id": "no_denying_agent",
+      "type": "no_agent_denial",
+      "params": {},
+      "strength": "must",
+      "from": "a2h"
+    },
+    {
       "rule_id": "one_core_ask",
       "type": "question_max",
       "params": {
@@ -589,5 +605,5 @@
     "several recipients (c_zhang, c_li): each was resolved alone, then knobs combined to the strictest and most formal values, rules and approvals unioned",
     "knob warmth differs between recipients; using c_zhang's value (most formal)"
   ],
-  "brief_etag": "be_da1511827c86e015"
+  "brief_etag": "be_4070b8ef88ca3a05"
 }

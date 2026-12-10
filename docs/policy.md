@@ -255,6 +255,7 @@ Rule versions are not part of the pack: a2h starts each rule at version 1 and bu
 | `commitment_terms` | `terms` (optional; built-in list otherwise); `negations` (optional): locale or language tag → list of negations, see below |
 | `secret_patterns` | `patterns` (optional; built-in credential patterns otherwise) |
 | `language_is` | `value`: `zh` or `en` |
+| `no_agent_denial` | none; a2h adds it to every brief (rule `no_denying_agent`), so policies need not |
 
 ## Locale
 
