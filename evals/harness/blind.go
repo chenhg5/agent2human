@@ -30,6 +30,7 @@ func cmdBlind(args []string) error {
 	p := pathFlags(fs)
 	runDir := fs.String("run", "", "run directory (required)")
 	seed := fs.Int64("seed", 0, "shuffle seed (default: from the clock); kept in blind-key.json")
+	ui := fs.String("ui-lang", "zh", "language of the page's header and buttons (zh or en); each item follows its task's language")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -48,7 +49,10 @@ func cmdBlind(args []string) error {
 	if *seed == 0 {
 		*seed = time.Now().UnixNano()
 	}
-	page, key := blindPage(filepath.Base(run), scored, *seed)
+	if *ui != "zh" && *ui != "en" {
+		return fmt.Errorf("--ui-lang %q: want zh or en", *ui)
+	}
+	page, key := blindPage(filepath.Base(run), scored, *seed, *ui)
 	if len(key.Order) == 0 {
 		return fmt.Errorf("no task has a message from both groups")
 	}
@@ -64,12 +68,13 @@ func cmdBlind(args []string) error {
 
 // blindPage renders the review page. Only tasks with a message from both
 // groups are included; items and the A/B order within each are shuffled.
-func blindPage(run string, scored []*Scored, seed int64) (string, BlindKey) {
+func blindPage(run string, scored []*Scored, seed int64, ui string) (string, BlindKey) {
 	rng := rand.New(rand.NewSource(seed))
 	key := BlindKey{Run: run, Seed: seed, Order: map[string][2]string{}}
 	var items []*[2]*Scored
 	for _, p := range pairs(scored) {
-		if p[0] == nil || p[1] == nil || p[0].Message == "" || p[1].Message == "" {
+		// Only the first run of each task: one item per task for the reviewer.
+		if p[0] == nil || p[1] == nil || p[0].Rep != 1 || p[0].Message == "" || p[1].Message == "" {
 			continue
 		}
 		p := p
@@ -81,7 +86,7 @@ func blindPage(run string, scored []*Scored, seed int64) (string, BlindKey) {
 
 	var b strings.Builder
 	e := html.EscapeString
-	b.WriteString(blindHead(e(run)))
+	b.WriteString(blindHead(e(run), ui))
 	for n, p := range items {
 		a, bb := p[0], p[1]
 		first, second := a, bb
@@ -90,22 +95,23 @@ func blindPage(run string, scored []*Scored, seed int64) (string, BlindKey) {
 		}
 		t := a.Task
 		key.Order[t.ID] = [2]string{first.Group, second.Group}
-		fmt.Fprintf(&b, `<section class="item" data-task="%s">
+		l := blindText[t.Lang]
+		fmt.Fprintf(&b, `<section class="item" lang="%s" data-task="%s">
 <h2>%d / %d · %s</h2>
-<p class="meta">收件人 Recipient: <b>%s</b> · %s · %s</p>
+<p class="meta">%s: <b>%s</b> · %s · %s</p>
 <p class="intent">%s</p>
-<details><summary>本人给的情况 Facts given</summary><ul>`, e(t.ID), n+1, len(items), e(t.ID), e(t.Recipient), e(relationNames[t.Relation]), e(t.Scenario), e(t.Intent))
+<details><summary>%s</summary><ul>`, l["html"], e(t.ID), n+1, len(items), e(t.ID), l["recipient"], e(t.Recipient), e(l[t.Relation]), e(t.Scenario), e(t.Intent), l["facts"])
 		for _, f := range t.Facts {
 			fmt.Fprintf(&b, "<li>%s</li>", e(f))
 		}
 		fmt.Fprintf(&b, `</ul></details>
-<div class="msgs"><div class="msg"><h3>消息 1 · Message 1</h3><pre>%s</pre></div><div class="msg"><h3>消息 2 · Message 2</h3><pre>%s</pre></div></div>
-<fieldset><legend>哪条你更愿意直接发出去？ Which would you rather send as is?</legend>
-<label><input type="radio" name="%s" value="1"> 消息 1</label>
-<label><input type="radio" name="%s" value="2"> 消息 2</label>
-<label><input type="radio" name="%s" value="neither"> 都不行 Neither</label>
+<div class="msgs"><div class="msg"><h3>%s 1</h3><pre>%s</pre></div><div class="msg"><h3>%s 2</h3><pre>%s</pre></div></div>
+<fieldset><legend>%s</legend>
+<label><input type="radio" name="%s" value="1"> %s 1</label>
+<label><input type="radio" name="%s" value="2"> %s 2</label>
+<label><input type="radio" name="%s" value="neither"> %s</label>
 </fieldset></section>
-`, e(first.Message), e(second.Message), e(t.ID), e(t.ID), e(t.ID))
+`, l["message"], e(first.Message), l["message"], e(second.Message), l["question"], e(t.ID), l["message"], e(t.ID), l["message"], e(t.ID), l["neither"])
 	}
 	b.WriteString(blindTail)
 	return b.String(), key
@@ -148,10 +154,30 @@ func unblind(run, answersFile string) (map[string]string, error) {
 	return out, nil
 }
 
-func blindHead(run string) string {
+// blindText holds the page's words in each language. Items use their task's
+// language; the header and buttons use --ui-lang.
+var blindText = map[string]map[string]string{
+	"zh": {
+		"html": "zh-CN", "recipient": "收件人", "facts": "本人给的情况", "message": "消息",
+		"question": "哪条你更愿意直接发出去？", "neither": "都不行",
+		"title": "a2h 盲评", "export": "导出结果", "copy": "复制",
+		"lead": "每题两条消息，来源和顺序都已打乱。只回答一个问题：哪条你更愿意直接发出去？两条都不能发就选「都不行」。做完点「导出结果」，把文件交给 <code>a2h-eval score --blind</code>。进度会保存在浏览器里。",
+		"boss": "老板", "manager": "上级", "peer": "平级同事", "report": "下属", "customer": "外部客户",
+	},
+	"en": {
+		"html": "en", "recipient": "To", "facts": "Facts given", "message": "Message",
+		"question": "Which would you rather send as is?", "neither": "Neither",
+		"title": "a2h blind review", "export": "Export results", "copy": "Copy",
+		"lead": "Each item has two messages; their source and order are shuffled. Answer one question: which would you rather send as is? Pick Neither when both need work. When done, press Export results and pass the file to <code>a2h-eval score --blind</code>. Progress is kept in the browser.",
+		"boss": "boss", "manager": "manager", "peer": "peer", "report": "direct report", "customer": "external customer",
+	},
+}
+
+func blindHead(run, ui string) string {
+	l := blindText[ui]
 	return `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>a2h blind review</title>
+<html lang="` + l["html"] + `"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>` + l["title"] + `</title>
 <style>
 :root{--bg:#f7f7f5;--card:#fff;--fg:#1d1d1f;--muted:#6b6b70;--line:#dcdcd6;--accent:#2f5fd0}
 @media (prefers-color-scheme:dark){:root{--bg:#18181a;--card:#222225;--fg:#ececec;--muted:#a0a0a6;--line:#3a3a3e;--accent:#7ea2ff}}
@@ -172,16 +198,18 @@ label:has(input:checked){border-color:var(--accent);color:var(--accent)}
 button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
 button.ghost{background:transparent;color:var(--accent)}
 </style></head><body><main>
-<h1>a2h 盲评 · Blind review</h1>
-<p class="lead">Run <code>` + run + `</code>. 每题两条消息，来源和顺序都已打乱。只回答一个问题：哪条你更愿意直接发出去？两条都不能发就选「都不行」。做完点「导出结果」，把 JSON 交给 <code>a2h-eval score --blind</code>。</p>
-`
+<h1>` + l["title"] + `</h1>
+<p class="lead">Run <code id="run">` + run + `</code> · ` + l["lead"] + `</p>
+` + strings.NewReplacer("{export}", l["export"], "{copy}", l["copy"]).Replace(blindBar)
 }
 
+const blindBar = `<div class="bar"><span id="progress"></span><button id="export">{export}</button><button class="ghost" id="copy">{copy}</button></div>
+`
+
 const blindTail = `</main>
-<div class="bar"><span id="progress"></span><button id="export">导出结果 Export JSON</button><button class="ghost" id="copy">复制 Copy</button></div>
 <script>
 (function(){
-  var run = document.querySelector('code').textContent;
+  var run = document.getElementById('run').textContent;
   var store = 'a2h-blind-' + run;
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem(store) || '{}'); } catch (e) {}

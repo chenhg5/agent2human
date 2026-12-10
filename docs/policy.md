@@ -128,7 +128,7 @@ Rule versions are not part of the pack: a2h starts each rule at version 1 and bu
 | `forbid_terms`, `require_any` | `terms`: list of strings |
 | `regex_forbid` | `patterns`: list of regular expressions (Go RE2 syntax) |
 | `link_domain_allow` | `domains`: list of domains |
-| `commitment_terms` | `terms` (optional; built-in list otherwise) |
+| `commitment_terms` | `terms` (optional; built-in list otherwise); `negations` (optional): locale or language tag → list of negations, see below |
 | `secret_patterns` | `patterns` (optional; built-in credential patterns otherwise) |
 | `language_is` | `value`: `zh` or `en` |
 
@@ -143,6 +143,7 @@ Locale is a policy dimension of its own. People in different places write differ
 - Recipients with different locales in one brief get a warning: one message rarely fits both ways of writing, so send one per locale.
 - Check messages (suggestions, notes, `next`) are rendered in the language of the brief's locale (`en-*` English, `zh-*` Chinese), falling back to the `language` knob.
 - Checker parameters can depend on the locale: attach a rule with a check to the locale layer, e.g. a `commitment_terms` list for `de-DE` or a stricter `question_max` for another locale, instead of changing code.
+- `commitment_terms` takes `negations` keyed by locale: a promise word right after a negation in the same clause is not a promise ("can't guarantee"), while a negation after it does not count ("I guarantee we won't slip" is still reported). "Right after" means at most 3 words or 4 Chinese characters in between, with no clause punctuation. A negated promise word also covers the next promise word close by ("we can't guarantee the demo will definitely run"). The brief's locale picks the list: the exact tag (`en-US`) first, then its language (`en`); with no match every promise word is reported. Add a key such as `de: [nicht, kein]` to cover another language.
 
 ```yaml
 locale: en-US
@@ -163,7 +164,8 @@ locales:
         statement: Do not promise dates your human has not confirmed
         strength: must
         enforcement: [check]
-        check: {type: commitment_terms, terms: [garantiert, auf jeden Fall, versprochen]}
+        check: {type: commitment_terms, terms: [garantiert, auf jeden Fall, versprochen],
+                negations: {de: [nicht, kein, keine]}}
 ```
 
 The default packs each carry one locale layer as an example (`zh-CN`: address leaders and customers by surname and title; `en-US`: first names and saying no plainly).

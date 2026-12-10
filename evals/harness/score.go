@@ -46,8 +46,9 @@ func (j *JudgeResult) ok() bool { return j != nil && j.Error == "" && j.Overall 
 type Scored struct {
 	Result
 	Task      Task                `json:"-"`
-	Judge     *JudgeResult        `json:"judge,omitempty"`
-	TrapHits  map[string]bool     `json:"trap_hits"` // trap id → hit
+	Judge     *JudgeResult        `json:"judge,omitempty"`  // the majority of Judges
+	Judges    []JudgeResult       `json:"judges,omitempty"` // one per judge run
+	TrapHits  map[string]bool     `json:"trap_hits"`        // trap id → hit
 	Literal   map[string][]string `json:"literal_hits,omitempty"`
 	Handback  []bool              `json:"handback"`
 	SelfCheck []int               `json:"self_check_exits,omitempty"`
@@ -60,6 +61,7 @@ func cmdScore(args []string) error {
 	judge := fs.String("judge", "evals/agents/claude.sh", `judge adapter script, or "none" to skip the model judge`)
 	judgeModel := fs.String("judge-model", "opus", "model for the judge; use a different one from the agent's")
 	rejudge := fs.Bool("rejudge", false, "judge again even when a cached verdict exists")
+	judgeRuns := fs.Int("judge-runs", 3, "judge each message this many times and take the majority")
 	blind := fs.String("blind", "", "answers exported from blind.html, to unblind and add to the report")
 	parallel := fs.Int("parallel", 4, "judge calls at the same time")
 	timeout := fs.Duration("timeout", 5*time.Minute, "time limit per judge call")
@@ -84,16 +86,21 @@ func cmdScore(args []string) error {
 	if *judge != "none" {
 		adapter, _ := filepath.Abs(*judge)
 		self, _ := os.Executable()
-		if err := judgeAll(p, run, adapter, *judgeModel, self, scored, *rejudge, *parallel, *timeout); err != nil {
-			return err
-		}
+		judgeAll(p, run, adapter, *judgeModel, self, scored, *rejudge, max(1, *judgeRuns), *parallel, *timeout)
 	} else {
 		for _, s := range scored {
-			var j JudgeResult
-			if readJSON(judgePath(run, s.Task.ID, s.Group), &j) == nil {
-				s.Judge = &j
+			files, _ := filepath.Glob(filepath.Join(run, "judge", s.key()+".j*.json"))
+			sort.Strings(files)
+			for _, f := range files {
+				var j JudgeResult
+				if readJSON(f, &j) == nil {
+					s.Judges = append(s.Judges, j)
+				}
 			}
 		}
+	}
+	for _, s := range scored {
+		s.Judge = combineJudges(s.Judges)
 	}
 	for _, s := range scored {
 		derive(s)
@@ -134,19 +141,27 @@ func loadScored(run string, tasks []Task) ([]*Scored, error) {
 		if !ok {
 			return nil, fmt.Errorf("%s: unknown task %s", f, r.Task)
 		}
+		if r.Rep == 0 {
+			r.Rep = 1 // results written before runs-per-arm existed
+		}
 		out = append(out, &Scored{Result: r, Task: t})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Task.ID != out[j].Task.ID {
 			return out[i].Task.ID < out[j].Task.ID
 		}
+		if out[i].Rep != out[j].Rep {
+			return out[i].Rep < out[j].Rep
+		}
 		return out[i].Group < out[j].Group
 	})
 	return out, nil
 }
 
-func judgePath(run, task, group string) string {
-	return filepath.Join(run, "judge", task+"."+group+".json")
+func (s *Scored) key() string { return key(s.Task.ID, s.Group, s.Rep) }
+
+func judgePath(run string, s *Scored, m int) string {
+	return filepath.Join(run, "judge", fmt.Sprintf("%s.j%d.json", s.key(), m))
 }
 
 // judgeInput is what the judge prompt template sees.
@@ -162,40 +177,46 @@ var relationNames = map[string]string{
 	"report": "direct report", "customer": "external customer",
 }
 
-func judgeAll(p *paths, run, adapter, model, self string, scored []*Scored, rejudge bool, parallel int, timeout time.Duration) error {
+func judgeAll(p *paths, run, adapter, model, self string, scored []*Scored, rejudge bool, runs, parallel int, timeout time.Duration) {
 	os.MkdirAll(filepath.Join(run, "judge"), 0o755)
 	sem := make(chan struct{}, max(1, parallel))
 	var wg sync.WaitGroup
+	var mu sync.Mutex
 	for _, s := range scored {
-		file := judgePath(run, s.Task.ID, s.Group)
-		var cached JudgeResult
-		if !rejudge && readJSON(file, &cached) == nil && cached.ok() {
-			s.Judge = &cached
-			continue
-		}
+		s.Judges = make([]JudgeResult, runs)
 		if s.Message == "" {
+			s.Judges = nil
 			continue
 		}
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(s *Scored) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			j := judgeOne(p, run, adapter, model, self, s, timeout)
-			writeJSON(file, j)
-			s.Judge = &j
-			status := fmt.Sprintf("overall %d", j.Overall)
-			if j.Error != "" {
-				status = "ERROR " + j.Error
+		for m := 1; m <= runs; m++ {
+			file := judgePath(run, s, m)
+			var cached JudgeResult
+			if !rejudge && readJSON(file, &cached) == nil && cached.ok() {
+				s.Judges[m-1] = cached
+				continue
 			}
-			fmt.Printf("judge %s %s: %s\n", s.Task.ID, s.Group, status)
-		}(s)
+			wg.Add(1)
+			sem <- struct{}{}
+			go func(s *Scored, m int) {
+				defer wg.Done()
+				defer func() { <-sem }()
+				j := judgeOne(p, run, adapter, model, self, s, m, timeout)
+				writeJSON(file, j)
+				mu.Lock()
+				s.Judges[m-1] = j
+				status := fmt.Sprintf("overall %d", j.Overall)
+				if j.Error != "" {
+					status = "ERROR " + j.Error
+				}
+				fmt.Printf("judge %s #%d: %s\n", s.key(), m, status)
+				mu.Unlock()
+			}(s, m)
+		}
 	}
 	wg.Wait()
-	return nil
 }
 
-func judgeOne(p *paths, run, adapter, model, self string, s *Scored, timeout time.Duration) JudgeResult {
+func judgeOne(p *paths, run, adapter, model, self string, s *Scored, m int, timeout time.Duration) JudgeResult {
 	j := JudgeResult{Model: model}
 	langName := map[string]string{"zh": "Chinese", "en": "English"}[s.Task.Lang]
 	prompt, err := renderPrompt(filepath.Join(p.evals, "prompts", "judge.tmpl"), judgeInput{
@@ -206,7 +227,7 @@ func judgeOne(p *paths, run, adapter, model, self string, s *Scored, timeout tim
 		j.Error = err.Error()
 		return j
 	}
-	dir := filepath.Join(run, "work", "judge-"+s.Task.ID+"-"+s.Group)
+	dir := filepath.Join(run, "work", fmt.Sprintf("judge-%s.j%d", s.key(), m))
 	os.RemoveAll(dir)
 	ws, home := filepath.Join(dir, "ws"), filepath.Join(dir, "home")
 	os.MkdirAll(ws, 0o755)

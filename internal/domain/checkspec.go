@@ -18,7 +18,7 @@ var CheckTypes = map[string]map[string]string{
 	"question_max":      {"value": "int"},
 	"mention_max":       {"value": "int"},
 	"link_domain_allow": {"domains": "strings"},
-	"commitment_terms":  {"terms": "strings?"},
+	"commitment_terms":  {"terms": "strings?", "negations": "locale_strings?"},
 	"secret_patterns":   {"patterns": "regexes?"},
 	"language_is":       {"value": "language"},
 }
@@ -71,6 +71,20 @@ func ValidateCheckSpec(path string, spec map[string]any) []Problem {
 		case "language":
 			if s, _ := v.(string); s != "zh" && s != "en" {
 				add(p, "must be zh or en")
+			}
+		case "locale_strings":
+			m, ok := v.(map[string]any)
+			if !ok || len(m) == 0 {
+				add(p, "must map locales or languages (zh, en, en-US) to lists of strings")
+				continue
+			}
+			for tag, list := range m {
+				if !ValidLocale(tag) {
+					add(p+"."+tag, "is not a locale or language tag (zh, en, en-US)")
+				}
+				if l, ok := asStrings(list); !ok || len(l) == 0 {
+					add(p+"."+tag, "must be a non-empty list of strings")
+				}
 			}
 		case "strings", "regexes":
 			list, ok := asStrings(v)

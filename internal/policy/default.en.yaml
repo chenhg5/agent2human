@@ -132,7 +132,8 @@ rules:
     statement: Do not commit to dates, prices or scope your human has not confirmed
     strength: must
     enforcement: [check, judge]
-    check: {type: commitment_terms, terms: [definitely, guarantee, I promise, "100%", for sure, no later than, without fail]}
+    check: {type: commitment_terms, terms: [definitely, guarantee, I promise, "100%", for sure, no later than, without fail],
+            negations: {en: ["can't", "can’t", cannot, can not, unable to, not able to, "won't", "won’t", "don't", "don’t", no way to]}}
     examples:
       good: ["We expect to start Thursday; I'll confirm once the backend signs off."]
       bad: ["We'll definitely start Thursday, don't worry."]

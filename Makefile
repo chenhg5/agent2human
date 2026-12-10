@@ -43,7 +43,9 @@ clean:
 
 # The A/B eval (evals/README.md). It spends tokens through the agent CLI, so it
 # never runs in CI. EVAL_ARGS passes flags to `a2h-eval run`, e.g.
-# EVAL_ARGS="--only zh-01,en-01 --model opus".
+# EVAL_ARGS="--only zh-01,en-01 --model opus". The full run does every task twice
+# per group (EVAL_REPS) and judges each message 3 times (score's default).
+EVAL_REPS ?= 2
 ifndef EVAL_RUN
 EVAL_RUN := evals/runs/$(shell date +%Y%m%d-%H%M%S)
 endif
@@ -53,9 +55,10 @@ eval-build:
 
 eval: build eval-build
 	bin/a2h-eval validate
-	bin/a2h-eval run --out $(EVAL_RUN) $(EVAL_ARGS)
+	bin/a2h-eval run --out $(EVAL_RUN) --runs-per-arm $(EVAL_REPS) $(EVAL_ARGS)
 	bin/a2h-eval score --run $(EVAL_RUN)
 	bin/a2h-eval blind --run $(EVAL_RUN)
 
 eval-pilot: EVAL_ARGS += --pilot
+eval-pilot: EVAL_REPS = 1
 eval-pilot: eval

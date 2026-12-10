@@ -18,6 +18,7 @@ type CheckInput struct {
 	Text   string         // the text the recipient will read (domain.Draft.Render)
 	Facts  []string       // not sent; only checks for secrets look at them
 	Params map[string]any // the rule's check params, without "type"
+	Locale string         // the brief's locale (e.g. zh-CN), for locale-keyed params
 }
 
 // CheckResult is one checker's verdict. Text for people is returned as

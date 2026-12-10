@@ -121,7 +121,8 @@ rules:
     statement: 未经本人确认，不承诺日期、价格和范围
     strength: must
     enforcement: [check, judge]
-    check: {type: commitment_terms, terms: [保证, 一定, 肯定能, 绝对, 百分之百, 包在我身上, guarantee, promise]}
+    check: {type: commitment_terms, terms: [保证, 一定, 肯定能, 绝对, 百分之百, 包在我身上, guarantee, promise],
+            negations: {zh: [不能, 无法, 没法, 不敢, 不一定, 没办法, 难以], en: ["can't", "can’t", cannot, can not, unable to, not able to, "won't", "won’t", "don't", "don’t", no way to]}}
     examples:
       good: ["预计周四可以开始，确认后我再告诉你。"]
       bad: ["周四一定能开始，你放心。"]

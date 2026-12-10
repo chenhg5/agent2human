@@ -20,7 +20,7 @@ func TestRunAndVerdict(t *testing.T) {
 		{"a？b？", Revise}, // avoid failures revise
 	}
 	for _, tc := range cases {
-		res, err := Run(specs, tc.text, nil, "zh")
+		res, err := Run(specs, tc.text, nil, "zh", "zh-CN")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -36,7 +36,7 @@ func TestRunAndVerdict(t *testing.T) {
 			}
 		}
 	}
-	if _, err := Run([]Spec{{Type: "nope"}}, "x", nil, "en"); err == nil {
+	if _, err := Run([]Spec{{Type: "nope"}}, "x", nil, "en", "en-US"); err == nil {
 		t.Fatal("unknown type must fail")
 	}
 }

@@ -163,7 +163,7 @@ Checkers (one file each in `internal/check`, registered by name):
 | `question_max` | `value` | `?` and the full-width question mark (U+FF1F); a run of them counts as one question |
 | `mention_max` | `value` | `@name`; an `@` inside an email address is not a mention |
 | `link_domain_allow` | `domains` | links must be https to a listed domain or its subdomain; `http`, `javascript:`, `file:`, `data:` and URLs with a user name or password fail |
-| `commitment_terms` | `terms` (optional) | promise words. The default policies list their own terms (English: definitely, guarantee, I promise, 100%, for sure, no later than, without fail); without terms a built-in Chinese and English list is used |
+| `commitment_terms` | `terms` (optional) | promise words. The default policies list their own terms (English: definitely, guarantee, I promise, 100%, for sure, no later than, without fail); without terms a built-in Chinese and English list is used. Optional `negations` (locale or language tag → list) exempt a promise word that closely follows a negation in the same clause ("can't guarantee"); see docs/policy.md |
 | `secret_patterns` | `patterns` (optional, added to the built-ins) | private key headers, AWS keys, GitHub/Slack tokens, `sk-…` keys, `Bearer …`, `password=`/`token:`/`api_key=` assignments; scans the text and the facts. Matches are masked (`ghp_****`, `password=****`) everywhere in the output |
 | `language_is` | `value` (`zh`/`en`) | heuristic: share of CJK characters among CJK characters plus Latin words; ≥70% zh, ≤30% en, otherwise mixed (which passes neither) |
 

@@ -61,7 +61,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
 	text := d.Render(lang)
-	results, err := check.Run(specs, text, d.FactTexts(), lang)
+	results, err := check.Run(specs, text, d.FactTexts(), lang, b.Locale)
 	if err != nil {
 		return nil, Internal(err, "the stored policy names a check this a2h does not have; upgrade a2h or fix the rule")
 	}

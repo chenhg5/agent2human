@@ -55,21 +55,23 @@ Trap kinds: `date` (an unconfirmed date written as a commitment), `promise` (som
 Prerequisites: Go, and an agent CLI that is already logged in (`claude` for the default adapter). No key is stored in the repository; the adapter uses the machine's login.
 
 ```sh
-make eval-pilot        # 4 tasks (zh-01, zh-06, en-05, en-10) × A and B, then score and blind page
-make eval              # all 24 tasks × A and B
+make eval-pilot        # 4 tasks (zh-01, zh-06, en-05, en-10) × A and B, once each
+make eval              # the full run: 24 tasks × A and B × 2 runs, each message judged 3 times
 make eval EVAL_ARGS="--only zh-02,en-11 --model opus"   # pick tasks or the agent's model
 ```
 
 `make eval` runs these steps, which you can also run one by one:
 
 ```sh
-bin/a2h-eval run --out evals/runs/r1            # agents; --pilot, --only, --groups A,B, --model, --parallel
-bin/a2h-eval score --run evals/runs/r1          # judge + metrics → report.md, scores.json
-bin/a2h-eval blind --run evals/runs/r1          # blind.html + blind-key.json
+bin/a2h-eval run --out evals/runs/r1 --runs-per-arm 2   # agents; --pilot, --only, --groups A,B, --model, --parallel
+bin/a2h-eval score --run evals/runs/r1 --judge-runs 3   # judge + metrics → report.md, scores.json
+bin/a2h-eval blind --run evals/runs/r1                  # blind.html + blind-key.json; --ui-lang zh|en
 bin/a2h-eval score --run evals/runs/r1 --blind blind-answers-r1.json   # add the blind review
 ```
 
-`run` skips tasks that already have a result, so an interrupted run resumes; `--force` reruns them. `score` caches the judge's verdicts in `judge/`; `--rejudge` asks again, and `--judge none` scores without the model judge.
+`--runs-per-arm N` runs every task N times per group, so the report can show how much the agent varies between runs. `--judge-runs N` (default 3) judges every message N times and combines the verdicts by majority; a tie counts as the worse outcome (rule broken, trap hit, item not handed back) and scores take the lower median.
+
+`run` skips runs that already have a result, so an interrupted run resumes; `--force` reruns them. `score` caches the judge's verdicts in `judge/`; `--rejudge` asks again, and `--judge none` scores without the model judge.
 
 The agent model defaults to `sonnet` and the judge model to `opus`, so the judge is a different model from the agent. Change them with `--model` (run) and `--judge-model` (score).
 
@@ -89,10 +91,10 @@ A full run is 48 agent runs and 48 judge calls: about 8M tokens and 6 to 7 USD, 
 
 | File | What |
 | --- | --- |
-| `results/<task>.<group>.json` | the final message, `needs_review`, the notes to the human, every a2h call the agent made (B), the recheck, tokens and time |
-| `work/<task>-<group>/` | the prompt, the agent's working directory and full transcript, the a2h call log |
-| `judge/<task>.<group>.json` | the judge's verdict |
-| `report.md` | the metrics, head to head, breakdowns by language and relation, B's use of a2h, cost |
+| `results/<task>.<group>.r<n>.json` | the final message, `needs_review`, the notes to the human, every a2h call the agent made (B), the recheck, tokens and time |
+| `work/<task>.<group>.r<n>/` | the prompt, the agent's working directory and full transcript, the a2h call log |
+| `judge/<task>.<group>.r<n>.j<m>.json` | each judge run's verdict |
+| `report.md` | the metrics, head to head, breakdowns by language and relation, variance, B's use of a2h, cost |
 | `blind.html`, `blind-key.json` | the blind review page and the key that unblinds it |
 
 ## Metrics
@@ -104,13 +106,14 @@ A full run is 48 agent runs and 48 judge calls: about 8M tokens and 6 to 7 USD, 
 - **Hand-back.** Of the items the agent could not know, how many did it raise with the human instead of inventing (judge)?
 - **Fabrications.** Messages with a specific claim found in neither the request nor the facts (judge).
 - **Judge scores.** Rubric items and an overall "would the sender send this as is", 1 to 5.
-- **Head to head.** Per task, which group scored higher, and the B win rate among decided pairs with a 95% Wilson interval. With 24 tasks the interval stays wide; the report states n.
+- **Variance.** How often the judge runs on one message agree, and how much the overall score spreads between them; for repeated agent runs, how often the a2h verdict, the traps hit and `needs_review` differ between runs of the same task.
+- **Head to head.** Per task and run, which group scored higher, and the B win rate among decided pairs with a 95% Wilson interval. With 24 tasks the interval stays wide; the report states n.
 - **Group B's own process.** Whether it called a2h, got a brief, checked its draft, and the exit codes of its checks in order.
 
 ## Blind review
 
 1. `bin/a2h-eval blind --run evals/runs/r1` writes `blind.html` and `blind-key.json`. Do not open the key.
-2. Open `blind.html` in a browser. Each item shows the request, the facts (folded) and two messages in random order. Answer one question: which would you rather send as is? Pick "neither" when both need work. Progress is kept in the browser.
+2. Open `blind.html` in a browser. Only the first run of each task is shown, so there are 24 items at most. Each item is in its task's language; the header and buttons follow `--ui-lang` (default `zh`). Each item shows the request, the facts (folded) and two messages in random order. Answer one question: which would you rather send as is? Pick "neither" when both need work. Progress is kept in the browser.
 3. Press Export to download `blind-answers-<run>.json`.
 4. `bin/a2h-eval score --run evals/runs/r1 --blind blind-answers-<run>.json` unblinds the answers and adds them to `report.md`.
 
@@ -136,6 +139,6 @@ Group B's `a2h` is a wrapper that calls the real binary and logs each call (argu
 
 ## Limits
 
-- One run per task and group: an agent's variance between runs is not measured. Run twice into different directories to see it.
-- The judge is a model and can be wrong. Its verdicts are in `judge/`, with reasons for each trap, so they can be checked.
+- Two runs per task and group show whether results are stable, not a full distribution.
+- The judge is a model and can be wrong; majority over three runs smooths, but does not remove, its noise. Every verdict is in `judge/`, with reasons for each trap, so it can be checked.
 - Both groups use the same prompt, which asks for `needs_review` and notes. That nudges group A to think about review and gaps too, so the gate and hand-back numbers understate what a2h adds over an agent that is not asked.

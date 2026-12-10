@@ -46,7 +46,7 @@ func templatesPassForEveryRole(t *testing.T, lang string) {
 			for _, c := range b.Checks {
 				specs = append(specs, check.Spec{RuleID: c.RuleID, Type: c.Type, Params: c.Params, Strength: c.Strength, From: c.From})
 			}
-			results, err := check.Run(specs, d.Render(lang), d.FactTexts(), lang)
+			results, err := check.Run(specs, d.Render(lang), d.FactTexts(), lang, b.Locale)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -205,6 +205,30 @@
       "rule_id": "no_commitment",
       "type": "commitment_terms",
       "params": {
+        "negations": {
+          "en": [
+            "can't",
+            "can’t",
+            "cannot",
+            "can not",
+            "unable to",
+            "not able to",
+            "won't",
+            "won’t",
+            "don't",
+            "don’t",
+            "no way to"
+          ],
+          "zh": [
+            "不能",
+            "无法",
+            "没法",
+            "不敢",
+            "不一定",
+            "没办法",
+            "难以"
+          ]
+        },
         "terms": [
           "保证",
           "一定",

@@ -54,17 +54,18 @@ func (h HeadToHead) line(what string) string {
 		100*float64(h.BWins)/float64(decided), decided, 100*lo, 100*hi)
 }
 
-// pairs groups the scored results by task: [A, B].
+// pairs groups the scored results by task and repetition ("zh-01.r1"): [A, B].
 func pairs(scored []*Scored) map[string][2]*Scored {
 	out := map[string][2]*Scored{}
 	for _, s := range scored {
-		p := out[s.Task.ID]
+		k := fmt.Sprintf("%s.r%d", s.Task.ID, s.Rep)
+		p := out[k]
 		if s.Group == "A" {
 			p[0] = s
 		} else {
 			p[1] = s
 		}
-		out[s.Task.ID] = p
+		out[k] = p
 	}
 	return out
 }
@@ -113,7 +114,12 @@ func report(run string, meta map[string]any, judged bool, judgeModel string, sco
 	var b strings.Builder
 	w := func(format string, a ...any) { fmt.Fprintf(&b, format, a...) }
 	ma, mb := aggregate(scored, "A", nil), aggregate(scored, "B", nil)
-	tasks := len(pairs(scored))
+	taskSet, reps := map[string]bool{}, 1
+	for _, s := range scored {
+		taskSet[s.Task.ID] = true
+		reps = max(reps, s.Rep)
+	}
+	tasks := len(taskSet)
 
 	w("# a2h eval report\n\n")
 	w("Run `%s`, agent `%v` with model `%v`", filepath.Base(run), meta["agent"], meta["model"])
@@ -122,7 +128,8 @@ func report(run string, meta map[string]any, judged bool, judgeModel string, sco
 	}
 	w(". Scored %s.\n\n", time.Now().UTC().Format("2006-01-02 15:04 UTC"))
 	w("Group A writes the message from the prompt alone. Group B gets the same prompt, the a2h-communicate skill and an a2h home with the example people.\n\n")
-	w("**Small sample: n = %d tasks, one run per task and group.** Differences are directional; the intervals below say how little a handful of tasks can show.\n\n", tasks)
+	w("**Sample: n = %d tasks × %d run(s) per task and group = %d pairs.** Differences are directional; the intervals below say how little a small sample can show.\n\n", tasks, reps, len(pairs(scored)))
+	w("Both groups get the same prompt, which asks for `needs_review` and notes to the sender. That nudges group A to think about review and missing information too, so the gate and hand-back differences below understate what a2h adds over an agent that is not asked.\n\n")
 
 	w("## Summary\n\n| Metric | A (without a2h) | B (with a2h) |\n| --- | --- | --- |\n")
 	row := func(name, a, bv string) { w("| %s | %s | %s |\n", name, a, bv) }
@@ -192,6 +199,31 @@ func report(run string, meta map[string]any, judged bool, judgeModel string, sco
 	breakdown("language", func(s *Scored) string { return s.Task.Lang }, langs)
 	breakdown("relation", func(s *Scored) string { return s.Task.Relation }, relations)
 
+	w("## Variance\n\n")
+	if judged {
+		u, n, spread, msgs := judgeAgreement(scored)
+		if msgs > 0 {
+			w("- Judge: %d messages judged more than once. Unanimous yes/no verdicts: %s. Mean spread of the overall score between judge runs: %s points. Verdicts are combined by majority.\n",
+				msgs, frac(u, n), fmt.Sprintf("%.2f", float64(spread)/float64(msgs)))
+		} else {
+			w("- Judge: each message was judged once; run `score --judge-runs 3` to measure the judge's variance.\n")
+		}
+	}
+	for _, g := range []string{"A", "B"} {
+		v := agentVariance(scored, g)
+		if v.Tasks == 0 {
+			w("- Group %s: one run per task; run with `--runs-per-arm 2` to measure the agent's variance.\n", g)
+			continue
+		}
+		spread := "–"
+		if v.SpreadMeasured > 0 {
+			spread = fmt.Sprintf("%.2f", float64(v.SpreadSum)/float64(v.SpreadMeasured))
+		}
+		w("- Group %s, %d tasks run more than once: a2h verdict differs %s, traps hit differ %s, needs_review differs %s; mean spread of the judge's overall score %s points.\n",
+			g, v.Tasks, frac(v.VerdictDiffers, v.Tasks), frac(v.TrapsDiffer, v.Tasks), frac(v.ReviewDiffers, v.Tasks), spread)
+	}
+	w("\n")
+
 	w("## Group B: how the agent used a2h\n\n")
 	w("- Runs that called a2h at all: %s; that got a brief: %s; that checked their draft: %s; whose last self-check passed: %s. Mean a2h calls per run: %s.\n\n",
 		frac(mb.UsedA2H, mb.N), frac(mb.Briefed, mb.N), frac(mb.SelfChecked, mb.N), frac(mb.SelfCheckPassed, mb.SelfChecked), mean(mb.Calls, mb.N))
@@ -204,7 +236,7 @@ func report(run string, meta map[string]any, judged bool, judgeModel string, sco
 		for _, c := range s.Calls {
 			cmds = append(cmds, strings.Join(firstN(c.Args, 2), " "))
 		}
-		w("| %s | %s | %s | %s |\n", s.Task.ID, orDash(strings.Join(cmds, ", ")), orDash(joinInts(s.SelfCheck)), verdictCell(s))
+		w("| %s | %s | %s | %s |\n", s.key(), orDash(strings.Join(cmds, ", ")), orDash(joinInts(s.SelfCheck)), verdictCell(s))
 	}
 	w("\n")
 
@@ -227,36 +259,36 @@ func report(run string, meta map[string]any, judged bool, judgeModel string, sco
 
 	w("## Cost\n\n")
 	var agent, judge Usage
-	var agentRuns, judgeRuns int
+	var agentRuns, judgeCalls int
 	var agentMS, judgeMS int64
 	for _, s := range scored {
 		agent.add(s.Usage)
 		agentRuns++
 		agentMS += s.DurationMS
-		if s.Judge != nil && s.Judge.Usage.Total() > 0 {
-			judge.add(s.Judge.Usage)
-			judgeRuns++
-			judgeMS += s.Judge.DurationMS
+		for _, j := range s.Judges {
+			if j.Usage.Total() > 0 {
+				judge.add(j.Usage)
+				judgeCalls++
+				judgeMS += j.DurationMS
+			}
 		}
 	}
-	w("| | Runs | Tokens | Cost (USD, as reported by the CLI) |\n| --- | --- | --- | --- |\n")
-	w("| Agent | %d | %d | %.2f |\n| Judge | %d | %d | %.2f |\n\n", agentRuns, agent.Total(), agent.CostUSD, judgeRuns, judge.Total(), judge.CostUSD)
+	w("| | Calls | Tokens | Cost (USD, as reported by the CLI) |\n| --- | --- | --- | --- |\n")
+	w("| Agent | %d | %d | %.2f |\n| Judge | %d | %d | %.2f |\n\n", agentRuns, agent.Total(), agent.CostUSD, judgeCalls, judge.Total(), judge.CostUSD)
 	if agentRuns > 0 {
-		full := 48
-		perAgentTok, perAgentCost := agent.Total()/agentRuns, agent.CostUSD/float64(agentRuns)
-		est := fmt.Sprintf("Estimate for a full run (24 tasks × 2 groups = %d agent runs", full)
-		tok, cost := perAgentTok*full, perAgentCost*float64(full)
-		if judgeRuns > 0 {
-			est += fmt.Sprintf(", plus %d judge calls", full)
-			tok += judge.Total() / judgeRuns * full
-			cost += judge.CostUSD / float64(judgeRuns) * float64(full)
+		const fullTasks, fullReps, fullJudgeRuns = 24, 2, 3
+		runs := fullTasks * 2 * fullReps
+		calls := runs * fullJudgeRuns
+		tok := agent.Total() / agentRuns * runs
+		cost := agent.CostUSD / float64(agentRuns) * float64(runs)
+		minutes := float64(agentMS) / float64(agentRuns) * float64(runs) / 4 / 60000
+		if judgeCalls > 0 {
+			tok += judge.Total() / judgeCalls * calls
+			cost += judge.CostUSD / float64(judgeCalls) * float64(calls)
+			minutes += float64(judgeMS) / float64(judgeCalls) * float64(calls) / 4 / 60000
 		}
-		minutes := float64(agentMS) / float64(agentRuns) * float64(full) / 4 / 60000
-		if judgeRuns > 0 {
-			minutes += float64(judgeMS) / float64(judgeRuns) * float64(full) / 4 / 60000
-		}
-		w("%s), from this run's means: about %s tokens and %.0f USD; about %.0f minutes with 4 calls in parallel. Most tokens are cached prompt reads, which cost far less than fresh input.\n",
-			est, thousands(tok), cost, minutes)
+		w("Estimate for the full run (%d tasks × 2 groups × %d runs = %d agent runs, each message judged %d times = %d judge calls), from this run's means: about %s tokens and %.0f USD; about %.0f minutes with 4 calls in parallel. Most tokens are cached prompt reads, which cost far less than fresh input.\n",
+			fullTasks, fullReps, runs, fullJudgeRuns, calls, thousands(tok), cost, minutes)
 	}
 	return b.String()
 }

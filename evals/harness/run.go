@@ -75,6 +75,7 @@ func (u *Usage) add(v Usage) {
 type Result struct {
 	Task        string    `json:"task"`
 	Group       string    `json:"group"`
+	Rep         int       `json:"rep"` // 1..runs-per-arm
 	Lang        string    `json:"lang"`
 	Relation    string    `json:"relation"`
 	Agent       string    `json:"agent"`
@@ -89,8 +90,11 @@ type Result struct {
 	Error       string    `json:"error,omitempty"`
 }
 
-func resultPath(run, task, group string) string {
-	return filepath.Join(run, "results", task+"."+group+".json")
+// key names one agent run: task, group and repetition, e.g. "zh-01.B.r2".
+func key(task, group string, rep int) string { return fmt.Sprintf("%s.%s.r%d", task, group, rep) }
+
+func resultPath(run, task, group string, rep int) string {
+	return filepath.Join(run, "results", key(task, group, rep)+".json")
 }
 
 func cmdRun(args []string) error {
@@ -99,6 +103,7 @@ func cmdRun(args []string) error {
 	only := fs.String("only", "", "comma-separated task ids (default: all)")
 	pilot := fs.Bool("pilot", false, "run the 4 pilot tasks: "+strings.Join(pilotTasks, ","))
 	groups := fs.String("groups", "A,B", "groups to run")
+	reps := fs.Int("runs-per-arm", 1, "runs per task and group, to measure the agent's run-to-run variance")
 	agent := fs.String("agent", "evals/agents/claude.sh", "agent adapter script")
 	model := fs.String("model", "sonnet", "model passed to the adapter as EVAL_MODEL")
 	out := fs.String("out", "", "run directory (default evals/runs/<time>)")
@@ -155,13 +160,14 @@ func cmdRun(args []string) error {
 	}
 	meta := map[string]any{
 		"started": time.Now().UTC().Format(time.RFC3339), "agent": filepath.Base(adapter),
-		"model": *model, "tasks": taskIDs(tasks), "groups": splitList(*groups),
+		"model": *model, "tasks": taskIDs(tasks), "groups": splitList(*groups), "runs_per_arm": *reps,
 	}
 	writeJSON(filepath.Join(run, "run.json"), meta)
 
 	type job struct {
 		t     Task
 		group string
+		rep   int
 	}
 	var jobs []job
 	for _, t := range tasks {
@@ -169,11 +175,13 @@ func cmdRun(args []string) error {
 			if g != "A" && g != "B" {
 				return fmt.Errorf("unknown group %q: want A or B", g)
 			}
-			if _, err := os.Stat(resultPath(run, t.ID, g)); err == nil && !*force {
-				fmt.Printf("skip %s %s: already done\n", t.ID, g)
-				continue
+			for rep := 1; rep <= max(1, *reps); rep++ {
+				if _, err := os.Stat(resultPath(run, t.ID, g, rep)); err == nil && !*force {
+					fmt.Printf("skip %s: already done\n", key(t.ID, g, rep))
+					continue
+				}
+				jobs = append(jobs, job{t, g, rep})
 			}
-			jobs = append(jobs, job{t, g})
 		}
 	}
 	fmt.Printf("run %s: %d agent runs, %d at a time\n", run, len(jobs), *parallel)
@@ -186,15 +194,15 @@ func cmdRun(args []string) error {
 		go func(j job) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			r := runOne(runCtx{p: p, run: run, adapter: adapter, model: *model, self: self, timeout: *timeout}, j.t, j.group)
+			r := runOne(runCtx{p: p, run: run, adapter: adapter, model: *model, self: self, timeout: *timeout}, j.t, j.group, j.rep)
 			r.Recheck = recheck(p.a2h, homes[j.t.Lang], j.t, r.Message)
-			writeJSON(resultPath(run, j.t.ID, j.group), r)
+			writeJSON(resultPath(run, j.t.ID, j.group, j.rep), r)
 			mu.Lock()
 			status := r.Recheck.Verdict
 			if r.Error != "" {
 				status = "ERROR " + r.Error
 			}
-			fmt.Printf("%s %s: %s (%.0fs, %d tokens, %d a2h calls)\n", j.t.ID, j.group, status,
+			fmt.Printf("%s: %s (%.0fs, %d tokens, %d a2h calls)\n", key(j.t.ID, j.group, j.rep), status,
 				float64(r.DurationMS)/1000, r.Usage.Total(), len(r.Calls))
 			mu.Unlock()
 		}(j)
@@ -216,9 +224,9 @@ type runCtx struct {
 
 // runOne runs the agent adapter for one task and group and reads what the
 // agent left in result.json.
-func runOne(c runCtx, t Task, group string) Result {
-	r := Result{Task: t.ID, Group: group, Lang: t.Lang, Relation: t.Relation, Agent: filepath.Base(c.adapter), Model: c.model}
-	dir := filepath.Join(c.run, "work", t.ID+"-"+group)
+func runOne(c runCtx, t Task, group string, rep int) Result {
+	r := Result{Task: t.ID, Group: group, Rep: rep, Lang: t.Lang, Relation: t.Relation, Agent: filepath.Base(c.adapter), Model: c.model}
+	dir := filepath.Join(c.run, "work", key(t.ID, group, rep))
 	os.RemoveAll(dir)
 	ws, home := filepath.Join(dir, "ws"), filepath.Join(dir, "home")
 	for _, d := range []string{ws, home} {
