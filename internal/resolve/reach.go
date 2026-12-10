@@ -10,10 +10,10 @@ import (
 type Reach struct {
 	ID              string           `json:"id"`
 	Name            string           `json:"name"`
-	Honorific       string           `json:"honorific,omitempty"`
+	Honorific       string           `json:"honorific"` // as the brief resolves it; "" when no layer sets one (use the name)
 	Locale          string           `json:"locale"`
-	PrimaryPlatform string           `json:"primary_platform,omitempty"`
-	Platforms       []string         `json:"platforms"` // every platform the contact has an account on
+	PrimaryPlatform string           `json:"primary_platform"` // the primary account's platform; "" when none is primary
+	Platforms       []string         `json:"platforms"`        // every platform the contact has an account on, the primary one first
 	Timezone        string           `json:"timezone,omitempty"`
 	QuietHours      string           `json:"quiet_hours,omitempty"`
 	Accounts        []domain.Account `json:"accounts"` // primary first; only Platform's when one was asked for

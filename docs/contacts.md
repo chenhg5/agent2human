@@ -63,6 +63,7 @@ a2h contact reach --to c_jordan --platform wechat
 ```
 
 - Accounts are **not masked** here: locating the person is the command's purpose.
+- `primary_platform` is the platform of the primary account and comes first in `platforms`; both fields are always present (empty when not set).
 - `honorific`, `timezone` and `quiet_hours` come from the person's resolved settings, so the agent knows how to address them and whether now is a good time before it sends.
 - Without `--platform`, every account is listed, the primary one first.
 - No account on that platform: exit 3 `account_not_found`; `details.platforms` and the suggestion list the platforms the person does have.

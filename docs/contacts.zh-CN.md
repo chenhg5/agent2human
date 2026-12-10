@@ -63,6 +63,7 @@ a2h contact reach --to c_zhang --platform wechat
 ```
 
 - 这里的账号**不打码**：这个命令的用途就是定位。
+- `primary_platform` 是首选账号所在的平台，`platforms` 里也排在第一个；这两个字段总会出现（没有设置时为空）。
 - `honorific`、`timezone`、`quiet_hours` 来自这个人最终生效的设置，Agent 发之前就知道怎么称呼、现在发合不合适。
 - 不加 `--platform` 时列出全部账号，首选的排在最前面。
 - 这个平台上没有账号：退出码 3（`account_not_found`），`details.platforms` 和 suggestion 里列出这个人有哪些平台。

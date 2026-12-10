@@ -137,6 +137,11 @@ func TestContactReach(t *testing.T) {
 		t.Fatalf("details: %v", d)
 	}
 	assertError(t, run(t, home, "contact", "reach", "--to", "c_nobody"), ExitNotFound, "contact_not_found")
+	// honorific and primary_platform are always present, empty when unset.
+	raw := run(t, home, "contact", "reach", "--to", "c_li").stdout
+	if !strings.Contains(raw, `"honorific": ""`) || !strings.Contains(raw, `"primary_platform": ""`) {
+		t.Fatalf("empty honorific and primary_platform should still be present:\n%s", raw)
+	}
 	assertError(t, run(t, home, "contact", "reach"), ExitUsage, "missing_flag")
 }
 
