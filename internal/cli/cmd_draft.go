@@ -29,7 +29,7 @@ func draftCommands() []*Command {
 			{Name: "file", Type: FlagString, Required: true, Description: `draft.json: {"summary","points","ask","links","facts"} or {"text"}; - reads stdin`},
 		},
 		ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitRevise, ExitBlocked},
-		Output:    "{verdict, checks[{rule_id, type, strength, from, pass, evidence[{snippet, start, end, in, note}], suggestion}], judge[], gate, next, text, policy_version}",
+		Output:    "{verdict, checks[{rule_id, type, strength, from, pass, evidence[{snippet, start, end, in, note}], suggestion}], judge[], gate, next, text, policy_version, check_id}; check_id goes into message log add",
 		Run: func(ctx *Context) (any, error) {
 			var to []string
 			for _, id := range strings.Split(ctx.String("to"), ",") {
@@ -46,7 +46,7 @@ func draftCommands() []*Command {
 			}
 			return withService(ctx, func(s svc) (any, error) {
 				r, err := s.DraftCheck(app.DraftCheckInput{To: to, Scenario: ctx.String("scenario"), Channel: ctx.String("channel"),
-					Draft: data, File: ctx.String("file")})
+					Draft: data, File: ctx.String("file"), Record: true})
 				if err != nil {
 					return nil, err
 				}

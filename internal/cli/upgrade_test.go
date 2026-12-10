@@ -139,7 +139,7 @@ func TestUpgradeFromV010(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 5 || v.PolicyFormat != 2 {
+	if v.SchemaVersion != 6 || v.PolicyFormat != 2 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 }

@@ -1,0 +1,273 @@
+package app
+
+import (
+	"context"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/chenhg5/agent2human/internal/domain"
+)
+
+func (s *Service) saveCheck(c *domain.CheckRecord) error {
+	st, err := s.open()
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	if err := st.SaveCheck(context.Background(), c); err != nil {
+		return Internal(err, "")
+	}
+	return nil
+}
+
+// MessageInput is the input of LogMessage.
+type MessageInput struct {
+	Actor       string
+	To          []string
+	Platform    string
+	Account     string // platform.field=value: which account it went to
+	Scenario    string
+	Channel     string
+	Text        string
+	NoText      bool // keep only the hash
+	CheckID     string
+	ApprovedBy  string
+	ApprovedAt  string
+	Method      string
+	Status      string
+	Error       string
+	ExternalRef string
+	InReplyTo   string
+	Notes       string
+}
+
+// MessageResult is the outcome of LogMessage.
+type MessageResult struct {
+	Message  *domain.MessageRecord `json:"message"`
+	Flags    []string              `json:"flags"`
+	Warnings []string              `json:"warnings"`
+	DryRun   bool                  `json:"dry_run,omitempty"`
+}
+
+// LogMessage records a message the agent sent (or tried to) by its own
+// means. The entry is always written; flags and warnings say when the text
+// differs from the checked text, when there was no check, and when a
+// required approval is missing.
+func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, error) {
+	if !domain.Contains(domain.MessageMethods, in.Method) {
+		return nil, Invalid("invalid_method", "use --method "+strings.Join(domain.MessageMethods, "|"), "unknown method %q", in.Method)
+	}
+	if !domain.Contains(domain.MessageStatuses, in.Status) {
+		return nil, Invalid("invalid_status", "use --status "+strings.Join(domain.MessageStatuses, "|"), "unknown status %q", in.Status)
+	}
+	if len(in.To) == 0 {
+		return nil, Invalid("missing_recipient", "pass --to <contact id>[,<contact id>]", "message log add needs --to")
+	}
+	if strings.TrimSpace(in.Text) == "" {
+		return nil, Invalid("missing_text", "pass the final text with --text-file <file> (or --text); add --no-text to keep only its hash", "message log add needs the text that was sent")
+	}
+	m := &domain.MessageRecord{Actor: in.Actor, To: in.To, Platform: domain.CanonicalPlatform(in.Platform), Scenario: in.Scenario, Channel: in.Channel,
+		TextSHA256: domain.TextHash(in.Text), ApprovedBy: strings.TrimSpace(in.ApprovedBy), ApprovedAt: in.ApprovedAt, Method: in.Method, Status: in.Status,
+		Error: in.Error, ExternalRef: in.ExternalRef, InReplyTo: in.InReplyTo, Notes: in.Notes}
+	if !in.NoText {
+		t := in.Text
+		m.Text = &t
+	}
+	if m.ApprovedBy != "" && m.ApprovedAt == "" {
+		m.ApprovedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+	if in.ApprovedAt != "" {
+		if _, err := time.Parse(time.RFC3339, in.ApprovedAt); err != nil {
+			return nil, Invalid("invalid_time", "write --approved-at as RFC 3339, e.g. 2026-05-01T09:30:00+08:00", "--approved-at is not an RFC 3339 time")
+		}
+	}
+	var warnings []string
+	if in.Account != "" {
+		ref, err := domain.ParseAccountRef(in.Account)
+		if err != nil {
+			return nil, Invalid("invalid_account", "write --account platform.field=value, e.g. wechat.wxid=wxid_xxx (from a2h contact reach)", "%s", err.Error())
+		}
+		m.Account = &ref
+		if m.Platform == "" {
+			m.Platform = ref.Platform
+		} else if m.Platform != ref.Platform {
+			return nil, Invalid("platform_mismatch", "--account must be on --platform", "--account is on %s, --platform is %s", ref.Platform, m.Platform)
+		}
+	}
+	if m.Status == "failed" && strings.TrimSpace(m.Error) == "" {
+		warnings = append(warnings, "status failed without --error: say what went wrong so the human can follow up")
+	}
+
+	st, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	ctx := context.Background()
+	p, err := st.LoadPolicy(ctx)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	for _, id := range in.To {
+		if p.Contact(id) == nil {
+			return nil, contactNotFound(id)
+		}
+	}
+	if m.Account != nil {
+		owner, err := st.ContactByAccount(ctx, *m.Account)
+		if err != nil {
+			return nil, Internal(err, "")
+		}
+		if owner == "" || !domain.Contains(in.To, owner) {
+			warnings = append(warnings, "the --account value does not belong to any --to contact; check it with a2h contact reach")
+		}
+	}
+	var ck *domain.CheckRecord
+	if in.CheckID != "" {
+		ck, err = st.GetCheck(ctx, in.CheckID)
+		if err != nil {
+			return nil, Internal(err, "")
+		}
+		if ck == nil {
+			return nil, NotFound("check_not_found", "pass the check_id printed by a2h draft check, or leave --check-id out (the entry is then marked unchecked)", "no check %q", in.CheckID)
+		}
+		m.CheckID, m.Verdict, m.PolicyVersion = ck.ID, ck.Verdict, ck.PolicyVersion
+		if m.Scenario == "" {
+			m.Scenario = ck.Scenario
+		}
+		if m.Channel == "" {
+			m.Channel = ck.Channel
+		}
+		if strings.Join(sortedCopy(ck.To), ",") != strings.Join(sortedCopy(in.To), ",") {
+			warnings = append(warnings, "the check was for "+strings.Join(ck.To, ",")+", the message went to "+strings.Join(in.To, ","))
+		}
+		if ck.Verdict != "pass" && m.Status == "sent" {
+			warnings = append(warnings, "the check's verdict was "+ck.Verdict+", but the message was sent")
+		}
+	}
+	m.SetFlags(ck)
+	if m.TextChangedAfterCheck {
+		warnings = append(warnings, "text_changed_after_check: the text differs from the text checked in "+ck.ID+"; check the final text with a2h draft check before sending next time")
+	}
+	if m.Unchecked {
+		warnings = append(warnings, "unchecked: no --check-id; run a2h draft check before sending")
+	}
+	if m.ApprovalMissing {
+		warnings = append(warnings, "approval_missing: the brief requires approval and --approved-by is empty; tell your human")
+	}
+	if warnings == nil {
+		warnings = []string{}
+	}
+	res := &MessageResult{Message: m, Flags: m.Flags(), Warnings: warnings, DryRun: dryRun}
+	if res.Flags == nil {
+		res.Flags = []string{}
+	}
+	if dryRun {
+		return res, nil
+	}
+	if err := st.AddMessage(ctx, m); err != nil {
+		return nil, Internal(err, "")
+	}
+	return res, nil
+}
+
+func sortedCopy(in []string) []string {
+	out := append([]string{}, in...)
+	sort.Strings(out)
+	return out
+}
+
+// parseTimeArg accepts RFC 3339 or a date (YYYY-MM-DD, midnight UTC) and
+// returns RFC 3339 in UTC.
+func parseTimeArg(flag, v string) (string, error) {
+	if t, err := time.Parse(time.RFC3339, v); err == nil {
+		return t.UTC().Format(time.RFC3339), nil
+	}
+	if t, err := time.Parse("2006-01-02", v); err == nil {
+		return t.UTC().Format(time.RFC3339), nil
+	}
+	return "", Invalid("invalid_time", "write --"+flag+" as a date (2026-05-01) or RFC 3339 time (2026-05-01T09:30:00+08:00)", "--%s is not a date or time", flag)
+}
+
+// ListMessages returns message log entries, newest first.
+func (s *Service) ListMessages(f domain.MessageFilter) ([]domain.MessageRecord, error) {
+	switch f.Flag {
+	case "", "text_changed_after_check", "unchecked", "approval_missing":
+	case "text_changed":
+		f.Flag = "text_changed_after_check"
+	default:
+		return nil, Invalid("invalid_flag", "use --flag text_changed|unchecked|approval_missing", "unknown flag %q", f.Flag)
+	}
+	if f.Status != "" && !domain.Contains(domain.MessageStatuses, f.Status) {
+		return nil, Invalid("invalid_status", "use --status "+strings.Join(domain.MessageStatuses, "|"), "unknown status %q", f.Status)
+	}
+	if f.Since != "" {
+		t, err := parseTimeArg("since", f.Since)
+		if err != nil {
+			return nil, err
+		}
+		f.Since = t
+	}
+	f.Platform = domain.CanonicalPlatform(f.Platform)
+	st, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	out, err := st.ListMessages(context.Background(), f)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	return out, nil
+}
+
+// GetMessage returns one message log entry.
+func (s *Service) GetMessage(id string) (*domain.MessageRecord, error) {
+	st, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	m, err := st.GetMessage(context.Background(), id)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	if m == nil {
+		return nil, NotFound("message_not_found", "list entries with a2h message log list", "no message log entry %q", id)
+	}
+	return m, nil
+}
+
+// PruneResult is the outcome of PruneMessages.
+type PruneResult struct {
+	Before  string `json:"before"`
+	Deleted int    `json:"deleted"`
+	DryRun  bool   `json:"dry_run,omitempty"`
+}
+
+// PruneMessages deletes message log entries created before a date.
+func (s *Service) PruneMessages(before string, dryRun bool) (*PruneResult, error) {
+	t, err := parseTimeArg("before", before)
+	if err != nil {
+		return nil, err
+	}
+	st, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	ctx := context.Background()
+	if dryRun {
+		old, err := st.ListMessages(ctx, domain.MessageFilter{Before: t})
+		if err != nil {
+			return nil, Internal(err, "")
+		}
+		return &PruneResult{Before: t, Deleted: len(old), DryRun: true}, nil
+	}
+	n, err := st.PruneMessages(ctx, t)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	return &PruneResult{Before: t, Deleted: n}, nil
+}

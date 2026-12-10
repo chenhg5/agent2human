@@ -156,9 +156,10 @@ Output:
 | `checks[]` | `{rule_id, type, strength, from, pass, evidence[], suggestion}`; evidence is `{snippet, start, end, in, note}` with rune offsets into `text` (or into `facts[i]` when `in` says so) |
 | `judge[]` | the brief's judge items, `status: "not_evaluated"` in M0 |
 | `gate` | the brief's gate; a passing draft for a boss still needs approval |
-| `next` | one sentence on what to do, with the command to run again |
+| `next` | one sentence on what to do, with the command to run again; after a pass, the `message log add` command to record the message once sent |
 | `text` | the rendered draft that was checked, credentials masked (same length, so offsets stay valid) |
 | `policy_version` | the policy the brief came from |
+| `check_id` | `ck_NNNN`: a2h keeps the text's hash, the verdict and the gate of this check; cite it in `message log add --check-id` |
 
 Checkers (one file each in `internal/check`, registered by name):
 
@@ -176,6 +177,25 @@ Checkers (one file each in `internal/check`, registered by name):
 | `commitment_terms` | `terms` (optional) | promise words. The default policies list their own terms (English: definitely, guarantee, I promise, 100%, for sure, no later than, without fail); without terms a built-in Chinese and English list is used. Optional `negations` (locale or language tag → list) exempt a promise word that closely follows a negation in the same clause ("can't guarantee"); see docs/policy.md |
 | `secret_patterns` | `patterns` (optional, added to the built-ins) | private key headers, AWS keys, GitHub/Slack tokens, `sk-…` keys, `Bearer …`, `password=`/`token:`/`api_key=` assignments; scans the text and the facts. Matches are masked (`ghp_****`, `password=****`) everywhere in the output |
 | `language_is` | `value` (`zh`/`en`) | heuristic: share of CJK characters among CJK characters plus Latin words; ≥70% zh, ≤30% en, otherwise mixed (which passes neither) |
+
+### Message log
+
+a2h does not send messages. Whatever an agent uses to send (an API, a CLI, computer use in a chat app, a human), it records the result afterwards, so a2h knows what was said to whom on the human's behalf. See [records.md](records.md).
+
+| Command | Notes |
+|---|---|
+| `message log add --to <c>[,<c>...] --method <m> --status <s> (--text-file <f> \| --text <t>) [--check-id <ck>] [--platform <p>] [--account <platform.field=value>] [--approved-by <who>] [--no-text] ...` | `--method` `cli\|api\|computer_use\|human\|other`; `--status` `sent\|failed\|cancelled\|scheduled` (record failures too, with `--error`). Also `--scenario`, `--channel` (default: the check's), `--approved-at`, `--external-ref`, `--in-reply-to`, `--actor`, `--notes`. `--no-text` keeps only the SHA-256. Output `{message, flags[], warnings[]}`. The entry is always written; see the flags below. Unknown `--check-id`: exit 3 `check_not_found`; `--text` is echoed as `***` in errors |
+| `message log list [--to <c>] [--platform <p>] [--status <s>] [--flag text_changed\|unchecked\|approval_missing] [--since <date>] [--limit <n>]` | newest first; `--limit` defaults to 50, 0 for all |
+| `message log get --id <ml>` | one entry; unknown id: exit 3 `message_not_found` |
+| `message log prune --before <date>` | deletes older entries and the checks no remaining entry cites; `--dry-run` reports how many |
+
+Flags on an entry:
+
+| Flag | Set when |
+|---|---|
+| `text_changed_after_check` | the final text's hash differs from the checked text's (line endings, trailing spaces and surrounding blank lines do not count) |
+| `unchecked` | there is no `--check-id` |
+| `approval_missing` | the check's gate was `required` and `--approved-by` is empty |
 
 ### `a2h version`
 

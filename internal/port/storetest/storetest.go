@@ -24,6 +24,7 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("EmptyPolicy", func(t *testing.T) { emptyPolicy(t, f) })
 	t.Run("MergeEvents", func(t *testing.T) { mergeEvents(t, f) })
 	t.Run("Accounts", func(t *testing.T) { accounts(t, f) })
+	t.Run("MessageLog", func(t *testing.T) { messageLog(t, f) })
 }
 
 func open(t *testing.T, f port.StoreFactory) port.Store {
@@ -266,6 +267,99 @@ func accounts(t *testing.T, f port.StoreFactory) {
 	other.Contacts[0].Accounts = append(other.Contacts[0].Accounts, acc("line", "", "id", "wxid_zhang"))
 	if _, err := s.SavePolicy(ctx, other, port.PolicyRecord{Hash: "h3", Source: "test", Changes: []string{"x"}}); err != nil {
 		t.Fatalf("same value on another platform: %v", err)
+	}
+}
+
+// messageLog: checks and message log entries round-trip, filters work,
+// and prune removes old entries and the checks nothing cites any more.
+func messageLog(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	if c, err := s.GetCheck(ctx, "ck_0001"); err != nil || c != nil {
+		t.Fatalf("empty store has a check: %+v %v", c, err)
+	}
+	ck := &domain.CheckRecord{To: []string{"c_zhang"}, Scenario: "bad_news", TextSHA256: domain.TextHash("x"), Verdict: "pass", Approval: "required", PolicyVersion: "pv_0001"}
+	if err := s.SaveCheck(ctx, ck); err != nil || ck.ID != "ck_0001" || ck.CreatedAt == "" {
+		t.Fatalf("SaveCheck: %+v %v", ck, err)
+	}
+	old := &domain.CheckRecord{CreatedAt: "2020-01-01T00:00:00Z", To: []string{"c_li"}, Scenario: "ask_info", TextSHA256: "h", Verdict: "revise", Approval: "none"}
+	if err := s.SaveCheck(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetCheck(ctx, "ck_0001")
+	if err != nil || got == nil || got.TextSHA256 != ck.TextSHA256 || got.Approval != "required" || got.To[0] != "c_zhang" {
+		t.Fatalf("GetCheck: %+v %v", got, err)
+	}
+	for _, id := range []string{"ck_9", "ml_0001", "", "ck_0099"} {
+		if c, err := s.GetCheck(ctx, id); err != nil || c != nil {
+			t.Fatalf("GetCheck(%q) = %+v %v", id, c, err)
+		}
+	}
+
+	text := "hello"
+	entries := []*domain.MessageRecord{
+		{CreatedAt: "2020-01-02T00:00:00Z", To: []string{"c_li"}, Platform: "lark", TextSHA256: "h1", Approval: "none", Method: "api", Status: "failed", Error: "boom", Unchecked: true},
+		{To: []string{"c_zhang", "c_li"}, Platform: "wechat", Account: &domain.AccountRef{Platform: "wechat", Field: "wxid", Value: "wxid_zhang"},
+			Text: &text, TextSHA256: domain.TextHash(text), CheckID: "ck_0001", Verdict: "pass", Approval: "required", Method: "computer_use", Status: "sent",
+			TextChangedAfterCheck: true, ApprovalMissing: true},
+	}
+	for _, m := range entries {
+		if err := s.AddMessage(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if entries[0].ID != "ml_0001" || entries[1].ID != "ml_0002" {
+		t.Fatalf("ids: %s %s", entries[0].ID, entries[1].ID)
+	}
+	m, err := s.GetMessage(ctx, "ml_0002")
+	if err != nil || m == nil || m.Text == nil || *m.Text != "hello" || m.Account == nil || m.Account.Value != "wxid_zhang" || m.CheckID != "ck_0001" ||
+		!m.TextChangedAfterCheck || !m.ApprovalMissing || m.Unchecked || len(m.To) != 2 {
+		t.Fatalf("GetMessage: %+v %v", m, err)
+	}
+	if m, err := s.GetMessage(ctx, "ml_0001"); err != nil || m.Text != nil || m.Error != "boom" {
+		t.Fatalf("no text: %+v %v", m, err)
+	}
+	count := func(f domain.MessageFilter) int {
+		t.Helper()
+		list, err := s.ListMessages(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(list)
+	}
+	for _, c := range []struct {
+		f    domain.MessageFilter
+		want int
+	}{
+		{domain.MessageFilter{}, 2},
+		{domain.MessageFilter{To: "c_li"}, 2},
+		{domain.MessageFilter{To: "c_zhang"}, 1},
+		{domain.MessageFilter{Platform: "wechat"}, 1},
+		{domain.MessageFilter{Status: "failed"}, 1},
+		{domain.MessageFilter{Flag: "unchecked"}, 1},
+		{domain.MessageFilter{Flag: "approval_missing"}, 1},
+		{domain.MessageFilter{Flag: "text_changed_after_check", To: "c_li"}, 1},
+		{domain.MessageFilter{Since: "2021-01-01T00:00:00Z"}, 1},
+		{domain.MessageFilter{Before: "2021-01-01T00:00:00Z"}, 1},
+		{domain.MessageFilter{Limit: 1}, 1},
+	} {
+		if got := count(c.f); got != c.want {
+			t.Errorf("ListMessages(%+v) = %d entries, want %d", c.f, got, c.want)
+		}
+	}
+	if list, _ := s.ListMessages(ctx, domain.MessageFilter{}); list[0].ID != "ml_0002" {
+		t.Errorf("newest first: %s", list[0].ID)
+	}
+
+	n, err := s.PruneMessages(ctx, "2021-01-01T00:00:00Z")
+	if err != nil || n != 1 || count(domain.MessageFilter{}) != 1 {
+		t.Fatalf("prune: %d %v", n, err)
+	}
+	if c, _ := s.GetCheck(ctx, old.ID); c != nil {
+		t.Error("an old check nothing cites should be pruned")
+	}
+	if c, _ := s.GetCheck(ctx, "ck_0001"); c == nil {
+		t.Error("a check a kept entry cites must stay")
 	}
 }
 

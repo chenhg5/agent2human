@@ -19,6 +19,7 @@ type DraftReport struct {
 	Next          string              `json:"next"`
 	Text          string              `json:"text"` // what was checked (the rendered draft), secrets masked; evidence offsets refer to it
 	PolicyVersion string              `json:"policy_version"`
+	CheckID       string              `json:"check_id,omitempty"` // cite it in message log add; set when the check was recorded
 }
 
 // DraftCheckInput names the brief to check against and the draft.
@@ -28,6 +29,7 @@ type DraftCheckInput struct {
 	Channel  string
 	Draft    []byte // draft.json
 	File     string // for messages and the next command
+	Record   bool   // keep a check record (text hash, verdict, gate) and return its check_id
 }
 
 // DraftCheck resolves the brief for the recipients and scenario, renders
@@ -74,6 +76,14 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	r := &DraftReport{Verdict: check.Verdict(results), Checks: results, Judge: b.JudgeItems, Gate: b.Gate,
 		Text: mask(text), PolicyVersion: b.PolicyVersion}
+	if in.Record {
+		rec := &domain.CheckRecord{To: in.To, Scenario: in.Scenario, Channel: in.Channel, TextSHA256: domain.TextHash(text),
+			Verdict: r.Verdict, Approval: b.Gate.Approval, PolicyVersion: b.PolicyVersion}
+		if err := s.saveCheck(rec); err != nil {
+			return nil, err
+		}
+		r.CheckID = rec.ID
+	}
 	r.Next = nextStep(r, in, lang)
 	return r, nil
 }
@@ -109,8 +119,13 @@ func nextStep(r *DraftReport, in DraftCheckInput, lang string) string {
 	if len(r.Judge) > 0 {
 		judge = i18n.T(lang, "next.judge_pending", len(r.Judge))
 	}
-	if r.Gate.Approval == "required" {
-		return i18n.T(lang, "next.pass_approval", judge)
+	logCmd := "a2h message log add --to " + strings.Join(in.To, ",")
+	if r.CheckID != "" {
+		logCmd = "a2h message log add --check-id " + r.CheckID + " --to " + strings.Join(in.To, ",")
 	}
-	return i18n.T(lang, "next.pass", judge)
+	logCmd += " --scenario " + in.Scenario + " --platform <platform> --method <method> --status sent --text-file <final text>"
+	if r.Gate.Approval == "required" {
+		return i18n.T(lang, "next.pass_approval", judge, logCmd+" --approved-by <who>")
+	}
+	return i18n.T(lang, "next.pass", judge, logCmd)
 }

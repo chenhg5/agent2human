@@ -1,0 +1,205 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/chenhg5/agent2human/internal/domain"
+)
+
+func now() string { return time.Now().UTC().Format(time.RFC3339) }
+
+// SaveCheck records a draft check and fills in its ID and CreatedAt.
+func (s *Store) SaveCheck(ctx context.Context, c *domain.CheckRecord) error {
+	if c.CreatedAt == "" {
+		c.CreatedAt = now()
+	}
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO checks(created_at, to_json, scenario, channel, text_sha256, verdict, approval, policy_version)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, c.CreatedAt, jsonList(c.To), c.Scenario, c.Channel, c.TextSHA256, c.Verdict, c.Approval, c.PolicyVersion)
+	if err != nil {
+		return err
+	}
+	c.Seq, _ = res.LastInsertId()
+	c.ID = domain.CheckID(c.Seq)
+	return nil
+}
+
+// GetCheck returns the check with this id (ck_0001), or nil.
+func (s *Store) GetCheck(ctx context.Context, id string) (*domain.CheckRecord, error) {
+	seq, ok := domain.ParseSeq("ck", id)
+	if !ok {
+		return nil, nil
+	}
+	var c domain.CheckRecord
+	var to string
+	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, to_json, scenario, channel, text_sha256, verdict, approval, policy_version FROM checks WHERE id = ?`, seq).
+		Scan(&c.Seq, &c.CreatedAt, &to, &c.Scenario, &c.Channel, &c.TextSHA256, &c.Verdict, &c.Approval, &c.PolicyVersion)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	c.ID, c.To = domain.CheckID(c.Seq), strList(to)
+	return &c, nil
+}
+
+// AddMessage records a message log entry and fills in its ID and CreatedAt.
+func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
+	if m.CreatedAt == "" {
+		m.CreatedAt = now()
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var account, text, check any
+	if m.Account != nil {
+		account = jsonStr(m.Account)
+	}
+	if m.Text != nil {
+		text = *m.Text
+	}
+	if seq, ok := domain.ParseSeq("ck", m.CheckID); ok {
+		check = seq
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO message_log(created_at, actor, to_json, platform, account_json, scenario, channel, text, text_sha256,
+		check_id, verdict, policy_version, approval, approved_by, approved_at, method, status, error, external_ref, in_reply_to, notes,
+		text_changed_after_check, unchecked, approval_missing) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.CreatedAt, m.Actor, jsonList(m.To), m.Platform, account, m.Scenario, m.Channel, text, m.TextSHA256,
+		check, m.Verdict, m.PolicyVersion, m.Approval, m.ApprovedBy, m.ApprovedAt, m.Method, m.Status, m.Error, m.ExternalRef, m.InReplyTo, m.Notes,
+		m.TextChangedAfterCheck, m.Unchecked, m.ApprovalMissing)
+	if err != nil {
+		return err
+	}
+	m.Seq, _ = res.LastInsertId()
+	m.ID = domain.MessageID(m.Seq)
+	for _, c := range m.To {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO message_to(message_id, contact_id) VALUES (?, ?)`, m.Seq, c); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+const messageColumns = `m.id, m.created_at, m.actor, m.to_json, m.platform, COALESCE(m.account_json, ''), m.scenario, m.channel, m.text, m.text_sha256,
+	COALESCE(m.check_id, 0), m.verdict, m.policy_version, m.approval, m.approved_by, m.approved_at, m.method, m.status, m.error, m.external_ref,
+	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing`
+
+func scanMessage(rows interface{ Scan(...any) error }) (domain.MessageRecord, error) {
+	var m domain.MessageRecord
+	var to, account string
+	var text sql.NullString
+	var check int64
+	err := rows.Scan(&m.Seq, &m.CreatedAt, &m.Actor, &to, &m.Platform, &account, &m.Scenario, &m.Channel, &text, &m.TextSHA256,
+		&check, &m.Verdict, &m.PolicyVersion, &m.Approval, &m.ApprovedBy, &m.ApprovedAt, &m.Method, &m.Status, &m.Error, &m.ExternalRef,
+		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing)
+	if err != nil {
+		return m, err
+	}
+	m.ID, m.To = domain.MessageID(m.Seq), strList(to)
+	if m.To == nil {
+		m.To = []string{}
+	}
+	if account != "" {
+		m.Account = &domain.AccountRef{}
+		json.Unmarshal([]byte(account), m.Account)
+	}
+	if text.Valid {
+		m.Text = &text.String
+	}
+	if check > 0 {
+		m.CheckID = domain.CheckID(check)
+	}
+	return m, nil
+}
+
+// GetMessage returns the message log entry with this id (ml_0001), or nil.
+func (s *Store) GetMessage(ctx context.Context, id string) (*domain.MessageRecord, error) {
+	seq, ok := domain.ParseSeq("ml", id)
+	if !ok {
+		return nil, nil
+	}
+	m, err := scanMessage(s.DB.QueryRowContext(ctx, `SELECT `+messageColumns+` FROM message_log m WHERE m.id = ?`, seq))
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+// ListMessages returns matching entries, newest first.
+func (s *Store) ListMessages(ctx context.Context, f domain.MessageFilter) ([]domain.MessageRecord, error) {
+	var where []string
+	var args []any
+	if f.To != "" {
+		where = append(where, `EXISTS (SELECT 1 FROM message_to t WHERE t.message_id = m.id AND t.contact_id = ?)`)
+		args = append(args, f.To)
+	}
+	for col, v := range map[string]string{"m.platform": f.Platform, "m.status": f.Status} {
+		if v != "" {
+			where = append(where, col+" = ?")
+			args = append(args, v)
+		}
+	}
+	if f.Since != "" {
+		where = append(where, "m.created_at >= ?")
+		args = append(args, f.Since)
+	}
+	if f.Before != "" {
+		where = append(where, "m.created_at < ?")
+		args = append(args, f.Before)
+	}
+	if domain.Contains(domain.MessageFlags, f.Flag) {
+		where = append(where, "m."+f.Flag+" = 1")
+	}
+	q := `SELECT ` + messageColumns + ` FROM message_log m`
+	if len(where) > 0 {
+		q += " WHERE " + strings.Join(where, " AND ")
+	}
+	q += " ORDER BY m.created_at DESC, m.id DESC"
+	if f.Limit > 0 {
+		q += " LIMIT ?"
+		args = append(args, f.Limit)
+	}
+	rows, err := s.DB.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.MessageRecord{}
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// PruneMessages deletes entries created before `before` (RFC 3339), and
+// checks from before then that no remaining entry cites. It returns the
+// number of entries deleted.
+func (s *Store) PruneMessages(ctx context.Context, before string) (int, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `DELETE FROM message_log WHERE created_at < ?`, before)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM checks WHERE created_at < ? AND id NOT IN (SELECT check_id FROM message_log WHERE check_id IS NOT NULL)`, before); err != nil {
+		return 0, err
+	}
+	return int(n), tx.Commit()
+}

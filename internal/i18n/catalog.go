@@ -37,8 +37,8 @@ var catalog = map[string]map[string]string{
 		"language.mixed":      "中英混合",
 		"next.blocked":        "被 must 规则拦截（%s）：不要换个说法绕过；停下来把原因告诉本人。修改内容后可以再检查：%s",
 		"next.revise":         "按每条未通过检查的 suggestion 修改草稿，然后再检查：%s",
-		"next.pass":           "通过了程序检查%s。交给本人或现有渠道发送（M0 不发送消息）",
-		"next.pass_approval":  "通过了程序检查%s。需要审批：把文本交给本人过目后再发送（M0 不发送消息）",
+		"next.pass":           "通过了程序检查%s。用你自己的方式发送（a2h 不发送消息）；发完或发送失败都要记一笔：%s",
+		"next.pass_approval":  "通过了程序检查%s。需要审批：先把文本交给本人过目，本人同意后再发送（a2h 不发送消息）；发完记一笔：%s",
 		"next.judge_pending":  "；%d 条模型评审项在 M0 中没有执行，请自己对照它们再读一遍草稿",
 	},
 	EN: {
@@ -75,8 +75,8 @@ var catalog = map[string]map[string]string{
 		"language.mixed":      "mixed Chinese and English",
 		"next.blocked":        "Blocked by must rules (%s): do not reword the draft to get around them; stop and tell your human why. After changing the content, check again: %s",
 		"next.revise":         "Revise the draft following each failed check's suggestion, then check again: %s",
-		"next.pass":           "Passed the programmatic checks%s. Hand the text to your human or an existing channel to send (M0 does not send messages)",
-		"next.pass_approval":  "Passed the programmatic checks%s. Approval is required: give the text to your human to review and send (M0 does not send messages)",
+		"next.pass":           "Passed the programmatic checks%s. Send it by your own means (a2h does not send messages), then record it, also when sending failed: %s",
+		"next.pass_approval":  "Passed the programmatic checks%s. Approval is required: give the text to your human to review first and send only once they agree (a2h does not send messages); then record it: %s",
 		"next.judge_pending":  "; the %d judge items were not evaluated in M0, so reread the draft against them yourself",
 	},
 }

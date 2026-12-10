@@ -53,6 +53,20 @@ type Store interface {
 	// ContactByAccount returns the id of the contact that has an account
 	// whose identifier field matches ref (normalized), or "" if none.
 	ContactByAccount(ctx context.Context, ref domain.AccountRef) (string, error)
+
+	// SaveCheck records a draft check, filling in ID and CreatedAt.
+	SaveCheck(ctx context.Context, c *domain.CheckRecord) error
+	// GetCheck returns the check with this id (ck_0001), or nil.
+	GetCheck(ctx context.Context, id string) (*domain.CheckRecord, error)
+	// AddMessage records a message log entry, filling in ID and CreatedAt.
+	AddMessage(ctx context.Context, m *domain.MessageRecord) error
+	// GetMessage returns the entry with this id (ml_0001), or nil.
+	GetMessage(ctx context.Context, id string) (*domain.MessageRecord, error)
+	// ListMessages returns the entries matching f, newest first.
+	ListMessages(ctx context.Context, f domain.MessageFilter) ([]domain.MessageRecord, error)
+	// PruneMessages deletes entries created before `before` (RFC 3339) and
+	// the unreferenced checks from before then; it returns how many entries.
+	PruneMessages(ctx context.Context, before string) (int, error)
 }
 
 // PolicyRecord describes a policy change for SavePolicy.
