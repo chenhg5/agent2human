@@ -34,6 +34,7 @@ type Context struct {
 	Flags   map[string]any
 	Args    []string
 	DryRun  bool
+	set     map[string]bool
 }
 
 // String returns a string flag value ("" when unset).
@@ -41,6 +42,21 @@ func (c *Context) String(name string) string { s, _ := c.Flags[name].(string); r
 
 // Bool returns a bool flag value.
 func (c *Context) Bool(name string) bool { b, _ := c.Flags[name].(bool); return b }
+
+// Strings returns the values of a repeatable flag.
+func (c *Context) Strings(name string) []string { s, _ := c.Flags[name].([]string); return s }
+
+// Set reports whether a flag was given on the command line.
+func (c *Context) Set(name string) bool { _, ok := c.set[name]; return ok }
+
+// Optional returns a pointer to a string flag's value, or nil if not given.
+func (c *Context) Optional(name string) *string {
+	if !c.Set(name) {
+		return nil
+	}
+	v := c.String(name)
+	return &v
+}
 
 // Int returns an int flag value.
 func (c *Context) Int(name string) int { i, _ := c.Flags[name].(int); return i }
@@ -90,7 +106,7 @@ func (a *App) Run(args []string) int {
 		io.WriteString(a.Stdout, a.helpText(inv))
 		return ExitOK
 	}
-	ctx := &Context{App: a, Command: inv.cmd, Flags: inv.flags, Args: inv.args, DryRun: inv.flags["dry-run"] == true}
+	ctx := &Context{App: a, Command: inv.cmd, Flags: inv.flags, Args: inv.args, DryRun: inv.flags["dry-run"] == true, set: inv.set}
 	result, err := inv.cmd.Run(ctx)
 	if err != nil {
 		return a.fail(err, inv)

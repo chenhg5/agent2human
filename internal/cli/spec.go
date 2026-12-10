@@ -19,7 +19,8 @@ type Flag struct {
 	Default     any      `json:"default,omitempty"`
 	Enum        []string `json:"enum,omitempty"`
 	Env         string   `json:"env,omitempty"`
-	Sensitive   bool     `json:"sensitive,omitempty"` // value is masked as *** when errors echo the input
+	Sensitive   bool     `json:"sensitive,omitempty"`  // value is masked as *** when errors echo the input
+	Repeatable  bool     `json:"repeatable,omitempty"` // may be given several times; values collect in order
 	Description string   `json:"description"`
 }
 
@@ -79,6 +80,7 @@ type DryRun struct {
 	DryRun  bool     `json:"dry_run"`
 	Command string   `json:"command"`
 	Changes []Change `json:"changes"`
+	Details any      `json:"details,omitempty"` // command-specific preview, e.g. merge conflicts
 }
 
 // Change is one entry of a structured diff.

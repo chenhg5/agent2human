@@ -39,10 +39,21 @@ type Store interface {
 
 	// LoadPolicy returns the whole stored policy, lists sorted by id.
 	LoadPolicy(ctx context.Context) (*domain.Policy, error)
-	// SavePolicy replaces the stored policy with p atomically. When changes
-	// is non-nil it also records a policy version with the given snapshot
-	// hash and returns it.
-	SavePolicy(ctx context.Context, p *domain.Policy, hash, source string, changes any) (*domain.PolicyVersion, error)
+	// SavePolicy replaces the stored policy with p atomically. When
+	// rec.Changes is non-nil it also records a policy version (and
+	// rec.Event, if set, tied to that version) in the same transaction and
+	// returns the version.
+	SavePolicy(ctx context.Context, p *domain.Policy, rec PolicyRecord) (*domain.PolicyVersion, error)
 	// LatestPolicyVersion returns the newest policy version, or nil.
 	LatestPolicyVersion(ctx context.Context) (*domain.PolicyVersion, error)
+	// MergeEvents returns recorded merge/link/unlink events, oldest first.
+	MergeEvents(ctx context.Context) ([]domain.MergeEvent, error)
+}
+
+// PolicyRecord describes a policy change for SavePolicy.
+type PolicyRecord struct {
+	Hash    string             // snapshot hash of the new policy
+	Source  string             // who changed it: "init:default", "apply:<file>", "cli:contact merge"
+	Changes any                // the diff; nil records no version
+	Event   *domain.MergeEvent // optional; its ID, Seq and PolicyVersion are filled in
 }

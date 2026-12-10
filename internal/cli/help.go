@@ -112,6 +112,9 @@ func writeFlags(b *strings.Builder, title string, flags []Flag) {
 		if f.Required {
 			desc += " (required)"
 		}
+		if f.Repeatable {
+			desc += " (repeatable)"
+		}
 		if f.Env != "" {
 			desc += " [env " + f.Env + "]"
 		}

@@ -1,0 +1,474 @@
+package app
+
+import (
+	"encoding/json"
+	"sort"
+	"strings"
+
+	"github.com/chenhg5/agent2human/internal/domain"
+)
+
+// IdentityView is an identity as shown to callers: phone numbers and emails
+// are masked unless revealed.
+type IdentityView struct {
+	Kind   string `json:"kind"`
+	Value  string `json:"value"`
+	Masked bool   `json:"masked"`
+}
+
+// ContactView is a contact as shown to callers.
+type ContactView struct {
+	ID           string               `json:"id"`
+	Name         string               `json:"name"`
+	Org          string               `json:"org,omitempty"`
+	Title        string               `json:"title,omitempty"`
+	Notes        string               `json:"notes,omitempty"`
+	PrimaryRole  string               `json:"primary_role,omitempty"`
+	Roles        []domain.ContactRole `json:"roles"`
+	Identities   []IdentityView       `json:"identities"`
+	Tags         []string             `json:"tags"`
+	Knobs        *domain.Knobs        `json:"knobs,omitempty"`
+	DisableRules []string             `json:"disable_rules,omitempty"`
+	Rules        []string             `json:"rules"` // ids of rules scoped to this contact
+	Warnings     []string             `json:"warnings,omitempty"`
+}
+
+func viewContact(p *domain.Policy, c *domain.Contact, reveal bool) ContactView {
+	v := ContactView{ID: c.ID, Name: c.Name, Org: c.Org, Title: c.Title, Notes: c.Notes, PrimaryRole: c.PrimaryRole(),
+		Roles: c.Roles, Tags: c.Tags, Knobs: c.Knobs, DisableRules: c.DisableRules, Rules: scopedRules(p, "contact:"+c.ID),
+		Identities: []IdentityView{}}
+	if v.Roles == nil {
+		v.Roles = []domain.ContactRole{}
+	}
+	if v.Tags == nil {
+		v.Tags = []string{}
+	}
+	for _, id := range c.Identities {
+		iv := IdentityView{Kind: id.Kind, Value: id.Value}
+		if !reveal && domain.Sensitive(id.Kind) {
+			iv.Value, iv.Masked = domain.MaskValue(id.Kind, id.Value), true
+		}
+		v.Identities = append(v.Identities, iv)
+	}
+	if len(c.Roles) == 0 {
+		v.Warnings = append(v.Warnings, "no role: briefs fall back to global defaults")
+	} else if c.PrimaryRole() == "" {
+		v.Warnings = append(v.Warnings, "no primary role: set one with a2h contact update --add-role <role>:primary")
+	}
+	return v
+}
+
+// ListContacts returns contacts, optionally only those whose roles include
+// role or a role that extends it.
+func (s *Service) ListContacts(role string, reveal bool) ([]ContactView, error) {
+	p, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	if role != "" && p.Role(role) == nil {
+		return nil, NotFound("role_not_found", "run a2h role list to see role ids", "no role %q", role)
+	}
+	out := []ContactView{}
+	for i := range p.Contacts {
+		c := &p.Contacts[i]
+		if role == "" || roleMatch(p, c, role) != "" {
+			out = append(out, viewContact(p, c, reveal))
+		}
+	}
+	return out, nil
+}
+
+// roleMatch explains how contact c counts as role, or returns "".
+func roleMatch(p *domain.Policy, c *domain.Contact, role string) string {
+	for _, cr := range c.Roles {
+		if cr.Role == role {
+			return "role " + role
+		}
+	}
+	for _, cr := range c.Roles {
+		if p.HasRole(cr.Role, role) {
+			return "role " + cr.Role + " extends " + role
+		}
+	}
+	return ""
+}
+
+// GetContact returns one contact.
+func (s *Service) GetContact(id string, reveal bool) (*ContactView, error) {
+	p, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	c := p.Contact(id)
+	if c == nil {
+		return nil, contactNotFound(id)
+	}
+	v := viewContact(p, c, reveal)
+	return &v, nil
+}
+
+func contactNotFound(id string) *Error {
+	return NotFound("contact_not_found", "find the id with a2h contact find --query <name> or a2h contact list", "no contact %q", id)
+}
+
+// Candidate is one result of FindContacts.
+type Candidate struct {
+	ContactView
+	Reasons []string `json:"reasons"`
+}
+
+// FindContacts matches contacts by role (including roles that extend it)
+// and/or a case-insensitive substring of name, tags, title, org or notes.
+// Results are ordered by number of reasons, then id.
+func (s *Service) FindContacts(role, query string) ([]Candidate, error) {
+	if role == "" && strings.TrimSpace(query) == "" {
+		return nil, Invalid("missing_criteria", "pass --role <role> or --query <text>", "contact find needs --role or --query")
+	}
+	p, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	if role != "" && p.Role(role) == nil {
+		return nil, NotFound("role_not_found", "run a2h role list to see role ids", "no role %q", role)
+	}
+	q := strings.ToLower(strings.TrimSpace(query))
+	out := []Candidate{}
+	for i := range p.Contacts {
+		c := &p.Contacts[i]
+		var reasons []string
+		if role != "" {
+			r := roleMatch(p, c, role)
+			if r == "" {
+				continue
+			}
+			reasons = append(reasons, r)
+		}
+		if q != "" {
+			n := len(reasons)
+			match := func(field, value string) {
+				if value != "" && strings.Contains(strings.ToLower(value), q) {
+					reasons = append(reasons, field+" contains \""+query+"\"")
+				}
+			}
+			match("name", c.Name)
+			for _, t := range c.Tags {
+				match("tag "+t, t)
+			}
+			match("title", c.Title)
+			match("org", c.Org)
+			match("notes", c.Notes)
+			if len(reasons) == n {
+				continue
+			}
+		}
+		out = append(out, Candidate{ContactView: viewContact(p, c, false), Reasons: reasons})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if len(out[i].Reasons) != len(out[j].Reasons) {
+			return len(out[i].Reasons) > len(out[j].Reasons)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
+// ContactResult is the outcome of a contact write.
+type ContactResult struct {
+	*MutationResult
+	Contact *ContactView `json:"contact,omitempty"`
+}
+
+func (s *Service) contactResult(res *MutationResult, p *domain.Policy, id string) *ContactResult {
+	out := &ContactResult{MutationResult: res}
+	if c := p.Contact(id); c != nil {
+		v := viewContact(p, c, false)
+		out.Contact = &v
+	}
+	return out
+}
+
+// NewContact is the input of AddContact.
+type NewContact struct {
+	ID, Name, Org, Title, Notes string
+	Roles                       []domain.ContactRole
+	Identities                  []string // kind:value
+	Tags                        []string
+}
+
+// AddContact creates a contact. With exactly one role and none marked
+// primary, that role becomes primary.
+func (s *Service) AddContact(in NewContact, dryRun bool) (*ContactResult, error) {
+	res, p, err := s.mutate("contact add", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+		if p.Contact(in.ID) != nil {
+			return nil, Conflict("contact_exists", "use a2h contact update --id "+in.ID+", or pick another id", "contact %q already exists", in.ID)
+		}
+		if err := checkRoles(p, in.Roles); err != nil {
+			return nil, err
+		}
+		c := domain.Contact{ID: in.ID, Name: in.Name, Org: in.Org, Title: in.Title, Notes: in.Notes, Roles: in.Roles, Tags: in.Tags}
+		if len(c.Roles) == 1 {
+			c.Roles[0].Primary = true
+		}
+		for _, raw := range in.Identities {
+			id, err := parseIdentity(raw)
+			if err != nil {
+				return nil, err
+			}
+			if owner := p.IdentityOwner(id); owner != "" {
+				return nil, identityConflict(id, []string{owner})
+			}
+			c.Identities = append(c.Identities, id)
+		}
+		p.Contacts = append(p.Contacts, c)
+		return nil, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.contactResult(res, p, in.ID), nil
+}
+
+func checkRoles(p *domain.Policy, roles []domain.ContactRole) error {
+	for _, r := range roles {
+		if p.Role(r.Role) == nil {
+			return NotFound("role_not_found", "run a2h role list to see role ids", "no role %q", r.Role)
+		}
+	}
+	return nil
+}
+
+func parseIdentity(raw string) (domain.Identity, error) {
+	id, err := domain.ParseIdentity(raw)
+	if err != nil {
+		return id, Invalid("invalid_identity", "write it as kind:value, e.g. phone:+8613800000000 or email:zhang@example.com", "%s", err.Error())
+	}
+	return id, nil
+}
+
+// ContactUpdate is the input of UpdateContact; nil or empty fields are left alone.
+type ContactUpdate struct {
+	ID                      string
+	Name, Org, Title, Notes *string
+	AddRoles                []domain.ContactRole // a role marked primary becomes the only primary
+	RemoveRoles             []string
+	AddTags, RemoveTags     []string
+}
+
+// UpdateContact edits a contact's profile, roles and tags.
+func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, error) {
+	res, p, err := s.mutate("contact update", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+		c := p.Contact(in.ID)
+		if c == nil {
+			return nil, contactNotFound(in.ID)
+		}
+		for field, v := range map[*string]*string{&c.Name: in.Name, &c.Org: in.Org, &c.Title: in.Title, &c.Notes: in.Notes} {
+			if v != nil {
+				*field = *v
+			}
+		}
+		if err := checkRoles(p, in.AddRoles); err != nil {
+			return nil, err
+		}
+		for _, rm := range in.RemoveRoles {
+			found := false
+			for i, r := range c.Roles {
+				if r.Role == rm {
+					c.Roles = append(c.Roles[:i], c.Roles[i+1:]...)
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, NotFound("role_not_on_contact", "see the contact's roles with a2h contact get --id "+in.ID, "contact %q does not have role %q", in.ID, rm)
+			}
+		}
+		for _, add := range in.AddRoles {
+			if add.Primary {
+				for i := range c.Roles {
+					c.Roles[i].Primary = false
+				}
+			}
+			replaced := false
+			for i := range c.Roles {
+				if c.Roles[i].Role == add.Role {
+					c.Roles[i].Primary = c.Roles[i].Primary || add.Primary
+					replaced = true
+				}
+			}
+			if !replaced {
+				c.Roles = append(c.Roles, add)
+			}
+		}
+		c.Tags = removeAll(append(c.Tags, in.AddTags...), in.RemoveTags)
+		c.Tags = uniq(c.Tags)
+		return nil, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.contactResult(res, p, in.ID), nil
+}
+
+// DeleteContact deletes a contact, its identities and the rules scoped to it.
+func (s *Service) DeleteContact(id string, dryRun bool) (*MutationResult, error) {
+	res, _, err := s.mutate("contact delete", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+		if p.Contact(id) == nil {
+			return nil, contactNotFound(id)
+		}
+		p.Contacts = filter(p.Contacts, func(c domain.Contact) bool { return c.ID != id })
+		p.Rules = filter(p.Rules, func(r domain.Rule) bool { return r.Scope != "contact:"+id })
+		return nil, nil
+	})
+	return res, err
+}
+
+// LinkIdentity adds an identity to a contact. Linking one the contact
+// already has changes nothing; one owned by another contact is a conflict.
+func (s *Service) LinkIdentity(contactID, raw string, dryRun bool) (*ContactResult, error) {
+	res, p, err := s.mutate("contact link", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+		c := p.Contact(contactID)
+		if c == nil {
+			return nil, contactNotFound(contactID)
+		}
+		id, err := parseIdentity(raw)
+		if err != nil {
+			return nil, err
+		}
+		switch owner := p.IdentityOwner(id); owner {
+		case contactID:
+			return nil, nil
+		case "":
+		default:
+			return nil, identityConflict(id, []string{owner})
+		}
+		before := *c
+		c.Identities = append(c.Identities, id)
+		return identityEvent("link", before, id), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.contactResult(res, p, contactID), nil
+}
+
+// UnlinkIdentity removes an identity from a contact (even its last one).
+func (s *Service) UnlinkIdentity(contactID, raw string, dryRun bool) (*ContactResult, error) {
+	res, p, err := s.mutate("contact unlink", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+		c := p.Contact(contactID)
+		if c == nil {
+			return nil, contactNotFound(contactID)
+		}
+		id, err := parseIdentity(raw)
+		if err != nil {
+			return nil, err
+		}
+		before := *c
+		kept := filter(c.Identities, func(i domain.Identity) bool { return i != id })
+		if len(kept) == len(c.Identities) {
+			return nil, NotFound("identity_not_linked", "see the contact's identities with a2h contact get --id "+contactID+" --reveal",
+				"contact %q has no identity %s:%s", contactID, id.Kind, domain.MaskValue(id.Kind, id.Value))
+		}
+		c.Identities = kept
+		return identityEvent("unlink", before, id), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.contactResult(res, p, contactID), nil
+}
+
+func identityEvent(kind string, before domain.Contact, id domain.Identity) *domain.MergeEvent {
+	snap, _ := json.Marshal(map[string]any{"contact": before})
+	return &domain.MergeEvent{Kind: kind, ContactIDs: []string{before.ID}, Identities: []domain.Identity{id}, Snapshot: snap}
+}
+
+// MergeResult is the outcome of MergeContacts.
+type MergeResult struct {
+	*MutationResult
+	From       string            `json:"from"`
+	Into       string            `json:"into"`
+	Contact    *ContactView      `json:"contact,omitempty"`
+	Conflicts  []domain.Conflict `json:"conflicts"`   // fields both set; the target's value was kept
+	MovedRules []string          `json:"moved_rules"` // contact rules re-scoped to the target
+	Event      string            `json:"event,omitempty"`
+}
+
+// MergeContacts merges contact `from` into `into` and deletes `from`. Its
+// identities, roles, tags, knobs and contact-scoped rules move to `into`;
+// conflicting values keep `into`'s and are listed. A merge event with a
+// snapshot of both contacts and the moved rules is recorded for unmerge.
+func (s *Service) MergeContacts(from, into string, dryRun bool) (*MergeResult, error) {
+	if from == into {
+		return nil, Invalid("same_contact", "pass two different contact ids", "cannot merge %q into itself", from)
+	}
+	out := &MergeResult{From: from, Into: into, Conflicts: []domain.Conflict{}, MovedRules: []string{}}
+	var ev *domain.MergeEvent
+	res, p, err := s.mutate("contact merge", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+		a, b := p.Contact(from), p.Contact(into)
+		if a == nil {
+			return nil, contactNotFound(from)
+		}
+		if b == nil {
+			return nil, contactNotFound(into)
+		}
+		var moved []domain.Rule
+		for i := range p.Rules {
+			if p.Rules[i].Scope == "contact:"+from {
+				moved = append(moved, p.Rules[i])
+				p.Rules[i].Scope = "contact:" + into
+				out.MovedRules = append(out.MovedRules, p.Rules[i].ID)
+			}
+		}
+		snap, _ := json.Marshal(map[string]any{"from": *a, "into": *b, "rules": moved})
+		merged, conflicts := domain.MergeContacts(*a, *b)
+		out.Conflicts = append(out.Conflicts, conflicts...)
+		*b = merged
+		p.Contacts = filter(p.Contacts, func(c domain.Contact) bool { return c.ID != from })
+		ev = &domain.MergeEvent{Kind: "merge", ContactIDs: []string{from, into}, Identities: merged.Identities, Snapshot: snap}
+		return ev, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out.MutationResult = res
+	if c := p.Contact(into); c != nil {
+		v := viewContact(p, c, false)
+		out.Contact = &v
+	}
+	if ev != nil && ev.ID != "" {
+		out.Event = ev.ID
+	}
+	return out, nil
+}
+
+func filter[T any](in []T, keep func(T) bool) []T {
+	out := in[:0:0]
+	for _, v := range in {
+		if keep(v) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+func removeAll(in, drop []string) []string {
+	return filter(in, func(s string) bool {
+		for _, d := range drop {
+			if s == d {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+func uniq(in []string) []string {
+	seen := map[string]bool{}
+	return filter(in, func(s string) bool {
+		if seen[s] {
+			return false
+		}
+		seen[s] = true
+		return true
+	})
+}

@@ -21,6 +21,7 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("Meta", func(t *testing.T) { meta(t, f) })
 	t.Run("PolicyRoundTrip", func(t *testing.T) { policyRoundTrip(t, f) })
 	t.Run("EmptyPolicy", func(t *testing.T) { emptyPolicy(t, f) })
+	t.Run("MergeEvents", func(t *testing.T) { mergeEvents(t, f) })
 }
 
 func open(t *testing.T, f port.StoreFactory) port.Store {
@@ -107,7 +108,7 @@ func policyRoundTrip(t *testing.T, f port.StoreFactory) {
 		Identities: []domain.Identity{{Kind: "email", Value: "zhang@example.com"}, {Kind: "phone", Value: "+8613800000000"}},
 		Knobs:      &domain.Knobs{Length: &domain.Length{MaxLines: ptr(3)}}}}
 	_, hash := policy.Snapshot(want)
-	pv, err := s.SavePolicy(ctx, want, hash, "test", []string{"x"})
+	pv, err := s.SavePolicy(ctx, want, port.PolicyRecord{Hash: hash, Source: "test", Changes: []string{"x"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +126,7 @@ func policyRoundTrip(t *testing.T, f port.StoreFactory) {
 		t.Fatal("snapshot hash changed after load")
 	}
 	// Saving without changes records no version.
-	if pv, err := s.SavePolicy(ctx, got, hash, "test", nil); err != nil || pv != nil {
+	if pv, err := s.SavePolicy(ctx, got, port.PolicyRecord{Hash: hash, Source: "test"}); err != nil || pv != nil {
 		t.Fatalf("save without changes: %+v %v", pv, err)
 	}
 	latest, err := s.LatestPolicyVersion(ctx)
@@ -146,6 +147,38 @@ func emptyPolicy(t *testing.T, f port.StoreFactory) {
 	}
 	if v, err := s.LatestPolicyVersion(ctx); err != nil || v != nil {
 		t.Fatalf("new store has a version: %+v %v", v, err)
+	}
+}
+
+func mergeEvents(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	if evs, err := s.MergeEvents(ctx); err != nil || len(evs) != 0 {
+		t.Fatalf("new store has events: %v %v", evs, err)
+	}
+	p := &domain.Policy{Contacts: []domain.Contact{{ID: "c_b", Name: "B"}}}
+	ev := &domain.MergeEvent{Kind: "merge", ContactIDs: []string{"c_a", "c_b"},
+		Identities: []domain.Identity{{Kind: "email", Value: "a@example.com"}},
+		Snapshot:   []byte(`{"from":{"id":"c_a"}}`), Actor: "cli"}
+	pv, err := s.SavePolicy(ctx, p, port.PolicyRecord{Hash: "h", Source: "cli:contact merge", Changes: []string{"x"}, Event: ev})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ev.ID != "me_0001" || ev.PolicyVersion != pv.ID {
+		t.Fatalf("event not filled in: %+v", ev)
+	}
+	// An event without changes is not recorded.
+	if _, err := s.SavePolicy(ctx, p, port.PolicyRecord{Event: &domain.MergeEvent{Kind: "link", Snapshot: []byte("{}"), Actor: "cli"}}); err != nil {
+		t.Fatal(err)
+	}
+	evs, err := s.MergeEvents(ctx)
+	if err != nil || len(evs) != 1 {
+		t.Fatalf("events %v %v", evs, err)
+	}
+	got := evs[0]
+	if got.ID != "me_0001" || got.Kind != "merge" || len(got.ContactIDs) != 2 || len(got.Identities) != 1 ||
+		string(got.Snapshot) != `{"from":{"id":"c_a"}}` || got.PolicyVersion != pv.ID {
+		t.Fatalf("event round trip: %+v", got)
 	}
 }
 

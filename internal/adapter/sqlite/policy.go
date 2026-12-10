@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/port"
 )
 
 type querier interface {
@@ -165,9 +166,8 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 }
 
 // SavePolicy replaces the stored policy with p in one transaction and, when
-// changes is non-empty, records a policy version. It returns the version
-// written (nil if none).
-func (s *Store) SavePolicy(ctx context.Context, p *domain.Policy, hash, source string, changes any) (*domain.PolicyVersion, error) {
+// rec.Changes is non-nil, records a policy version (and rec.Event).
+func (s *Store) SavePolicy(ctx context.Context, p *domain.Policy, rec port.PolicyRecord) (*domain.PolicyVersion, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -180,18 +180,60 @@ func (s *Store) SavePolicy(ctx context.Context, p *domain.Policy, hash, source s
 		return nil, err
 	}
 	var pv *domain.PolicyVersion
-	if changes != nil {
-		raw, _ := json.Marshal(changes)
+	if rec.Changes != nil {
+		raw, _ := json.Marshal(rec.Changes)
 		now := time.Now().UTC().Format(time.RFC3339)
 		res, err := tx.ExecContext(ctx, `INSERT INTO policy_versions(created_at, snapshot_hash, source, changes_json) VALUES (?, ?, ?, ?)`,
-			now, hash, source, string(raw))
+			now, rec.Hash, rec.Source, string(raw))
 		if err != nil {
 			return nil, err
 		}
 		id, _ := res.LastInsertId()
-		pv = &domain.PolicyVersion{Seq: id, ID: domain.PolicyVersionID(id), CreatedAt: now, SnapshotHash: hash, Source: source}
+		pv = &domain.PolicyVersion{Seq: id, ID: domain.PolicyVersionID(id), CreatedAt: now, SnapshotHash: rec.Hash, Source: rec.Source}
+		if ev := rec.Event; ev != nil {
+			res, err := tx.ExecContext(ctx, `INSERT INTO merge_events(kind, contact_ids_json, identities_json, snapshot_json, actor, created_at, policy_version_id)
+				VALUES (?, ?, ?, ?, ?, ?, ?)`, ev.Kind, jsonList(ev.ContactIDs), jsonStr(nonNil(ev.Identities)), string(ev.Snapshot), ev.Actor, now, id)
+			if err != nil {
+				return nil, fmt.Errorf("merge event: %w", err)
+			}
+			ev.Seq, _ = res.LastInsertId()
+			ev.ID = domain.MergeEventID(ev.Seq)
+			ev.CreatedAt = now
+			ev.PolicyVersion = pv.ID
+		}
 	}
 	return pv, tx.Commit()
+}
+
+// MergeEvents returns recorded merge/link/unlink events, oldest first.
+func (s *Store) MergeEvents(ctx context.Context) ([]domain.MergeEvent, error) {
+	var out []domain.MergeEvent
+	err := each(ctx, s.DB, `SELECT e.id, e.kind, e.contact_ids_json, e.identities_json, e.snapshot_json, e.actor, e.created_at, COALESCE(e.policy_version_id, 0)
+		FROM merge_events e ORDER BY e.id`, func(rows *sql.Rows) error {
+		var ev domain.MergeEvent
+		var ids, idents, snap string
+		var pv int64
+		if err := rows.Scan(&ev.Seq, &ev.Kind, &ids, &idents, &snap, &ev.Actor, &ev.CreatedAt, &pv); err != nil {
+			return err
+		}
+		ev.ID = domain.MergeEventID(ev.Seq)
+		ev.ContactIDs = strList(ids)
+		json.Unmarshal([]byte(idents), &ev.Identities)
+		ev.Snapshot = json.RawMessage(snap)
+		if pv > 0 {
+			ev.PolicyVersion = domain.PolicyVersionID(pv)
+		}
+		out = append(out, ev)
+		return nil
+	})
+	return out, err
+}
+
+func nonNil(ids []domain.Identity) []domain.Identity {
+	if ids == nil {
+		return []domain.Identity{}
+	}
+	return ids
 }
 
 func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {

@@ -60,6 +60,34 @@ Declarative, idempotent load. Output `{changed, changes[], summary{create,update
 
 Prints the stored policy as a pack. This command's `--format` (yaml by default) replaces the global one.
 
+### Roles, scenarios, rules (read-only)
+
+- `a2h role list`, `a2h role get --id <role>`: each role with `chain` (ancestors, root first) and `rules` (ids scoped to it).
+- `a2h scenario list`, `a2h scenario get --id <scenario>`: with `template` and `rules`.
+- `a2h rule list [--scope global|role:<id>|scenario:<id>|channel:<id>|contact:<id>] [--strength must|should|avoid] [--enforcement guide|check|judge|approval]`, `a2h rule get --id <rule>` (includes `version`).
+
+Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
+
+### Contacts
+
+| Command | Notes |
+|---|---|
+| `contact list [--role <r>] [--reveal]` | `--role` also matches roles that extend it (a boss counts as a manager) |
+| `contact get --id <c> [--reveal]` | adds `knobs`, `disable_rules`, `rules` (contact-scoped rule ids), `warnings` (no role / no primary role) |
+| `contact find (--role <r> \| --query <text>)` | both may be given (AND). `--query` is a case-insensitive substring of name, tags, title, org or notes. Each candidate has `reasons`; best match first |
+| `contact add --id --name [--org] [--title] [--notes] [--role <r>[:primary]]... [--identity <kind>:<value>]... [--tag <t>]...` | a single role becomes primary. Existing id: exit 5 `contact_exists`; unknown role: exit 3 |
+| `contact update --id [--name] [--org] [--title] [--notes] [--add-role <r>[:primary]]... [--remove-role <r>]... [--add-tag]... [--remove-tag]...` | `:primary` makes that role the only primary. No flags: exit 2 `nothing_to_update` |
+| `contact delete --id <c>` | also deletes the contact's identities and contact-scoped rules. Needs `--yes` when stdout is not a terminal (agents, scripts) and `--force` on a terminal; otherwise exit 2 `confirmation_required`. `--dry-run` needs neither |
+| `contact link --id <c> --identity <kind>:<value>` | the value is normalized first (`phone:138 0000 0000` = `phone:+8613800000000`). Owned by another contact: exit 5 `identity_conflict`, `details.contact_ids` names the owner. Already on this contact: no change |
+| `contact unlink --id <c> --identity <kind>:<value>` | removing the last identity is allowed. Not linked: exit 3 `identity_not_linked` |
+| `contact merge --id <a> --into <b>` | identities, roles, tags, `disable_rules`, knobs and contact rules of `a` move to `b`; `a` is deleted. Where both set a value, `b`'s wins and `conflicts[{field, kept, dropped}]` lists it (`--dry-run` shows them in `details`). Records merge event `me_NNNN` with a snapshot of both contacts and the moved rules (for unmerge in M1) |
+
+**Masking.** Phone numbers and emails are masked in every output (`+86138****0000`, `z***@example.com`; `masked: true`) except `contact get`/`list --reveal`. Error messages mask them too. Other identity kinds are IDs and are shown as stored.
+
+**Versions.** Every write that changes something records a policy version with source `cli:<command>` (e.g. `cli:contact merge`), exactly like `policy apply`. `link`, `unlink` and `merge` also record a merge event. `policy export` always reflects the current state.
+
+Write outputs share `{changed, changes[{op, kind, target, fields}], policy_version}`; contact writes add `contact` (masked).
+
 ### `a2h version`
 
 `{version, commit, date, go, schema_version, policy_format}`.

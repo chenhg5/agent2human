@@ -110,7 +110,7 @@ func (s *Service) applyPack(ctx context.Context, st port.Store, pack *policy.Pac
 		return res, nil
 	}
 	_, hash := policy.Snapshot(merged)
-	if res.PolicyVersion, err = st.SavePolicy(ctx, merged, hash, source, changes); err != nil {
+	if res.PolicyVersion, err = st.SavePolicy(ctx, merged, port.PolicyRecord{Hash: hash, Source: source, Changes: changes}); err != nil {
 		return nil, Internal(err, "nothing was changed; report this as a bug")
 	}
 	return res, nil

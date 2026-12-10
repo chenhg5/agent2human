@@ -13,6 +13,7 @@ type invocation struct {
 	args  []string
 	help  bool
 	raw   []string
+	set   map[string]bool // flags given on the command line (before defaults)
 }
 
 func (inv *invocation) input() map[string]any {
@@ -140,6 +141,11 @@ func (a *App) parse(args []string) (*invocation, error) {
 			return inv, usageError("invalid_flag_value", "use one of: "+strings.Join(f.Enum, ", "),
 				"--%s must be one of %s, got %q", name, strings.Join(f.Enum, "|"), value)
 		}
+		if f.Repeatable {
+			prev, _ := inv.flags[name].([]string)
+			inv.flags[name] = append(prev, value)
+			continue
+		}
 		if f.Type == FlagInt {
 			n, err := strconv.Atoi(value)
 			if err != nil {
@@ -151,6 +157,10 @@ func (a *App) parse(args []string) (*invocation, error) {
 		inv.flags[name] = value
 	}
 	inv.help = inv.flags["help"] == true
+	inv.set = map[string]bool{}
+	for k := range inv.flags {
+		inv.set[k] = true
+	}
 
 	if inv.cmd == nil {
 		// Root or a noun group: help is fine, anything else is a usage error.
