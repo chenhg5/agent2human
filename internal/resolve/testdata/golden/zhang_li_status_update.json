@@ -1,4 +1,18 @@
 {
+  "format": {
+    "layout": "plain",
+    "max_lines": 3,
+    "max_chars": 300,
+    "identity": "agent",
+    "footer": "由 agent 代发",
+    "capabilities": {
+      "card": false,
+      "collapsible": false,
+      "footer": false,
+      "markdown": false
+    },
+    "advice": "用一段正文表达整条消息。"
+  },
   "to": [
     {
       "id": "c_zhang",
@@ -575,5 +589,5 @@
     "several recipients (c_zhang, c_li): each was resolved alone, then knobs combined to the strictest and most formal values, rules and approvals unioned",
     "knob warmth differs between recipients; using c_zhang's value (most formal)"
   ],
-  "brief_etag": "be_9b4a01e24089554b"
+  "brief_etag": "be_da1511827c86e015"
 }

@@ -29,6 +29,7 @@ func Snapshot(b *Brief) *Brief {
 // values, must rules in one sentence each, what not to mention, the gate
 // and the etag. Sources, templates, checks and judge items are left out.
 type CompactBrief struct {
+	Format        MessageFormat      `json:"format"`
 	To            []CompactRecipient `json:"to"`
 	Locale        string             `json:"locale"`
 	Scenario      string             `json:"scenario,omitempty"`
@@ -54,7 +55,7 @@ type CompactRecipient struct {
 
 // Compact shortens b.
 func Compact(b *Brief) *CompactBrief {
-	c := &CompactBrief{Locale: b.Locale, Scenario: b.Scenario.ID, Knobs: map[string]any{}, Must: []string{},
+	c := &CompactBrief{Format: b.Format, Locale: b.Locale, Scenario: b.Scenario.ID, Knobs: map[string]any{}, Must: []string{},
 		Approval: b.Gate.Approval, Warnings: b.Warnings, BriefEtag: b.BriefEtag, PolicyVersion: b.PolicyVersion}
 	if b.Channel != nil {
 		c.Channel = b.Channel.ID
@@ -92,6 +93,9 @@ type BriefChange struct {
 // path, then rules, disclosure, gate and recipients.
 func Changes(old, cur *Brief) []BriefChange {
 	out := []BriefChange{}
+	if old.Format != cur.Format {
+		out = append(out, BriefChange{Field: "format", Change: "changed", From: old.Format, To: cur.Format})
+	}
 	paths := map[string]bool{}
 	for p := range old.Knobs {
 		paths[p] = true

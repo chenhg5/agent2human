@@ -17,8 +17,8 @@ func (s *Store) SaveCheck(ctx context.Context, c *domain.CheckRecord) error {
 	if c.CreatedAt == "" {
 		c.CreatedAt = now()
 	}
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO checks(created_at, to_json, scenario, channel, text_sha256, verdict, approval, policy_version)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, c.CreatedAt, jsonList(c.To), c.Scenario, c.Channel, c.TextSHA256, c.Verdict, c.Approval, c.PolicyVersion)
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO checks(created_at, to_json, scenario, channel, text_sha256, verdict, approval, policy_version, render_json)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.CreatedAt, jsonList(c.To), c.Scenario, c.Channel, c.TextSHA256, c.Verdict, c.Approval, c.PolicyVersion, jsonStr(c.Render))
 	if err != nil {
 		return err
 	}
@@ -34,13 +34,16 @@ func (s *Store) GetCheck(ctx context.Context, id string) (*domain.CheckRecord, e
 		return nil, nil
 	}
 	var c domain.CheckRecord
-	var to string
-	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, to_json, scenario, channel, text_sha256, verdict, approval, policy_version FROM checks WHERE id = ?`, seq).
-		Scan(&c.Seq, &c.CreatedAt, &to, &c.Scenario, &c.Channel, &c.TextSHA256, &c.Verdict, &c.Approval, &c.PolicyVersion)
+	var to, render string
+	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, to_json, scenario, channel, text_sha256, verdict, approval, policy_version, render_json FROM checks WHERE id = ?`, seq).
+		Scan(&c.Seq, &c.CreatedAt, &to, &c.Scenario, &c.Channel, &c.TextSHA256, &c.Verdict, &c.Approval, &c.PolicyVersion, &render)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal([]byte(render), &c.Render); err != nil {
 		return nil, err
 	}
 	c.ID, c.To = domain.CheckID(c.Seq), strList(to)
@@ -69,10 +72,10 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO message_log(created_at, actor, to_json, platform, account_json, scenario, channel, text, text_sha256,
 		check_id, verdict, policy_version, approval, approved_by, approved_at, method, status, error, external_ref, in_reply_to, notes,
-		text_changed_after_check, unchecked, approval_missing) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		text_changed_after_check, unchecked, approval_missing, layout, identity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.CreatedAt, m.Actor, jsonList(m.To), m.Platform, account, m.Scenario, m.Channel, text, m.TextSHA256,
 		check, m.Verdict, m.PolicyVersion, m.Approval, m.ApprovedBy, m.ApprovedAt, m.Method, m.Status, m.Error, m.ExternalRef, m.InReplyTo, m.Notes,
-		m.TextChangedAfterCheck, m.Unchecked, m.ApprovalMissing)
+		m.TextChangedAfterCheck, m.Unchecked, m.ApprovalMissing, m.Layout, m.Identity)
 	if err != nil {
 		return err
 	}
@@ -88,7 +91,7 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 
 const messageColumns = `m.id, m.created_at, m.actor, m.to_json, m.platform, COALESCE(m.account_json, ''), m.scenario, m.channel, m.text, m.text_sha256,
 	COALESCE(m.check_id, 0), m.verdict, m.policy_version, m.approval, m.approved_by, m.approved_at, m.method, m.status, m.error, m.external_ref,
-	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing`
+	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing, m.layout, m.identity`
 
 func scanMessage(rows interface{ Scan(...any) error }) (domain.MessageRecord, error) {
 	var m domain.MessageRecord
@@ -97,7 +100,7 @@ func scanMessage(rows interface{ Scan(...any) error }) (domain.MessageRecord, er
 	var check int64
 	err := rows.Scan(&m.Seq, &m.CreatedAt, &m.Actor, &to, &m.Platform, &account, &m.Scenario, &m.Channel, &text, &m.TextSHA256,
 		&check, &m.Verdict, &m.PolicyVersion, &m.Approval, &m.ApprovedBy, &m.ApprovedAt, &m.Method, &m.Status, &m.Error, &m.ExternalRef,
-		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing)
+		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing, &m.Layout, &m.Identity)
 	if err != nil {
 		return m, err
 	}

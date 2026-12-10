@@ -178,3 +178,39 @@ func TestReadAndCheckEndpoints(t *testing.T) {
 		t.Fatal("draft check changed the policy version")
 	}
 }
+
+func TestDraftRenderEndpoint(t *testing.T) {
+	entry, base, svc := startTestServer(t)
+	client := testClient(t)
+	render := base + "/api/draft/render"
+	do(t, client, "POST", render, base, "", "{}", 401)
+	do(t, client, "GET", entry, "", "", "", 302)
+	do(t, client, "POST", render, "https://elsewhere.example", "", "{}", 403)
+	do(t, client, "POST", render, base, "", "{}", 400)
+	do(t, client, "POST", render, base, "", `{"check_id":"missing"}`, 404)
+	_, err := svc.ApplyPack([]byte("version: 3\nknobs:\n  format: {layout: layered}\n"), "format.yaml", app.ApplyOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		summary string
+		status  int
+		want    string
+	}{
+		{"验收已完成。", 200, `"collapsible_panel"`},
+		{"一定周四完成。", 409, `"check_not_passed"`},
+	} {
+		payload := `{"to":["c_zhang"],"scenario":"status_update","record":true,"draft":{"summary":"` + tc.summary + `","points":["覆盖了两种配置。"]}}`
+		_, body := do(t, client, "POST", base+"/api/draft/check", base, "", payload, 200)
+		var report struct {
+			ID string `json:"check_id"`
+		}
+		if err := json.Unmarshal([]byte(body), &report); err != nil || report.ID == "" {
+			t.Fatalf("missing recorded check: %v: %s", err, body)
+		}
+		out, body := do(t, client, "POST", render, base, "", `{"check_id":"`+report.ID+`","channel":"lark"}`, tc.status)
+		if !strings.Contains(body, tc.want) || out.Header.Get("Cache-Control") != "no-store" {
+			t.Fatalf("unexpected render: %s %v", body, out.Header)
+		}
+	}
+}

@@ -1,0 +1,42 @@
+{
+  "channel": "lark",
+  "layout": "layered",
+  "identity": "agent",
+  "payload": {
+    "body": {
+      "elements": [
+        {
+          "content": "验收已完成。\n\n请确认是否归档。",
+          "tag": "markdown"
+        },
+        {
+          "elements": [
+            {
+              "content": "- 回归覆盖了两种配置。",
+              "tag": "markdown"
+            }
+          ],
+          "expanded": false,
+          "header": {
+            "title": {
+              "content": "展开详情",
+              "tag": "plain_text"
+            }
+          },
+          "tag": "collapsible_panel"
+        },
+        {
+          "content": "Reply By Agent",
+          "tag": "markdown",
+          "text_align": "right",
+          "text_size": "notation"
+        }
+      ]
+    },
+    "schema": "2.0"
+  },
+  "text": "验收已完成。\n\n请确认是否归档。\n\n详情：\n- 回归覆盖了两种配置。\n\nReply By Agent",
+  "visible_text": "验收已完成。\n\n请确认是否归档。",
+  "details_text": "- 回归覆盖了两种配置。",
+  "footer": "Reply By Agent"
+}

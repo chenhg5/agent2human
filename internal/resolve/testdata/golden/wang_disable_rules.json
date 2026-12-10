@@ -1,4 +1,17 @@
 {
+  "format": {
+    "layout": "plain",
+    "max_chars": 300,
+    "identity": "agent",
+    "footer": "由 agent 代发",
+    "capabilities": {
+      "card": true,
+      "collapsible": true,
+      "footer": true,
+      "markdown": true
+    },
+    "advice": "用一段正文表达整条消息。"
+  },
   "to": [
     {
       "id": "c_wang",
@@ -484,5 +497,5 @@
   "warnings": [
     "c_wang has no familiarity: the familiarity layer is skipped; ask the user how well they know 王经理 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_wang --familiarity ... --dry-run"
   ],
-  "brief_etag": "be_08ea5133fb70a126"
+  "brief_etag": "be_3acb5a22fd7abe88"
 }

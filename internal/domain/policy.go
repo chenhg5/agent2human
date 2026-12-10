@@ -62,11 +62,12 @@ type Scenario struct {
 // Channel is a delivery channel (plain text, Lark, Slack, email). M0 only
 // uses it as a policy layer for knobs and rules.
 type Channel struct {
-	ID           string   `yaml:"id" json:"id"`
-	Name         string   `yaml:"name" json:"name"`
-	Description  string   `yaml:"description,omitempty" json:"description,omitempty"`
-	Knobs        *Knobs   `yaml:"knobs,omitempty" json:"knobs,omitempty"`
-	DisableRules []string `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
+	Capabilities *Capabilities `yaml:"capabilities,omitempty" json:"capabilities,omitempty"`
+	ID           string        `yaml:"id" json:"id"`
+	Name         string        `yaml:"name" json:"name"`
+	Description  string        `yaml:"description,omitempty" json:"description,omitempty"`
+	Knobs        *Knobs        `yaml:"knobs,omitempty" json:"knobs,omitempty"`
+	DisableRules []string      `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
 }
 
 // LocaleLayer holds the communication habits of one locale (how directly

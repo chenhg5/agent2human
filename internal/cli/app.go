@@ -182,6 +182,9 @@ func toCLIError(err error) *Error {
 		return Internal(err, "")
 	}
 	exit := map[app.Kind]int{app.KindInvalid: ExitUsage, app.KindNotFound: ExitNotFound, app.KindConflict: ExitConflict}[ae.Kind]
+	if ae.Code == "check_not_passed" {
+		exit = ExitBlocked
+	}
 	if exit == 0 {
 		exit = ExitError
 	}

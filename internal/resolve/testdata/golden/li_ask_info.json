@@ -1,4 +1,17 @@
 {
+  "format": {
+    "layout": "plain",
+    "max_chars": 600,
+    "identity": "agent",
+    "footer": "由 agent 代发",
+    "capabilities": {
+      "card": false,
+      "collapsible": false,
+      "footer": false,
+      "markdown": false
+    },
+    "advice": "用一段正文表达整条消息。"
+  },
   "to": [
     {
       "id": "c_li",
@@ -481,5 +494,5 @@
   "warnings": [
     "c_li has no familiarity: the familiarity layer is skipped; ask the user how well they know 李工 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_li --familiarity ... --dry-run"
   ],
-  "brief_etag": "be_cc8d34e8a7c2eb7d"
+  "brief_etag": "be_668f47ed20d69431"
 }

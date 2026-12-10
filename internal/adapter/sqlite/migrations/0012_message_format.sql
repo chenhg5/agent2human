@@ -1,0 +1,4 @@
+ALTER TABLE channels ADD COLUMN capabilities_json TEXT NOT NULL DEFAULT 'null';
+ALTER TABLE checks ADD COLUMN render_json TEXT NOT NULL DEFAULT 'null';
+ALTER TABLE message_log ADD COLUMN layout TEXT NOT NULL DEFAULT '';
+ALTER TABLE message_log ADD COLUMN identity TEXT NOT NULL DEFAULT '';

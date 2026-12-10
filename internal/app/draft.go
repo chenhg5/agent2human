@@ -2,6 +2,7 @@ package app
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/chenhg5/agent2human/internal/check"
 	"github.com/chenhg5/agent2human/internal/domain"
@@ -11,6 +12,8 @@ import (
 
 // DraftReport is the outcome of DraftCheck.
 type DraftReport struct {
+	Preview *DraftPreview `json:"preview,omitempty"`
+
 	Verdict       string              `json:"verdict"` // pass | revise | blocked
 	Checks        []check.Result      `json:"checks"`
 	Judge         []resolve.JudgeItem `json:"judge"`
@@ -32,6 +35,14 @@ type DraftReport struct {
 	BriefEtag    string                `json:"brief_etag"`
 	BriefChanges []resolve.BriefChange `json:"brief_changes,omitempty"`
 	Brief        *resolve.CompactBrief `json:"brief,omitempty"`
+}
+
+// DraftPreview carries the checked layers for the workbench, including failed checks.
+type DraftPreview struct {
+	Visible      string              `json:"visible_text"`
+	Details      string              `json:"details_text"`
+	Footer       string              `json:"footer"`
+	Capabilities domain.Capabilities `json:"capabilities"`
 }
 
 // DraftCheckInput names the brief to check against and the draft.
@@ -75,8 +86,13 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 		}
 	}
 	lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
-	text := d.Render(lang)
-	results, err := check.Run(specs, text, d.FactTexts(), lang, b.Locale)
+	plan := domain.RenderPlan{Layout: b.Format.Layout, Identity: b.Format.Identity, Lang: lang,
+		Visible: d.Render(lang), Footer: b.Format.Footer, Capabilities: b.Format.Capabilities}
+	if plan.Layout == "layered" {
+		plan.Visible, plan.Details = d.RenderLayered(lang)
+	}
+	text := joinMessage(plan.Visible, plan.Details)
+	results, err := checkDraftSections(specs, plan, d.FactTexts(), lang, b.Locale)
 	if err != nil {
 		return nil, Internal(err, "the stored policy names a check this a2h does not have; upgrade a2h or fix the rule")
 	}
@@ -89,6 +105,11 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	r := &DraftReport{Verdict: check.Verdict(results), Checks: results, Judge: b.JudgeItems, Gate: b.Gate,
 		Text: mask(text), PolicyVersion: b.PolicyVersion}
+	safePlan := plan
+	safePlan.Visible, safePlan.Details, safePlan.Footer = mask(plan.Visible), mask(plan.Details), mask(plan.Footer)
+	if plan.Layout == "layered" {
+		r.Preview = &DraftPreview{Visible: safePlan.Visible, Details: safePlan.Details, Footer: safePlan.Footer, Capabilities: plan.Capabilities}
+	}
 	if in.Scenario != "" {
 		sc := b.Scenario
 		r.Scenario = &sc
@@ -129,6 +150,11 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	if in.Record {
 		rec := &domain.CheckRecord{To: in.To, Scenario: in.Scenario, Channel: in.Channel, TextSHA256: domain.TextHash(text),
 			Verdict: r.Verdict, Approval: b.Gate.Approval, PolicyVersion: b.PolicyVersion}
+		// A failed check retains audit metadata without retaining draft text.
+		rec.Render = &domain.RenderPlan{Layout: plan.Layout, Identity: plan.Identity}
+		if r.Verdict == check.Pass {
+			rec.Render = &safePlan
+		}
 		if err := s.saveCheck(rec); err != nil {
 			return nil, err
 		}
@@ -136,6 +162,56 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	r.Next = nextStep(r, in, lang)
 	return r, nil
+}
+
+func checkDraftSections(specs []check.Spec, plan domain.RenderPlan, facts []string, lang, locale string) ([]check.Result, error) {
+	results := make([]check.Result, 0, len(specs))
+	body := joinMessage(plan.Visible, plan.Details)
+	full := joinMessage(body, plan.Footer)
+	detailOffset := utf8.RuneCountInString(plan.Visible) + 2
+	bodyEnd := utf8.RuneCountInString(body)
+	for _, spec := range specs {
+		input := full
+		section := ""
+		switch {
+		case spec.RuleID == resolve.DetailsLimitRule && spec.Type == "max_lines":
+			// Facts remain check-only, but they count toward the detail budget.
+			input, section = joinMessage(plan.Details, strings.Join(facts, "\n")), "details"
+		case spec.Type == "max_chars" || spec.Type == "max_lines":
+			input = body
+			if plan.Layout == "layered" {
+				input, section = plan.Visible, "conclusion"
+			}
+		}
+		out, err := check.Run([]check.Spec{spec}, input, facts, lang, locale)
+		if err != nil {
+			return nil, err
+		}
+		for i := range out[0].Evidence {
+			e := &out[0].Evidence[i]
+			e.Section = section
+			switch {
+			case section == "details":
+				if e.End > utf8.RuneCountInString(plan.Details) {
+					// The evidence is a private fact, rather than part of the preview.
+					e.In = "facts"
+				} else {
+					e.Start, e.End = e.Start+detailOffset, e.End+detailOffset
+				}
+			case e.In == "" || e.In == "text":
+				if e.End > bodyEnd {
+					e.In = "footer"
+				} else if plan.Layout == "layered" {
+					e.Section = "conclusion"
+					if e.Start >= detailOffset {
+						e.Section = "details"
+					}
+				}
+			}
+		}
+		results = append(results, out[0])
+	}
+	return results, nil
 }
 
 func maskProblems(ps []domain.Problem) []domain.Problem {

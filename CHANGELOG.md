@@ -2,6 +2,14 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## Unreleased
+
+- Preview layered drafts and agent signatures in the workbench, and render passing drafts as Feishu cards, Slack threads, or plain text.
+
+**中文**
+
+- 网页支持预览分层消息和代发署名，通过检查的草稿可渲染为飞书卡片、带话题回复的 Slack 消息或纯文本。
+
 ## v0.3.0
 
 Released 2026-12-10. a2h now knows the groups and projects people work in and who handles what, so an agent can find the right person for a matter and write to a group chat. It knows what each person may be told and blocks drafts that disclose more, and it sorts replies so that a quick "thanks" does not need the full workflow, while an agent fetches each brief once and keeps it.

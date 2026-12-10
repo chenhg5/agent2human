@@ -19,10 +19,8 @@ func ProbeBrief(p *domain.Policy, role, scenario string) (*resolve.Brief, error)
 	return resolve.Resolve(q, resolve.Input{To: []string{probeID}, Scenario: scenario})
 }
 
-// TemplateFitWarnings lists role × scenario pairs whose resolved
-// length.max_lines is smaller than the scenario template needs
-// (domain.TemplateMinLines): an agent following the brief would be told to
-// revise. They are warnings, not errors.
+// TemplateFitWarnings lists role and scenario pairs whose line budgets
+// cannot fit the smallest draft described by the scenario template.
 func TemplateFitWarnings(p *domain.Policy) []string {
 	var out []string
 	for _, r := range p.Roles {
@@ -31,14 +29,21 @@ func TemplateFitWarnings(p *domain.Policy) []string {
 			if err != nil {
 				continue
 			}
-			k, ok := b.Knobs["length.max_lines"]
-			if !ok {
-				continue
-			}
 			need := domain.TemplateMinLines(sc.Template)
-			if limit := int(toFloat(k.Value)); limit < need {
-				out = append(out, fmt.Sprintf("scenario %s needs at least %d lines (template %v) but role %s allows %d (length.max_lines from %s)",
-					sc.ID, need, sc.Template, r.ID, limit, k.From))
+			section := ""
+			if b.Format.Layout == "layered" {
+				d := domain.CanonicalDraft(sc.Template, "en")
+				conclusion, details := d.RenderLayered("en")
+				need = domain.NonBlankLines(conclusion)
+				section = " in the conclusion"
+				if limit, ok := b.Knobs["format.details_max_lines"]; ok && b.Format.DetailsMaxLines < domain.NonBlankLines(details) {
+					out = append(out, fmt.Sprintf("scenario %s needs at least %d lines in details (template %v) but role %s allows %d (format.details_max_lines from %s)",
+						sc.ID, domain.NonBlankLines(details), sc.Template, r.ID, b.Format.DetailsMaxLines, limit.From))
+				}
+			}
+			if k, ok := b.Knobs["length.max_lines"]; ok && int(toFloat(k.Value)) < need {
+				out = append(out, fmt.Sprintf("scenario %s needs at least %d lines%s (template %v) but role %s allows %d (length.max_lines from %s)",
+					sc.ID, need, section, sc.Template, r.ID, int(toFloat(k.Value)), k.From))
 			}
 		}
 	}

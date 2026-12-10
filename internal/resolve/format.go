@@ -1,0 +1,50 @@
+package resolve
+
+import (
+	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/i18n"
+)
+
+const DetailsLimitRule = "format_details_max_lines"
+
+type MessageFormat struct {
+	Layout          string              `json:"layout"`
+	MaxLines        int                 `json:"max_lines,omitempty"`
+	MaxChars        int                 `json:"max_chars,omitempty"`
+	DetailsMaxLines int                 `json:"details_max_lines,omitempty"`
+	Identity        string              `json:"identity"`
+	Footer          string              `json:"footer"`
+	Capabilities    domain.Capabilities `json:"capabilities"`
+	Advice          string              `json:"advice"`
+}
+
+func messageFormat(b *Brief, channel *domain.Channel) MessageFormat {
+	lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
+	layout, _ := b.Knobs["format.layout"].Value.(string)
+	footer, hasFooter := b.Knobs["identity.footer"].Value.(string)
+	if !hasFooter {
+		footer = i18n.T(lang, "format.footer")
+	}
+	f := MessageFormat{Layout: layout, Identity: "agent", Footer: footer,
+		DetailsMaxLines: int(num(b.Knobs["format.details_max_lines"].Value))}
+	if f.Layout == "" {
+		f.Layout = "plain"
+	}
+	f.Advice = i18n.T(lang, "format."+f.Layout)
+	if channel != nil {
+		f.Capabilities = domain.ChannelCapabilities(channel.ID)
+		if channel.Capabilities != nil {
+			f.Capabilities = *channel.Capabilities
+		}
+	}
+	for _, c := range b.Checks {
+		limit := int(num(c.Params["value"]))
+		if c.Type == "max_lines" && (f.MaxLines == 0 || limit < f.MaxLines) {
+			f.MaxLines = limit
+		}
+		if c.Type == "max_chars" && (f.MaxChars == 0 || limit < f.MaxChars) {
+			f.MaxChars = limit
+		}
+	}
+	return f
+}

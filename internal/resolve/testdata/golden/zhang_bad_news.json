@@ -1,4 +1,18 @@
 {
+  "format": {
+    "layout": "plain",
+    "max_lines": 3,
+    "max_chars": 300,
+    "identity": "agent",
+    "footer": "由 agent 代发",
+    "capabilities": {
+      "card": false,
+      "collapsible": false,
+      "footer": false,
+      "markdown": false
+    },
+    "advice": "用一段正文表达整条消息。"
+  },
   "to": [
     {
       "id": "c_zhang",
@@ -436,5 +450,5 @@
   "warnings": [
     "c_zhang has no familiarity: the familiarity layer is skipped; ask the user how well they know 张总 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_zhang --familiarity ... --dry-run"
   ],
-  "brief_etag": "be_84d8d7407875cb6f"
+  "brief_etag": "be_636e9943caa92d8b"
 }

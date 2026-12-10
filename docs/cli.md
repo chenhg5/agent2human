@@ -131,7 +131,7 @@ A chat id works as `--to` in `brief get`, `draft check`, `contact reach` and `me
 
 ### `a2h brief get --to <c>[,<c>...] --scenario <id> [--channel <id>]`
 
-`brief_etag` identifies what the brief says: equal for equal content, and unchanged by policy edits that do not touch these recipients, scenario and channel (unlike `policy_version`). `--if-none-match <brief_etag>` returns `{unchanged: true, brief_etag}` while it still matches, else the full brief; prefer it to `--if-changed-since <policy_version>`, which counts any policy change (it stays for compatibility and also accepts an etag). `--compact` returns the short form `{to[], locale, scenario, channel, knobs{path: value}, must[], avoid[], withheld[], approval, warnings[], brief_etag, policy_version}`, about half the size or less. Over HTTP: `GET /api/brief?...&if_none_match=<etag>&compact=1`.
+`brief_etag` identifies what the brief says: equal for equal content, and unchanged by policy edits that do not touch these recipients, scenario and channel (unlike `policy_version`). `--if-none-match <brief_etag>` returns `{unchanged: true, brief_etag}` while it still matches, else the full brief; prefer it to `--if-changed-since <policy_version>`, which counts any policy change (it stays for compatibility and also accepts an etag). `--compact` returns the short form `{to[], locale, scenario, channel, knobs{path: value}, must[], avoid[], withheld[], format, approval, warnings[], brief_etag, policy_version}`, about half the size or less. Over HTTP: `GET /api/brief?...&if_none_match=<etag>&compact=1`.
 
 The effective policy for writing to these people in this scenario. Every item says where it came from.
 
@@ -177,7 +177,7 @@ Resolves the same brief as `brief get` and runs exactly its `checks` (rule check
 ```
 or `{"text": "..."}`.
 
-What is checked is the text the recipient will read. A structured draft renders as: summary; blank line; each point as `- point`; blank line; the question (with ` (due: deadline)` in English policies, or the full-width Chinese equivalent in Chinese ones) and numbered options; blank line; links as `title: url`. Facts are never sent and are not checked, except for credentials.
+What is checked is the text the recipient will read. A structured draft renders as: summary; blank line; each point as `- point`; blank line; the question (with ` (due: deadline)` in English policies, or the full-width Chinese equivalent in Chinese ones) and numbered options; blank line; links as `title: url`. Facts stay private. They are scanned for credentials and count toward the details line limit in layered mode.
 
 Suggestions, notes and `next` are in the language of the brief's locale (`en-*` English, `zh-*` Chinese; other locales fall back to `knobs.language`), so the whole report is in one language.
 
@@ -211,6 +211,18 @@ Checkers (one file each in `internal/check`, registered by name):
 | `disclosure` | `clearance`, `categories` (`[{id, name, level, terms}]`), optional `recipient`, `via`, `negations` | added by a2h to every brief with withheld sensitivity categories (rule `no_disclosure_above_clearance`, must): a term of a category above the clearance blocks the draft; the evidence names the category, its level and whose clearance limits it. A negation close by in the same clause, before or after the term, exempts it ("can't share the salary", "salary details I can't share"); built-in Chinese and English lists unless `negations` is given |
 | `secret_patterns` | `patterns` (optional, added to the built-ins) | private key headers, AWS keys, GitHub/Slack tokens, `sk-…` keys, `Bearer …`, `password=`/`token:`/`api_key=` assignments; scans the text and the facts. Matches are masked (`ghp_****`, `password=****`) everywhere in the output |
 | `language_is` | `value` (`zh`/`en`) | heuristic: share of CJK characters among CJK characters plus Latin words; ≥70% zh, ≤30% en, otherwise mixed (which passes neither) |
+
+### `a2h draft render --check-id <id> [--channel lark|slack|text]`
+
+Renders a saved passing check with its checked text, layout and agent footer. It does not send messages. The check's channel is used by default. Output includes `payload`, the equivalent plain-text representation `text`, `layout`, `identity`, `visible_text`, `details_text` and `footer`.
+
+- `lark` emits a Card JSON 2.0 object with the collapsible details closed initially when supported by the channel. Serialize the object as the content of an interactive message.
+- `slack` emits the parent message body and optional `thread_replies[]`. Set the destination on both. Post the parent first, then set `thread_ts` on each reply to the timestamp Slack returned.
+- `text` emits the conclusion, inline details and footer as `payload.text`.
+
+Revisions and blocked drafts return exit 22 with `check_not_passed`. Checks made before this version need to be run again to save a renderable copy. The authenticated, same-origin web API accepts `POST /api/draft/render` with `{check_id, channel}`. API clients can save a check with `record: true` on `POST /api/draft/check`.
+
+Full and compact briefs contain `format`. Format changes update `brief_etag`. Layered length failures identify the conclusion or details. Message logs linked to a check inherit `layout` and `identity`. For an unlinked record, use `--layout` and `--identity` if known.
 
 ### Message log
 

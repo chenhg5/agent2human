@@ -44,19 +44,27 @@ export type Knob = { value: Setting; from: string; recipient?: string; sources?:
 export type RuleItem = { rule_id: string; text: string; from: string; enforcement?: string[] }
 export type CheckSpec = { rule_id: string; type: string; strength: Strength; from: string; params: { value?: number } }
 export type Gate = { approval: "required" | "none"; reasons: RuleItem[] }
+export type Capabilities = { card: boolean; collapsible: boolean; footer: boolean; markdown: boolean }
+export type MessageFormat = {
+  layout: "plain" | "layered"; max_lines?: number; max_chars?: number; details_max_lines?: number
+  identity: "agent"; footer: string; capabilities: Capabilities; advice: string
+}
+export type DraftPreview = { visible_text: string; details_text: string; footer: string; capabilities: Capabilities }
 export type Brief = {
   to: (Named & { roles: string[]; primary_role?: string; locale: string; honorific?: string
     clearance: Clearance; kind?: "chat"; mention?: boolean; via?: string; group_role?: string; familiarity?: Familiarity })[]
   disclosure: Disclosure
+  format: MessageFormat
   locale: string; scenario: Named; channel: Named | null; policy_version: string; knobs: Record<string, Knob>
   template: string[]; must: RuleItem[]; should: RuleItem[]; avoid: RuleItem[]; checks: CheckSpec[] | null
   gate: Gate; disabled: RuleItem[]; warnings: string[]
 }
 export type Selection = { to: string[]; scenario: string; channel: string }
 export type Draft = { text: string } | { summary: string; points?: string[]; ask?: { question: string; options?: string[]; deadline?: string } }
-export type Evidence = { snippet: string; start: number; end: number; in?: string; note?: string }
+export type Evidence = { snippet: string; start: number; end: number; in?: string; section?: "conclusion" | "details"; note?: string }
 export type Check = Omit<CheckSpec, "params"> & { pass: boolean; evidence?: Evidence[]; suggestion?: string }
 export type Report = {
+  preview?: DraftPreview
   verdict: "blocked" | "revise" | "pass"; text: string; checks: Check[]; judge: RuleItem[]
   gate: Gate; policy_version: string
 }

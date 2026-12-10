@@ -57,8 +57,10 @@ Rules, preferences and limits are NOT in this skill: they come from `a2h brief g
    - `2` / `3` → read the JSON error on stderr; its `suggestion` says what to fix.
    `judge` items are not evaluated yet (`not_evaluated`): a pass covers the programmatic checks only. Re-read your
    draft against every `must` and `should` yourself before sending. Keep the output's `check_id` for step 7.
-6. **Get approval, then send by your own means.** Use the final `text` from the check output exactly; if you
-   change anything, check again. If `gate.approval` is `required`, show your human the text and why
+6. **Get approval, then render and send by your own means.** After a passing check, run
+   `a2h draft render --check-id <check_id> --channel <lark|slack|text>`. Use the platform interface with the returned
+   `payload` and the destination from `contact reach`. If Slack returns a parent timestamp, send any
+   `thread_replies` with that value as `thread_ts`. If you change anything, check and render again. If `gate.approval` is `required`, show your human the text and why
    (`gate.reasons`) and send only after they agree. Respect `timing.*` and `quiet_hours` from the brief or
    `contact reach`: outside them, schedule or wait instead of sending now. Pass on anything you left out or
    assumed. Decisions that belong to your human go back to them, never into the message: compensation or
@@ -67,7 +69,8 @@ Rules, preferences and limits are NOT in this skill: they come from `a2h brief g
 7. **Record it, every time, also when sending failed:**
    `a2h message log add --check-id <check_id> --to c_dana --platform slack --account slack.user_id=U0EXAMPLE1 --method <cli|api|computer_use|human|other> --status <sent|failed|cancelled|scheduled> --text-file final.txt`
    Add `--approved-by <who>` when the gate required approval, `--error "..."` when it failed, `--external-ref` if
-   the platform gave you a message id. The output's `flags` say what needs attention: `text_changed_after_check`
+   the platform gave you a message id. When using the rendered payload, log its equivalent `text` representation.
+   The record inherits layout and identity from the check. The output's `flags` say what needs attention: `text_changed_after_check`
    (you sent other text than you checked), `unchecked` (no check), `approval_missing`. Tell your human about any
    flag. The `next` field of a passing check prints the command to start from.
 

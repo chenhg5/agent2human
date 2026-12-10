@@ -63,3 +63,24 @@ func draftCommands() []*Command {
 		},
 	}}
 }
+
+func draftRenderCommand() *Command {
+	return &Command{
+		Name: "draft render", Summary: "Render a passed draft for a channel",
+		Examples: []Example{
+			{"a2h draft render --check-id ck_0001", "use the checked channel"},
+			{"a2h draft render --check-id ck_0001 --channel lark", "prepare a Lark card"},
+		},
+		Flags: []Flag{
+			{Name: "check-id", Type: FlagString, Required: true, Description: "The check_id of a saved draft"},
+			{Name: "channel", Type: FlagString, Description: "lark, slack or text; defaults to the check's channel"},
+		},
+		ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict, ExitBlocked},
+		Output:    "{channel, layout, identity, payload, text, visible_text, details_text, footer, thread_replies[]}",
+		Run: func(ctx *Context) (any, error) {
+			return withService(ctx, func(s svc) (any, error) {
+				return s.RenderDraft(ctx.String("check-id"), ctx.String("channel"))
+			})
+		},
+	}
+}

@@ -96,6 +96,11 @@ var catalog = map[string]map[string]string{
 		"about.found":                "按得分从高到低排列。拿不准就把候选人和理由给用户看，确认后再 a2h contact reach → brief get → draft check",
 		"about.found_groups":         "；也可以发到群里：%s",
 		"about.none":                 "没有找到。问用户这件事该找谁，再把答案记下来：a2h contact update --id <id> --responsibility <职责> --dry-run，或 a2h group member add --id <组> --contact <id> --role <组内角色> --dry-run",
+		"format.footer":              "由 agent 代发",
+		"format.plain":               "用一段正文表达整条消息。",
+		"format.layered":             "把结论和请求放在开头，要点和链接放进详情。",
+		"format.details_label":       "详情",
+		"format.expand":              "展开详情",
 	},
 	EN: {
 		"max_chars.suggest":          "Cut to %d characters or fewer (now %d): keep the conclusion and the request, and link to a document for details",
@@ -190,5 +195,10 @@ var catalog = map[string]map[string]string{
 		"about.found":                "Best match first. If unsure, show the user the candidates and reasons, and once confirmed go on with a2h contact reach → brief get → draft check",
 		"about.found_groups":         "; or write to the chat: %s",
 		"about.none":                 "Nobody matched. Ask the user who handles this, then record the answer: a2h contact update --id <id> --responsibility <responsibility> --dry-run, or a2h group member add --id <group> --contact <id> --role <role in the group> --dry-run",
+		"format.footer":              "Sent by an agent",
+		"format.plain":               "Write one message body.",
+		"format.layered":             "Put the conclusion and request first. Put supporting points and links in details.",
+		"format.details_label":       "Details",
+		"format.expand":              "Details",
 	},
 }

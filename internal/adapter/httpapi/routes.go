@@ -117,6 +117,21 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		v, err := svc.UpdateSetupCandidate(r.PathValue("id"), a)
 		respond(w, r, v, err)
 	})
+	mux.HandleFunc("POST /api/draft/render", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			CheckID string `json:"check_id"`
+			Channel string `json:"channel"`
+		}
+		if !readDraftJSON(w, r, &in) {
+			return
+		}
+		if strings.TrimSpace(in.CheckID) == "" {
+			respond(w, r, nil, app.Invalid("missing_check_id", "pass a saved draft check id", "check_id is required"))
+			return
+		}
+		result, err := svc.RenderDraft(in.CheckID, in.Channel)
+		respond(w, r, result, err)
+	})
 	mux.HandleFunc("POST /api/draft/check", func(w http.ResponseWriter, r *http.Request) {
 		checkDraft(w, r, svc)
 	})
@@ -169,21 +184,36 @@ func checkRecipients(to []string) error {
 }
 
 func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
-	contentType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if contentType != "application/json" {
-		problem(w, r, http.StatusUnsupportedMediaType, "invalid_content_type", "Expected a JSON request.", "Set Content-Type to application/json.")
-		return
-	}
 	var in struct {
 		To       []string        `json:"to"`
 		Scenario string          `json:"scenario"`
 		Channel  string          `json:"channel"`
 		Draft    json.RawMessage `json:"draft"`
-		Brief    string          `json:"brief"` // brief_etag the draft was written from
+		Record   bool            `json:"record"` // opt in to saving a check for draft render
+		Brief    string          `json:"brief"`  // brief_etag the draft was written from
+	}
+	if !readDraftJSON(w, r, &in) {
+		return
+	}
+	// A draft check may leave the scenario out (a short reply: general and
+	// personal rules only).
+	if err := checkRecipients(in.To); err != nil {
+		respond(w, r, nil, err)
+		return
+	}
+	report, err := svc.DraftCheck(app.DraftCheckInput{To: in.To, Scenario: in.Scenario, Channel: in.Channel, Draft: in.Draft, File: "draft.json", Brief: in.Brief, Record: in.Record})
+	respond(w, r, report, err)
+}
+
+func readDraftJSON(w http.ResponseWriter, r *http.Request, out any) bool {
+	contentType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if contentType != "application/json" {
+		problem(w, r, http.StatusUnsupportedMediaType, "invalid_content_type", "Expected a JSON request.", "Set Content-Type to application/json.")
+		return false
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	decoder.DisallowUnknownFields()
-	err := decoder.Decode(&in)
+	err := decoder.Decode(out)
 	if err == nil {
 		switch extra := decoder.Decode(new(json.RawMessage)); {
 		case extra == io.EOF:
@@ -196,20 +226,13 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 	if err != nil {
 		var limit *http.MaxBytesError
 		if errors.As(err, &limit) {
-			problem(w, r, http.StatusRequestEntityTooLarge, "request_too_large", "Draft check requests are limited to 1 MiB.", "Shorten the draft.")
-			return
+			problem(w, r, http.StatusRequestEntityTooLarge, "request_too_large", "Draft requests are limited to 1 MiB.", "Shorten the draft.")
+			return false
 		}
-		problem(w, r, http.StatusBadRequest, "invalid_request", "Could not read the draft check request.", "Send a single JSON object with to, scenario, optional channel, and draft.")
-		return
+		problem(w, r, http.StatusBadRequest, "invalid_request", "Could not read the draft check request.", "Send a single JSON object with the endpoint’s fields.")
+		return false
 	}
-	// A draft check may leave the scenario out (a short reply: general and
-	// personal rules only).
-	if err := checkRecipients(in.To); err != nil {
-		respond(w, r, nil, err)
-		return
-	}
-	report, err := svc.DraftCheck(app.DraftCheckInput{To: in.To, Scenario: in.Scenario, Channel: in.Channel, Draft: in.Draft, File: "draft.json", Brief: in.Brief})
-	respond(w, r, report, err)
+	return true
 }
 
 // Mask platform identities at the UI boundary as well as phone and email.

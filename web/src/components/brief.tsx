@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { type Brief, type Sensitivity, type Rule, type RuleItem } from "../api"
+import { type Brief, type MessageFormat, type Sensitivity, type Rule, type RuleItem } from "../api"
 import { useStrings, type Strings } from "../strings"
 import { type Catalog, Empty, labelSource, nameOf, recipientName, Source } from "./common"
 import { ClearancePanel } from "./clearance"
@@ -41,7 +41,7 @@ export function BriefView({ brief, data, focusRule, categories }: { brief?: Brie
   ]
   const currentFilter = layers.some((item) => item.source === filter) ? filter : ""
   const matches = (source: string) => !currentFilter || source.split(" + ").includes(currentFilter)
-  const knobs = Object.entries(brief.knobs).filter(([key]) => key !== "clearance").filter(([, knob]) => matches(knob.from) || knob.sources?.some(({ from }) => matches(from)))
+  const knobs = Object.entries(brief.knobs).filter(([key]) => key !== "clearance" && !key.startsWith("format.") && !key.startsWith("identity.")).filter(([, knob]) => matches(knob.from) || knob.sources?.some(({ from }) => matches(from)))
   const ruleGroups = (["must", "should", "avoid"] as const).map((strength) => ({
     strength, items: (brief[strength] ?? []).filter((rule) => matches(rule.from)),
   })).filter(({ items }) => items.length > 0)
@@ -72,6 +72,7 @@ export function BriefView({ brief, data, focusRule, categories }: { brief?: Brie
     </div>
     <div className="brief-grid">
       <div className="flex flex-col gap-5">
+        <FormatPanel format={brief.format} />
         <Panel title={t("knobs")}>
           {knobs.map(([key, knob]) => <div className="kv" key={key}>
             <span>{settingName(key)}</span>
@@ -149,4 +150,22 @@ function briefWarning(warning: string, data: Catalog, strings: Strings) {
     if (match) return format(...match.slice(1))
   }
   return "简报生成时有一条提示。可用 a2h brief get 查看原始提示。"
+}
+
+function FormatPanel({ format }: { format: MessageFormat }) {
+  const { t } = useStrings()
+  return <Panel title={t("messageFormat")}>
+    <div className="plain-row muted">{format.advice}</div>
+    <div className="kv"><span>{t("layout")}</span><span>{t(format.layout === "layered" ? "layered" : "plainLayout")}</span></div>
+    {format.max_lines != null && <div className="kv"><span>{t(format.layout === "layered" ? "conclusionLines" : "visibleLines")}</span><span>{format.max_lines}</span></div>}
+    {format.max_chars != null && <div className="kv"><span>{t(format.layout === "layered" ? "conclusionChars" : "visibleChars")}</span><span>{format.max_chars}</span></div>}
+    {format.details_max_lines != null && <div className="kv"><span>{t("detailLineLimit")}</span><span>{format.details_max_lines}</span></div>}
+    <div className="kv"><span>{t("identityMode")}</span><span>{t("agentMode")}</span></div>
+    <div className="kv"><span>{t("footer")}</span><span>{format.footer || t("noFooter")}</span></div>
+    <div className="kv"><span>{t("capabilities")}</span><span className="directory-tags">
+      {(["card", "collapsible", "footer", "markdown"] as const).filter((key) => format.capabilities[key]).map((key) =>
+        <span className="chip" key={key}>{t(key)}</span>)}
+      {!Object.values(format.capabilities).some(Boolean) && t("plainLayout")}
+    </span></div>
+  </Panel>
 }

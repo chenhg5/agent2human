@@ -10,16 +10,17 @@ import (
 // CheckRecord is what a2h keeps of one draft check, so a later message log
 // entry can show whether the text sent is the text checked.
 type CheckRecord struct {
-	Seq           int64    `json:"-"`
-	ID            string   `json:"id"` // ck_0001
-	CreatedAt     string   `json:"created_at"`
-	To            []string `json:"to"`
-	Scenario      string   `json:"scenario"`
-	Channel       string   `json:"channel,omitempty"`
-	TextSHA256    string   `json:"text_sha256"`
-	Verdict       string   `json:"verdict"`  // pass | revise | blocked
-	Approval      string   `json:"approval"` // required | none
-	PolicyVersion string   `json:"policy_version,omitempty"`
+	Render        *RenderPlan `json:"-"`
+	Seq           int64       `json:"-"`
+	ID            string      `json:"id"` // ck_0001
+	CreatedAt     string      `json:"created_at"`
+	To            []string    `json:"to"`
+	Scenario      string      `json:"scenario"`
+	Channel       string      `json:"channel,omitempty"`
+	TextSHA256    string      `json:"text_sha256"`
+	Verdict       string      `json:"verdict"`  // pass | revise | blocked
+	Approval      string      `json:"approval"` // required | none
+	PolicyVersion string      `json:"policy_version,omitempty"`
 }
 
 // CheckID formats a check sequence number as ck_0001.
@@ -49,6 +50,8 @@ var (
 // on which platform account, how, and how it relates to the check before
 // it. a2h records it; the agent sent it by its own means.
 type MessageRecord struct {
+	Layout        string      `json:"layout,omitempty"`
+	Identity      string      `json:"identity,omitempty"`
 	Seq           int64       `json:"-"`
 	ID            string      `json:"id"` // ml_0001
 	CreatedAt     string      `json:"created_at"`

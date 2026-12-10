@@ -27,6 +27,7 @@ type Result struct {
 
 // Evidence is port.Evidence with its note rendered.
 type Evidence struct {
+	Section string `json:"section,omitempty"` // conclusion or details
 	Snippet string `json:"snippet"`
 	Start   int    `json:"start"`
 	End     int    `json:"end"`

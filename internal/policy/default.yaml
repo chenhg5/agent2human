@@ -159,6 +159,13 @@ scenarios:
     template: [specific_help, impact]
     knobs: {warmth: 5}
 
+channels:
+  - {id: lark, name: 飞书, capabilities: {card: true, collapsible: true, footer: true, markdown: true}}
+  - {id: slack, name: Slack, capabilities: {footer: true, markdown: true}}
+  - {id: wechat, name: 微信, capabilities: {}}
+  - {id: sms, name: 短信, capabilities: {}}
+  - {id: email, name: 邮件, capabilities: {markdown: true}}
+
 rules:
   # --- 12 general principles (global) ---
   - id: conclusion_first

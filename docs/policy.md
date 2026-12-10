@@ -76,7 +76,7 @@ Every object has an `id`: lowercase letters, digits and `_`, starting with a let
 | `locales` | map of BCP 47 tag to `{description, knobs, rules[], disable_rules, acknowledgements[]}` (see Locale); `acknowledgements` replaces the words `draft check` treats as a bare acknowledgement (`ack_only`) |
 | `roles[]` | `id`, `name`, `extends` (parent role id), `description`, `knobs`, `disable_rules` |
 | `scenarios[]` | `id`, `name`, `description`, `template` (ordered section names), `knobs`, `disable_rules` |
-| `channels[]` | `id`, `name`, `description`, `knobs`, `disable_rules` |
+| `channels[]` | `id`, `name`, `description`, `knobs`, `disable_rules`, optional `capabilities` |
 | `contacts[]` | `id`, `name`, `locale`, `org`, `title`, `notes`, `roles[]` (`{role, primary}`; at most one primary), `identities[]`, `accounts[]`, `tags[]`, `aliases[]`, `responsibilities[]`, `familiarity`, `reports_to`, `attrs`, `knobs`, `disable_rules` |
 | `groups[]` | `id`, `name`, `kind` (`chat`, `team`, `project`), `purpose`, `locale`, `aliases[]`, `members[]` (`{contact, role, key}`), `links[]` (group ids), `accounts[]` (chats only), `attrs`, `knobs`, `disable_rules` (see Groups) |
 | `familiarity` | map of level to `{description, adjust, disable_rules}` (see Familiarity) |
@@ -318,6 +318,31 @@ Problems are reported together as one exit-2 error whose `details.problems` list
 ```
 
 Paths index lists by position as written (`roles[0]`) or, for reference problems found after merging with the stored policy, by id (`roles[vip].extends`). YAML syntax errors carry the line the YAML parser reports, which can be a line before the actual mistake.
+
+## Message layout and identity
+
+Policy format 3 accepts these optional fields and preserves them on export and apply.
+
+```yaml
+version: 3
+knobs:
+  format:
+    layout: layered
+    details_max_lines: 6
+  identity:
+    mode: agent
+    footer: Sent by an agent
+channels:
+  - id: lark
+    name: Feishu
+    capabilities: {card: true, collapsible: true, markdown: true, footer: true}
+```
+
+The default layout is `plain`. With `layered`, the summary and ask form the conclusion, while points and links form the details. Line and character limits apply to the conclusion, and the smallest configured `details_max_lines` caps the details across policy layers. Facts count toward the details limit and stay private. Other content checks continue to cover the whole draft.
+
+The identity mode is `agent`. Setting `as_user` reports that support is planned for v0.5. An omitted footer uses the recipient locale's default. An explicit empty string omits the footer.
+
+Feishu supports cards, collapsible sections, Markdown and footers. Slack supports Markdown and footers and places layered details in a thread. Email is Markdown-capable. WeChat and SMS use plain text. Omit `capabilities` to use the built-in defaults for that channel. In an explicit mapping, omitted flags are false.
 
 ## Format versions
 

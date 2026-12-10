@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { ArrowRight, Check as Tick, ChevronRight, CircleAlert, CircleCheck, CircleX, LockKeyhole, Plus, X } from "lucide-react"
 import { m } from "motion/react"
-import { api, type Brief, type Check, type Draft, type Report, type Selection, type Strength } from "../api"
+import { api, type Brief, type Check, type Draft, type DraftPreview, type Report, type Selection, type Strength } from "../api"
 import { useStrings } from "../strings"
 import { type Catalog, ErrorNotice, nameOf, Source } from "./common"
-import { Badge, Button, Fold } from "./ui"
+import { Badge, Button, ContextSelect, Fold } from "./ui"
 
 type Structured = { summary: string; points: string[]; question: string; options: string[]; deadline: string }
 export const emptyStructured: Structured = { summary: "", points: [], question: "", options: [], deadline: "" }
@@ -152,11 +152,46 @@ function markLine(line: string, start: number, marks: Mark[], active?: string) {
   })
 }
 
-function Preview({ report, brief, active, data, waiting }: { report?: Report; brief?: Brief; active?: string; data: Catalog; waiting: boolean }) {
+function LayeredPreview({ preview, channel, marks, footerMarks, active, waiting }: {
+  preview: DraftPreview; channel: string; marks: Mark[]; footerMarks: Mark[]; active?: string; waiting: boolean
+}) {
+  const { t, phrasing } = useStrings()
+  const defaultChannel = channel === "lark" || channel === "slack" ? channel : "text"
+  const [override, setOverride] = useState("")
+  const selected = override || defaultChannel
+  const hasCard = selected === "lark" && (selected === defaultChannel ? preview.capabilities.card : true)
+  const collapsible = hasCard && (selected === defaultChannel ? preview.capabilities.collapsible : true)
+  const details = preview.details_text && markLine(preview.details_text, Array.from(preview.visible_text).length + 2, marks, active)
+  return <>
+    <div className="section-heading format-preview-heading">{t("preview")}
+      <ContextSelect label={t("previewChannel")} empty={t("system")} value={override} onChange={setOverride}
+        choices={[{id: "lark", name: phrasing("Lark", "飞书")}, {id: "slack", name: "Slack"}, {id: "text", name: t("plainLayout")}]} />
+    </div>
+    <section className={`paper format-preview ${hasCard ? "lark-card" : selected === "slack" ? "slack-card" : ""}`}
+      aria-label={t("preview")} aria-busy={waiting}>
+      <div className="format-visible">{markLine(preview.visible_text, 0, marks, active)}</div>
+      {details && (collapsible
+        ? <details className="format-details"><summary>{t("showDetails")}</summary><div>{details}</div></details>
+        : selected !== "slack" && <div className="format-details"><b>{t("details")}</b><div>{details}</div></div>)}
+      {preview.footer && <div className="format-footer">{markLine(preview.footer, 0, footerMarks, active)}</div>}
+      {details && selected === "slack" && <details className="format-details thread-preview">
+        <summary>{t("threadReply")}</summary><div>{details}</div>
+      </details>}
+    </section>
+  </>
+}
+
+function Preview({ report, brief, active, data, waiting, channel }: { report?: Report; brief?: Brief; active?: string; data: Catalog; waiting: boolean; channel: string }) {
   const { phrasing, t } = useStrings()
   const marks: Mark[] = (report?.checks ?? []).flatMap((check) => check.pass ? [] : (check.evidence ?? [])
     .filter((e) => !e.in || e.in === "text").map((e) => ({ from: e.start, to: e.end, rule: check.rule_id, strength: check.strength })))
   const text = report?.text ?? ""
+  if (report?.preview) {
+    const offset = Array.from(text).length + 2
+    const footerMarks = report.checks.flatMap((check) => !check.pass ? (check.evidence ?? [])
+      .filter((e) => e.in === "footer").map((e) => ({ from: e.start - offset, to: e.end - offset, rule: check.rule_id, strength: check.strength })) : [])
+    return <LayeredPreview preview={report.preview} channel={channel} marks={marks} footerMarks={footerMarks} active={active} waiting={waiting} />
+  }
   const lines = text.split("\n")
   const limitFor = (type: string) => {
     const matching = (brief?.checks ?? []).filter((check) => check.type === type && typeof check.params.value === "number")
@@ -205,8 +240,8 @@ function CheckTitle({ check, data, titles }: { check: Check; data: Catalog; titl
   </div>
 }
 
-export function DraftWorkspace({ editor, onChange, brief, review, data, titles }: {
-  editor: EditorState; onChange: (value: EditorState) => void; brief?: Brief; review: ReturnType<typeof useDraftReview>; data: Catalog; titles: Map<string, string>
+export function DraftWorkspace({ editor, onChange, brief, review, data, titles, channel }: {
+  editor: EditorState; onChange: (value: EditorState) => void; brief?: Brief; review: ReturnType<typeof useDraftReview>; data: Catalog; titles: Map<string, string>; channel: string
 }) {
   const { t } = useStrings()
   const [active, setActive] = useState<string>()
@@ -226,7 +261,7 @@ export function DraftWorkspace({ editor, onChange, brief, review, data, titles }
   return <div className="draft-split">
     <div className="editor">
       <EditorFields editor={editor} template={brief?.template ?? []} onChange={onChange} onTextMode={switchToText} />
-      <Preview report={report} brief={brief} active={active} data={data} waiting={review.running} />
+      <Preview report={report} brief={brief} active={active} data={data} waiting={review.running} channel={channel} />
       {review.prior && report && <Fold title={t("history")} className="paper history">
         <div className="history-grid">
           <div><b>{t("previous")} · {t(review.prior.verdict)}</b><pre>{review.prior.text}</pre></div>
@@ -260,7 +295,7 @@ export function DraftWorkspace({ editor, onChange, brief, review, data, titles }
           onPointerEnter={() => setActive(check.rule_id)} onPointerLeave={() => setActive(undefined)}
           onFocus={() => setActive(check.rule_id)} onBlur={() => setActive(undefined)}>
           <CheckTitle check={check} data={data} titles={titles} />
-          {check.evidence?.map((e, i) => <p className="evidence" key={i}>{e.note && <span>{e.note} </span>}{e.snippet && (check.type === "disclosure" ? <q><mark className="must">{e.snippet}</mark></q> : <q>{e.snippet}</q>)}</p>)}
+          {check.evidence?.map((e, i) => <p className="evidence" key={i}>{e.section && <span className="chip">{t(e.section)}</span>} {e.note && <span>{e.note} </span>}{e.snippet && (check.type === "disclosure" ? <q><mark className="must">{e.snippet}</mark></q> : <q>{e.snippet}</q>)}</p>)}
           {check.suggestion && <div className="suggestion"><ArrowRight size={14} /><span>{check.suggestion}</span></div>}
         </m.article>)}
         <Fold title={<><Tick className="pass-icon" size={16} />{t("passed")} · {passed.length}</>}>

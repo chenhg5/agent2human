@@ -38,7 +38,7 @@ func (a *App) rootHelp() string {
 	done := map[string]bool{}
 	for _, c := range a.Commands() {
 		noun, _, _ := strings.Cut(c.Name, " ")
-		if verbs := groups[noun]; len(verbs) > 3 {
+		if verbs := groups[noun]; len(verbs) > 3 || noun == "draft" && len(verbs) > 1 {
 			if !done[noun] {
 				done[noun] = true
 				fmt.Fprintf(&b, "  %-22s %s (a2h %s for summaries)\n", noun+" <verb>", strings.Join(verbs, ", "), noun)

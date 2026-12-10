@@ -368,3 +368,15 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .boundary-category[open] > p, .boundary-category[open] > .category-keywords { margin: 5px 0 0 12px; }
 .category-keywords { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
 .sensitivity-list { display: grid; gap: 12px; max-width: 850px; }
+
+.format-preview-heading { align-items: center; }
+.format-preview-heading .context-select { margin-left: auto; }
+.format-preview { padding: 16px; }
+.format-preview.lark-card { border-top: 3px solid var(--accent); }
+.format-visible, .format-details > div, .format-footer { white-space: pre-wrap; overflow-wrap: anywhere; }
+.format-details { margin-top: 12px; padding: 9px 11px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-control); }
+.format-details summary { cursor: pointer; font-weight: 500; }
+.format-details > div { margin-top: 7px; }
+.format-footer { color: var(--muted); font-size: 12px; margin-top: 12px; text-align: right; }
+.slack-card .format-footer { text-align: left; }
+.thread-preview { border-left: 3px solid var(--line-strong); background: transparent; }

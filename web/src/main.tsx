@@ -206,7 +206,7 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
         {showsContext && brief.error && <div className="content-state"><ErrorNotice error={brief.error} /></div>}
         {showsContext && !data.contacts.length && !data.groups.some((group) => group.kind === "chat") && <Empty><b>{t("emptyDirectory")}</b><p>{t("init")}</p></Empty>}
         <m.div className="page-content" key={page} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
-          {page === "check" && <DraftWorkspace editor={editor} onChange={setEditor} brief={brief.data} review={review} data={data} titles={titles} />}
+          {page === "check" && <DraftWorkspace editor={editor} onChange={setEditor} brief={brief.data} review={review} data={data} titles={titles} channel={selection.channel} />}
           {page === "brief" && (enabled && brief.isPending ? <p className="content-state muted">{t("loading")}</p> :
             <BriefView brief={brief.data} data={data} focusRule={focusedRule} categories={sensitivity.data ?? []} />)}
           {page === "contacts" && <ContactsView data={data} current={selectedContact} onSelect={setSelectedContact} onGroup={showGroup} titles={titles} platforms={platforms.data ?? []} attributes={attributes.data ?? []} />}

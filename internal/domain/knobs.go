@@ -10,16 +10,18 @@ import (
 // (T4) the most specific layer that sets a field wins, and numeric limits
 // only tighten.
 type Knobs struct {
-	Formality  *int    `yaml:"formality,omitempty" json:"formality,omitempty"`   // 1-5
-	Length     *Length `yaml:"length,omitempty" json:"length,omitempty"`         // size limits
-	Structure  *string `yaml:"structure,omitempty" json:"structure,omitempty"`   // conclusion_first | context_first | bullets
-	Directness *int    `yaml:"directness,omitempty" json:"directness,omitempty"` // 1-5
-	Warmth     *int    `yaml:"warmth,omitempty" json:"warmth,omitempty"`         // 1-5
-	Language   *string `yaml:"language,omitempty" json:"language,omitempty"`     // zh | en | mixed
-	Honorific  *string `yaml:"honorific,omitempty" json:"honorific,omitempty"`   // free text, e.g. "张总"
-	Emoji      *string `yaml:"emoji,omitempty" json:"emoji,omitempty"`           // none | few | free
-	AskStyle   *string `yaml:"ask_style,omitempty" json:"ask_style,omitempty"`   // options | open
-	Timing     *Timing `yaml:"timing,omitempty" json:"timing,omitempty"`
+	Format     *Format         `yaml:"format,omitempty" json:"format,omitempty"`
+	Identity   *IdentityFormat `yaml:"identity,omitempty" json:"identity,omitempty"`
+	Formality  *int            `yaml:"formality,omitempty" json:"formality,omitempty"`   // 1-5
+	Length     *Length         `yaml:"length,omitempty" json:"length,omitempty"`         // size limits
+	Structure  *string         `yaml:"structure,omitempty" json:"structure,omitempty"`   // conclusion_first | context_first | bullets
+	Directness *int            `yaml:"directness,omitempty" json:"directness,omitempty"` // 1-5
+	Warmth     *int            `yaml:"warmth,omitempty" json:"warmth,omitempty"`         // 1-5
+	Language   *string         `yaml:"language,omitempty" json:"language,omitempty"`     // zh | en | mixed
+	Honorific  *string         `yaml:"honorific,omitempty" json:"honorific,omitempty"`   // free text, e.g. "张总"
+	Emoji      *string         `yaml:"emoji,omitempty" json:"emoji,omitempty"`           // none | few | free
+	AskStyle   *string         `yaml:"ask_style,omitempty" json:"ask_style,omitempty"`   // options | open
+	Timing     *Timing         `yaml:"timing,omitempty" json:"timing,omitempty"`
 	// Clearance is the highest sensitivity level the recipient may be
 	// told about: public | internal | confidential | restricted.
 	Clearance *string `yaml:"clearance,omitempty" json:"clearance,omitempty"`
@@ -89,6 +91,17 @@ func (k *Knobs) Validate(path string) []Problem {
 		enum("length.level", l.Level, LengthLevels)
 		positive("length.max_chars", l.MaxChars)
 		positive("length.max_lines", l.MaxLines)
+	}
+	if f := k.Format; f != nil {
+		enum("format.layout", f.Layout, []string{"plain", "layered"})
+		positive("format.details_max_lines", f.DetailsMaxLines)
+	}
+	if id := k.Identity; id != nil && id.Mode != nil {
+		if *id.Mode == "as_user" {
+			ps = append(ps, Problem{path + ".identity.mode", "as_user is planned for v0.5; use agent for now"})
+		} else {
+			enum("identity.mode", id.Mode, []string{"agent"})
+		}
 	}
 	if t := k.Timing; t != nil {
 		if t.Timezone != nil && *t.Timezone == "" {

@@ -23,6 +23,8 @@ func (s *Service) saveCheck(c *domain.CheckRecord) error {
 
 // MessageInput is the input of LogMessage.
 type MessageInput struct {
+	Layout      string
+	Identity    string
 	Actor       string
 	To          []string
 	Platform    string
@@ -67,7 +69,13 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 	if strings.TrimSpace(in.Text) == "" {
 		return nil, Invalid("missing_text", "pass the final text with --text-file <file> (or --text); add --no-text to keep only its hash", "message log add needs the text that was sent")
 	}
-	m := &domain.MessageRecord{Actor: in.Actor, To: in.To, Platform: domain.CanonicalPlatform(in.Platform), Scenario: in.Scenario, Channel: in.Channel,
+	if in.Layout != "" && !domain.Contains([]string{"plain", "layered"}, in.Layout) {
+		return nil, Invalid("invalid_layout", "use --layout plain or layered", "unknown message layout")
+	}
+	if in.Identity != "" && in.Identity != "agent" {
+		return nil, Invalid("invalid_identity", "use --identity agent; as_user is planned for v0.5", "unknown message identity")
+	}
+	m := &domain.MessageRecord{Layout: in.Layout, Identity: in.Identity, Actor: in.Actor, To: in.To, Platform: domain.CanonicalPlatform(in.Platform), Scenario: in.Scenario, Channel: in.Channel,
 		TextSHA256: domain.TextHash(in.Text), ApprovedBy: strings.TrimSpace(in.ApprovedBy), ApprovedAt: in.ApprovedAt, Method: in.Method, Status: in.Status,
 		Error: in.Error, ExternalRef: in.ExternalRef, InReplyTo: in.InReplyTo, Notes: in.Notes}
 	if !in.NoText {
@@ -150,6 +158,17 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 		}
 	}
 	m.SetFlags(ck)
+	if ck != nil && ck.Render != nil {
+		if m.Layout == "" {
+			m.Layout = ck.Render.Layout
+		}
+		if m.Identity == "" {
+			m.Identity = ck.Render.Identity
+		}
+		if ck.Verdict == "pass" && m.TextSHA256 == domain.TextHash(renderText(*ck.Render)) {
+			m.TextChangedAfterCheck = false
+		}
+	}
 	if m.TextChangedAfterCheck {
 		warnings = append(warnings, "text_changed_after_check: the text differs from the text checked in "+ck.ID+"; check the final text with a2h draft check before sending next time")
 	}

@@ -54,6 +54,7 @@ func (e *NotFoundError) Error() string { return fmt.Sprintf("no %s %q", e.Kind, 
 
 // Brief is the effective policy for writing to To in Scenario.
 type Brief struct {
+	Format        MessageFormat   `json:"format"`
 	To            []Recipient     `json:"to"`
 	Locale        string          `json:"locale"` // the recipients' locale (the first one's if they differ)
 	Scenario      Ref             `json:"scenario"`
@@ -200,7 +201,7 @@ type layer struct {
 
 // Numeric knobs that only tighten.
 var (
-	minKnobs = map[string]bool{"length.max_chars": true, "length.max_lines": true}
+	minKnobs = map[string]bool{"length.max_chars": true, "length.max_lines": true, "format.details_max_lines": true}
 	maxKnobs = map[string]bool{"timing.cooldown_minutes": true}
 )
 
@@ -466,6 +467,12 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	sortRules(dis, order)
 	for _, r := range dis {
 		b.Disabled = append(b.Disabled, Disabled{RuleID: r.ID, Text: r.Statement, Scope: r.Scope, From: disabledBy[r.ID]})
+	}
+	b.Format = messageFormat(b, ch)
+	if b.Format.Layout == "layered" && b.Format.DetailsMaxLines > 0 {
+		b.Checks = append(b.Checks, Check{RuleID: DetailsLimitRule, Type: "max_lines", Strength: "must",
+			From:   b.Knobs["format.details_max_lines"].From,
+			Params: map[string]any{"value": b.Format.DetailsMaxLines}})
 	}
 	b.BriefEtag = Etag(b)
 	return b, nil

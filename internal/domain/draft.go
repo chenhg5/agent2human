@@ -110,17 +110,40 @@ func (d *Draft) Validate() []Problem {
 //
 // Facts are not rendered: they are never sent.
 func (d *Draft) Render(lang string) string {
+	return joinDraftSections(d.sections(lang)...)
+}
+
+// RenderLayered keeps the request with the summary and the points and links
+// in details. Plain text remains one visible section; it has no field boundary.
+func (d *Draft) RenderLayered(lang string) (visible, details string) {
 	if d.Text != "" {
-		return d.Text
+		return d.Text, ""
 	}
-	var sections []string
-	sections = append(sections, strings.TrimSpace(d.Summary))
+	sections := d.sections(lang)
+	return joinDraftSections(sections[0], sections[2]), joinDraftSections(sections[1], sections[3])
+}
+
+func joinDraftSections(parts ...string) string {
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return strings.Join(out, "\n\n")
+}
+
+func (d *Draft) sections(lang string) []string {
+	if d.Text != "" {
+		return []string{d.Text}
+	}
+	sections := []string{strings.TrimSpace(d.Summary), "", "", ""}
 	if len(d.Points) > 0 {
 		lines := make([]string, len(d.Points))
 		for i, p := range d.Points {
 			lines[i] = "- " + strings.TrimSpace(p)
 		}
-		sections = append(sections, strings.Join(lines, "\n"))
+		sections[1] = strings.Join(lines, "\n")
 	}
 	if d.Ask != nil {
 		q := strings.TrimSpace(d.Ask.Question)
@@ -135,7 +158,7 @@ func (d *Draft) Render(lang string) string {
 		for i, o := range d.Ask.Options {
 			lines = append(lines, fmt.Sprintf("%d. %s", i+1, strings.TrimSpace(o)))
 		}
-		sections = append(sections, strings.Join(lines, "\n"))
+		sections[2] = strings.Join(lines, "\n")
 	}
 	if len(d.Links) > 0 {
 		lines := make([]string, len(d.Links))
@@ -146,9 +169,9 @@ func (d *Draft) Render(lang string) string {
 				lines[i] = strings.TrimSpace(l.URL)
 			}
 		}
-		sections = append(sections, strings.Join(lines, "\n"))
+		sections[3] = strings.Join(lines, "\n")
 	}
-	return strings.Join(sections, "\n\n")
+	return sections
 }
 
 // FactTexts returns the facts' text and source, for checks that also look
@@ -204,8 +227,13 @@ func CanonicalDraft(template []string, lang string) Draft {
 // for the template needs (see CanonicalDraft).
 func TemplateMinLines(template []string) int {
 	d := CanonicalDraft(template, "zh")
+	return NonBlankLines(d.Render("zh"))
+}
+
+// NonBlankLines counts the lines a message length limit considers.
+func NonBlankLines(text string) int {
 	n := 0
-	for _, line := range strings.Split(d.Render("zh"), "\n") {
+	for _, line := range strings.Split(text, "\n") {
 		if strings.TrimSpace(line) != "" {
 			n++
 		}

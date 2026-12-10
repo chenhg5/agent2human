@@ -94,10 +94,13 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = each(ctx, q, `SELECT id, name, description, disabled_rules_json FROM channels ORDER BY id`, func(rows *sql.Rows) error {
+	err = each(ctx, q, `SELECT id, name, description, disabled_rules_json, capabilities_json FROM channels ORDER BY id`, func(rows *sql.Rows) error {
 		var c domain.Channel
-		var dis string
-		if err := rows.Scan(&c.ID, &c.Name, &c.Description, &dis); err != nil {
+		var dis, capabilities string
+		if err := rows.Scan(&c.ID, &c.Name, &c.Description, &dis, &capabilities); err != nil {
+			return err
+		}
+		if err := json.Unmarshal([]byte(capabilities), &c.Capabilities); err != nil {
 			return err
 		}
 		c.Knobs = knobs["channel:"+c.ID]
@@ -363,8 +366,8 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 		}
 	}
 	for _, c := range p.Channels {
-		if err := exec(`INSERT INTO channels(id, name, description, disabled_rules_json) VALUES (?, ?, ?, ?)`,
-			c.ID, c.Name, c.Description, jsonList(c.DisableRules)); err != nil {
+		if err := exec(`INSERT INTO channels(id, name, description, disabled_rules_json, capabilities_json) VALUES (?, ?, ?, ?, ?)`,
+			c.ID, c.Name, c.Description, jsonList(c.DisableRules), jsonStr(c.Capabilities)); err != nil {
 			return fmt.Errorf("channel %s: %w", c.ID, err)
 		}
 		if err := putKnobs("channel", c.ID, c.Knobs); err != nil {

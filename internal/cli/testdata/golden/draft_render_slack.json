@@ -1,0 +1,46 @@
+{
+  "channel": "slack",
+  "layout": "layered",
+  "identity": "agent",
+  "payload": {
+    "blocks": [
+      {
+        "text": {
+          "text": "验收已完成。\n\n请确认是否归档。",
+          "type": "plain_text"
+        },
+        "type": "section"
+      },
+      {
+        "elements": [
+          {
+            "text": "Reply By Agent",
+            "type": "plain_text"
+          }
+        ],
+        "type": "context"
+      }
+    ],
+    "mrkdwn": false,
+    "text": "验收已完成。\n\n请确认是否归档。\n\nReply By Agent"
+  },
+  "text": "验收已完成。\n\n请确认是否归档。\n\n详情：\n- 回归覆盖了两种配置。\n\nReply By Agent",
+  "visible_text": "验收已完成。\n\n请确认是否归档。",
+  "details_text": "- 回归覆盖了两种配置。",
+  "footer": "Reply By Agent",
+  "thread_replies": [
+    {
+      "blocks": [
+        {
+          "text": {
+            "text": "- 回归覆盖了两种配置。",
+            "type": "plain_text"
+          },
+          "type": "section"
+        }
+      ],
+      "mrkdwn": false,
+      "text": "- 回归覆盖了两种配置。"
+    }
+  ]
+}

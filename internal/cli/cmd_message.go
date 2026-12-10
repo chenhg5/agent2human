@@ -43,6 +43,8 @@ func messageCommands() []*Command {
 				{Name: "external-ref", Type: FlagString, Description: "The platform's message id"},
 				{Name: "in-reply-to", Type: FlagString, Description: "Log entry id (ml_...) or external message id this answers"},
 				{Name: "actor", Type: FlagString, Description: "Which agent or person sent it"},
+				{Name: "layout", Type: FlagString, Description: "plain or layered (default: the check's)"},
+				{Name: "identity", Type: FlagString, Description: "agent (default: the check's)"},
 				{Name: "notes", Type: FlagString, Description: "Free-form notes"},
 			},
 			Mutates: true, ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitDryRun},
@@ -59,7 +61,7 @@ func messageCommands() []*Command {
 					}
 					text = string(data)
 				}
-				in := app.MessageInput{Actor: ctx.String("actor"), To: splitIDs(ctx.String("to")), Platform: ctx.String("platform"), Account: ctx.String("account"),
+				in := app.MessageInput{Layout: ctx.String("layout"), Identity: ctx.String("identity"), Actor: ctx.String("actor"), To: splitIDs(ctx.String("to")), Platform: ctx.String("platform"), Account: ctx.String("account"),
 					Scenario: ctx.String("scenario"), Channel: ctx.String("channel"), Text: text, NoText: ctx.Bool("no-text"), CheckID: ctx.String("check-id"),
 					ApprovedBy: ctx.String("approved-by"), ApprovedAt: ctx.String("approved-at"), Method: ctx.String("method"), Status: ctx.String("status"),
 					Error: ctx.String("error"), ExternalRef: ctx.String("external-ref"), InReplyTo: ctx.String("in-reply-to"), Notes: ctx.String("notes")}
