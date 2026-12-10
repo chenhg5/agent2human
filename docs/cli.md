@@ -40,9 +40,9 @@ Codes 4, 6, 7 and 21 are reserved for later milestones (permission, wait timeout
 
 ## Commands
 
-### `a2h ui [--no-open] [--port <n>]`
+### `a2h ui [--no-open] [--port <n>] [--page setup]`
 
-Starts the [local web interface](ui.md). It listens on IPv4 loopback and opens the one-time URL in the default browser. Use `--no-open` to print the URL without opening a browser. JSON output includes `url` and `pid`. The command stays running until stopped.
+Starts the [local web interface](ui.md). It listens on IPv4 loopback and opens the one-time URL in the default browser. Use `--no-open` to print the URL without opening a browser; `--page setup` lands on the setup review page. JSON output includes `url` and `pid`. The command stays running until stopped.
 
 ### `a2h init [--lang zh|en]`
 
@@ -81,7 +81,7 @@ Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
 | `contact find --about <text> [--role <r>]` | who to turn to for a matter: `{about, candidates[{...contact, score, reasons[], matched[], fallback[]}], groups[{id, name, kind, term, chats[]}], suggestion}`. Deterministic; see [contacts.md](contacts.md). Nobody: exit 0, empty `candidates`, `suggestion` to ask the user. Not combinable with `--query`/`--account` (exit 2 `conflicting_flags`) |
 | `contact find (--role <r> \| --query <text> \| --account <platform.field=value>)` | criteria combine (AND). `--query` is a case-insensitive substring of name, aliases, tags, title, org, notes, responsibilities, searchable attributes or a descriptive account field (remark, nickname, name, ...). `--account` matches an identifier field exactly after normalization (`lark.open_id=ou_x`, `wechat.wxid=wxid_x`; `feishu` = `lark`); a descriptive field there is exit 2 `invalid_account`. Each candidate has `reasons`; best match first |
 | `contact add --id --name [--locale <bcp47>] [--org] [--title] [--notes] [--role <r>[:primary]]... [--identity <kind>:<value>]... [--account <platform>:<field>=<value>[,...]]... [--tag <t>]... [--alias <a>]... [--responsibility <r>]... [--familiarity <level>] [--reports-to <c>] [--attr <name>=<value>]...` | a single role becomes primary. `--account` also takes `label=` and `primary=true`. Existing id: exit 5 `contact_exists`; a group id: exit 5 `id_taken`; unknown role: exit 3 |
-| `contact update --id [--name] [--locale <bcp47>] [--org] [--title] [--notes] [--add-role <r>[:primary]]... [--remove-role <r>]... [--add-tag]... [--remove-tag]... [--account <platform>:<field>=<value>[,...]]... [--alias]... [--remove-alias]... [--responsibility]... [--remove-responsibility]... [--familiarity <level>] [--reports-to <c>] [--attr <name>=<value>]... [--remove-attr <name>]...` | `:primary` makes that role the only primary. `--account` merges fields into the account with that platform and label. `--familiarity ""` and `--reports-to ""` clear. Errors: `invalid_familiarity`, `invalid_reports_to`, `reports_to_cycle`, `unknown_attribute` (with `details.similar`), `invalid_attr` (exit 2); `alias_not_found`, `responsibility_not_found`, `attribute_not_set` (exit 3). No flags: exit 2 `nothing_to_update` |
+| `contact update --id [--name] [--locale <bcp47>] [--org] [--title] [--notes] [--add-role <r>[:primary]]... [--remove-role <r>]... [--add-tag]... [--remove-tag]... [--account <platform>:<field>=<value>[,...]]... [--alias]... [--remove-alias]... [--responsibility]... [--remove-responsibility]... [--familiarity <level>] [--reports-to <c>] [--attr <name>=<value>]... [--remove-attr <name>]... [--avatar <file> \| --avatar-clear]` | `:primary` makes that role the only primary. `--avatar` takes a PNG, JPEG or WebP image of at most 256 KB (told by its bytes; otherwise exit 2 `invalid_avatar`), kept in `$A2H_HOME/avatars`, never exported; the change shows as `{op, kind: avatar}`. `--account` merges fields into the account with that platform and label. `--familiarity ""` and `--reports-to ""` clear. Errors: `invalid_familiarity`, `invalid_reports_to`, `reports_to_cycle`, `unknown_attribute` (with `details.similar`), `invalid_attr` (exit 2); `alias_not_found`, `responsibility_not_found`, `attribute_not_set` (exit 3). No flags: exit 2 `nothing_to_update` |
 | `contact familiarity suggest --id <c>` | `{id, name, current, suggestion, change, reasons[], sent, first_sent_at, last_sent_at, next}` from the logged messages; writes nothing |
 | `contact delete --id <c>` | also deletes the contact's identities, group memberships and contact-scoped rules, and clears `reports_to` pointing at it. Needs `--yes` when stdout is not a terminal (agents, scripts) and `--force` on a terminal; otherwise exit 2 `confirmation_required`. `--dry-run` needs neither |
 | `contact link --id <c> --identity <kind>:<value>` | the value is normalized first (`phone:138 0000 0000` = `phone:+8613800000000`). Owned by another contact: exit 5 `identity_conflict`, `details.contact_ids` names the owner. Already on this contact: no change |
@@ -91,6 +91,8 @@ Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
 | `contact reach --to <c>[,<c>...] [--platform <p>]` | `--to` also takes a chat id: its accounts, `kind: chat` and `key_members[]` (each key member's reach on the chat's platform); a team or project is exit 3 `not_a_chat`. How to find each person: `{platform, to[{id, name, honorific, locale, primary_platform, platforms[], timezone, quiet_hours, accounts[]}]}`. `honorific` is resolved as in `brief get` (empty when no layer sets one); `primary_platform` is the primary account's platform (empty when none is primary) and `platforms[]` starts with it. Accounts are **not masked** (finding the person is the point) and come primary first; with `--platform` only that platform's. A recipient without an account there: exit 3 `account_not_found`, `details.platforms` lists what they have |
 | `platform list [--lang zh\|en]` | the platform registry: `[{id, aliases[], name, id_fields[], descriptive_fields[], group_fields[]}]`, descriptions in the policy's language by default; `group_fields` identify a group chat |
 | `contact merge --id <a> --into <b>` | identities, roles, tags, aliases, responsibilities, attributes, group memberships, `disable_rules`, knobs and contact rules of `a` move to `b`, and `reports_to` pointing at `a` now points at `b`; `a` is deleted. Where both set a value, `b`'s wins and `conflicts[{field, kept, dropped}]` lists it (`--dry-run` shows them in `details`). Records merge event `me_NNNN` with a snapshot of both contacts and the moved rules (for unmerge in M1) |
+
+**Setup marks.** Every contact view has `confirmed_by_user` and `has_avatar`; values that `a2h setup` guessed and the user has not confirmed add `guessed{field: value}` and `evidence[]`. `contact get` adds `style_observed` (read only) when setup recorded how the user writes to them.
 
 **Masking.** Phone numbers and emails are masked in every output (`+86138****0000`, `z***@example.com`; `masked: true`) except `contact get`/`list --reveal`. Account identifier fields are masked the same way (`ou_***le`; the account's `masked[]` names them); descriptive fields (name, remark) are not. `contact reach` and `brief get --channel` show accounts unmasked because locating the person is their job. Error messages, `details` and the echoed `input.argv` mask them too (`--account`, `--field` values are echoed as `***`).
 
@@ -223,6 +225,21 @@ Renders a saved passing check with its checked text, layout and agent footer. It
 Revisions and blocked drafts return exit 22 with `check_not_passed`. Checks made before this version need to be run again to save a renderable copy. The authenticated, same-origin web API accepts `POST /api/draft/render` with `{check_id, channel}`. API clients can save a check with `record: true` on `POST /api/draft/check`.
 
 Full and compact briefs contain `format`. Format changes update `brief_etag`. Layered length failures identify the conclusion or details. Message logs linked to a check inherit `layout` and `identity`. For an unlinked record, use `--layout` and `--identity` if known.
+
+### Setup
+
+Fills the address book from the user's chats; the agent follows the `a2h-setup` skill. See [setup.md](setup.md).
+
+| Command | Notes |
+|---|---|
+| `setup sources` | recipes per platform: `{platform, name, mcp_pattern, clis[], found_clis[], list_chats, get_user, fields[], notes}`; a2h checks `PATH` only |
+| `setup schema` | the `candidates.json` format and its rules |
+| `setup import --file <f> [--fetch-avatars]` | `{session, stats{people, merged, matched, excluded, groups, kept}, plan{questions[{id, name, text, options[], evidence[], ask[], suggest[]}], open[], guessed, deferred, remaining}, avatars, warnings[]}`. Unknown fields (message text) or a hint over 80 characters: exit 2 `invalid_candidates`, without repeating the content. Supports `--dry-run` |
+| `setup answer (--file <f> \| --id <cand> [--role] [--familiarity] [--clearance] [--alias]... [--skip] [--merge-into <cand>] [--confirm] ...)` | `{updated[], added[], progress, plan}`. Unknown candidate: exit 3 `candidate_not_found`; bad value: exit 2 `invalid_answer` |
+| `setup status [--wait <seconds>]` | `{session, progress{total, pending, guessed, confirmed, skipped, merged}, done, plan, timed_out, next}`; `--wait` (up to 600) returns when the user confirms on the review page. No session: exit 3 `no_setup` |
+| `setup apply` | writes guessed and confirmed candidates as one policy version with source `setup`: `{changed, changes[], policy_version, created[], updated[], skipped, pending, added_sensitivity[]}`. Supports `--dry-run` |
+| `setup review [--no-open] [--port <n>]` | `a2h ui --page setup` |
+| `setup reset` | deletes the session and imported avatars; written contacts stay. Supports `--dry-run` |
 
 ### Message log
 

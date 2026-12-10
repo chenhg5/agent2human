@@ -10,6 +10,8 @@ rules apply. You write the message; a2h tells you how before you write and check
 send: you send with whatever you have (an API, a CLI, computer use in the chat app, or your human), then record
 what you sent in a2h.
 Rules, preferences and limits are NOT in this skill: they come from `a2h brief get`, every time.
+If the address book is empty or has fewer than 5 people (`a2h contact list`), suggest that the user run setup first
+(the a2h-setup skill imports who they talk to from their chats).
 
 ## Workflow
 

@@ -111,30 +111,34 @@ if [ -z "${A2H_SRC:-}" ]; then
   export A2H_SRC="$A2H_SRC_ROOT/agent2human"
   git clone https://github.com/chenhg5/agent2human.git "$A2H_SRC"
 fi
-test -f "$A2H_SRC/skills/a2h-communicate/SKILL.md"
+test -f "$A2H_SRC/skills/a2h-communicate/SKILL.md" && test -f "$A2H_SRC/skills/a2h-setup/SKILL.md"
 ```
 
-Expect exit `0` and the bundled skill manifest. Run the block for your agent. These commands install the full skill folder in the local user's skill directory.
+Expect exit `0`: both skills are there. `a2h-communicate` is for writing to people; `a2h-setup` fills the address book from the user's chats (section 6). Run the block for your agent. These commands install the full skill folders in the local user's skill directory.
 
 **Claude Code**
 
 ```sh
-mkdir -p "$HOME/.claude/skills/a2h-communicate"
-cp -R "$A2H_SRC/skills/a2h-communicate/." "$HOME/.claude/skills/a2h-communicate/"
-cmp "$A2H_SRC/skills/a2h-communicate/SKILL.md" "$HOME/.claude/skills/a2h-communicate/SKILL.md"
+for s in a2h-communicate a2h-setup; do
+  mkdir -p "$HOME/.claude/skills/$s"
+  cp -R "$A2H_SRC/skills/$s/." "$HOME/.claude/skills/$s/"
+  cmp "$A2H_SRC/skills/$s/SKILL.md" "$HOME/.claude/skills/$s/SKILL.md"
+done
 ```
 
-Expect `cmp` to exit `0` with no output. In a new local Claude Code session, the skill is available as `/a2h-communicate`. For a repository-scoped install, use `.claude/skills/a2h-communicate/` under the target repository root. [Claude Code skill locations](https://code.claude.com/docs/en/skills#choose-where-skills-load)
+Expect `cmp` to exit `0` with no output. In a new local Claude Code session, the skills are available as `/a2h-communicate` and `/a2h-setup`. For a repository-scoped install, use `.claude/skills/a2h-communicate/` under the target repository root. [Claude Code skill locations](https://code.claude.com/docs/en/skills#choose-where-skills-load)
 
 **Codex**
 
 ```sh
-mkdir -p "$HOME/.agents/skills/a2h-communicate"
-cp -R "$A2H_SRC/skills/a2h-communicate/." "$HOME/.agents/skills/a2h-communicate/"
-cmp "$A2H_SRC/skills/a2h-communicate/SKILL.md" "$HOME/.agents/skills/a2h-communicate/SKILL.md"
+for s in a2h-communicate a2h-setup; do
+  mkdir -p "$HOME/.agents/skills/$s"
+  cp -R "$A2H_SRC/skills/$s/." "$HOME/.agents/skills/$s/"
+  cmp "$A2H_SRC/skills/$s/SKILL.md" "$HOME/.agents/skills/$s/SKILL.md"
+done
 ```
 
-Expect `cmp` to exit `0` with no output. In a new local Codex session, invoke `$a2h-communicate`. For a repository-scoped install, use `.agents/skills/a2h-communicate/` under the target repository root. [Official OpenAI documentation](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+Expect `cmp` to exit `0` with no output. In a new local Codex session, invoke `$a2h-communicate` or `$a2h-setup`. For a repository-scoped install, use `.agents/skills/a2h-communicate/` under the target repository root. [Official OpenAI documentation](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
 
 ## 5. Import and verify the bundled examples
 
@@ -167,6 +171,25 @@ check_example 0 c_alex ask_info pass &&
 ```
 
 The JSON verdicts should be `pass` (0), `revise` (20), and `blocked` (22). The function captures expected nonzero statuses so it works in scripts with `set -e`. CLI errors such as invalid arguments use separate exit codes and JSON on stderr. [Complete exit code reference](docs/cli.md#exit-codes)
+
+## 6. First use: setup
+
+The examples above live in a scratch database. For real use, start from an empty `~/.a2h` (unset `A2H_HOME`, then
+`a2h init`) and let the agent fill the address book from the user's own chats. Ask your agent:
+
+> Set up a2h from my Lark and Slack chats.
+
+The agent follows the `a2h-setup` skill: it asks for consent first (what it reads, what is stored: never message
+text), reads with the connections it already has, runs `a2h setup import`, asks only what a2h cannot guess (at most
+two or three rounds), writes with `a2h setup apply` and opens the review page, where the user corrects guesses and
+clicks "confirm all". To try the flow without real data:
+
+```sh
+a2h setup import --file "$A2H_SRC/examples/setup/candidates.json" --dry-run --format json
+```
+
+Expect exit `10` (dry run), `"people": 22`, `"merged": 2` and `"guessed": 16` in the output, and five questions.
+Details: [docs/setup.md](docs/setup.md).
 
 ## Troubleshooting
 

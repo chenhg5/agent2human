@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -301,4 +302,11 @@ func TestSetupSourcesAndSchema(t *testing.T) {
 		t.Fatalf("schema: %s", r.stdout)
 	}
 	assertError(t, run(t, home, "ui", "--page", "nope"), ExitUsage, "invalid_page")
+	// The numbers INSTALL.md promises for the example on a fresh store.
+	r := run(t, home, "setup", "import", "--file", candidatesFile, "--dry-run")
+	var dr struct{ Details setupImportOut }
+	if err := json.Unmarshal([]byte(r.stdout), &dr); err != nil || r.code != ExitDryRun || dr.Details.Stats.People != 22 || dr.Details.Stats.Merged != 2 ||
+		dr.Details.Plan.Guessed != 16 || len(dr.Details.Plan.Questions) != 5 {
+		t.Fatalf("INSTALL example numbers changed: %d %+v (update INSTALL.md and INSTALL.zh-CN.md)", r.code, dr.Details)
+	}
 }

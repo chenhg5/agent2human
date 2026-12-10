@@ -5,10 +5,20 @@ All notable changes for users of a2h. Each version has the English notes first, 
 ## Unreleased
 
 - Preview layered drafts and agent signatures in the workbench, and render passing drafts as Feishu cards, Slack threads, or plain text.
+- **Guided setup.** `a2h setup` fills the address book from the user's own chats. The agent asks for consent, reads Lark/Feishu, Slack, email or other apps with the connections it already has (`a2h setup sources`; a2h never reads other apps' credentials or files) and writes `candidates.json`: names, account ids, counts, dates and short conclusions, never message text. `a2h setup import` merges the same person across platforms, matches existing contacts (updated, not duplicated) and guesses role, familiarity and clearance with evidence; the agent asks only what a2h cannot guess (no clue, contradicting clues, an external person's clearance, a possible duplicate), at most two rounds. `a2h setup apply` writes guesses and answers as one policy version; `a2h setup review` opens the review page, where the user corrects guesses and confirms. New skill `a2h-setup`; see `docs/setup.md`.
+- **Guesses stay marked.** Values setup guessed show `confirmed_by_user: false` with `guessed` and `evidence` on contacts until the user confirms or changes them, and briefs that use them warn `guessed_values` without blocking.
+- **Avatars.** Setup imports avatars (`avatar_file`, or an https `avatar_url` with `--fetch-avatars`; a2h makes no network request otherwise); `contact update --avatar <file>` and `--avatar-clear`; PNG, JPEG or WebP up to 256 KB, told by their bytes. Avatars stay on this machine and are not exported.
+- **Observed writing style.** With the user's consent, setup keeps statistics of how the user writes (lengths, punctuation and emoji habits, openings and closings, catchphrases, how they address each person) as a read-only `style_observed` on contacts; never message text, never exported.
+- Migration 0011 adds setup sessions, guess marks and observed style.
 
 **中文**
 
 - 网页支持预览分层消息和代发署名，通过检查的草稿可渲染为飞书卡片、带话题回复的 Slack 消息或纯文本。
+- **引导式 setup。** `a2h setup` 用用户自己的聊天来填通讯录。agent 先征得同意，用它已有的连接读飞书、Slack、邮件等（`a2h setup sources`；a2h 从不读其他软件的凭据和文件），生成 `candidates.json`：名字、账号 id、数量、日期和简短的结论，不含任何消息正文。`a2h setup import` 把同一个人跨平台合并，匹配已有联系人（更新而不是新建），并推测角色、熟悉程度和知悉级别，每条都带证据；agent 只问 a2h 猜不出来的（没有线索、线索矛盾、外部的人的知悉级别、可能重名），最多两轮。`a2h setup apply` 把推测和回答写成一个策略版本；`a2h setup review` 打开确认页，用户在上面改掉猜错的并确认。新增 Skill `a2h-setup`；见 `docs/setup.zh-CN.md`。
+- **推测值有标记。** setup 推测的值，在用户确认或修改之前，联系人上显示 `confirmed_by_user: false`，并带 `guessed` 和 `evidence`；简报用到时给出 `guessed_values` 警告，不阻断。
+- **头像。** setup 可以导入头像（`avatar_file`，或者加 `--fetch-avatars` 下载 https 的 `avatar_url`；除此之外 a2h 不联网）；`contact update --avatar <文件>` 和 `--avatar-clear`。只收不超过 256 KB 的 PNG、JPEG、WebP，按文件内容判断。头像只留在本机，不导出。
+- **说话习惯。** 在用户同意的前提下，setup 记下用户写消息的统计（长度、标点和表情的习惯、开头和结尾、口头禅、对每个人的称呼），作为联系人上只读的 `style_observed`；不存消息正文，也不导出。
+- 迁移 0011 新增 setup 会话、推测标记和说话习惯。
 
 ## v0.3.0
 

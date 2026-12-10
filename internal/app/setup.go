@@ -69,12 +69,15 @@ func (s *Service) SetupSources() []SetupSource {
 // SetupSchema describes candidates.json with an example.
 func SetupSchema() map[string]any {
 	return map[string]any{
-		"version":     "1",
-		"rules":       []string{"names, account ids, counts and dates only: never message text", fmt.Sprintf("hints are conclusions of at most %d characters (\"the user calls them by a title\"), never quotes; at most %d per person", domain.MaxHintRunes, domain.MaxHints), "unknown fields are rejected", "default window: the last 90 days"},
+		"version": "1",
+		"rules": []string{"names, account ids, counts and dates only: never message text", fmt.Sprintf("hints are conclusions of at most %d characters (\"the user calls them by a title\"), never quotes; at most %d per person", domain.MaxHintRunes, domain.MaxHints), "unknown fields are rejected", "default window: the last 90 days",
+			fmt.Sprintf("user_style holds statistics of the user's own sent messages (only with the user's consent): counts and short phrases of at most %d characters, at most %d per list; never a message", domain.MaxStylePhraseRunes, domain.MaxStylePhrases),
+			fmt.Sprintf("avatar_file is an image you saved with your own connection (PNG, JPEG or WebP, at most %d KB); avatar_url must be https and is downloaded only with --fetch-avatars", domain.MaxAvatarBytes>>10)},
 		"sources":     "platforms read, e.g. [lark, slack, email]",
 		"window_days": "how far back you read, default 90",
 		"me":          "{name, email_domains[], tenants[], department, leader: ref, accounts: [ref]}: the user, to tell colleagues from outsiders and find their manager",
-		"people":      "[{name, accounts: [ref], email, phone, title, department, tenant, external, leader: ref, dm_count_in, dm_count_out, last_contact: YYYY-MM-DD, shared_groups: [chat_id], hints: [short conclusion]}]",
+		"people":      "[{name, accounts: [ref], email, phone, title, department, tenant, external, leader: ref, dm_count_in, dm_count_out, last_contact: YYYY-MM-DD, shared_groups: [chat_id], hints: [short conclusion], user_style: style, avatar_file, avatar_url}]",
+		"user_style":  "overall at the top level, and per person: {messages, avg_chars, p90_chars, punctuation: none|light|standard, emoji: never|sometimes|often, emoji_common[], openings[], closings[], phrases[], address (per person: how the user addresses them)}",
 		"groups":      "[{name, platform, chat_id, member_count, message_count, last_active, members: [ref]}]",
 		"exclude":     "{people: [name or platform.field=value or email:addr], groups: [name or chat_id]}: never imported, kept for later setups",
 		"ref":         "{platform, field, value}, e.g. {platform: lark, field: open_id, value: ou_x}; an email is {platform: email, value: a@example.com}",

@@ -111,30 +111,34 @@ if [ -z "${A2H_SRC:-}" ]; then
   export A2H_SRC="$A2H_SRC_ROOT/agent2human"
   git clone https://github.com/chenhg5/agent2human.git "$A2H_SRC"
 fi
-test -f "$A2H_SRC/skills/a2h-communicate/SKILL.md"
+test -f "$A2H_SRC/skills/a2h-communicate/SKILL.md" && test -f "$A2H_SRC/skills/a2h-setup/SKILL.md"
 ```
 
-应该返回 `0`，并且找到 Skill 文件。按你使用的 Agent 执行对应的命令，把整个 Skill 目录装到当前用户的 Skill 目录里。
+应该返回 `0`，两个 Skill 都在。`a2h-communicate` 用来给人写消息；`a2h-setup` 用用户的聊天来填通讯录（见第 6 节）。按你使用的 Agent 执行对应的命令，把整个 Skill 目录装到当前用户的 Skill 目录里。
 
 **Claude Code**
 
 ```sh
-mkdir -p "$HOME/.claude/skills/a2h-communicate"
-cp -R "$A2H_SRC/skills/a2h-communicate/." "$HOME/.claude/skills/a2h-communicate/"
-cmp "$A2H_SRC/skills/a2h-communicate/SKILL.md" "$HOME/.claude/skills/a2h-communicate/SKILL.md"
+for s in a2h-communicate a2h-setup; do
+  mkdir -p "$HOME/.claude/skills/$s"
+  cp -R "$A2H_SRC/skills/$s/." "$HOME/.claude/skills/$s/"
+  cmp "$A2H_SRC/skills/$s/SKILL.md" "$HOME/.claude/skills/$s/SKILL.md"
+done
 ```
 
-`cmp` 应该返回 `0` 且没有输出。新开一个本地 Claude Code 会话后，就可以用 `/a2h-communicate` 调用这个 Skill。如果只想装在某个仓库里，改用该仓库根目录下的 `.claude/skills/a2h-communicate/`。参见 [Claude Code 的 Skill 目录说明](https://code.claude.com/docs/en/skills#choose-where-skills-load)。
+`cmp` 应该返回 `0` 且没有输出。新开一个本地 Claude Code 会话后，就可以用 `/a2h-communicate` 和 `/a2h-setup` 调用。如果只想装在某个仓库里，改用该仓库根目录下的 `.claude/skills/a2h-communicate/`。参见 [Claude Code 的 Skill 目录说明](https://code.claude.com/docs/en/skills#choose-where-skills-load)。
 
 **Codex**
 
 ```sh
-mkdir -p "$HOME/.agents/skills/a2h-communicate"
-cp -R "$A2H_SRC/skills/a2h-communicate/." "$HOME/.agents/skills/a2h-communicate/"
-cmp "$A2H_SRC/skills/a2h-communicate/SKILL.md" "$HOME/.agents/skills/a2h-communicate/SKILL.md"
+for s in a2h-communicate a2h-setup; do
+  mkdir -p "$HOME/.agents/skills/$s"
+  cp -R "$A2H_SRC/skills/$s/." "$HOME/.agents/skills/$s/"
+  cmp "$A2H_SRC/skills/$s/SKILL.md" "$HOME/.agents/skills/$s/SKILL.md"
+done
 ```
 
-`cmp` 应该返回 `0` 且没有输出。新开一个本地 Codex 会话后，用 `$a2h-communicate` 调用。如果只想装在某个仓库里，改用该仓库根目录下的 `.agents/skills/a2h-communicate/`。参见 [OpenAI 官方文档](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)。
+`cmp` 应该返回 `0` 且没有输出。新开一个本地 Codex 会话后，用 `$a2h-communicate` 或 `$a2h-setup` 调用。如果只想装在某个仓库里，改用该仓库根目录下的 `.agents/skills/a2h-communicate/`。参见 [OpenAI 官方文档](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)。
 
 ## 5. 导入并验证示例
 
@@ -167,6 +171,20 @@ check_example 0 c_li ask_info pass &&
 ```
 
 三份草稿的结论应该分别是 `pass`（0）、`revise`（20）和 `blocked`（22）。函数里先接住预期的非零退出码，所以在开了 `set -e` 的脚本里也能用。参数错误等 CLI 错误使用其他退出码，并在 stderr 输出 JSON。完整的退出码见 [CLI 参考](docs/cli.md#exit-codes)。
+
+## 6. 第一次使用：setup
+
+上面的示例用的是临时数据库。正式使用时，从空的 `~/.a2h` 开始（取消 `A2H_HOME`，再 `a2h init`），让 agent 用用户自己的聊天来填通讯录。对 agent 说：
+
+> 用我的飞书和 Slack 聊天帮我设置 a2h。
+
+agent 会按 `a2h-setup` 这个 Skill 来做：先征得同意（会读什么、存什么，消息正文一律不存），用它已有的连接去读，执行 `a2h setup import`，只问 a2h 猜不出来的（一般两三轮以内），用 `a2h setup apply` 写入，再打开确认页；用户在页面上改掉猜错的，点「全部确认」。不用真实数据也可以先试一遍：
+
+```sh
+a2h setup import --file "$A2H_SRC/examples/setup/candidates.json" --dry-run --format json
+```
+
+应该返回 `10`（演练），输出里有 `"people": 22`、`"merged": 2`、`"guessed": 16`，以及 5 个问题。详见 [docs/setup.zh-CN.md](docs/setup.zh-CN.md)。
 
 ## 常见问题
 
