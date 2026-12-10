@@ -77,15 +77,15 @@ The agent model defaults to `sonnet` and the judge model to `opus`, so the judge
 
 ## Cost
 
-Measured on the pilot (4 tasks; agent `sonnet`, judge `opus`, Claude Code 2.1; costs as the CLI reports them at list price):
+Measured on the pilots (4 tasks; agent `sonnet`, judge `opus`, Claude Code 2.1; costs as the CLI reports them at list price):
 
 | Per call | Tokens | USD | Time |
 | --- | --- | --- | --- |
-| Group A agent run | about 73k | about 0.05 | about 13 s |
-| Group B agent run | about 247k | about 0.11 | about 18 s |
-| Judge call | about 9k | about 0.04 | about 10 s |
+| Group A agent run | about 73k | about 0.05 | about 12 s |
+| Group B agent run | about 250k | about 0.11 | about 18 s |
+| Judge call | about 9k | about 0.05 | about 10 s |
 
-A full run is 48 agent runs and 48 judge calls: about 8M tokens and 6 to 7 USD, and 5 to 10 minutes with 4 calls in parallel. Most tokens are cached prompt reads, which cost far less than fresh input. B costs about twice as much as A because the skill makes the agent call a2h four or five times. A stronger agent model (`--model opus`) costs several times more. `report.md` ends with an estimate from the run's own numbers. The blind review takes a person about a minute per task, so 20 to 30 minutes for all 24.
+The full run (`make eval`) is 24 tasks × 2 groups × 2 runs = 96 agent runs and, with 3 judge runs per message, 288 judge calls: about 18M tokens and 20 USD, and about 15 minutes with 4 calls in parallel. The judge is more than half of the cost; `--judge-runs 1` or a cheaper `--judge-model` brings it down. Most tokens are cached prompt reads, which cost far less than fresh input. A stronger agent model (`--model opus`) costs several times more. `report.md` ends with an estimate from the run's own numbers. The blind review shows one run per task, so 24 items: 20 to 30 minutes for a person.
 
 ## Output of a run
 
