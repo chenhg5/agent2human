@@ -104,8 +104,12 @@ func nextStep(r *DraftReport, in DraftCheckInput) string {
 	case check.Revise:
 		return "revise the draft following each failed check's suggestion, then check again: " + cmd
 	}
-	if r.Gate.Approval == "required" {
-		return "passed, and approval is required: hand the text to the person to review and send (M0 does not send messages)"
+	judge := ""
+	if len(r.Judge) > 0 {
+		judge = fmt.Sprintf("; the %d judge items were not evaluated (M0), so re-read the draft against them yourself", len(r.Judge))
 	}
-	return "passed: hand the text to the person or an existing channel to send (M0 does not send messages)"
+	if r.Gate.Approval == "required" {
+		return "passed the programmatic checks" + judge + ". Approval is required: hand the text to the person to review and send (M0 does not send messages)"
+	}
+	return "passed the programmatic checks" + judge + ". Hand the text to the person or an existing channel to send (M0 does not send messages)"
 }

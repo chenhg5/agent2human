@@ -133,6 +133,14 @@ func policyRoundTrip(t *testing.T, f port.StoreFactory) {
 	if err != nil || latest == nil || latest.ID != "pv_0001" {
 		t.Fatalf("latest %+v %v", latest, err)
 	}
+	if got, err := s.GetPolicyVersion(ctx, "pv_0001"); err != nil || got == nil || got.SnapshotHash != hash {
+		t.Fatalf("GetPolicyVersion(pv_0001) = %+v, %v", got, err)
+	}
+	for _, id := range []string{"pv_0002", "pv_1", "nope", ""} {
+		if got, err := s.GetPolicyVersion(ctx, id); err != nil || got != nil {
+			t.Fatalf("GetPolicyVersion(%q) = %+v, %v; want nil", id, got, err)
+		}
+	}
 }
 
 func emptyPolicy(t *testing.T, f port.StoreFactory) {

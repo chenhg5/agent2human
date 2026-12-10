@@ -138,7 +138,7 @@ func TestDraftCheckVerdictsAndExitCodes(t *testing.T) {
 	// Passing for a boss still needs approval.
 	r := run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "bad_news", "--file", writeFile(t, "d.json", `{"summary": "支付推迟到周二。"}`))
 	d := decodeDraft(t, r)
-	if r.code != ExitOK || d.Gate.Approval != "required" || !strings.Contains(d.Next, "approval is required") {
+	if r.code != ExitOK || d.Gate.Approval != "required" || !strings.Contains(d.Next, "Approval is required") {
 		t.Fatalf("boss pass: %d %+v", r.code, d)
 	}
 }

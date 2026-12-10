@@ -8,6 +8,38 @@ import (
 	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
+// Unchanged is the answer to a brief request whose policy has not changed
+// since the version the caller already has.
+type Unchanged struct {
+	Unchanged     bool   `json:"unchanged"`
+	PolicyVersion string `json:"policy_version"`
+}
+
+// BriefIfChanged returns Unchanged when the current policy version is
+// `since`, otherwise the full brief. An unknown `since` is not found.
+func (s *Service) BriefIfChanged(to []string, scenario, channel, since string) (any, error) {
+	st, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	ctx := context.Background()
+	known, err := st.GetPolicyVersion(ctx, since)
+	if err == nil && known == nil {
+		st.Close()
+		return nil, NotFound("policy_version_not_found", "pass the policy_version of a brief you got earlier, or drop --if-changed-since to get the full brief",
+			"no policy version %q", since)
+	}
+	latest, err2 := st.LatestPolicyVersion(ctx)
+	st.Close()
+	if err != nil || err2 != nil {
+		return nil, Internal(errors.Join(err, err2), "")
+	}
+	if latest != nil && latest.ID == since {
+		return Unchanged{Unchanged: true, PolicyVersion: since}, nil
+	}
+	return s.Brief(to, scenario, channel)
+}
+
 // Brief resolves the communication brief for writing to contacts `to` in a
 // scenario (and optionally on a channel), from the stored policy.
 func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, error) {

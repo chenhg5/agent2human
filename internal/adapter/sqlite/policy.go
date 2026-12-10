@@ -355,6 +355,25 @@ func (s *Store) LatestPolicyVersion(ctx context.Context) (*domain.PolicyVersion,
 	return &pv, nil
 }
 
+// GetPolicyVersion returns the policy version with this id (pv_0001), or nil.
+func (s *Store) GetPolicyVersion(ctx context.Context, id string) (*domain.PolicyVersion, error) {
+	var seq int64
+	if _, err := fmt.Sscanf(id, "pv_%d", &seq); err != nil || domain.PolicyVersionID(seq) != id {
+		return nil, nil
+	}
+	var pv domain.PolicyVersion
+	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, snapshot_hash, source FROM policy_versions WHERE id = ?`, seq).
+		Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	pv.ID = domain.PolicyVersionID(pv.Seq)
+	return &pv, nil
+}
+
 func each(ctx context.Context, q querier, query string, fn func(*sql.Rows) error) error {
 	rows, err := q.QueryContext(ctx, query)
 	if err != nil {

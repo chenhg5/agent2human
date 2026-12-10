@@ -116,6 +116,8 @@ How layers merge:
 
 Unknown contact, scenario or channel: exit 3 (`contact_not_found` suggests `a2h contact find`, `scenario_not_found` lists the scenario ids).
 
+**Caching:** `--if-changed-since <policy_version>` returns only `{"unchanged": true, "policy_version": "<id>"}` (exit 0) when the stored policy is still at that version, and the full brief otherwise. Every policy change (apply, contact writes) creates a new version, so a cached brief is valid exactly while its version is current. An unknown version id is exit 3 `policy_version_not_found`.
+
 ### `a2h draft check --to <c>[,<c>...] --scenario <id> [--channel <id>] --file <draft.json>`
 
 Resolves the same brief as `brief get` and runs exactly its `checks` (rule checks plus knob limits), so brief and check always agree. Exit code: **0** pass, **20** revise (a `should` or `avoid` check failed), **22** blocked (a `must` check failed).

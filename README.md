@@ -6,7 +6,7 @@ a2h tells an AI agent **how to talk to a specific person in a specific situation
 
 It keeps a local communication policy — principles, roles, contacts with their identities on different platforms, scenarios and rules — in a single SQLite file. An agent asks for a brief (`a2h brief get`) before it writes, and runs the checks (`a2h draft check`) after. Every item in a brief says where it came from.
 
-> **Status: M0, in progress.** Working today: `a2h init` (with a default policy pack), `a2h policy validate|apply|export`, `a2h version`, `a2h schema`, contacts and identities (`a2h contact add|get|list|find|update|delete|link|unlink|merge`), `a2h role|scenario|rule list|get`, `a2h brief get`, `a2h draft check`. Coming in M0: the agent skill. M0 has no server, web UI, model-based review or sending.
+> **Status: M0, in progress.** Working today: `a2h init` (with a default policy pack), `a2h policy validate|apply|export`, `a2h version`, `a2h schema`, contacts and identities (`a2h contact add|get|list|find|update|delete|link|unlink|merge`), `a2h role|scenario|rule list|get`, `a2h brief get`, `a2h draft check`, and the agent skill in `skills/a2h-communicate`. M0 has no server, web UI, model-based review or sending.
 
 ## Install
 
@@ -18,20 +18,28 @@ go install github.com/chenhg5/agent2human/cmd/a2h@latest
 make build   # writes bin/a2h
 ```
 
-## Quick start
+## Quick start (5 minutes)
 
 ```sh
-a2h init              # creates ~/.a2h/a2h.db (set A2H_HOME to use another directory)
-a2h init --dry-run    # preview what init would do; exits 10
-a2h policy export > policy.yaml          # the default policy as an editable pack
-a2h policy apply --file policy.yaml --dry-run
-a2h contact add --id c_zhang --name 张总 --role boss --identity phone:+8613800000000
-a2h contact find --role manager          # bosses count as managers
-a2h brief get --to c_zhang --scenario bad_news   # how to write to 张总 about bad news
-a2h draft check --to c_zhang --scenario bad_news --file draft.json   # exit 0 pass, 20 revise, 22 blocked
-a2h schema            # every command, flag and exit code as JSON
-a2h --help
+make build && export PATH=$PWD/bin:$PATH     # or go install ./cmd/a2h
+export A2H_HOME=$(mktemp -d)                 # try it in a scratch home (default ~/.a2h)
+
+a2h init                                     # default roles, scenarios and rules
+a2h policy apply --file examples/people.yaml # synthetic people: 张总, 王经理, 李工, 小陈, 刘总
+
+a2h contact find --query 张                  # → c_zhang (never guess ids)
+a2h brief get --to c_zhang --scenario bad_news
+#   how to write to 张总 about bad news: tone, ≤3 lines, no emoji, must/should rules,
+#   template, the checks that will run, and that he must approve first
+
+a2h draft check --to c_zhang --scenario bad_news --file examples/drafts/blocked.json
+echo $?                                      # 22: blocked, it promises 「一定」; see evidence and suggestions
+a2h draft check --to c_li --scenario ask_info --file examples/drafts/pass.json   # 0
 ```
+
+More in [examples/README.md](examples/README.md). For agents, install the skill in [skills/a2h-communicate](skills/a2h-communicate/SKILL.md): it teaches find → brief → draft → check → hand over.
+
+Useful anytime: `a2h --help`, `a2h <noun> --help`, `a2h schema`.
 
 ## Built for agents
 

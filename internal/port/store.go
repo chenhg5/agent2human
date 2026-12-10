@@ -46,6 +46,8 @@ type Store interface {
 	SavePolicy(ctx context.Context, p *domain.Policy, rec PolicyRecord) (*domain.PolicyVersion, error)
 	// LatestPolicyVersion returns the newest policy version, or nil.
 	LatestPolicyVersion(ctx context.Context) (*domain.PolicyVersion, error)
+	// GetPolicyVersion returns the policy version with this id (pv_0001), or nil.
+	GetPolicyVersion(ctx context.Context, id string) (*domain.PolicyVersion, error)
 	// MergeEvents returns recorded merge/link/unlink events, oldest first.
 	MergeEvents(ctx context.Context) ([]domain.MergeEvent, error)
 }

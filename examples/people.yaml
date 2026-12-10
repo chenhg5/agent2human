@@ -1,0 +1,74 @@
+# Synthetic address book for trying a2h. Every person, number and id here is
+# made up. Load it on top of the default policy:
+#   a2h init && a2h policy apply --file examples/people.yaml
+version: 1
+
+channels:
+  - id: lark
+    name: 飞书
+    description: 飞书私聊；消息卡片较窄
+    knobs: {length: {max_chars: 300}}
+  - id: email
+    name: 邮件
+    knobs: {structure: context_first}
+
+contacts:
+  # 老板 — three identities on three platforms, personal preferences, a personal rule.
+  - id: c_zhang
+    name: 张总
+    org: 示例科技
+    title: CEO
+    roles: [{role: boss, primary: true}]
+    identities:
+      - "phone:+86 138 0000 0000"
+      - "lark_union_id:on_example_zhang"
+      - "slack_user_id:U0EXAMPLE1"
+    knobs: {length: {max_lines: 3}, honorific: 张总, timing: {quiet_hours: "21:00-10:00"}}
+    tags: [只看结论, 决策人]
+    notes: 预算相关的事项先和本人确认
+
+  # 上级
+  - id: c_wang
+    name: 王经理
+    org: 示例科技
+    title: 研发经理
+    roles: [{role: manager, primary: true}]
+    identities: ["email:wang@example.com"]
+    knobs: {honorific: 王经理}
+
+  # 平级 — prefers several questions in one message: turns off an overridable rule.
+  - id: c_li
+    name: 李工
+    org: 示例科技
+    title: 后端工程师
+    roles: [{role: peer, primary: true}]
+    identities: ["email:li@example.com", "slack_user_id:U0EXAMPLE2"]
+    knobs: {honorific: 李工, emoji: free}
+    tags: [后端, 支付]
+    disable_rules: [one_core_ask]
+
+  # 下属
+  - id: c_chen
+    name: 小陈
+    org: 示例科技
+    title: 前端工程师
+    roles: [{role: report, primary: true}]
+    identities: ["email:chen@example.com"]
+    knobs: {honorific: 小陈}
+
+  # 外部客户
+  - id: c_liu
+    name: 刘总
+    org: 示例客户公司
+    title: 采购负责人
+    roles: [{role: customer, primary: true}]
+    identities: ["email:liu@customer.example.com"]
+    knobs: {honorific: 刘总}
+
+rules:
+  - id: zhang_no_weekend
+    scope: contact:c_zhang
+    category: timing
+    statement: 周末不发非紧急消息
+    strength: should
+    enforcement: [guide]
