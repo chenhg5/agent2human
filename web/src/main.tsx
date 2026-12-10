@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { keepPreviousData, QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query"
 import { Command } from "cmdk"
-import { CheckSquare, ChevronDown, Copy, Globe, History, Layers, Moon, Network, Search, Shield, Sun, UserSearch, Users } from "lucide-react"
+import { CheckSquare, Copy, Globe, History, Layers, Monitor, Moon, Network, Search, Shield, Sun, UserSearch, Users } from "lucide-react"
 import { LazyMotion, m, MotionConfig } from "motion/react"
 import { api, briefPath, type Attribute, type Brief, type Contact, type Group, type Named, type Page, type Platform, type Policy, type Role, type Rule, type Selection, type Sensitivity } from "./api"
 import { stringsFor, StringsContext, useStrings } from "./strings"
@@ -50,13 +50,15 @@ function useTheme() {
   return [theme, setTheme] as const
 }
 
-function query<T>(path: string) {
-  return { queryKey: [path], queryFn: ({ signal }: { signal: AbortSignal }) => api<T>(path, signal) }
+// A development build reports `git describe` output (v0.3.0-4-g5b1fc14-dirty); show the release it builds on.
+function shortVersion(version?: string) {
+  if (!version) return "—"
+  const release = /^v?\d+\.\d+\.\d+/.exec(version)?.[0]
+  return release && release !== version ? `${release}-dev` : version
 }
 
-function directoryName(file: string) {
-  const parts = file.split(/[\\/]/).filter(Boolean)
-  return parts.at(-2) ?? (file.startsWith("/") ? "/" : ".")
+function query<T>(path: string) {
+  return { queryKey: [path], queryFn: ({ signal }: { signal: AbortSignal }) => api<T>(path, signal) }
 }
 
 function LocalizedApp() {
@@ -175,22 +177,22 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
         </div>)}
       </nav>
       <div className="sidebar-bottom">
-        <div className="local"><span className="dot" />{t("local")}<code>{info.data?.policy_version ?? "—"}</code></div>
-        {info.data?.database && <div className="database-path" title={info.data.database}>{directoryName(info.data.database)}</div>}
+        <span className="app-version" title={[info.data?.app_version, info.data?.policy_version && `${t("policyVersion")} ${info.data.policy_version}`, info.data?.database].filter(Boolean).join("\n") || undefined}>
+          a2h <code>{shortVersion(info.data?.app_version)}</code>
+        </span>
+        <LanguageMenu value={language} open={languageOpen} onOpenChange={setLanguageOpen} onChange={changeLanguage} />
       </div>
     </aside>
     <main id="main-content" tabIndex={-1}>
       <header className="toolbar">
         <h1>{t(page)}</h1><span className="toolbar-description">{t(`${page}Sub`)}</span>
         <Button ref={commandTrigger} className="quick-search" onClick={() => setCommandOpen(true)}><Search size={15} /><span>{t("search")}</span><kbd>⌘K</kbd></Button>
-        <label className="theme-select" title={t("theme")}>
-          {theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
-          <span className="sr-only">{t("theme")}</span>
-          <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
-            <option value="system">{t("system")}</option><option value="light">{t("light")}</option><option value="dark">{t("dark")}</option>
-          </select><ChevronDown size={12} />
-        </label>
-        <LanguageMenu value={language} open={languageOpen} onOpenChange={setLanguageOpen} onChange={changeLanguage} />
+        <div className="theme-switch" role="group" aria-label={t("theme")}>
+          {([["system", Monitor], ["light", Sun], ["dark", Moon]] as const).map(([id, Icon]) =>
+            <button type="button" key={id} aria-pressed={theme === id} aria-label={t(id)} title={t(id)} onClick={() => setTheme(id)}>
+              <Icon size={15} aria-hidden="true" />
+            </button>)}
+        </div>
       </header>
       {platforms.error && <div className="content-state"><ErrorNotice error={platforms.error} /></div>}
       {catalogError ? <div className="content-state"><ErrorNotice error={catalogError} /></div> : loading ? <p className="content-state muted" role="status">{t("loading")}</p> : <>

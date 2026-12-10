@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react"
-import { Eye, EyeOff, Search } from "lucide-react"
+import { Eye, EyeOff } from "lucide-react"
 import { api, type Attribute, type Contact, type Platform } from "../api"
 import { familiarityName, useStrings } from "../strings"
 import { type Catalog, DirectoryLink, Empty, ErrorNotice, matches, nameOf } from "./common"
 import { ClearancePanel } from "./clearance"
 import { AccountsPanel } from "./accounts"
-import { Avatar, Button, Panel } from "./ui"
+import { Avatar, Button, Panel, SearchField } from "./ui"
 
 function flatten(value?: Record<string, unknown>, prefix = ""): [string, unknown][] {
   return Object.entries(value ?? {}).flatMap(([key, entry]) => {
@@ -37,7 +37,10 @@ export function ContactsView({ data, current, onSelect, onGroup, titles, platfor
   const active = visible.find((c) => c.id === current) ?? visible[0]
   return <div className="contacts-view">
     <div className="contact-list">
-      <label className="contact-search"><Search size={15} /><span className="sr-only">{t("findContact")}</span><input placeholder={t("findContact")} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+      <div className="list-header">
+        <SearchField label={t("findContact")} value={query} onChange={setQuery} />
+      </div>
+      <div className="list-body">
       {groups.size === 0 && <p className="muted px-3 py-4">{t("noContacts")}</p>}
       {[...groups].map(([group, people]) => <section key={group}>
         <h2 className="nav-group">{nameOf(data.roles, group) || t("noRole")}</h2>
@@ -55,6 +58,7 @@ export function ContactsView({ data, current, onSelect, onGroup, titles, platfor
           <Avatar name={person.name} /><span><b>{person.name}</b>{(person.title || person.org) && <small>{[person.title, person.org].filter(Boolean).join(" · ")}</small>}</span>
         </button>)}
       </section>)}
+      </div>
     </div>
     {active ? <ContactDetails key={active.id} contact={active} data={data} titles={titles} platforms={platforms} attributes={attributes} onContact={(id) => {
       setQuery("")

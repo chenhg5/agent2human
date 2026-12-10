@@ -27,7 +27,7 @@ Treat the URL printed at startup as a temporary credential. The first visit exch
 - **Information boundaries.** Contacts and groups show their clearance and its source, briefs show withheld categories, and Sensitive information lists the categories and keywords defined in the policy.
 - **Group briefs and finding people.** Browse contact facts and group membership, open a chat’s brief to see who needs a mention, or choose Find who to ask from the command palette.
 - **Platform accounts and records.** Contacts groups accounts by platform and reveals identifiers on demand. Records filters the message log and shows stored text and the linked draft check.
-- **Search and appearance.** Command+K or Ctrl+K opens search, and Escape closes it. Appearance defaults to the system setting. The language menu beside Appearance lets you switch between the browser default, Simplified Chinese, and English. The browser remembers your choice, and policy text and draft check explanations keep their configured language.
+- **Search and appearance.** Command+K or Ctrl+K opens search, and Escape closes it. The appearance switch at the top right chooses System, Light, or Dark; it defaults to System. The language menu at the bottom of the sidebar, next to the a2h version, switches between the browser default, Simplified Chinese, and English; the command palette's Change interface language opens it too. The browser remembers your choice, and policy text and draft check explanations keep their configured language.
 
 The UI checks drafts locally and displays approval guidance. It has no send action, policy editing, or model scoring.
 

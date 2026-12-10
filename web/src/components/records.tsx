@@ -77,7 +77,7 @@ export function RecordsView({ data, platforms }: { data: Catalog; platforms: Pla
     {list.error && <ErrorNotice error={list.error} />}
     {list.isSuccess && !active && <Empty>{filtered
       ? phrasing("No records match these filters.", "没有符合筛选条件的记录。")
-      : <>{phrasing("Agents add message records with", "代理用")} <code>a2h message log add</code>{phrasing(".", "写入消息记录。")}</>}
+      : <>{phrasing("Agents add message records with", "代理用")} <code>a2h message log add</code>{phrasing(".", " 写入消息记录。")}</>}
     </Empty>}
     {active && <div className="records-layout">
       <section className="timeline" aria-label={phrasing("Message timeline", "消息时间线")}>

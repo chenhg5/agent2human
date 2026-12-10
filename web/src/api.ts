@@ -69,7 +69,7 @@ export type Report = {
   verdict: "blocked" | "revise" | "pass"; text: string; checks: Check[]; judge: RuleItem[]
   gate: Gate; policy_version: string
 }
-export type Policy = { policy_version: string; database: string }
+export type Policy = { policy_version: string; database: string; app_version?: string }
 
 export class RequestError extends Error {
   constructor(readonly code: string, message: string, readonly suggestion: string) {

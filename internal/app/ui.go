@@ -20,8 +20,9 @@ func (s *Service) ListChannels() ([]domain.Channel, error) {
 
 // PolicyInfo describes the active local policy.
 type PolicyInfo struct {
-	Version  string `json:"policy_version"`
-	Database string `json:"database"`
+	Version    string `json:"policy_version"`
+	Database   string `json:"database"`
+	AppVersion string `json:"app_version,omitempty"` // the a2h build serving the UI
 }
 
 func (s *Service) PolicyInfo() (PolicyInfo, error) {
@@ -34,7 +35,7 @@ func (s *Service) PolicyInfo() (PolicyInfo, error) {
 	if err != nil {
 		return PolicyInfo{}, Internal(err, "check that the local policy database is readable")
 	}
-	info := PolicyInfo{Database: s.DBPath()}
+	info := PolicyInfo{Database: s.DBPath(), AppVersion: s.Version}
 	if v != nil {
 		info.Version = v.ID
 	}

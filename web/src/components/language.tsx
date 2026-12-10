@@ -40,14 +40,14 @@ export function LanguageMenu({ value, open, onOpenChange, onChange }: {
   ] as const
   return <Select.Root value={value} open={open} onOpenChange={onOpenChange} onValueChange={(next) => onChange(next as Language)}>
     <Select.Trigger asChild>
-      <Button className="toolbar-language" aria-label={t("interfaceLanguage")} title={t("interfaceLanguage")}>
+      <Button className="language-trigger" aria-label={t("interfaceLanguage")} title={t("interfaceLanguage")}>
         <Globe size={16} aria-hidden="true" />
         <Select.Value><span className="language-label" lang={chinese ? "zh-CN" : "en"}>{chinese ? "中文" : "English"}</span></Select.Value>
         <Select.Icon asChild><ChevronDown size={12} /></Select.Icon>
       </Button>
     </Select.Trigger>
     <Select.Portal>
-      <Select.Content position="popper" sideOffset={6} align="end" collisionPadding={8}
+      <Select.Content position="popper" side="top" sideOffset={6} align="end" collisionPadding={8}
         className="picker select-menu language-menu" aria-label={t("interfaceLanguage")} aria-describedby="language-note">
         <Select.Viewport className="select-options">
           {choices.map((choice) => <Select.Item className="select-option" key={choice.id} value={choice.id}>

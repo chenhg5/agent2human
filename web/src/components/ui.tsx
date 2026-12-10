@@ -3,13 +3,21 @@ import * as Dialog from "@radix-ui/react-dialog"
 import * as Popover from "@radix-ui/react-popover"
 import * as Select from "@radix-ui/react-select"
 import { Command } from "cmdk"
-import { Check, ChevronDown, ChevronRight, ChevronUp, X } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, ChevronUp, Search, X } from "lucide-react"
 import { useStrings } from "../strings"
 import type { Strength } from "../api"
 
 // shadcn-style primitives keep the local tokens and Radix behavior together.
 export function Button({ className = "", type = "button", ...props }: ComponentPropsWithRef<"button">) {
   return <button type={type} className={`btn ${className}`} {...props} />
+}
+
+export function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return <label className="search-field">
+    <Search size={15} aria-hidden="true" />
+    <span className="sr-only">{label}</span>
+    <input placeholder={label} value={value} onChange={(event) => onChange(event.target.value)} />
+  </label>
 }
 
 export function Panel({ title, children, className = "" }: { title: ReactNode; children: ReactNode; className?: string }) {

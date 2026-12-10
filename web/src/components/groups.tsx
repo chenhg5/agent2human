@@ -1,11 +1,11 @@
 import { useState } from "react"
-import { ArrowRight, Search, Users } from "lucide-react"
+import { ArrowRight, Users } from "lucide-react"
 import type { Group, Platform } from "../api"
 import { useStrings } from "../strings"
 import { AccountsPanel } from "./accounts"
 import { ClearancePanel } from "./clearance"
 import { type Catalog, DirectoryLink, Empty, matches } from "./common"
-import { Button, Panel } from "./ui"
+import { Button, Panel, SearchField } from "./ui"
 
 export function GroupsView({ data, current, onSelect, onContact, onBrief, platforms }: {
   data: Catalog; current: string; platforms: Platform[]
@@ -17,10 +17,10 @@ export function GroupsView({ data, current, onSelect, onContact, onBrief, platfo
   const active = visible.find((group) => group.id === current) ?? visible[0]
   return <div className="contacts-view">
     <div className="contact-list">
-      <label className="contact-search">
-        <Search size={15} /><span className="sr-only">{t("findGroup")}</span>
-        <input placeholder={t("findGroup")} value={query} onChange={(event) => setQuery(event.target.value)} />
-      </label>
+      <div className="list-header">
+        <SearchField label={t("findGroup")} value={query} onChange={setQuery} />
+      </div>
+      <div className="list-body">
       {!visible.length && <p className="muted px-3 py-4">{t("noGroups")}</p>}
       {(["chat", "team", "project"] as const).map((kind) => {
         const entries = visible.filter((group) => group.kind === kind)
@@ -34,6 +34,7 @@ export function GroupsView({ data, current, onSelect, onContact, onBrief, platfo
           </button>)}
         </section>
       })}
+      </div>
     </div>
     {active ? <GroupDetails key={active.id} group={active} data={data} platforms={platforms} onContact={onContact} onGroup={(id) => {
       setQuery("")
