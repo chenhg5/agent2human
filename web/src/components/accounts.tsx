@@ -10,6 +10,20 @@ const labels: Record<string, [string, string]> = {
   display_name: ["Display name", "显示名"], handle: ["Username", "用户名"], workspace: ["Workspace", "工作区"],
   chat_id: ["Chat ID", "群标识"], channel_id: ["Channel ID", "频道标识"], chatroom_id: ["Chatroom ID", "群聊标识"],
   server: ["Server", "服务器"], corp: ["Company", "公司"], phone: ["Phone", "手机"], email: ["Email", "邮箱"],
+  user_id: ["User ID", "用户 ID"], open_id: ["Open ID", "Open ID"], union_id: ["Union ID", "Union ID"],
+  wxid: ["Internal ID (wxid)", "内部 ID（wxid）"], wechat_id: ["WeChat ID", "微信号"], wa_id: ["WhatsApp ID", "WhatsApp ID"],
+  external_userid: ["External contact ID", "外部联系人 ID"], open_conversation_id: ["Conversation ID", "会话 ID"], group_id: ["Group ID", "群组 ID"],
+}
+
+// Platforms that use a generic field name for something with its own name.
+const platformLabels: Record<string, Record<string, [string, string]>> = {
+  slack: { user_id: ["Member ID", "成员 ID"] },
+  teams: { user_id: ["Object ID", "对象 ID"] },
+  wecom: { user_id: ["Member ID", "成员 ID"] },
+}
+
+export function fieldLabel(platform: string, field: string): [string, string] | undefined {
+  return platformLabels[platform]?.[field] ?? labels[field]
 }
 
 export function AccountsPanel({ owner, platforms, collection = "contacts" }: {
@@ -76,17 +90,20 @@ function AccountCard({ id, path, name, platform, accounts, chat }: {
     {error != null && <ErrorNotice error={error} />}
     {(revealed ?? accounts).map((account) => {
       const configured = accounts.find(({ label }) => label === account.label)
+      // A label only tells several accounts on one platform apart; primary marks the one account to use by default.
+      const title = account.label
       return <div className="account-entry" key={account.label ?? ""}>
-        <div className="account-meta">
-          <span>{account.label || phrasing("Default account", "默认账号")}</span>
-          <span className="chip">{account.primary ? phrasing("Preferred", "首选") : phrasing("Secondary", "非首选")}</span>
-        </div>
+        {(title || account.primary) && <div className="account-meta">
+          {title && <span>{title}</span>}
+          {account.primary && <span className="chip" title={phrasing("Used when nothing else names a platform", "没有另外指定平台时，用这个账号联系")}>{phrasing("Preferred", "首选")}</span>}
+        </div>}
         <dl>
           {Object.entries(account.fields).map(([field, value]) => {
             const descriptor = [...(chat ? platform?.group_fields ?? [] : platform?.id_fields ?? []), ...(platform?.descriptive_fields ?? [])].find(({ name }) => name === field)
-            const label = chat && field === "name" ? phrasing("Name", "名称") : labels[field] ? phrasing(...labels[field]) : field
+            const known = fieldLabel(id, field)
+            const label = chat && field === "name" ? phrasing("Name", "名称") : known ? phrasing(...known) : field
             return <div className="account-field" key={field}>
-              <dt title={descriptor?.description}>{label}</dt>
+              <dt title={[field, descriptor?.description].filter(Boolean).join(" · ")}>{label}</dt>
               <dd>{configured?.masked?.includes(field) ? <code>{value}</code> : value}</dd>
             </div>
           })}
