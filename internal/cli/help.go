@@ -27,7 +27,24 @@ func (a *App) rootHelp() string {
 		{"a2h help init", "help for one command (or --help, -h)"},
 	})
 	b.WriteString("\nCommands:\n")
+	// Groups with many verbs (contact, message) take one line; a2h <group>
+	// lists them with summaries.
+	groups := map[string][]string{}
 	for _, c := range a.Commands() {
+		if noun, verb, ok := strings.Cut(c.Name, " "); ok {
+			groups[noun] = append(groups[noun], verb)
+		}
+	}
+	done := map[string]bool{}
+	for _, c := range a.Commands() {
+		noun, _, _ := strings.Cut(c.Name, " ")
+		if verbs := groups[noun]; len(verbs) > 3 {
+			if !done[noun] {
+				done[noun] = true
+				fmt.Fprintf(&b, "  %-22s %s (a2h %s for summaries)\n", noun+" <verb>", strings.Join(verbs, ", "), noun)
+			}
+			continue
+		}
 		fmt.Fprintf(&b, "  %-22s %s\n", c.Name, c.Summary)
 	}
 	b.WriteString("\n")

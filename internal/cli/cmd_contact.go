@@ -47,7 +47,8 @@ var revealFlag = Flag{Name: "reveal", Type: FlagBool, Default: false, Descriptio
 
 func contactCommands() []*Command {
 	contactID := Flag{Name: "id", Type: FlagString, Required: true, Description: "Contact id, e.g. c_zhang"}
-	identity := Flag{Name: "identity", Type: FlagString, Required: true, Identity: true, Description: "kind:value; kinds: " + strings.Join(domain.IdentityKinds, ", ")}
+	identity := Flag{Name: "identity", Type: FlagString, Required: true, Identity: true, Description: "kind:value; kinds: phone, email (lark_open_id, lark_union_id, slack_user_id are deprecated: they become accounts)"}
+	account := Flag{Name: "account", Type: FlagString, Repeatable: true, Identity: true, Description: "platform:field=value[,field=value], e.g. wechat:wxid=wxid_x,remark=张总 (see a2h platform list)"}
 	write := []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict, ExitDryRun}
 	read := []int{ExitOK, ExitUsage, ExitNotFound}
 	return []*Command{
@@ -55,7 +56,7 @@ func contactCommands() []*Command {
 			Name: "contact list", Summary: "List contacts; phone numbers and emails are masked",
 			Examples:  []Example{{"a2h contact list", ""}, {"a2h contact list --role manager", "managers, including bosses (boss extends manager)"}},
 			Flags:     []Flag{{Name: "role", Type: FlagString, Description: "Only contacts with this role or a role extending it"}, revealFlag},
-			ExitCodes: read, Output: "[{id, name, org, title, primary_role, roles[], identities[{kind, value, masked}], tags[], rules[], warnings[]}]",
+			ExitCodes: read, Output: "[{id, name, org, title, primary_role, roles[], identities[{kind, value, masked}], accounts[{platform, label, primary, fields, masked[]}], tags[], rules[], warnings[]}]",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) { return s.ListContacts(ctx.String("role"), ctx.Bool("reveal")) })
 			},
@@ -64,31 +65,35 @@ func contactCommands() []*Command {
 			Name: "contact get", Summary: "Show one contact; phone numbers and emails are masked unless --reveal",
 			Examples:  []Example{{"a2h contact get --id c_zhang", ""}, {"a2h contact get --id c_zhang --reveal", "unmasked"}},
 			Flags:     []Flag{contactID, revealFlag},
-			ExitCodes: read, Output: "{id, name, org, title, notes, primary_role, roles[], identities[{kind, value, masked}], tags[], knobs, disable_rules[], rules[], warnings[]}",
+			ExitCodes: read, Output: "{id, name, org, title, notes, primary_role, roles[], identities[{kind, value, masked}], accounts[{platform, label, primary, fields, masked[]}], tags[], knobs, disable_rules[], rules[], warnings[]}",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) { return s.GetContact(ctx.String("id"), ctx.Bool("reveal")) })
 			},
 		},
 		{
-			Name: "contact find", Summary: "Find contacts by role or text (name, tag, title, org, notes), with reasons",
+			Name: "contact find", Summary: "Find contacts by role, text or platform account, with reasons",
 			Examples: []Example{
 				{"a2h contact find --role manager", "who counts as a manager"},
 				{"a2h contact find --query 张", "match name, tags, title, org, notes"},
 				{"a2h contact find --role peer --query sdk", "both must match"},
+				{"a2h contact find --account lark.open_id=ou_xxx", "who sent this message: exact identifier lookup"},
 			},
 			Flags: []Flag{
 				{Name: "role", Type: FlagString, Description: "Role id; roles extending it match too"},
-				{Name: "query", Type: FlagString, Description: "Case-insensitive substring"},
+				{Name: "query", Type: FlagString, Description: "Case-insensitive substring of name, tags, title, org, notes, account names and remarks"},
+				{Name: "account", Type: FlagString, Identity: true, Description: "platform.field=value with an identifier field, e.g. wechat.wxid=wxid_x"},
 			},
 			ExitCodes: read, Output: "[{...contact, reasons[]}] best match first; [] when nothing matches",
 			Run: func(ctx *Context) (any, error) {
-				return withService(ctx, func(s svc) (any, error) { return s.FindContacts(ctx.String("role"), ctx.String("query")) })
+				return withService(ctx, func(s svc) (any, error) {
+					return s.FindContacts(ctx.String("role"), ctx.String("query"), ctx.String("account"))
+				})
 			},
 		},
 		{
 			Name: "contact add", Summary: "Add a contact with roles, identities and tags",
 			Examples: []Example{
-				{"a2h contact add --id c_li --name 李工 --role peer --identity email:li@example.com", ""},
+				{"a2h contact add --id c_li --name 李工 --role peer --identity email:li@example.com --account wechat:wxid=wxid_li,remark=李工", ""},
 				{"a2h contact add --id c_zhang --name 张总 --role boss:primary --role partner --identity phone:+8613800000000 --tag 只看结论 --dry-run", ""},
 			},
 			Flags: []Flag{
@@ -100,9 +105,10 @@ func contactCommands() []*Command {
 				{Name: "notes", Type: FlagString, Description: "Free-form notes"},
 				{Name: "role", Type: FlagString, Repeatable: true, Description: "<role> or <role>:primary; a single role becomes primary"},
 				{Name: "identity", Type: FlagString, Repeatable: true, Identity: true, Description: "kind:value, e.g. phone:+8613800000000"},
+				account,
 				{Name: "tag", Type: FlagString, Repeatable: true, Description: "Tag"},
 			},
-			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact}",
+			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact, warnings[]}",
 			Run: func(ctx *Context) (any, error) {
 				roles, err := parseRoles(ctx.Strings("role"), "role")
 				if err != nil {
@@ -110,7 +116,7 @@ func contactCommands() []*Command {
 				}
 				return withService(ctx, func(s svc) (any, error) {
 					res, err := s.AddContact(app.NewContact{ID: ctx.String("id"), Name: ctx.String("name"), Locale: ctx.String("locale"), Org: ctx.String("org"),
-						Title: ctx.String("title"), Notes: ctx.String("notes"), Roles: roles, Identities: ctx.Strings("identity"), Tags: ctx.Strings("tag")}, ctx.DryRun)
+						Title: ctx.String("title"), Notes: ctx.String("notes"), Roles: roles, Identities: ctx.Strings("identity"), Accounts: ctx.Strings("account"), Tags: ctx.Strings("tag")}, ctx.DryRun)
 					if err != nil {
 						return nil, err
 					}
@@ -119,7 +125,7 @@ func contactCommands() []*Command {
 			},
 		},
 		{
-			Name: "contact update", Summary: "Change a contact's profile, roles or tags",
+			Name: "contact update", Summary: "Change a contact's profile, roles, tags or accounts",
 			Examples: []Example{
 				{"a2h contact update --id c_li --title 后端负责人 --add-tag sdk", ""},
 				{"a2h contact update --id c_li --add-role manager:primary --remove-role peer --dry-run", ""},
@@ -135,6 +141,7 @@ func contactCommands() []*Command {
 				{Name: "remove-role", Type: FlagString, Repeatable: true, Description: "Role to remove"},
 				{Name: "add-tag", Type: FlagString, Repeatable: true, Description: "Tag to add"},
 				{Name: "remove-tag", Type: FlagString, Repeatable: true, Description: "Tag to remove"},
+				account,
 			},
 			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact}",
 			Run: func(ctx *Context) (any, error) {
@@ -143,9 +150,9 @@ func contactCommands() []*Command {
 					return nil, err
 				}
 				in := app.ContactUpdate{ID: ctx.String("id"), Name: ctx.Optional("name"), Locale: ctx.Optional("locale"), Org: ctx.Optional("org"), Title: ctx.Optional("title"),
-					Notes: ctx.Optional("notes"), AddRoles: addRoles, RemoveRoles: ctx.Strings("remove-role"), AddTags: ctx.Strings("add-tag"), RemoveTags: ctx.Strings("remove-tag")}
-				if in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags) == 0 {
-					return nil, usageError("nothing_to_update", "pass at least one of --name, --org, --title, --notes, --add-role, --remove-role, --add-tag, --remove-tag", "no change requested")
+					Notes: ctx.Optional("notes"), AddRoles: addRoles, RemoveRoles: ctx.Strings("remove-role"), AddTags: ctx.Strings("add-tag"), RemoveTags: ctx.Strings("remove-tag"), Accounts: ctx.Strings("account")}
+				if in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags)+len(in.Accounts) == 0 {
+					return nil, usageError("nothing_to_update", "pass at least one of --name, --org, --title, --notes, --add-role, --remove-role, --add-tag, --remove-tag, --account", "no change requested")
 				}
 				return withService(ctx, func(s svc) (any, error) {
 					res, err := s.UpdateContact(in, ctx.DryRun)
@@ -186,13 +193,13 @@ func contactCommands() []*Command {
 			},
 		},
 		{
-			Name: "contact link", Summary: "Attach a platform identity to a contact",
+			Name: "contact link", Summary: "Attach a phone number or email to a contact",
 			Examples: []Example{
-				{"a2h contact link --id c_zhang --identity lark_union_id:on_zhang", ""},
+				{"a2h contact link --id c_zhang --identity email:zhang@example.com", ""},
 				{"a2h contact link --id c_zhang --identity phone:138-0000-0000 --dry-run", "normalized to +8613800000000"},
 			},
 			Flags:   []Flag{contactID, identity},
-			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact}; exit 5 with details.contact_ids if another contact has it",
+			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact, warnings[]}; exit 5 with details.contact_ids if another contact has it",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) {
 					res, err := s.LinkIdentity(ctx.String("id"), ctx.String("identity"), ctx.DryRun)
@@ -204,10 +211,10 @@ func contactCommands() []*Command {
 			},
 		},
 		{
-			Name: "contact unlink", Summary: "Detach a platform identity from a contact",
+			Name: "contact unlink", Summary: "Detach a phone number or email from a contact",
 			Examples: []Example{
 				{"a2h contact unlink --id c_zhang --identity email:old@example.com", ""},
-				{"a2h contact unlink --id c_zhang --identity slack_user_id:U0001 --dry-run", ""},
+				{"a2h contact unlink --id c_zhang --identity phone:+8613800000000 --dry-run", ""},
 			},
 			Flags:   []Flag{contactID, identity},
 			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact}",

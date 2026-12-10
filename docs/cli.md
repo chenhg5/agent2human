@@ -78,15 +78,21 @@ Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
 |---|---|
 | `contact list [--role <r>] [--reveal]` | `--role` also matches roles that extend it (a boss counts as a manager) |
 | `contact get --id <c> [--reveal]` | adds `knobs`, `disable_rules`, `rules` (contact-scoped rule ids), `warnings` (no role / no primary role) |
-| `contact find (--role <r> \| --query <text>)` | both may be given (AND). `--query` is a case-insensitive substring of name, tags, title, org or notes. Each candidate has `reasons`; best match first |
-| `contact add --id --name [--locale <bcp47>] [--org] [--title] [--notes] [--role <r>[:primary]]... [--identity <kind>:<value>]... [--tag <t>]...` | a single role becomes primary. Existing id: exit 5 `contact_exists`; unknown role: exit 3 |
-| `contact update --id [--name] [--locale <bcp47>] [--org] [--title] [--notes] [--add-role <r>[:primary]]... [--remove-role <r>]... [--add-tag]... [--remove-tag]...` | `:primary` makes that role the only primary. No flags: exit 2 `nothing_to_update` |
+| `contact find (--role <r> \| --query <text> \| --account <platform.field=value>)` | criteria combine (AND). `--query` is a case-insensitive substring of name, tags, title, org, notes or a descriptive account field (remark, nickname, name, ...). `--account` matches an identifier field exactly after normalization (`lark.open_id=ou_x`, `wechat.wxid=wxid_x`; `feishu` = `lark`); a descriptive field there is exit 2 `invalid_account`. Each candidate has `reasons`; best match first |
+| `contact add --id --name [--locale <bcp47>] [--org] [--title] [--notes] [--role <r>[:primary]]... [--identity <kind>:<value>]... [--account <platform>:<field>=<value>[,...]]... [--tag <t>]...` | a single role becomes primary. `--account` also takes `label=` and `primary=true`. Existing id: exit 5 `contact_exists`; unknown role: exit 3 |
+| `contact update --id [--name] [--locale <bcp47>] [--org] [--title] [--notes] [--add-role <r>[:primary]]... [--remove-role <r>]... [--add-tag]... [--remove-tag]... [--account <platform>:<field>=<value>[,...]]...` | `:primary` makes that role the only primary. `--account` merges fields into the account with that platform and label. No flags: exit 2 `nothing_to_update` |
 | `contact delete --id <c>` | also deletes the contact's identities and contact-scoped rules. Needs `--yes` when stdout is not a terminal (agents, scripts) and `--force` on a terminal; otherwise exit 2 `confirmation_required`. `--dry-run` needs neither |
 | `contact link --id <c> --identity <kind>:<value>` | the value is normalized first (`phone:138 0000 0000` = `phone:+8613800000000`). Owned by another contact: exit 5 `identity_conflict`, `details.contact_ids` names the owner. Already on this contact: no change |
 | `contact unlink --id <c> --identity <kind>:<value>` | removing the last identity is allowed. Not linked: exit 3 `identity_not_linked` |
+| `contact account set --id <c> --platform <p> [--label <l>] --field <name>=<value>... [--primary]` | creates the account or merges the fields into it; an empty value removes a field. Identifier fields are normalized; one another contact has: exit 5 `identity_conflict`. `--primary` makes it the contact's only primary account |
+| `contact account remove --id <c> --platform <p> [--label <l>]` | no such account: exit 3 `account_not_found`, the suggestion lists the contact's accounts |
+| `contact reach --to <c>[,<c>...] [--platform <p>]` | how to find each person: `{platform, to[{id, name, honorific, locale, primary_platform, platforms[], timezone, quiet_hours, accounts[]}]}`. Accounts are **not masked** (finding the person is the point) and come primary first; with `--platform` only that platform's. A recipient without an account there: exit 3 `account_not_found`, `details.platforms` lists what they have |
+| `platform list [--lang zh\|en]` | the platform registry: `[{id, aliases[], name, id_fields[], descriptive_fields[]}]`, descriptions in the policy's language by default |
 | `contact merge --id <a> --into <b>` | identities, roles, tags, `disable_rules`, knobs and contact rules of `a` move to `b`; `a` is deleted. Where both set a value, `b`'s wins and `conflicts[{field, kept, dropped}]` lists it (`--dry-run` shows them in `details`). Records merge event `me_NNNN` with a snapshot of both contacts and the moved rules (for unmerge in M1) |
 
-**Masking.** Phone numbers and emails are masked in every output (`+86138****0000`, `z***@example.com`; `masked: true`) except `contact get`/`list --reveal`. Error messages, `details` and the echoed `input.argv` mask them too. Other identity kinds are IDs and are shown as stored.
+**Masking.** Phone numbers and emails are masked in every output (`+86138****0000`, `z***@example.com`; `masked: true`) except `contact get`/`list --reveal`. Account identifier fields are masked the same way (`ou_***le`; the account's `masked[]` names them); descriptive fields (name, remark) are not. `contact reach` and `brief get --channel` show accounts unmasked because locating the person is their job. Error messages, `details` and the echoed `input.argv` mask them too (`--account`, `--field` values are echoed as `***`).
+
+**Deprecated identity kinds.** `--identity lark_open_id:x`, `lark_union_id:x` and `slack_user_id:x` still work and are stored as the account fields `lark.open_id`, `lark.union_id` and `slack.user_id`; the result carries a `warnings[]` entry pointing to `--account`.
 
 **Versions.** Every write that changes something records a policy version with source `cli:<command>` (e.g. `cli:contact merge`), exactly like `policy apply`. `link`, `unlink` and `merge` also record a merge event. `policy export` always reflects the current state.
 
@@ -99,7 +105,7 @@ The effective policy for writing to these people in this scenario. Every item sa
 | Field | Content |
 |---|---|
 | `locale` | the recipients' BCP 47 locale (the first recipient's if they differ, with a warning) |
-| `to[]` | `{id, name, roles[], primary_role, locale, honorific}`: the honorific is per recipient and never merged |
+| `to[]` | `{id, name, roles[], primary_role, locale, honorific, reach[]}`: the honorific is per recipient and never merged. `reach` is present when `--channel` names a platform (its id is a platform id such as `wechat` or `lark`) and lists the recipient's accounts there, unmasked |
 | `scenario`, `channel` | `{id, name}` (`channel` is `null` without `--channel`) |
 | `policy_version` | the stored policy version the brief was built from |
 | `knobs` | dotted path → `{value, from}`, e.g. `"length.max_lines": {"value": 3, "from": "contact:c_zhang"}` |

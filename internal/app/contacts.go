@@ -148,12 +148,27 @@ type Candidate struct {
 	Reasons []string `json:"reasons"`
 }
 
-// FindContacts matches contacts by role (including roles that extend it)
-// and/or a case-insensitive substring of name, tags, title, org or notes.
+// FindContacts matches contacts by role (including roles that extend it),
+// a case-insensitive substring of name, tags, title, org, notes or a
+// descriptive account field (remark, nickname, ...), and/or an exact
+// account identifier (platform.field=value). All given criteria must match.
 // Results are ordered by number of reasons, then id.
-func (s *Service) FindContacts(role, query string) ([]Candidate, error) {
-	if role == "" && strings.TrimSpace(query) == "" {
-		return nil, Invalid("missing_criteria", "pass --role <role> or --query <text>", "contact find needs --role or --query")
+func (s *Service) FindContacts(role, query, account string) ([]Candidate, error) {
+	if role == "" && strings.TrimSpace(query) == "" && account == "" {
+		return nil, Invalid("missing_criteria", "pass --role <role>, --query <text> or --account <platform.field=value>", "contact find needs --role, --query or --account")
+	}
+	owner := ""
+	if account != "" {
+		ref, err := domain.ParseAccountRef(account)
+		if err != nil {
+			return nil, Invalid("invalid_account", "write --account platform.field=value with an identifier field, e.g. lark.open_id=ou_xxx; see a2h platform list", "%s", err.Error())
+		}
+		if owner, err = s.contactByAccount(ref); err != nil {
+			return nil, err
+		}
+		if owner == "" {
+			return []Candidate{}, nil
+		}
 	}
 	p, err := s.load()
 	if err != nil {
@@ -167,6 +182,13 @@ func (s *Service) FindContacts(role, query string) ([]Candidate, error) {
 	for i := range p.Contacts {
 		c := &p.Contacts[i]
 		var reasons []string
+		if owner != "" {
+			if c.ID != owner {
+				continue
+			}
+			ref, _ := domain.ParseAccountRef(account)
+			reasons = append(reasons, "account "+ref.Platform+"."+ref.Field+" matches")
+		}
 		if role != "" {
 			r := roleMatch(p, c, role)
 			if r == "" {
@@ -188,6 +210,7 @@ func (s *Service) FindContacts(role, query string) ([]Candidate, error) {
 			match("title", c.Title)
 			match("org", c.Org)
 			match("notes", c.Notes)
+			reasons = append(reasons, accountMatches(c, q, query)...)
 			if len(reasons) == n {
 				continue
 			}
@@ -206,7 +229,8 @@ func (s *Service) FindContacts(role, query string) ([]Candidate, error) {
 // ContactResult is the outcome of a contact write.
 type ContactResult struct {
 	*MutationResult
-	Contact *ContactView `json:"contact,omitempty"`
+	Contact  *ContactView `json:"contact,omitempty"`
+	Warnings []string     `json:"warnings,omitempty"` // e.g. deprecated identity kinds
 }
 
 func (s *Service) contactResult(res *MutationResult, p *domain.Policy, id string) *ContactResult {
@@ -224,6 +248,7 @@ type NewContact struct {
 	Locale                      string // BCP 47; empty: the policy default
 	Roles                       []domain.ContactRole
 	Identities                  []string // kind:value
+	Accounts                    []string // platform:field=value,...
 	Tags                        []string
 }
 
@@ -251,13 +276,22 @@ func (s *Service) AddContact(in NewContact, dryRun bool) (*ContactResult, error)
 			}
 			c.Identities = append(c.Identities, id)
 		}
+		accounts, err := parseAccounts(in.Accounts)
+		if err != nil {
+			return nil, err
+		}
+		if err := addAccounts(p, &c, accounts); err != nil {
+			return nil, err
+		}
 		p.Contacts = append(p.Contacts, c)
 		return nil, nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return s.contactResult(res, p, in.ID), nil
+	out := s.contactResult(res, p, in.ID)
+	out.Warnings = legacyWarnings(in.Identities)
+	return out, nil
 }
 
 func checkRoles(p *domain.Policy, roles []domain.ContactRole) error {
@@ -285,6 +319,7 @@ type ContactUpdate struct {
 	AddRoles                []domain.ContactRole // a role marked primary becomes the only primary
 	RemoveRoles             []string
 	AddTags, RemoveTags     []string
+	Accounts                []string // platform:field=value,...; merged into the account with that platform and label
 }
 
 // UpdateContact edits a contact's profile, roles and tags.
@@ -334,6 +369,13 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 		}
 		c.Tags = removeAll(append(c.Tags, in.AddTags...), in.RemoveTags)
 		c.Tags = uniq(c.Tags)
+		accounts, err := parseAccounts(in.Accounts)
+		if err != nil {
+			return nil, err
+		}
+		if err := addAccounts(p, c, accounts); err != nil {
+			return nil, err
+		}
 		return nil, nil
 	})
 	if err != nil {
@@ -381,7 +423,9 @@ func (s *Service) LinkIdentity(contactID, raw string, dryRun bool) (*ContactResu
 	if err != nil {
 		return nil, err
 	}
-	return s.contactResult(res, p, contactID), nil
+	out := s.contactResult(res, p, contactID)
+	out.Warnings = legacyWarnings([]string{raw})
+	return out, nil
 }
 
 // UnlinkIdentity removes an identity from a contact (even its last one).
@@ -410,7 +454,9 @@ func (s *Service) UnlinkIdentity(contactID, raw string, dryRun bool) (*ContactRe
 	if err != nil {
 		return nil, err
 	}
-	return s.contactResult(res, p, contactID), nil
+	out := s.contactResult(res, p, contactID)
+	out.Warnings = legacyWarnings([]string{raw})
+	return out, nil
 }
 
 func identityEvent(kind string, before domain.Contact, id domain.Identity) *domain.MergeEvent {

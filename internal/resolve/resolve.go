@@ -74,6 +74,9 @@ type Recipient struct {
 	PrimaryRole string   `json:"primary_role,omitempty"`
 	Locale      string   `json:"locale"`              // BCP 47; the contact's, else the policy default
 	Honorific   string   `json:"honorific,omitempty"` // how to address this person; per recipient, never merged
+	// Reach lists the recipient's accounts on the brief's channel platform
+	// (when the channel id names a platform, e.g. lark or wechat), unmasked.
+	Reach []domain.Account `json:"reach,omitempty"`
 }
 
 // Ref names a scenario or channel.
@@ -201,6 +204,9 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 			roles = append(roles, r.Role)
 		}
 		b.To = append(b.To, Recipient{ID: c.ID, Name: c.Name, Roles: roles, PrimaryRole: c.PrimaryRole(), Locale: p.EffectiveLocale(c)})
+		if ch != nil {
+			b.To[len(b.To)-1].Reach = accountsOn(c, domain.CanonicalPlatform(ch.ID))
+		}
 		switch {
 		case len(c.Roles) == 0:
 			b.Warnings = append(b.Warnings, fmt.Sprintf("%s has no role: only global, scenario, channel and contact layers apply", c.ID))
@@ -339,7 +345,9 @@ func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *dom
 			ls = append(ls, layer{name: "role:" + id, knobs: r.Knobs, disable: r.DisableRules})
 		}
 	}
-	ls = append(ls, layer{name: "scenario:" + sc.ID, knobs: sc.Knobs, disable: sc.DisableRules})
+	if sc != nil {
+		ls = append(ls, layer{name: "scenario:" + sc.ID, knobs: sc.Knobs, disable: sc.DisableRules})
+	}
 	if ch != nil {
 		ls = append(ls, layer{name: "channel:" + ch.ID, knobs: ch.Knobs, disable: ch.DisableRules})
 	}
