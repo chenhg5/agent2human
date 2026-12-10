@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query"
+import { keepPreviousData, QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query"
 import { Command } from "cmdk"
-import { CheckSquare, ChevronDown, Copy, History, Layers, Moon, Search, Sun, Users } from "lucide-react"
+import { CheckSquare, ChevronDown, Copy, Globe, History, Layers, Moon, Search, Sun, Users } from "lucide-react"
 import { LazyMotion, m, MotionConfig } from "motion/react"
 import { api, briefPath, type Brief, type Contact, type Named, type Page, type Platform, type Policy, type Role, type Rule, type Selection } from "./api"
-import { chinese, t } from "./strings"
+import { stringsFor, StringsContext, useStrings } from "./strings"
+import { LanguageMenu, useLanguage } from "./components/language"
 import { type Catalog, ContextBar, Empty, ErrorNotice, labelSource } from "./components/common"
 import { BriefView } from "./components/brief"
 import { ContactsView } from "./components/contacts"
@@ -54,7 +55,17 @@ function directoryName(file: string) {
   return parts.at(-2) ?? (file.startsWith("/") ? "/" : ".")
 }
 
-function App() {
+function LocalizedApp() {
+  const { language, locale, changeLanguage } = useLanguage()
+  const strings = useMemo(() => stringsFor(locale), [locale])
+  return <StringsContext.Provider value={strings}>
+    <App language={language} changeLanguage={changeLanguage} />
+  </StringsContext.Provider>
+}
+
+function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, "language" | "changeLanguage">) {
+  const strings = useStrings()
+  const { chinese, t } = strings
   const [page, setPage] = useState(readPage)
   const [theme, setTheme] = useTheme()
   const [selection, setSelection] = useState<Selection>({ to: [], scenario: "", channel: "" })
@@ -62,11 +73,14 @@ function App() {
   const [focusedRule, setFocusedRule] = useState<Rule>()
   const [editor, setEditor] = useState(emptyEditor)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [languageOpen, setLanguageOpen] = useState(false)
+  const languageFromCommand = useRef(false)
+  const commandTrigger = useRef<HTMLButtonElement>(null)
   const [copyStatus, setCopyStatus] = useState<"copied" | "copyFailed">()
   const [contactList, roleList, scenarioList, channelList, rules, info, platforms] = useQueries({ queries: [
     query<Contact[]>("contacts"), query<Role[]>("roles"), query<Named[]>("scenarios"),
     query<Named[]>("channels"), query<Rule[]>("rules"), query<Policy>("policy/version"),
-    query<Platform[]>(`platforms?lang=${chinese ? "zh" : "en"}`),
+    { ...query<Platform[]>(`platforms?lang=${chinese ? "zh" : "en"}`), placeholderData: keepPreviousData },
   ] })
   const data: Catalog = { contacts: contactList.data ?? [], roles: roleList.data ?? [], scenarios: scenarioList.data ?? [], channels: channelList.data ?? [] }
   const titles = new Map((rules.data ?? []).map((rule) => [rule.id, rule.statement]))
@@ -77,8 +91,11 @@ function App() {
   const disabled = !draftText || review.running
   const showsContext = page === "check" || page === "brief"
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.lang = chinese ? "zh-CN" : "en"
+    document.title = `${t(page)} · agent2human`
+  }, [chinese, page, t])
+  useEffect(() => {
     const onHash = () => setPage(readPage())
     addEventListener("hashchange", onHash)
     return () => removeEventListener("hashchange", onHash)
@@ -121,7 +138,7 @@ function App() {
       setCopyStatus("copyFailed")
     }
   }
-  const catalogError = [contactList.error, roleList.error, scenarioList.error, channelList.error, rules.error, info.error, platforms.error].find(Boolean)
+  const catalogError = [contactList.error, roleList.error, scenarioList.error, channelList.error, rules.error, info.error].find(Boolean)
   const loading = contactList.isPending || roleList.isPending || scenarioList.isPending || channelList.isPending
   return <div className="app-shell">
     <a className="skip" href="#main-content" onClick={(event) => {
@@ -146,7 +163,7 @@ function App() {
     <main id="main-content" tabIndex={-1}>
       <header className="toolbar">
         <h1>{t(page)}</h1><span className="toolbar-description">{t(`${page}Sub`)}</span>
-        <Button id="command-trigger" className="quick-search" onClick={() => setCommandOpen(true)}><Search size={15} /><span>{t("search")}</span><kbd>⌘K</kbd></Button>
+        <Button ref={commandTrigger} className="quick-search" onClick={() => setCommandOpen(true)}><Search size={15} /><span>{t("search")}</span><kbd>⌘K</kbd></Button>
         <label className="theme-select" title={t("theme")}>
           {theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
           <span className="sr-only">{t("theme")}</span>
@@ -154,7 +171,9 @@ function App() {
             <option value="system">{t("system")}</option><option value="light">{t("light")}</option><option value="dark">{t("dark")}</option>
           </select><ChevronDown size={12} />
         </label>
+        <LanguageMenu value={language} open={languageOpen} onOpenChange={setLanguageOpen} onChange={changeLanguage} />
       </header>
+      {platforms.error && <div className="content-state"><ErrorNotice error={platforms.error} /></div>}
       {catalogError ? <div className="content-state"><ErrorNotice error={catalogError} /></div> : loading ? <p className="content-state muted" role="status">{t("loading")}</p> : <>
         {showsContext && <ContextBar data={data} value={selection} onChange={(value) => { setSelection(value); setFocusedRule(undefined) }}>
           {page === "check" && <>
@@ -176,9 +195,19 @@ function App() {
         </m.div>
       </>}
     </main>
-    <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
+    <CommandDialog open={commandOpen} onOpenChange={setCommandOpen} onCloseAutoFocus={() => {
+      if (languageFromCommand.current) {
+        languageFromCommand.current = false
+        setLanguageOpen(true)
+      } else commandTrigger.current?.focus()
+    }}>
       <Command.Group heading={t("actions")}>{pages.map(({ id, icon: Icon }) =>
-        <Command.Item key={id} value={`page-${id}`} keywords={[t(id)]} onSelect={() => { navigate(id); setCommandOpen(false) }}><Icon size={15} />{t(id)}</Command.Item>)}</Command.Group>
+        <Command.Item key={id} value={`page-${id}`} keywords={[t(id)]} onSelect={() => { navigate(id); setCommandOpen(false) }}><Icon size={15} />{t(id)}</Command.Item>)}
+        <Command.Item value="change-language" keywords={["Language", "语言"]} onSelect={() => {
+          languageFromCommand.current = true
+          setCommandOpen(false)
+        }}><Globe size={15} />{t("changeLanguage")}</Command.Item>
+      </Command.Group>
       <Command.Group heading={t("contacts")}>{data.contacts.map((c) =>
         <Command.Item key={c.id} value={`contact-${c.id}`} keywords={[c.name, c.org ?? "", c.title ?? ""]} onSelect={() => {
           setSelectedContact(c.id); navigate("contacts"); setCommandOpen(false)
@@ -188,7 +217,7 @@ function App() {
           setSelection((before) => ({ ...before, scenario: s.id })); navigate("brief"); setCommandOpen(false)
         }}>{s.name}</Command.Item>)}</Command.Group>
       <Command.Group heading={t("rules")}>{(rules.data ?? []).map((rule) =>
-        <Command.Item key={rule.id} value={`rule-${rule.id}`} keywords={[rule.statement, labelSource(rule.scope, data)]} onSelect={() => {
+        <Command.Item key={rule.id} value={`rule-${rule.id}`} keywords={[rule.statement, labelSource(rule.scope, data, strings)]} onSelect={() => {
           navigate("brief"); setFocusedRule(rule); setCommandOpen(false)
         }}>{rule.statement}</Command.Item>)}</Command.Group>
     </CommandDialog>
@@ -200,7 +229,7 @@ document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <LazyMotion features={motionFeatures} strict><MotionConfig reducedMotion="user" transition={{ duration: 0.26, ease: easing }}>
-      <App />
+      <LocalizedApp />
     </MotionConfig></LazyMotion>
   </QueryClientProvider>,
 )

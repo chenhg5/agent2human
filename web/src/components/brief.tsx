@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { type Brief, type Rule, type RuleItem } from "../api"
-import { checkName, chinese, enforcement, phrasing, settingName, settingValue, t } from "../strings"
+import { useStrings, type Strings } from "../strings"
 import { type Catalog, Empty, labelSource, nameOf, Source } from "./common"
 import { Badge, Fold, Panel } from "./ui"
 
@@ -9,6 +9,7 @@ function Meter({ value }: { value: number }) {
 }
 
 function SelectedRule({ rule, data }: { rule: Rule; data: Catalog }) {
+  const { t } = useStrings()
   return <Panel className="selected-rule" title={t("rules")}>
     <div className="brief-rule focused-rule" id={`rule-${rule.id}`}>
       <Badge strength={rule.strength} /><RuleLine rule={{ rule_id: rule.id, text: rule.statement, from: rule.scope, enforcement: rule.enforcement }} data={data} />
@@ -17,6 +18,8 @@ function SelectedRule({ rule, data }: { rule: Rule; data: Catalog }) {
 }
 
 export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Catalog; focusRule?: Rule }) {
+  const strings = useStrings()
+  const { checkName, phrasing, settingName, settingValue, t } = strings
   const [filter, setFilter] = useState("")
   if (!brief) return focusRule ? <div className="brief-view"><SelectedRule rule={focusRule} data={data} /></div> : <Empty>{t("noSelection")}</Empty>
   const chains = new Set(brief.to.flatMap((recipient) =>
@@ -84,13 +87,14 @@ export function BriefView({ brief, data, focusRule }: { brief?: Brief; data: Cat
         {disabled.length > 0 && <Fold title={`${t("disabled")} · ${disabled.length}`}>
           {disabled.map((rule) => <div className="plain-row" key={rule.rule_id}><RuleLine rule={rule} data={data} /></div>)}
         </Fold>}
-        {brief.warnings?.map((warning) => <p key={warning} className="brief-warning">{briefWarning(warning, data)}</p>)}
+        {brief.warnings?.map((warning) => <p key={warning} className="brief-warning">{briefWarning(warning, data, strings)}</p>)}
       </div>
     </div>
   </div>
 }
 
 function RuleLine({ rule, data }: { rule: RuleItem; data: Catalog }) {
+  const { enforcement } = useStrings()
   return <div title={rule.rule_id}>{rule.text}<div className="rule-source">
     <Source from={rule.from} data={data} />
     {rule.enforcement?.length ? ` · ${rule.enforcement.map(enforcement).join(" + ")}` : null}
@@ -98,10 +102,11 @@ function RuleLine({ rule, data }: { rule: RuleItem; data: Catalog }) {
 }
 
 
-function briefWarning(warning: string, data: Catalog) {
+function briefWarning(warning: string, data: Catalog, strings: Strings) {
+  const { chinese, settingName, t } = strings
   if (!chinese) return warning
   const contact = (id: string) => nameOf(data.contacts, id)
-  const source = (id: string) => labelSource(id, data)
+  const source = (id: string) => labelSource(id, data, strings)
   const messages: [RegExp, (...values: string[]) => string][] = [
     [/^(\S+) has no role:/, (id) => `${contact(id)}没有角色。简报仅使用通用原则、场景、渠道和个人偏好。`],
     [/^(\S+) has several roles and none is primary: the last listed role \(([^)]+)\)/,

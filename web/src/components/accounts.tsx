@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Eye, EyeOff } from "lucide-react"
 import { api, type Account, type Contact, type Platform } from "../api"
-import { phrasing, t } from "../strings"
+import { useStrings } from "../strings"
 import { ErrorNotice, nameOf } from "./common"
 import { Button } from "./ui"
 
@@ -12,6 +12,7 @@ const labels: Record<string, [string, string]> = {
 }
 
 export function AccountsPanel({ contact, platforms }: { contact: Contact; platforms: Platform[] }) {
+  const { phrasing } = useStrings()
   const groups = new Map<string, Account[]>()
   for (const account of contact.accounts) {
     const group = groups.get(account.platform) ?? []
@@ -30,6 +31,7 @@ export function AccountsPanel({ contact, platforms }: { contact: Contact; platfo
 function AccountCard({ id, contact, name, platform, accounts }: {
   id: string; contact: string; name: string; platform?: Platform; accounts: Account[]
 }) {
+  const { phrasing, t } = useStrings()
   const [revealed, setRevealed] = useState<Account[]>()
   const [error, setError] = useState<unknown>()
   const [busy, setBusy] = useState(false)

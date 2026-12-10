@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Eye, EyeOff, Search } from "lucide-react"
 import { api, type Contact, type Platform } from "../api"
-import { phrasing, settingName, settingValue, t } from "../strings"
+import { useStrings } from "../strings"
 import { type Catalog, Empty, ErrorNotice, matches, nameOf } from "./common"
 import { AccountsPanel } from "./accounts"
 import { Avatar, Button, Panel } from "./ui"
@@ -19,6 +19,7 @@ const identityNames: Record<string, [string, string]> = {
 }
 
 export function ContactsView({ data, current, onSelect, titles, platforms }: { data: Catalog; current: string; onSelect: (id: string) => void; titles: Map<string, string>; platforms: Platform[] }) {
+  const { t } = useStrings()
   const [query, setQuery] = useState("")
   const visible = data.contacts.filter((c) => matches([c.name, c.org, c.title, nameOf(data.roles, c.primary_role), ...c.tags].join(" "), query))
   const groups = new Map<string, Contact[]>()
@@ -56,6 +57,7 @@ export function ContactsView({ data, current, onSelect, titles, platforms }: { d
 }
 
 function ContactDetails({ contact, data, titles, platforms }: { contact: Contact; data: Catalog; titles: Map<string, string>; platforms: Platform[] }) {
+  const { phrasing, settingName, settingValue, t } = useStrings()
   const [revealed, setRevealed] = useState<Contact["identities"]>()
   const [error, setError] = useState<unknown>()
   const request = useRef<AbortController | null>(null)

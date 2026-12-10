@@ -25,7 +25,7 @@ Treat the URL printed at startup as a temporary credential. The first visit exch
 - **Brief preview.** Select a layer to filter the resolved rules, style settings, and checks. Hover a source label for its machine ID. When recipients differ, the merged style settings identify whose value was used.
 - **Contacts.** Search the address book and browse by role. Arrow keys or J and K move through the list. Identity values are masked by default. Show identities reveals values in the current detail view, and Hide identities or leaving that contact removes them from the view.
 - **Platform accounts and records.** Contacts groups accounts by platform and reveals identifiers on demand. Records filters the message log and shows stored text and the linked draft check.
-- **Search and appearance.** Command+K or Ctrl+K opens search, and Escape closes it. Appearance defaults to the system setting. Interface copy follows the browser language, while configured policy text stays in its original language.
+- **Search and appearance.** Command+K or Ctrl+K opens search, and Escape closes it. Appearance defaults to the system setting. The language menu beside Appearance lets you switch between the browser default, Simplified Chinese, and English. The browser remembers your choice, and policy text and draft check explanations keep their configured language.
 
 The UI checks drafts locally and displays approval guidance. It has no send action, policy editing, or model scoring.
 

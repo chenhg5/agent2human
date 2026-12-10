@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query"
 import { ArrowRight, Check as Tick, ChevronRight, CircleAlert, CircleCheck, CircleX, LockKeyhole, Plus, X } from "lucide-react"
 import { m } from "motion/react"
 import { api, type Brief, type Check, type Draft, type Report, type Selection, type Strength } from "../api"
-import { checkName, phrasing, t } from "../strings"
+import { useStrings } from "../strings"
 import { type Catalog, ErrorNotice, nameOf, Source } from "./common"
 import { Badge, Button, Fold } from "./ui"
 
@@ -73,11 +73,12 @@ const sectionLabels: Record<string, [string, string]> = {
   reference: ["Reference", "关联事项"], reason: ["Reason", "原因"], alternative: ["Alternative", "替代方案"],
   acknowledge: ["Acknowledgment", "说明"], fix: ["Remedy", "补救"], prevention: ["Prevention", "预防"], specific_help: ["Help received", "具体帮助"],
 }
-const sectionName = (section: string) => sectionLabels[section] ? phrasing(...sectionLabels[section]) : section
 
 function EditorFields({ editor, template, onChange, onTextMode }: {
   editor: EditorState; template: string[]; onChange: (value: EditorState) => void; onTextMode: () => void
 }) {
+  const { phrasing, t } = useStrings()
+  const sectionName = (section: string) => sectionLabels[section] ? phrasing(...sectionLabels[section]) : section
   const { fields } = editor
   const save = (value: Partial<Structured>) => onChange({ ...editor, fields: { ...fields, ...value } })
   const textFields = template.filter((section) => !["ask", "question", "options", "deadline"].includes(section))
@@ -152,6 +153,7 @@ function markLine(line: string, start: number, marks: Mark[], active?: string) {
 }
 
 function Preview({ report, brief, active, data, waiting }: { report?: Report; brief?: Brief; active?: string; data: Catalog; waiting: boolean }) {
+  const { phrasing, t } = useStrings()
   const marks: Mark[] = (report?.checks ?? []).flatMap((check) => check.pass ? [] : (check.evidence ?? [])
     .filter((e) => !e.in || e.in === "text").map((e) => ({ from: e.start, to: e.end, rule: check.rule_id, strength: check.strength })))
   const text = report?.text ?? ""
@@ -196,6 +198,7 @@ function Preview({ report, brief, active, data, waiting }: { report?: Report; br
 }
 
 function CheckTitle({ check, data, titles }: { check: Check; data: Catalog; titles: Map<string, string> }) {
+  const { checkName } = useStrings()
   return <div className="check-heading"><Badge strength={check.strength} />
     <span title={check.rule_id}>{checkName(check.type)}</span><Source from={check.from} data={data} />
     {titles.has(check.rule_id) && <span className="sr-only">{titles.get(check.rule_id)}</span>}
@@ -205,6 +208,7 @@ function CheckTitle({ check, data, titles }: { check: Check; data: Catalog; titl
 export function DraftWorkspace({ editor, onChange, brief, review, data, titles }: {
   editor: EditorState; onChange: (value: EditorState) => void; brief?: Brief; review: ReturnType<typeof useDraftReview>; data: Catalog; titles: Map<string, string>
 }) {
+  const { t } = useStrings()
   const [active, setActive] = useState<string>()
   const report = review.report
   const failed = report?.checks.filter((check) => !check.pass) ?? []

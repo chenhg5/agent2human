@@ -70,6 +70,14 @@ code, pre, .database-path { overflow-wrap: anywhere; }
 .quick-search kbd { margin-left: auto; font: inherit; font-size: 11px; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; }
 .theme-select { display: flex; align-items: center; gap: 5px; position: relative; min-height: 32px; color: var(--secondary); }
 .theme-select select { appearance: none; background: transparent; padding: 3px 0; }
+.btn.toolbar-language {
+  gap: 5px;
+  padding: 0 3px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--secondary);
+  font-weight: 400;
+}
 .context-bar { @apply flex flex-wrap items-center; gap: 8px; flex-shrink: 0; padding: 13px 24px; border-bottom: 1px solid var(--line); }
 .context-actions { @apply flex flex-wrap items-center; margin-left: auto; gap: 8px; }
 .context-select { max-width: 100%; }
@@ -241,6 +249,17 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .select-scroll { @apply grid place-items-center; height: 22px; color: var(--muted); }
 .picker-indicator { width: 15px; height: 15px; border: 1px solid var(--line-strong); border-radius: 3px; color: var(--accent); }
 
+.language-menu {
+  width: 232px;
+}
+
+.language-note {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
 @media (max-width: 1100px) {
   .app-shell { grid-template-columns: 185px minmax(0, 1fr); }
   .draft-split { grid-template-columns: minmax(0, 1fr) minmax(275px, 38%); }
@@ -311,4 +330,8 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
   .records-view { padding-inline: 15px; }
   .records-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .record-details { border-left: 0; border-top: 1px solid var(--line); padding: 12px 0 0; }
+}
+
+@media (max-width: 440px) {
+  .toolbar-language .language-label { display: none; }
 }

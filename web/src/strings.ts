@@ -1,8 +1,12 @@
+import { createContext, useContext } from "react"
+
 const en = {
   workbench: "Workbench", policy: "Policy", check: "Draft check", brief: "Brief preview", contacts: "Contacts", records: "Records",
   checkSub: "Pick a recipient and scenario, then check your draft", briefSub: "See the policy behind each choice",
   contactsSub: "People, relationships, and preferences", recordsSub: "Messages and their draft checks", search: "Search people, rules, scenarios",
   local: "Local data", loading: "Loading…", theme: "Appearance", system: "System", light: "Light", dark: "Dark",
+  interfaceLanguage: "Interface language", changeLanguage: "Change interface language",
+  languageNote: "Policy text and draft check explanations stay in the language set by your policy.",
   to: "To", scenario: "Scenario", channel: "Channel", choosePeople: "Select recipients", chooseScenario: "Select a scenario",
   noChannel: "None", viewBrief: "View brief", copy: "Copy result", copied: "Copied", copyFailed: "Could not copy the result.",
   form: "Structured", text: "Plain text", summary: "Summary", points: "Points", ask: "Request", options: "Options",
@@ -34,6 +38,8 @@ const zh: Record<Key, string> = {
   checkSub: "写给谁、什么场景，写完立即检查", briefSub: "查看每一项生效策略的来源",
   contactsSub: "联系人、关系和个人偏好", recordsSub: "查看留存的消息与检查结果", search: "搜索人、规则、场景",
   local: "本机数据", loading: "正在加载…", theme: "外观", system: "跟随系统", light: "浅色", dark: "深色",
+  interfaceLanguage: "界面语言", changeLanguage: "切换界面语言",
+  languageNote: "这里只切换界面文字。策略原文和检查说明仍按沟通策略显示。",
   to: "发给", scenario: "场景", channel: "渠道", choosePeople: "选择收件人", chooseScenario: "选择场景",
   noChannel: "未指定", viewBrief: "查看简报", copy: "复制结果", copied: "已复制", copyFailed: "无法复制结果。",
   form: "结构化", text: "纯文本", summary: "结论", points: "要点", ask: "请求", options: "选项",
@@ -60,10 +66,6 @@ const zh: Record<Key, string> = {
   noSelection: "选择收件人和场景，查看生效策略。", skip: "跳到正文",
 }
 
-export const chinese = /^zh\b/i.test(navigator.language)
-export const t = (key: Key) => chinese ? zh[key] : en[key]
-export const phrasing = (english: string, simplified: string) => chinese ? simplified : english
-
 const settingNames: Record<string, [string, string]> = {
   formality: ["Formality", "正式程度"], directness: ["Directness", "直接程度"], warmth: ["Warmth", "温度"],
   "length.level": ["Length", "篇幅"], "length.max_lines": ["Line limit", "行数上限"], "length.max_chars": ["Character limit", "字数上限"],
@@ -83,7 +85,19 @@ const checkNames: Record<string, [string, string]> = {
   secret_patterns: ["Credentials", "凭证"], link_domain_allow: ["Allowed links", "链接域名"], language_is: ["Language", "语言"],
   forbid_terms: ["Forbidden terms", "禁用词"], require_any: ["Required terms", "必备词"], regex_forbid: ["Forbidden pattern", "禁用模式"],
 }
-export const settingName = (key: string) => settingNames[key] ? phrasing(...settingNames[key]) : key
-export const settingValue = (value: unknown) => typeof value === "string" && settingValues[value] ? phrasing(...settingValues[value]) : String(value)
-export const checkName = (key: string) => checkNames[key] ? phrasing(...checkNames[key]) : key
-export const enforcement = (key: string) => ({ check: t("program"), guide: t("guide"), judge: t("judge"), approval: t("approvalRule") })[key] ?? key
+export function stringsFor(locale: string) {
+  const chinese = /^zh\b/i.test(locale)
+  const t = (key: Key) => chinese ? zh[key] : en[key]
+  const phrasing = (english: string, simplified: string) => chinese ? simplified : english
+  return {
+    locale, chinese, t, phrasing,
+    settingName: (key: string) => settingNames[key] ? phrasing(...settingNames[key]) : key,
+    settingValue: (value: unknown) => typeof value === "string" && settingValues[value] ? phrasing(...settingValues[value]) : String(value),
+    checkName: (key: string) => checkNames[key] ? phrasing(...checkNames[key]) : key,
+    enforcement: (key: string) => ({ check: t("program"), guide: t("guide"), judge: t("judge"), approval: t("approvalRule") })[key] ?? key,
+  }
+}
+
+export type Strings = ReturnType<typeof stringsFor>
+export const StringsContext = createContext(stringsFor("en"))
+export const useStrings = () => useContext(StringsContext)

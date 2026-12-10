@@ -1,12 +1,12 @@
 import type { Contact, Named, Role, Selection } from "../api"
 import { BriefcaseBusiness, ChevronDown } from "lucide-react"
-import { chinese, t, phrasing } from "../strings"
+import { useStrings, type Strings } from "../strings"
 import { Avatar, ContextSelect, MultiplePicker } from "./ui"
 
 export type Catalog = { contacts: Contact[]; roles: Role[]; scenarios: Named[]; channels: Named[] }
 export const nameOf = (items: Named[], id?: string) => items.find((item) => item.id === id)?.name ?? id ?? ""
 
-export function labelSource(source: string, data: Catalog) {
+export function labelSource(source: string, data: Catalog, { t, phrasing }: Strings) {
   const colon = source.indexOf(":")
   const id = source.slice(colon + 1)
   switch (colon === -1 ? source : source.slice(0, colon)) {
@@ -21,12 +21,14 @@ export function labelSource(source: string, data: Catalog) {
 }
 
 export function Source({ from, data }: { from: string; data: Catalog }) {
-  return <span className="source" title={from}>{labelSource(from, data)}</span>
+  const strings = useStrings()
+  return <span className="source" title={from}>{labelSource(from, data, strings)}</span>
 }
 
 export function ContextBar({ data, value, onChange, children }: {
   data: Catalog; value: Selection; onChange: (value: Selection) => void; children?: React.ReactNode
 }) {
+  const { t } = useStrings()
   const selected = value.to.map((id) => data.contacts.find((contact) => contact.id === id)).filter((c): c is Contact => !!c)
   return <div className="context-bar">
     <MultiplePicker label={t("to")} trigger={<>
@@ -60,6 +62,7 @@ const errorCopy: Record<string, string> = {
 }
 
 export function ErrorNotice({ error }: { error: unknown }) {
+  const { chinese, t, phrasing } = useStrings()
   const detail = error as { code?: string; message?: string; suggestion?: string }
   if (detail.code === "not_initialized") return <p className="error" role="alert">{t("init")}</p>
   const fallback = phrasing("The request failed. Check that a2h ui is running and reload this page.", "请求失败。请确认 a2h ui 仍在运行，再刷新页面。")

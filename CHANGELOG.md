@@ -2,6 +2,14 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## Unreleased
+
+- Switch the web workbench between English, Simplified Chinese, and the system language without losing your current work.
+
+**中文**
+
+- 网页工作台可随时切换中文、英文或跟随系统，保留当前草稿和筛选。
+
 ## v0.2.0
 
 a2h now knows who a person is on each platform and keeps a record of what was sent. It still does not send: agents send by their own means (an API, a CLI, computer use in a chat app, or a person) and record the result in a2h.

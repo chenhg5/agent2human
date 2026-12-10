@@ -1,15 +1,12 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronRight } from "lucide-react"
 import { api, type MessageDetail, type MessageFlag, type MessageSummary, type Named, type Platform } from "../api"
-import { phrasing, t } from "../strings"
+import { useStrings, type Strings } from "../strings"
 import { type Catalog, Empty, ErrorNotice, nameOf } from "./common"
 import { Button, ContextSelect, Panel } from "./ui"
 
 const pageSize = 50
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
-const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" })
-const fullDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 const flagLabels: Record<MessageFlag, [string, string]> = {
   text_changed_after_check: ["Edited after check", "检查后改动"],
@@ -25,13 +22,18 @@ const statuses: Record<string, [string, string]> = {
   scheduled: ["Scheduled", "已安排"],
 }
 
-const flagName = (flag: MessageFlag) => phrasing(...flagLabels[flag])
-const label = (labels: Record<string, [string, string]>, key: string) => labels[key] ? phrasing(...labels[key]) : key
-const recipients = (row: MessageSummary, data: Catalog) => row.to.map((id) => nameOf(data.contacts, id)).join(phrasing(", ", "、"))
+const flagName = (flag: MessageFlag, phrasing: Strings["phrasing"]) => phrasing(...flagLabels[flag])
+const label = (labels: Record<string, [string, string]>, key: string, phrasing: Strings["phrasing"]) => labels[key] ? phrasing(...labels[key]) : key
+const recipients = (row: MessageSummary, data: Catalog, phrasing: Strings["phrasing"]) => row.to.map((id) => nameOf(data.contacts, id)).join(phrasing(", ", "、"))
 const available = (items: Named[], ids: string[]) =>
   [...items, ...[...new Set(ids)].filter((id) => id && !items.some((item) => item.id === id)).map((id) => ({ id, name: id }))]
 
 export function RecordsView({ data, platforms }: { data: Catalog; platforms: Platform[] }) {
+  const { locale, phrasing, t } = useStrings()
+  const [dateFormat, timeFormat] = useMemo(() => [
+    new Intl.DateTimeFormat(locale, { dateStyle: "medium" }),
+    new Intl.DateTimeFormat(locale, { timeStyle: "short" }),
+  ], [locale])
   const [filters, setFilters] = useState({ to: "", platform: "", flag: "" })
   const [limit, setLimit] = useState(pageSize)
   const [selected, setSelected] = useState("")
@@ -68,7 +70,7 @@ export function RecordsView({ data, platforms }: { data: Catalog; platforms: Pla
       <ContextSelect label={phrasing("Platform", "平台")} empty={phrasing("All", "全部")} value={filters.platform} choices={platformChoices}
         onChange={(value) => change("platform", value)} />
       <ContextSelect label={phrasing("Flag", "标记")} empty={phrasing("All", "全部")} value={filters.flag}
-        choices={(Object.keys(flagLabels) as MessageFlag[]).map((id) => ({ id, name: flagName(id) }))}
+        choices={(Object.keys(flagLabels) as MessageFlag[]).map((id) => ({ id, name: flagName(id, phrasing) }))}
         onChange={(value) => change("flag", value)} />
     </div>
     {list.isPending && <p className="content-state muted" role="status">{t("loading")}</p>}
@@ -88,11 +90,11 @@ export function RecordsView({ data, platforms }: { data: Catalog; platforms: Pla
               <button type="button" className="record-row" aria-current={row.id === active.id ? "true" : undefined} onClick={() => setSelected(row.id)}>
                 <time dateTime={row.created_at}>{timeFormat.format(new Date(row.created_at))}</time>
                 <span className="record-summary">
-                  <b>{recipients(row, data)}</b>
+                  <b>{recipients(row, data, phrasing)}</b>
                   <span className="record-meta">{[
                     nameOf(platforms, row.platform) || t("noChannel"),
                     nameOf(data.scenarios, row.scenario) || t("noChannel"),
-                    label(methods, row.method), label(statuses, row.status),
+                    label(methods, row.method, phrasing), label(statuses, row.status, phrasing),
                   ].join(" · ")}</span>
                   <Flags flags={row.flags} />
                 </span>
@@ -109,11 +111,14 @@ export function RecordsView({ data, platforms }: { data: Catalog; platforms: Pla
 }
 
 function Flags({ flags }: { flags: MessageFlag[] }) {
+  const { phrasing } = useStrings()
   if (!flags.length) return null
-  return <span className="record-flags">{flags.map((flag) => <span key={flag} className="chip">{flagName(flag)}</span>)}</span>
+  return <span className="record-flags">{flags.map((flag) => <span key={flag} className="chip">{flagName(flag, phrasing)}</span>)}</span>
 }
 
 function RecordDetails({ id, data, platforms }: { id: string; data: Catalog; platforms: Platform[] }) {
+  const { locale, phrasing, t } = useStrings()
+  const fullDateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale])
   const detail = useQuery({
     queryKey: ["message", id],
     queryFn: ({ signal }) => api<MessageDetail>(`messages/${encodeURIComponent(id)}`, signal),
@@ -125,7 +130,7 @@ function RecordDetails({ id, data, platforms }: { id: string; data: Catalog; pla
     {detail.error && <ErrorNotice error={detail.error} />}
     {row && <>
       <header className="record-detail-heading">
-        <div><h2>{recipients(row, data)}</h2>
+        <div><h2>{recipients(row, data, phrasing)}</h2>
           <p className="muted"><time dateTime={row.created_at}>{fullDateFormat.format(new Date(row.created_at))}</time>
             {" · "}{nameOf(platforms, row.platform) || t("noChannel")}</p></div>
         <code className="muted">{id}</code>

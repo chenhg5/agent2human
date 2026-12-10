@@ -1,14 +1,14 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react"
+import type { ComponentPropsWithRef, ReactNode } from "react"
 import * as Dialog from "@radix-ui/react-dialog"
 import * as Popover from "@radix-ui/react-popover"
 import * as Select from "@radix-ui/react-select"
 import { Command } from "cmdk"
 import { Check, ChevronDown, ChevronRight, ChevronUp, X } from "lucide-react"
-import { t } from "../strings"
+import { useStrings } from "../strings"
 import type { Strength } from "../api"
 
 // shadcn-style primitives keep the local tokens and Radix behavior together.
-export function Button({ className = "", type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Button({ className = "", type = "button", ...props }: ComponentPropsWithRef<"button">) {
   return <button type={type} className={`btn ${className}`} {...props} />
 }
 
@@ -17,6 +17,7 @@ export function Panel({ title, children, className = "" }: { title: ReactNode; c
 }
 
 export function Badge({ strength }: { strength: Strength }) {
+  const { t } = useStrings()
   return <span className={`badge ${strength}`}>{t(strength)}</span>
 }
 
@@ -28,14 +29,17 @@ export function Fold({ title, children, className = "" }: { title: ReactNode; ch
   return <details className={`fold ${className}`}><summary>{title}<ChevronRight className="fold-arrow" size={15} /></summary><div className="fold-body">{children}</div></details>
 }
 
-export function CommandDialog({ open, onOpenChange, children }: { open: boolean; onOpenChange: (open: boolean) => void; children: ReactNode }) {
+export function CommandDialog({ open, onOpenChange, onCloseAutoFocus, children }: {
+  open: boolean; onOpenChange: (open: boolean) => void; onCloseAutoFocus: () => void; children: ReactNode
+}) {
+  const { t } = useStrings()
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Portal>
       <Dialog.Overlay className="overlay" />
       <Dialog.Content className="command-dialog" onCloseAutoFocus={(event) => {
         // A keyboard shortcut can open this dialog without a Radix trigger.
         event.preventDefault()
-        document.querySelector<HTMLButtonElement>("#command-trigger")?.focus()
+        onCloseAutoFocus()
       }}>
         <Dialog.Title className="sr-only">{t("search")}</Dialog.Title>
         <Dialog.Description className="sr-only">{t("actions")}</Dialog.Description>
@@ -54,6 +58,7 @@ export function CommandDialog({ open, onOpenChange, children }: { open: boolean;
 export function MultiplePicker({ label, trigger, choices, onToggle }: {
   label: string; trigger: ReactNode; choices: { id: string; label: string; detail?: string; checked: boolean }[]; onToggle: (id: string) => void
 }) {
+  const { t } = useStrings()
   return <Popover.Root>
     <Popover.Trigger asChild><Button className="recipient-field">{trigger}</Button></Popover.Trigger>
     <Popover.Portal>
