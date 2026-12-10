@@ -575,6 +575,8 @@ type Question struct {
 	Evidence []string `json:"evidence"`          // why a2h guesses so
 	Ask      []string `json:"ask,omitempty"`     // fields to ask about: role, clearance, same_person
 	Suggest  []string `json:"suggest,omitempty"` // other candidates that may be the same person
+	// ClearanceOptions answer the clearance part when ask has clearance.
+	ClearanceOptions []string `json:"clearance_options,omitempty"`
 }
 
 // MakePlan prepares the questions for pending candidates.
@@ -612,6 +614,16 @@ func MakePlan(p *domain.Policy, cands []domain.SetupCandidate, lang string) Plan
 		default:
 			q.Text = i18n.T(lang, "setup.q_same_person", c.Name, strings.Join(c.Suggestions, ", "))
 			q.Options = []string{"same", "different", "skip"}
+		}
+		if domain.Contains(q.Ask, "clearance") {
+			q.ClearanceOptions = clearanceOptions(p, c.Guess.Clearance)
+			q.ClearanceOptions = q.ClearanceOptions[:len(q.ClearanceOptions)-1] // no skip
+			if domain.Contains(q.Ask, "role") {
+				q.Text += i18n.T(lang, "setup.q_also_clearance")
+			}
+		}
+		if domain.Contains(q.Ask, "same_person") && q.Options[0] != "same" {
+			q.Text += i18n.T(lang, "setup.q_also_same", strings.Join(c.Suggestions, ", "))
 		}
 		pl.Questions = append(pl.Questions, q)
 	}

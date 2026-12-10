@@ -80,8 +80,13 @@ At most 2–3 rounds in total.
 - one person per question, **at most 4 questions per call**;
 - the question is `plan.questions[].text` (it carries the evidence); the options are `options`: a2h's guess first,
   then the next likely values, and "skip"; the user can always type something else;
-- `ask` says what the question is about: `role`, `clearance` (external people: how much may be shared),
-  `same_person` (offer "same person" → `merge_into` the id in `suggest`);
+- `ask` says what the question is about: `role`; `clearance` (external people: how much may be shared; choose from
+  `clearance_options`, a second question if you need one); `same_person` (the text asks; "same" → `merge_into` the
+  id in `suggest`);
+- when the user answers about a person, add `"confirm": true` so the rest of a2h's guesses for them count as theirs
+  too; ask about familiarity only if the user brings it up;
+- every question needs an answer or a skip: candidates left pending are not written (`setup apply` warns
+  `pending_not_written`);
 - after the people, one round with the open questions in `plan.open` (2–3): important people they have not talked to
   lately, people to be careful with, nicknames.
 
@@ -97,16 +102,18 @@ a2h setup answer --file answers.json      # {"answers": [{"id": "cand_0005", "ro
 a2h setup status                          # progress and the remaining plan; resumes after an interruption
 ```
 
-People the user names in the open questions go in `add`; aliases in `aliases`; "be careful" in `notes` or
-`clearance`. Do not ask about the guessed people: the user corrects those on the review page.
+Answer fields: `skip`, `name`, `role`, `familiarity`, `clearance`, `aliases`, `responsibilities`, `notes`,
+`group_kind`, `purpose`, `key_members`, `merge_into`, `confirm`. People the user names in the open questions go in
+`add`; nicknames in `aliases`; "be careful" in `notes` or `clearance`. Ask the open questions once; `plan.open`
+always lists them. Delete the answers files when done. Do not ask about the guessed people: the user corrects those on the review page.
 
 ## 6. Write and let the user review
 
 ```sh
 a2h setup apply --dry-run
 a2h setup apply                           # one policy version, source "setup"; guesses are marked as guesses
-a2h setup review                          # opens the review page in the user's browser
-a2h setup status --wait 600               # returns when the user clicks "confirm all" (done: true)
+a2h setup review                          # serves the review page until stopped: start it in the background
+a2h setup status --wait 600               # returns when the user clicks "confirm all" (done: true); then stop review
 ```
 
 Tell the user what to do on the page: guesses carry a "guessed" mark with the evidence; one click changes a value;

@@ -16,11 +16,12 @@ type setupImportOut struct {
 
 type setupPlanOut struct {
 	Questions []struct {
-		ID, Name, Text string
-		Options        []string
-		Evidence       []string
-		Ask            []string
-		Suggest        []string
+		ID, Name, Text   string
+		Options          []string
+		ClearanceOptions []string `json:"clearance_options"`
+		Evidence         []string
+		Ask              []string
+		Suggest          []string
 	}
 	Open                         []string
 	Guessed, Deferred, Remaining int
@@ -90,12 +91,20 @@ func TestSetupImport(t *testing.T) {
 		if q.Name == "同事12" && !strings.Contains(strings.Join(q.Evidence, " "), "矛盾") {
 			t.Errorf("conflict without evidence: %v", q.Evidence)
 		}
-		if q.Name == "Lei Li" && q.Options[0] != "customer" {
-			t.Errorf("guess is not the first option: %v", q.Options)
+		if q.Name == "Lei Li" && (q.Options[0] != "customer" || len(q.ClearanceOptions) == 0 || q.ClearanceOptions[0] != "public") {
+			t.Errorf("Lei Li: options %v, clearance options %v", q.Options, q.ClearanceOptions)
+		}
+		if q.Name == "刘洋" && !strings.Contains(q.Text, "同一个人") {
+			t.Errorf("duplicate not asked: %s", q.Text)
 		}
 	}
 	if _, ok := asked["张伟"]; ok {
 		t.Error("an existing contact with a role is asked about")
+	}
+	// Unanswered candidates are not written, and apply says so.
+	r = run(t, home, "setup", "apply", "--dry-run")
+	if r.code != ExitDryRun || !strings.Contains(r.stdout, "pending_not_written") {
+		t.Errorf("apply does not warn about pending candidates: %s", r.stdout)
 	}
 }
 

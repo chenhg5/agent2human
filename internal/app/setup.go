@@ -374,7 +374,7 @@ func ParseSetupAnswers(data []byte) (*SetupAnswers, error) {
 	dec.DisallowUnknownFields()
 	var a SetupAnswers
 	if err := dec.Decode(&a); err != nil {
-		return nil, Invalid("invalid_answers", `write {"answers": [{"id": "cand_0001", "role": "peer", "familiarity": "familiar"}], "batch": {"ids": [...], "role": "peer", "familiarity": "acquaintance"}, "add": [{"name": "...", "role": "..."}]}`, "not valid answers.json: %s", strings.TrimPrefix(err.Error(), "json: "))
+		return nil, Invalid("invalid_answers", `write {"answers": [{"id": "cand_0001", "role": "peer", "confirm": true}], "add": [{"name": "...", "role": "...", "email": "..."}]}; answer fields: skip, name, role, familiarity, clearance, aliases, responsibilities, notes, group_kind, purpose, key_members, merge_into, confirm`, "not valid answers.json: %s", strings.TrimPrefix(err.Error(), "json: "))
 	}
 	return &a, nil
 }
@@ -546,6 +546,7 @@ type SetupApplyResult struct {
 	Skipped       int      `json:"skipped"`
 	Pending       int      `json:"pending"`
 	AddedDefaults []string `json:"added_sensitivity,omitempty"` // default categories added because the policy had none
+	Warnings      []string `json:"warnings,omitempty"`
 }
 
 // SetupApply writes the guessed and confirmed candidates into the policy as
@@ -592,6 +593,15 @@ func (s *Service) SetupApply(dryRun bool) (*SetupApplyResult, error) {
 		case domain.CandidatePending:
 			out.Pending++
 		}
+	}
+	if out.Pending > 0 {
+		var ids []string
+		for _, c := range cands {
+			if c.Status == domain.CandidatePending {
+				ids = append(ids, c.ID+" ("+c.Name+")")
+			}
+		}
+		out.Warnings = append(out.Warnings, fmt.Sprintf("pending_not_written: %d candidates a2h could not guess are not written: %s; answer or skip them (a2h setup status), then apply again", out.Pending, strings.Join(ids, ", ")))
 	}
 	if !dryRun {
 		if err := s.saveSetupEffects(ss, cands, b); err != nil {

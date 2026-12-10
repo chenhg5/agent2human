@@ -119,7 +119,7 @@ func setupCommands() []*Command {
 			},
 		},
 		{
-			Name: "setup apply", Summary: "Write the confirmed candidates into the policy (source setup); guesses are never written",
+			Name: "setup apply", Summary: "Write guessed and confirmed candidates into the policy (source setup); guesses stay marked",
 			Examples: []Example{
 				{"a2h setup apply --dry-run", "what would be created and updated"},
 				{"a2h setup apply", "then a2h setup review"},
@@ -132,7 +132,7 @@ func setupCommands() []*Command {
 					if err != nil {
 						return nil, err
 					}
-					return dryRunOr(ctx, res.MutationResult, res, map[string]any{"created": res.Created, "updated": res.Updated, "added_sensitivity": res.AddedDefaults})
+					return dryRunOr(ctx, res.MutationResult, res, map[string]any{"created": res.Created, "updated": res.Updated, "added_sensitivity": res.AddedDefaults, "pending": res.Pending, "warnings": res.Warnings})
 				})
 			},
 		},
