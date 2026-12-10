@@ -1,0 +1,31 @@
+# Synthetic people for the resolver golden tests. Not real contacts.
+channels:
+  - id: lark
+    name: 飞书
+    knobs: {length: {max_chars: 300}, emoji: few}
+contacts:
+  - id: c_zhang
+    name: 张总
+    title: CEO
+    roles: [{role: boss, primary: true}]
+    identities: ["email:zhang@example.com"]
+    knobs: {length: {max_lines: 3}, honorific: 张总}
+    tags: [只看结论]
+  - id: c_li
+    name: 李工
+    title: 后端工程师
+    roles: [{role: peer, primary: true}]
+    identities: ["email:li@example.com"]
+    knobs: {length: {max_chars: 800}, honorific: 李工}
+  - id: c_wang
+    name: 王经理
+    title: 合作方项目经理
+    roles: [{role: partner, primary: true}]
+    disable_rules: [one_core_ask, concise]
+rules:
+  - id: zhang_no_weekend
+    scope: contact:c_zhang
+    category: timing
+    statement: 周末不发非紧急消息
+    strength: should
+    enforcement: [guide]

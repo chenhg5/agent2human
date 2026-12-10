@@ -10,6 +10,8 @@ make test    # go test ./...
 make build   # bin/a2h
 ```
 
+Golden files (e.g. `internal/resolve/testdata/golden/*.json`) are regenerated with `go test ./internal/resolve -update`; review the diff before committing.
+
 CI (`.github/workflows/ci.yml`) runs the same three targets on Linux for every push to main.
 
 Tests must not touch the real home directory: construct `cli.App` with an injected `Getenv` that sets `A2H_HOME` to `t.TempDir()` and `Stores: sqlite.Factory{}` (see `internal/cli/cli_test.go`).

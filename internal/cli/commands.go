@@ -12,5 +12,6 @@ func commandTable(a *App) []*Command {
 	cmds = append(cmds, policyCommands()...)
 	cmds = append(cmds, catalogCommands()...)
 	cmds = append(cmds, contactCommands()...)
+	cmds = append(cmds, briefCommands()...)
 	return cmds
 }
