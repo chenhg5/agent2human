@@ -1,0 +1,161 @@
+package domain
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// Draft is what an agent wants to send: either structured fields or plain
+// text. Facts are for checking only and are never sent.
+type Draft struct {
+	Text    string   `json:"text,omitempty"`
+	Summary string   `json:"summary,omitempty"`
+	Points  []string `json:"points,omitempty"`
+	Ask     *Ask     `json:"ask,omitempty"`
+	Links   []Link   `json:"links,omitempty"`
+	Facts   []Fact   `json:"facts,omitempty"`
+}
+
+// Ask is the request to the reader.
+type Ask struct {
+	Question string   `json:"question"`
+	Options  []string `json:"options,omitempty"`
+	Deadline string   `json:"deadline,omitempty"`
+}
+
+// Link is a titled URL.
+type Link struct {
+	Title string `json:"title,omitempty"`
+	URL   string `json:"url"`
+}
+
+// Fact is a claim and where it comes from; used by reviewers, not sent.
+type Fact struct {
+	Text   string `json:"text"`
+	Source string `json:"source,omitempty"`
+}
+
+// ParseDraft decodes draft.json strictly (unknown fields are errors) and
+// validates it.
+func ParseDraft(data []byte) (*Draft, []Problem) {
+	var d Draft
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&d); err != nil {
+		return nil, []Problem{{Path: "", Message: "not a valid draft: " + err.Error() +
+			`; write {"summary": ..., "points": [...], "ask": {...}, "links": [...], "facts": [...]} or {"text": ...}`}}
+	}
+	if dec.More() {
+		return nil, []Problem{{Message: "the file holds more than one JSON value"}}
+	}
+	return &d, d.Validate()
+}
+
+// Validate checks the draft's shape.
+func (d *Draft) Validate() []Problem {
+	var ps []Problem
+	add := func(path, msg string) { ps = append(ps, Problem{path, msg}) }
+	structured := d.Summary != "" || len(d.Points) > 0 || d.Ask != nil || len(d.Links) > 0
+	switch {
+	case d.Text != "" && structured:
+		add("text", "use either text or the structured fields (summary, points, ask, links), not both")
+	case d.Text == "" && strings.TrimSpace(d.Summary) == "":
+		add("summary", "is required (or give the whole message as text)")
+	}
+	for i, p := range d.Points {
+		if strings.TrimSpace(p) == "" {
+			add(fmt.Sprintf("points[%d]", i), "must not be empty")
+		}
+	}
+	if d.Ask != nil {
+		if strings.TrimSpace(d.Ask.Question) == "" {
+			add("ask.question", "is required when ask is given")
+		}
+		for i, o := range d.Ask.Options {
+			if strings.TrimSpace(o) == "" {
+				add(fmt.Sprintf("ask.options[%d]", i), "must not be empty")
+			}
+		}
+	}
+	for i, l := range d.Links {
+		if strings.TrimSpace(l.URL) == "" {
+			add(fmt.Sprintf("links[%d].url", i), "is required")
+		}
+	}
+	for i, f := range d.Facts {
+		if strings.TrimSpace(f.Text) == "" {
+			add(fmt.Sprintf("facts[%d].text", i), "is required")
+		}
+	}
+	return ps
+}
+
+// Render returns the text the recipient will read. A plain-text draft is
+// returned as is. A structured draft becomes, with blank lines between the
+// sections that are present:
+//
+//	<summary>
+//
+//	- <point>
+//	- <point>
+//
+//	<question>（截止：<deadline>）
+//	1. <option>
+//	2. <option>
+//
+//	<title>: <url>
+//
+// Facts are not rendered: they are never sent.
+func (d *Draft) Render() string {
+	if d.Text != "" {
+		return d.Text
+	}
+	var sections []string
+	sections = append(sections, strings.TrimSpace(d.Summary))
+	if len(d.Points) > 0 {
+		lines := make([]string, len(d.Points))
+		for i, p := range d.Points {
+			lines[i] = "- " + strings.TrimSpace(p)
+		}
+		sections = append(sections, strings.Join(lines, "\n"))
+	}
+	if d.Ask != nil {
+		q := strings.TrimSpace(d.Ask.Question)
+		if d.Ask.Deadline != "" {
+			q += "（截止：" + strings.TrimSpace(d.Ask.Deadline) + "）"
+		}
+		lines := []string{q}
+		for i, o := range d.Ask.Options {
+			lines = append(lines, fmt.Sprintf("%d. %s", i+1, strings.TrimSpace(o)))
+		}
+		sections = append(sections, strings.Join(lines, "\n"))
+	}
+	if len(d.Links) > 0 {
+		lines := make([]string, len(d.Links))
+		for i, l := range d.Links {
+			if l.Title != "" {
+				lines[i] = strings.TrimSpace(l.Title) + ": " + strings.TrimSpace(l.URL)
+			} else {
+				lines[i] = strings.TrimSpace(l.URL)
+			}
+		}
+		sections = append(sections, strings.Join(lines, "\n"))
+	}
+	return strings.Join(sections, "\n\n")
+}
+
+// FactTexts returns the facts' text and source, for checks that also look
+// at what is not sent (secrets).
+func (d *Draft) FactTexts() []string {
+	var out []string
+	for _, f := range d.Facts {
+		s := f.Text
+		if f.Source != "" {
+			s += " (" + f.Source + ")"
+		}
+		out = append(out, s)
+	}
+	return out
+}

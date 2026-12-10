@@ -519,3 +519,5 @@ func TestErrorsNeverEchoPhoneNumbers(t *testing.T) {
 		t.Errorf("validate invalid phone: %d %s", r.code, r.stderr)
 	}
 }
+
+func jsonUnmarshal(s string, v any) error { return json.Unmarshal([]byte(s), v) }

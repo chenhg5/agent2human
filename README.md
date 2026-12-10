@@ -6,7 +6,7 @@ a2h tells an AI agent **how to talk to a specific person in a specific situation
 
 It keeps a local communication policy — principles, roles, contacts with their identities on different platforms, scenarios and rules — in a single SQLite file. An agent asks for a brief (`a2h brief get`) before it writes, and runs the checks (`a2h draft check`) after. Every item in a brief says where it came from.
 
-> **Status: M0, in progress.** Working today: `a2h init` (with a default policy pack), `a2h policy validate|apply|export`, `a2h version`, `a2h schema`, contacts and identities (`a2h contact add|get|list|find|update|delete|link|unlink|merge`), `a2h role|scenario|rule list|get`, `a2h brief get`. Coming in M0: `a2h draft check`, and the agent skill. M0 has no server, web UI, model-based review or sending.
+> **Status: M0, in progress.** Working today: `a2h init` (with a default policy pack), `a2h policy validate|apply|export`, `a2h version`, `a2h schema`, contacts and identities (`a2h contact add|get|list|find|update|delete|link|unlink|merge`), `a2h role|scenario|rule list|get`, `a2h brief get`, `a2h draft check`. Coming in M0: the agent skill. M0 has no server, web UI, model-based review or sending.
 
 ## Install
 
@@ -28,6 +28,7 @@ a2h policy apply --file policy.yaml --dry-run
 a2h contact add --id c_zhang --name 张总 --role boss --identity phone:+8613800000000
 a2h contact find --role manager          # bosses count as managers
 a2h brief get --to c_zhang --scenario bad_news   # how to write to 张总 about bad news
+a2h draft check --to c_zhang --scenario bad_news --file draft.json   # exit 0 pass, 20 revise, 22 blocked
 a2h schema            # every command, flag and exit code as JSON
 a2h --help
 ```

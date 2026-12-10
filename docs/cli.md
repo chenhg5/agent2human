@@ -116,6 +116,52 @@ How layers merge:
 
 Unknown contact, scenario or channel: exit 3 (`contact_not_found` suggests `a2h contact find`, `scenario_not_found` lists the scenario ids).
 
+### `a2h draft check --to <c>[,<c>...] --scenario <id> [--channel <id>] --file <draft.json>`
+
+Resolves the same brief as `brief get` and runs exactly its `checks` (rule checks plus knob limits), so brief and check always agree. Exit code: **0** pass, **20** revise (a `should` or `avoid` check failed), **22** blocked (a `must` check failed).
+
+`draft.json` is either structured or plain text (unknown fields are an error, exit 2 `invalid_draft`):
+
+```json
+{"summary": "结论：支付推迟到下周二上线",
+ "points": ["原因：回调字段变了", "影响：周五 demo 改到下周一"],
+ "ask": {"question": "demo 改到下周一可以吗？", "options": ["可以", "保留周五，缩小范围"], "deadline": "周三 18:00"},
+ "links": [{"title": "变更记录", "url": "https://example.com/changes"}],
+ "facts": [{"text": "回调字段变更", "source": "task-42"}]}
+```
+or `{"text": "..."}`.
+
+What is checked is the text the recipient will read. A structured draft renders as: summary; blank line; each point as `- point`; blank line; the question (with `（截止：deadline）`) and numbered options; blank line; links as `title: url`. Facts are never sent and are not checked, except for credentials.
+
+Output:
+
+| Field | Content |
+|---|---|
+| `verdict` | `pass`, `revise` or `blocked` |
+| `checks[]` | `{rule_id, type, strength, from, pass, evidence[], suggestion}`; evidence is `{snippet, start, end, in, note}` with rune offsets into `text` (or into `facts[i]` when `in` says so) |
+| `judge[]` | the brief's judge items, `status: "not_evaluated"` in M0 |
+| `gate` | the brief's gate; a passing draft for a boss still needs approval |
+| `next` | one sentence on what to do, with the command to run again |
+| `text` | the rendered draft that was checked, credentials masked (same length, so offsets stay valid) |
+| `policy_version` | the policy the brief came from |
+
+Checkers (one file each in `internal/check`, registered by name):
+
+| Type | Params | What it does |
+|---|---|---|
+| `max_chars` | `value` | characters (runes), line breaks not counted |
+| `max_lines` | `value` | non-blank lines; evidence is the first extra line |
+| `forbid_terms` | `terms` | any listed term (case-insensitive for Latin letters) |
+| `require_any` | `terms` | at least one listed term must appear |
+| `regex_forbid` | `patterns` | Go RE2 regular expressions; invalid ones are rejected by `policy apply` |
+| `emoji_max` | `value` | emoji; ZWJ sequences, skin tones, variation selectors and flags count as one |
+| `question_max` | `value` | `?` and `？`; a run of them counts as one question |
+| `mention_max` | `value` | `@name`; an `@` inside an email address is not a mention |
+| `link_domain_allow` | `domains` | links must be https to a listed domain or its subdomain; `http`, `javascript:`, `file:`, `data:` and URLs with a user name or password fail |
+| `commitment_terms` | `terms` (optional) | promise words; built-in list 保证, 一定, 肯定能, 绝对, 百分之百, 100%, 包在我身上, 没问题, guarantee, promise, definitely, for sure (the rule's terms replace it) |
+| `secret_patterns` | `patterns` (optional, added to the built-ins) | private key headers, AWS keys, GitHub/Slack tokens, `sk-…` keys, `Bearer …`, `password=`/`token:`/`api_key=` assignments; scans the text and the facts. Matches are masked (`ghp_****`, `password=****`) everywhere in the output |
+| `language_is` | `value` (`zh`/`en`) | heuristic: share of CJK characters among CJK characters plus Latin words; ≥70% zh, ≤30% en, otherwise mixed (which passes neither) |
+
 ### `a2h version`
 
 `{version, commit, date, go, schema_version, policy_format}`.

@@ -59,6 +59,13 @@ These are enforced by `internal/archtest` (it parses every import; `go test ./..
 5. Return errors as `*app.Error` from use cases, or `*cli.Error` for CLI-only problems, always with a concrete `suggestion`.
 6. Add tests for the success path, each error exit code, and dry-run.
 
+## Adding a checker
+
+1. Add the type and its params to `domain.CheckTypes` (policy validation) and docs/cli.md.
+2. Create `internal/check/<type>.go` implementing `port.Checker` and registering itself in `init()` with `Checkers.Register`. Keep it pure.
+3. Create `internal/check/<type>_test.go` using `runCases`, which also runs `checktest.Run`: passing, failing and boundary cases, with the expected evidence snippets. `TestRegistryMatchesPolicyFormat` fails until steps 1 and 2 agree.
+4. Evidence offsets are rune offsets into the rendered text; never put a credential in a snippet or suggestion unmasked.
+
 ## CLI rules (checklist)
 
 - [ ] Long flags only, except `-h`; positional arguments only where declared (`Arg`). `a2h help <command>` mirrors `--help`.

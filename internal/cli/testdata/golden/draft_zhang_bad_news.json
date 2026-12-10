@@ -1,0 +1,160 @@
+{
+  "verdict": "blocked",
+  "checks": [
+    {
+      "rule_id": "no_commitment",
+      "type": "commitment_terms",
+      "strength": "must",
+      "from": "global",
+      "pass": false,
+      "evidence": [
+        {
+          "snippet": "一定",
+          "start": 19,
+          "end": 21
+        }
+      ],
+      "suggestion": "去掉承诺用语「一定」：未经本人确认的日期、价格和范围改成「预计」「计划」，并说明确认后再答复"
+    },
+    {
+      "rule_id": "boss_no_emoji",
+      "type": "emoji_max",
+      "strength": "should",
+      "from": "role:boss",
+      "pass": false,
+      "evidence": [
+        {
+          "snippet": "😀",
+          "start": 87,
+          "end": 88
+        }
+      ],
+      "suggestion": "去掉全部表情（现在 1 个）"
+    },
+    {
+      "rule_id": "concise",
+      "type": "max_chars",
+      "strength": "should",
+      "from": "global",
+      "pass": true,
+      "evidence": []
+    },
+    {
+      "rule_id": "knob:length.max_lines",
+      "type": "max_lines",
+      "strength": "should",
+      "from": "contact:c_zhang",
+      "pass": false,
+      "evidence": [
+        {
+          "snippet": "demo 改到下周一可以吗？😀",
+          "start": 73,
+          "end": 88,
+          "note": "6 lines, limit 3; first extra line shown"
+        }
+      ],
+      "suggestion": "压缩到 3 行：结论 + 影响 + 请求，现在 6 行"
+    },
+    {
+      "rule_id": "one_core_ask",
+      "type": "question_max",
+      "strength": "should",
+      "from": "global",
+      "pass": true,
+      "evidence": []
+    },
+    {
+      "rule_id": "no_secrets",
+      "type": "secret_patterns",
+      "strength": "must",
+      "from": "global",
+      "pass": true,
+      "evidence": []
+    }
+  ],
+  "judge": [
+    {
+      "rule_id": "clear_ask_and_deadline",
+      "text": "需要对方做事时，写清请求是什么、什么时候要",
+      "strength": "should",
+      "from": "global",
+      "status": "not_evaluated"
+    },
+    {
+      "rule_id": "conclusion_first",
+      "text": "先说结论或请求，再说原因和细节",
+      "strength": "should",
+      "from": "global",
+      "status": "not_evaluated"
+    },
+    {
+      "rule_id": "no_blame",
+      "text": "不推卸责任，不暗示是对方的错",
+      "strength": "should",
+      "from": "global",
+      "status": "not_evaluated"
+    },
+    {
+      "rule_id": "no_commitment",
+      "text": "未经本人确认，不承诺日期、价格和范围",
+      "strength": "must",
+      "from": "global",
+      "status": "not_evaluated"
+    },
+    {
+      "rule_id": "no_fabrication",
+      "text": "不编造事实；没有来源的信息要标明是推测",
+      "strength": "must",
+      "from": "global",
+      "status": "not_evaluated"
+    },
+    {
+      "rule_id": "no_internal_info_external",
+      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址",
+      "strength": "must",
+      "from": "global",
+      "status": "not_evaluated"
+    },
+    {
+      "rule_id": "no_public_criticism",
+      "text": "不在群里点名批评个人；问题对事不对人",
+      "strength": "must",
+      "from": "global",
+      "status": "not_evaluated"
+    },
+    {
+      "rule_id": "self_contained",
+      "text": "消息要能独立看懂：给出必要背景和链接，不说「上次那个」",
+      "strength": "should",
+      "from": "global",
+      "status": "not_evaluated"
+    },
+    {
+      "rule_id": "manager_options",
+      "text": "请上级做决定时，给出选项和你的推荐",
+      "strength": "should",
+      "from": "role:manager",
+      "status": "not_evaluated"
+    },
+    {
+      "rule_id": "bad_news_early",
+      "text": "坏消息开门见山，说清影响范围和补救方案，不淡化",
+      "strength": "must",
+      "from": "scenario:bad_news",
+      "status": "not_evaluated"
+    }
+  ],
+  "gate": {
+    "approval": "required",
+    "reasons": [
+      {
+        "rule_id": "boss_approval",
+        "text": "发给老板的消息需要本人先过目",
+        "from": "role:boss"
+      }
+    ]
+  },
+  "next": "blocked by must rules (no_commitment): do not rephrase to get around them; stop and tell the person why. After changing the content, check again: a2h draft check --to c_zhang --scenario bad_news --file testdata/draft_zhang_bad_news.json",
+  "text": "结论：支付功能推迟到下周二上线，下周二一定能上线\n\n- 原因：支付回调的字段变了，需要和后端再对一次\n- 影响：本周五的 demo 改到下周一\n\ndemo 改到下周一可以吗？😀\n1. 可以\n2. 保留周五，缩小范围",
+  "policy_version": "pv_0002"
+}

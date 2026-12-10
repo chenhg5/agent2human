@@ -111,13 +111,17 @@ func (a *App) Run(args []string) int {
 	if err != nil {
 		return a.fail(err, inv)
 	}
+	code := ExitOK
+	if ew, ok := result.(exitWith); ok {
+		result, code = ew.value, ew.code
+	}
 	if werr := a.write(result, format); werr != nil {
 		return a.fail(Internal(werr, "check that stdout is writable"), inv)
 	}
 	if _, ok := result.(*DryRun); ok {
 		return ExitDryRun
 	}
-	return ExitOK
+	return code
 }
 
 func (a *App) resolveFormat(flags map[string]any) string {
