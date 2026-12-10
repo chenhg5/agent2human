@@ -1,0 +1,105 @@
+import { useEffect, useRef, useState } from "react"
+import { Eye, EyeOff, Search } from "lucide-react"
+import { api, type Contact } from "../api"
+import { phrasing, settingName, settingValue, t } from "../strings"
+import { type Catalog, Empty, ErrorNotice, matches, nameOf } from "./common"
+import { Avatar, Button, Panel } from "./ui"
+
+function flatten(value?: Record<string, unknown>, prefix = ""): [string, unknown][] {
+  return Object.entries(value ?? {}).flatMap(([key, entry]) => {
+    const path = prefix + key
+    return entry && typeof entry === "object" ? flatten(entry as Record<string, unknown>, `${path}.`) : [[path, entry]]
+  })
+}
+
+const identityNames: Record<string, [string, string]> = {
+  phone: ["Phone", "手机"], email: ["Email", "邮箱"], lark_open_id: ["Lark open ID", "飞书 open ID"],
+  lark_union_id: ["Lark union ID", "飞书 union ID"], slack_user_id: ["Slack user ID", "Slack 用户 ID"],
+}
+
+export function ContactsView({ data, current, onSelect, titles }: { data: Catalog; current: string; onSelect: (id: string) => void; titles: Map<string, string> }) {
+  const [query, setQuery] = useState("")
+  const visible = data.contacts.filter((c) => matches([c.name, c.org, c.title, nameOf(data.roles, c.primary_role), ...c.tags].join(" "), query))
+  const groups = new Map<string, Contact[]>()
+  for (const contact of visible) {
+    const key = contact.primary_role ?? ""
+    const group = groups.get(key) ?? []
+    group.push(contact)
+    groups.set(key, group)
+  }
+  const ordered = [...groups.values()].flat()
+  const active = visible.find((c) => c.id === current) ?? visible[0]
+  return <div className="contacts-view">
+    <div className="contact-list">
+      <label className="contact-search"><Search size={15} /><span className="sr-only">{t("findContact")}</span><input placeholder={t("findContact")} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+      {groups.size === 0 && <p className="muted px-3 py-4">{t("noContacts")}</p>}
+      {[...groups].map(([group, people]) => <section key={group}>
+        <h2 className="nav-group">{nameOf(data.roles, group) || t("noRole")}</h2>
+        {people.map((person) => <button type="button" id={`contact-${person.id}`} key={person.id} className="contact-row" aria-current={person.id === active?.id}
+          onClick={() => onSelect(person.id)} onKeyDown={(event) => {
+            const step = ["j", "ArrowDown"].includes(event.key) ? 1 : ["k", "ArrowUp"].includes(event.key) ? -1 : 0
+            if (!step) return
+            event.preventDefault()
+            const next = ordered[ordered.indexOf(person) + step]
+            if (next) {
+              onSelect(next.id)
+              document.getElementById(`contact-${next.id}`)?.focus()
+            }
+          }}>
+          <Avatar name={person.name} /><span><b>{person.name}</b>{(person.title || person.org) && <small>{[person.title, person.org].filter(Boolean).join(" · ")}</small>}</span>
+        </button>)}
+      </section>)}
+    </div>
+    {active ? <ContactDetails key={active.id} contact={active} data={data} titles={titles} /> : <Empty>{t("contactEmpty")}</Empty>}
+  </div>
+}
+
+function ContactDetails({ contact, data, titles }: { contact: Contact; data: Catalog; titles: Map<string, string> }) {
+  const [revealed, setRevealed] = useState<Contact["identities"]>()
+  const [error, setError] = useState<unknown>()
+  const request = useRef<AbortController | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => () => request.current?.abort(), [])
+  async function toggleIdentities() {
+    if (revealed) { setRevealed(undefined); return }
+    const controller = new AbortController()
+    request.current = controller
+    setError(undefined)
+    setBusy(true)
+    try {
+      const value = await api<Contact>(`contacts/${encodeURIComponent(contact.id)}?reveal=true`, controller.signal)
+      if (!controller.signal.aborted) setRevealed(value.identities)
+    } catch (error) {
+      if (!controller.signal.aborted) setError(error)
+    } finally {
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
+  const primary = data.roles.find((role) => role.id === contact.primary_role)
+  const roleValues = new Map((primary?.chain ?? []).flatMap((id) => flatten(data.roles.find((role) => role.id === id)?.knobs)))
+  return <article className="contact-detail">
+    <header className="contact-header"><Avatar name={contact.name} large /><div><h2>{contact.name}</h2>
+      {(contact.title || contact.org) && <p>{[contact.title, contact.org].filter(Boolean).join(" · ")}</p>}
+      <div className="contact-tags">{contact.roles.map(({ role }) => <span className="chip" key={role}>{nameOf(data.roles, role)}</span>)}
+        <span className="chip" title={t("locale")}>{contact.locale ?? phrasing("Default locale", "默认语言地区")}</span>
+      </div>
+    </div></header>
+    <div className="contact-panels">
+      <Panel title={<>{t("identities")}{contact.identities.length > 0 && <Button className="subtle ml-auto" onClick={toggleIdentities} disabled={busy} aria-pressed={!!revealed}>
+        {revealed ? <EyeOff size={15} /> : <Eye size={15} />}{t(revealed ? "hide" : "reveal")}
+      </Button>}</>}>
+        {error != null && <ErrorNotice error={error} />}
+        {(revealed ?? contact.identities).map((id, i) => <div key={i} className="kv"><span>{identityNames[id.kind] ? phrasing(...identityNames[id.kind]) : id.kind}</span><code>{id.value}</code></div>)}
+        {!contact.identities.length && <p className="plain-row">{t("noData")}</p>}
+      </Panel>
+      <Panel title={t("preferences")}>
+        {flatten(contact.knobs).map(([key, value]) => <div key={key} className="kv"><span>{settingName(key)}</span><div>{settingValue(value)}</div>
+          {roleValues.has(key) && <small className="muted">{t("roleDefault")} · {settingValue(roleValues.get(key))}</small>}
+        </div>)}
+        {!flatten(contact.knobs).length && <p className="plain-row">{t("noData")}</p>}
+      </Panel>
+      {contact.rules.length > 0 && <Panel title={t("personalRules")}>{contact.rules.map((id) => <p key={id} className="plain-row" title={id}>{titles.get(id) ?? id}</p>)}</Panel>}
+      {contact.notes && <Panel title={t("notes")}><p className="plain-row">{contact.notes}</p></Panel>}
+    </div>
+  </article>
+}

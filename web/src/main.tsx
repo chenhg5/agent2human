@@ -1,0 +1,196 @@
+import { useEffect, useState } from "react"
+import { createRoot } from "react-dom/client"
+import { QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query"
+import { Command } from "cmdk"
+import { CheckSquare, ChevronDown, Copy, Layers, Moon, Search, Sun, Users } from "lucide-react"
+import { LazyMotion, m, MotionConfig } from "motion/react"
+import { api, briefPath, type Brief, type Contact, type Named, type Page, type Policy, type Role, type Rule, type Selection } from "./api"
+import { chinese, t } from "./strings"
+import { type Catalog, ContextBar, Empty, ErrorNotice, labelSource } from "./components/common"
+import { BriefView } from "./components/brief"
+import { ContactsView } from "./components/contacts"
+import { DraftWorkspace, emptyEditor, useDraftReview } from "./components/draft"
+import { Button, CommandDialog } from "./components/ui"
+import "./style.css"
+
+type Theme = "system" | "light" | "dark"
+const pages = [
+  { id: "check", icon: CheckSquare }, { id: "brief", icon: Layers }, { id: "contacts", icon: Users },
+] as const
+const easing = [0.32, 0.72, 0, 1] as const
+const motionFeatures = () => import("./motion-features").then(({ default: features }) => features)
+
+function readPage(): Page {
+  const hash = location.hash.slice(1)
+  return pages.find(({ id }) => id === hash)?.id ?? "check"
+}
+
+function useTheme() {
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = localStorage.getItem("a2h-ui-theme")
+    return saved === "dark" || saved === "light" ? saved : "system"
+  })
+  useEffect(() => {
+    const preference = matchMedia("(prefers-color-scheme: dark)")
+    const update = () => {
+      document.documentElement.dataset.theme = theme === "system" ? (preference.matches ? "dark" : "light") : theme
+    }
+    update()
+    localStorage.setItem("a2h-ui-theme", theme)
+    preference.addEventListener("change", update)
+    return () => preference.removeEventListener("change", update)
+  }, [theme])
+  return [theme, setTheme] as const
+}
+
+function query<T>(path: string) {
+  return { queryKey: [path], queryFn: ({ signal }: { signal: AbortSignal }) => api<T>(path, signal) }
+}
+
+function App() {
+  const [page, setPage] = useState(readPage)
+  const [theme, setTheme] = useTheme()
+  const [selection, setSelection] = useState<Selection>({ to: [], scenario: "", channel: "" })
+  const [selectedContact, setSelectedContact] = useState("")
+  const [focusedRule, setFocusedRule] = useState<Rule>()
+  const [editor, setEditor] = useState(emptyEditor)
+  const [commandOpen, setCommandOpen] = useState(false)
+  const [copyStatus, setCopyStatus] = useState<"copied" | "copyFailed">()
+  const [contactList, roleList, scenarioList, channelList, rules, info] = useQueries({ queries: [
+    query<Contact[]>("contacts"), query<Role[]>("roles"), query<Named[]>("scenarios"),
+    query<Named[]>("channels"), query<Rule[]>("rules"), query<Policy>("policy/version"),
+  ] })
+  const data: Catalog = { contacts: contactList.data ?? [], roles: roleList.data ?? [], scenarios: scenarioList.data ?? [], channels: channelList.data ?? [] }
+  const titles = new Map((rules.data ?? []).map((rule) => [rule.id, rule.statement]))
+  const enabled = !!(selection.to.length && selection.scenario)
+  const brief = useQuery({ ...query<Brief>(briefPath(selection)), enabled })
+  const review = useDraftReview(selection, editor)
+  const draftText = review.report?.text
+  const disabled = !draftText || review.running
+
+  useEffect(() => {
+    document.documentElement.lang = chinese ? "zh-CN" : "en"
+    const onHash = () => setPage(readPage())
+    addEventListener("hashchange", onHash)
+    return () => removeEventListener("hashchange", onHash)
+  }, [])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.metaKey && !event.ctrlKey) return
+      if (event.key.toLowerCase() === "k") {
+        event.preventDefault()
+        setCommandOpen((open) => !open)
+      } else if (event.key === "Enter" && page === "check" && !commandOpen) {
+        event.preventDefault()
+        void review.run()
+      }
+    }
+    addEventListener("keydown", onKey)
+    return () => removeEventListener("keydown", onKey)
+  }, [page, commandOpen, review.run])
+  useEffect(() => {
+    if (!copyStatus) return
+    const timer = setTimeout(() => setCopyStatus(undefined), 2200)
+    return () => clearTimeout(timer)
+  }, [copyStatus])
+  useEffect(() => {
+    if (page !== "brief" || !focusedRule) return
+    document.getElementById(`rule-${focusedRule.id}`)?.scrollIntoView({ block: "nearest" })
+  }, [page, focusedRule, brief.data])
+
+  const navigate = (next: Page) => {
+    setFocusedRule(undefined)
+    location.hash = next
+    setPage(next)
+  }
+  const copy = async () => {
+    if (!draftText || disabled) return
+    try {
+      await navigator.clipboard.writeText(draftText)
+      setCopyStatus("copied")
+    } catch {
+      setCopyStatus("copyFailed")
+    }
+  }
+  const catalogError = [contactList.error, roleList.error, scenarioList.error, channelList.error, rules.error, info.error].find(Boolean)
+  const loading = contactList.isPending || roleList.isPending || scenarioList.isPending || channelList.isPending
+  return <div className="app-shell">
+    <a className="skip" href="#main-content" onClick={(event) => {
+      event.preventDefault()
+      document.getElementById("main-content")?.focus()
+    }}>{t("skip")}</a>
+    <aside className="sidebar">
+      <div className="brand"><span className="brand-mark">a2h</span><b>agent2human</b></div>
+      <nav aria-label={t("actions")}>
+        {pages.map(({ id, icon: Icon }, index) => <div key={id}>
+          {(index === 0 || index === 2) && <div className="nav-group">{t(index === 0 ? "workbench" : "policy")}</div>}
+          <a className="navigation" href={`#${id}`} aria-current={page === id ? "page" : undefined} onClick={() => { if (id === "brief") setFocusedRule(undefined) }}>
+            <Icon size={16} />{t(id)}{id === "contacts" && <span className="ml-auto muted">{data.contacts.length}</span>}
+          </a>
+        </div>)}
+      </nav>
+      <div className="sidebar-bottom">
+        <div className="local"><span className="dot" />{t("local")}<code>{info.data?.policy_version ?? "—"}</code></div>
+        {info.data?.database && <div className="database-path" title={info.data.database}>{info.data.database}</div>}
+      </div>
+    </aside>
+    <main id="main-content" tabIndex={-1}>
+      <header className="toolbar">
+        <h1>{t(page)}</h1><span className="toolbar-description">{t(`${page}Sub`)}</span>
+        <Button id="command-trigger" className="quick-search" onClick={() => setCommandOpen(true)}><Search size={15} /><span>{t("search")}</span><kbd>⌘K</kbd></Button>
+        <label className="theme-select" title={t("theme")}>
+          {theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}
+          <span className="sr-only">{t("theme")}</span>
+          <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
+            <option value="system">{t("system")}</option><option value="light">{t("light")}</option><option value="dark">{t("dark")}</option>
+          </select><ChevronDown size={12} />
+        </label>
+      </header>
+      {catalogError ? <div className="content-state"><ErrorNotice error={catalogError} /></div> : loading ? <p className="content-state muted" role="status">{t("loading")}</p> : <>
+        {page !== "contacts" && <ContextBar data={data} value={selection} onChange={(value) => { setSelection(value); setFocusedRule(undefined) }}>
+          {page === "check" && <>
+            <Button onClick={() => navigate("brief")}>{t("viewBrief")}</Button>
+            <Button disabled={!review.enabled} onClick={() => void review.run()} title="⌘↵ / Ctrl+Enter">{t("run")}</Button>
+            <Button className="primary" disabled={disabled} onClick={() => void copy()}><Copy size={14} />{copyStatus === "copied" ? t("copied") : t("copy")}</Button>
+            <span className="sr-only" role="status">{copyStatus ? t(copyStatus) : ""}</span>
+          </>}
+        </ContextBar>}
+        {copyStatus === "copyFailed" && <p className="error" role="alert">{t(copyStatus)}</p>}
+        {page !== "contacts" && brief.error && <div className="content-state"><ErrorNotice error={brief.error} /></div>}
+        {page !== "contacts" && !data.contacts.length && <Empty><b>{t("emptyDirectory")}</b><p>{t("init")}</p></Empty>}
+        <m.div className="page-content" key={page} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
+          {page === "check" && <DraftWorkspace editor={editor} onChange={setEditor} brief={brief.data} review={review} data={data} titles={titles} />}
+          {page === "brief" && (enabled && brief.isPending ? <p className="content-state muted">{t("loading")}</p> :
+            <BriefView brief={brief.data} data={data} focusRule={focusedRule} />)}
+          {page === "contacts" && <ContactsView data={data} current={selectedContact} onSelect={setSelectedContact} titles={titles} />}
+        </m.div>
+      </>}
+    </main>
+    <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
+      <Command.Group heading={t("actions")}>{pages.map(({ id, icon: Icon }) =>
+        <Command.Item key={id} value={`page-${id}`} keywords={[t(id)]} onSelect={() => { navigate(id); setCommandOpen(false) }}><Icon size={15} />{t(id)}</Command.Item>)}</Command.Group>
+      <Command.Group heading={t("contacts")}>{data.contacts.map((c) =>
+        <Command.Item key={c.id} value={`contact-${c.id}`} keywords={[c.name, c.org ?? "", c.title ?? ""]} onSelect={() => {
+          setSelectedContact(c.id); navigate("contacts"); setCommandOpen(false)
+        }}>{c.name}</Command.Item>)}</Command.Group>
+      <Command.Group heading={t("scenario")}>{data.scenarios.map((s) =>
+        <Command.Item key={s.id} value={`scenario-${s.id}`} keywords={[s.name]} onSelect={() => {
+          setSelection((before) => ({ ...before, scenario: s.id })); navigate("brief"); setCommandOpen(false)
+        }}>{s.name}</Command.Item>)}</Command.Group>
+      <Command.Group heading={t("rules")}>{(rules.data ?? []).map((rule) =>
+        <Command.Item key={rule.id} value={`rule-${rule.id}`} keywords={[rule.statement, labelSource(rule.scope, data)]} onSelect={() => {
+          navigate("brief"); setFocusedRule(rule); setCommandOpen(false)
+        }}>{rule.statement}</Command.Item>)}</Command.Group>
+    </CommandDialog>
+  </div>
+}
+
+const client = new QueryClient({ defaultOptions: { queries: { staleTime: 1000, retry: false, refetchOnWindowFocus: true } } })
+document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={client}>
+    <LazyMotion features={motionFeatures} strict><MotionConfig reducedMotion="user" transition={{ duration: 0.26, ease: easing }}>
+      <App />
+    </MotionConfig></LazyMotion>
+  </QueryClientProvider>,
+)

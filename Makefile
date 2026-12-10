@@ -62,3 +62,10 @@ eval: build eval-build
 eval-pilot: EVAL_ARGS += --pilot
 eval-pilot: EVAL_REPS = 1
 eval-pilot: eval
+
+.PHONY: web web-test
+web:
+	cd web && npm ci && npm run build
+
+web-test: build
+	cd web && npm test

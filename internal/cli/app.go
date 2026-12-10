@@ -24,6 +24,7 @@ type App struct {
 	Getenv   func(string) string
 	IsTTY    bool              // stdout is a terminal
 	Stores   port.StoreFactory // the store implementation, chosen by cmd/a2h
+	UI       UIRunner
 	commands []*Command
 }
 
@@ -63,8 +64,8 @@ func (c *Context) Int(name string) int { i, _ := c.Flags[name].(int); return i }
 
 // Main runs a2h with the process environment and the given store
 // implementation, and returns the exit code. cmd/a2h calls it.
-func Main(args []string, stores port.StoreFactory) int {
-	a := &App{Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout), Stores: stores}
+func Main(args []string, stores port.StoreFactory, ui UIRunner) int {
+	a := &App{Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout), Stores: stores, UI: ui}
 	return a.Run(args)
 }
 

@@ -1,0 +1,52 @@
+export type Page = "check" | "brief" | "contacts"
+export type Setting = string | number | boolean
+export type Strength = "must" | "should" | "avoid"
+export type Named = { id: string; name: string }
+export type Role = Named & { chain: string[]; knobs?: Record<string, unknown> }
+export type Identity = { kind: string; value: string; masked: boolean }
+export type Contact = Named & {
+  primary_role?: string; roles: { role: string; primary: boolean }[]; locale?: string; org?: string; title?: string
+  notes?: string; identities: Identity[]; tags: string[]; knobs?: Record<string, unknown>; rules: string[]
+}
+export type Rule = { id: string; statement: string; scope: string; strength: Strength; enforcement: string[] }
+export type Knob = { value: Setting; from: string; recipient?: string }
+export type RuleItem = { rule_id: string; text: string; from: string; enforcement?: string[] }
+export type CheckSpec = { rule_id: string; type: string; strength: Strength; from: string; params: { value?: number } }
+export type Gate = { approval: "required" | "none"; reasons: RuleItem[] }
+export type Brief = {
+  to: (Named & { roles: string[]; primary_role?: string; locale: string; honorific?: string })[]
+  locale: string; scenario: Named; channel: Named | null; policy_version: string; knobs: Record<string, Knob>
+  template: string[]; must: RuleItem[]; should: RuleItem[]; avoid: RuleItem[]; checks: CheckSpec[] | null
+  gate: Gate; disabled: RuleItem[]; warnings: string[]
+}
+export type Selection = { to: string[]; scenario: string; channel: string }
+export type Draft = { text: string } | { summary: string; points?: string[]; ask?: { question: string; options?: string[]; deadline?: string } }
+export type Evidence = { snippet: string; start: number; end: number; in?: string; note?: string }
+export type Check = Omit<CheckSpec, "params"> & { pass: boolean; evidence?: Evidence[]; suggestion?: string }
+export type Report = {
+  verdict: "blocked" | "revise" | "pass"; text: string; checks: Check[]; judge: RuleItem[]
+  gate: Gate; policy_version: string
+}
+export type Policy = { policy_version: string; database: string }
+
+export class RequestError extends Error {
+  constructor(readonly code: string, message: string, readonly suggestion: string) {
+    super(message)
+  }
+}
+
+export async function api<T>(path: string, signal?: AbortSignal, body?: unknown): Promise<T> {
+  const response = await fetch(`/api/${path}`, {
+    signal, cache: "no-store", credentials: "same-origin",
+    ...(body === undefined ? {} : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }),
+  })
+  const result = await response.json()
+  if (!response.ok) throw new RequestError(result.error, result.message, result.suggestion)
+  return result as T
+}
+
+export function briefPath(selection: Selection) {
+  return `brief?${new URLSearchParams({ ...selection, to: selection.to.join(",") })}`
+}
