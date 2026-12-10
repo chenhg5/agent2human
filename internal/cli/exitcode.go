@@ -1,0 +1,33 @@
+package cli
+
+// Exit codes are part of the public contract (see docs/cli.md). They are
+// defined here and nowhere else; never reuse a code for a different meaning.
+const (
+	ExitOK       = 0  // success / check passed
+	ExitError    = 1  // general error; read the JSON on stderr
+	ExitUsage    = 2  // invalid arguments or flags
+	ExitNotFound = 3  // contact, scenario, rule or command not found
+	ExitConflict = 5  // conflict, e.g. already initialized or identity owned by another contact
+	ExitDryRun   = 10 // --dry-run succeeded; nothing was written
+	ExitRevise   = 20 // draft check: a should-level rule failed
+	ExitBlocked  = 22 // draft check: a must-level rule failed
+)
+
+// ExitCode describes one exit code for help text and `a2h schema`.
+type ExitCode struct {
+	Code    int    `json:"code"`
+	Name    string `json:"name"`
+	Meaning string `json:"meaning"`
+}
+
+// ExitCodes lists every exit code a2h uses, in ascending order.
+var ExitCodes = []ExitCode{
+	{ExitOK, "ok", "success; for draft check: passed"},
+	{ExitError, "error", "general error; read the JSON error on stderr"},
+	{ExitUsage, "usage", "invalid arguments or flags; fix the call"},
+	{ExitNotFound, "not_found", "object not found; list or find it first"},
+	{ExitConflict, "conflict", "conflicts with existing state; see the error for the existing object"},
+	{ExitDryRun, "dry_run", "dry run succeeded; nothing was written"},
+	{ExitRevise, "revise", "draft check: a should-level rule failed; revise and check again"},
+	{ExitBlocked, "blocked", "draft check: a must-level rule failed; stop and tell the human"},
+}

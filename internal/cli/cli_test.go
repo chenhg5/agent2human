@@ -1,0 +1,259 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+)
+
+type result struct {
+	code   int
+	stdout string
+	stderr string
+}
+
+// run executes a2h with A2H_HOME in a temp dir and no HOME, so tests never
+// touch the caller's home directory.
+func run(t *testing.T, home string, args ...string) result {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	env := map[string]string{"A2H_HOME": home}
+	app := &App{Stdout: &out, Stderr: &errOut, Getenv: func(k string) string { return env[k] }}
+	code := app.Run(args)
+	return result{code, out.String(), errOut.String()}
+}
+
+func decode(t *testing.T, s string) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal([]byte(s), &m); err != nil {
+		t.Fatalf("not valid JSON: %v\n%s", err, s)
+	}
+	return m
+}
+
+// assertError checks the exit code and the exact error JSON shape on stderr.
+func assertError(t *testing.T, r result, exit int, code string) map[string]any {
+	t.Helper()
+	if r.code != exit {
+		t.Fatalf("exit %d, want %d\nstdout: %s\nstderr: %s", r.code, exit, r.stdout, r.stderr)
+	}
+	if r.stdout != "" {
+		t.Fatalf("stdout must be empty on error, got %q", r.stdout)
+	}
+	e := decode(t, r.stderr)
+	keys := make([]string, 0, len(e))
+	for k := range e {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	if want := []string{"error", "input", "message", "retryable", "suggestion"}; !reflect.DeepEqual(keys, want) {
+		t.Fatalf("error keys %v, want %v", keys, want)
+	}
+	if e["error"] != code {
+		t.Fatalf("error code %v, want %s", e["error"], code)
+	}
+	if e["message"] == "" || e["suggestion"] == "" {
+		t.Fatalf("message and suggestion must be set: %v", e)
+	}
+	if _, ok := e["input"].(map[string]any)["argv"]; !ok {
+		t.Fatalf("input.argv missing: %v", e["input"])
+	}
+	return e
+}
+
+func TestUsageErrors(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		code string
+	}{
+		{"unknown command", []string{"nope"}, "unknown_command"},
+		{"unknown flag", []string{"init", "--bogus"}, "unknown_flag"},
+		{"short flag", []string{"init", "-f"}, "short_flag"},
+		{"positional arg", []string{"init", "now"}, "unexpected_argument"},
+		{"missing value", []string{"version", "--format"}, "missing_flag_value"},
+		{"bad enum", []string{"version", "--format", "xml"}, "invalid_flag_value"},
+		{"bad bool", []string{"init", "--force=maybe"}, "invalid_flag_value"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assertError(t, run(t, t.TempDir(), tc.args...), ExitUsage, tc.code)
+		})
+	}
+}
+
+func TestUnknownCommandSuggestsNearest(t *testing.T) {
+	e := assertError(t, run(t, t.TempDir(), "versoin"), ExitUsage, "unknown_command")
+	if !strings.Contains(e["suggestion"].(string), "a2h version") {
+		t.Fatalf("suggestion %q should name a2h version", e["suggestion"])
+	}
+}
+
+func TestNonTTYOutputIsJSON(t *testing.T) {
+	r := run(t, t.TempDir(), "version")
+	if r.code != ExitOK || r.stderr != "" {
+		t.Fatalf("exit %d, stderr %q", r.code, r.stderr)
+	}
+	v := decode(t, r.stdout)
+	for _, k := range []string{"version", "go", "schema_version", "policy_format"} {
+		if _, ok := v[k]; !ok {
+			t.Fatalf("version output lacks %q: %v", k, v)
+		}
+	}
+}
+
+func TestTextFormat(t *testing.T) {
+	r := run(t, t.TempDir(), "version", "--format", "text")
+	if r.code != ExitOK || !strings.Contains(r.stdout, "schema_version: ") || strings.Contains(r.stdout, "{") {
+		t.Fatalf("text output: exit %d\n%s", r.code, r.stdout)
+	}
+	if strings.Contains(r.stdout, "\x1b[") {
+		t.Fatal("text output must not contain ANSI escapes")
+	}
+}
+
+func TestSchemaListsEveryCommand(t *testing.T) {
+	app := &App{Getenv: func(string) string { return "" }}
+	r := run(t, t.TempDir(), "schema")
+	if r.code != ExitOK {
+		t.Fatalf("exit %d: %s", r.code, r.stderr)
+	}
+	var s struct {
+		Commands []struct {
+			Name     string
+			Examples []Example
+			Flags    []Flag
+			Mutates  bool
+		}
+		ExitCodes   []ExitCode `json:"exit_codes"`
+		GlobalFlags []Flag     `json:"global_flags"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &s); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Commands) != len(app.Commands()) {
+		t.Fatalf("schema has %d commands, table has %d", len(s.Commands), len(app.Commands()))
+	}
+	if len(s.ExitCodes) != len(ExitCodes) || len(s.GlobalFlags) != len(GlobalFlags) {
+		t.Fatal("schema must list all exit codes and global flags")
+	}
+	for _, c := range s.Commands {
+		if len(c.Examples) == 0 {
+			t.Errorf("%s: no examples", c.Name)
+		}
+		hasDryRun := false
+		for _, f := range c.Flags {
+			hasDryRun = hasDryRun || f.Name == "dry-run"
+		}
+		if c.Mutates != hasDryRun {
+			t.Errorf("%s: mutates=%v but dry-run flag=%v", c.Name, c.Mutates, hasDryRun)
+		}
+	}
+}
+
+func TestSchemaOneCommand(t *testing.T) {
+	r := run(t, t.TempDir(), "schema", "init")
+	if r.code != ExitOK {
+		t.Fatalf("exit %d: %s", r.code, r.stderr)
+	}
+	if c := decode(t, r.stdout); c["name"] != "init" {
+		t.Fatalf("got %v", c["name"])
+	}
+	assertError(t, run(t, t.TempDir(), "schema", "nope"), ExitNotFound, "command_not_found")
+}
+
+func TestHelp(t *testing.T) {
+	app := &App{Getenv: func(string) string { return "" }}
+	pages := [][]string{{}, {"--help"}}
+	for _, c := range app.Commands() {
+		pages = append(pages, append(strings.Fields(c.Name), "--help"))
+	}
+	for _, args := range pages {
+		r := run(t, t.TempDir(), args...)
+		if r.code != ExitOK || r.stderr != "" {
+			t.Fatalf("%v: exit %d, stderr %q", args, r.code, r.stderr)
+		}
+		lines := strings.Split(strings.TrimRight(r.stdout, "\n"), "\n")
+		if len(lines) > 50 {
+			t.Errorf("%v: help has %d lines, limit is 50", args, len(lines))
+		}
+		ex := strings.Index(r.stdout, "Examples:")
+		fl := strings.Index(r.stdout, "lags:")
+		if ex < 0 || (fl >= 0 && fl < ex) {
+			t.Errorf("%v: examples must come first\n%s", args, r.stdout)
+		}
+	}
+}
+
+func TestInitLifecycle(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "a2h")
+	db := filepath.Join(home, DBFile)
+
+	// Dry run on a fresh home: exit 10, structured diff, nothing written.
+	r := run(t, home, "init", "--dry-run")
+	if r.code != ExitDryRun {
+		t.Fatalf("dry-run exit %d: %s", r.code, r.stderr)
+	}
+	plan := decode(t, r.stdout)
+	if plan["dry_run"] != true || len(plan["changes"].([]any)) == 0 {
+		t.Fatalf("dry-run output: %v", plan)
+	}
+	if exists(home) {
+		t.Fatal("dry-run created the home directory")
+	}
+
+	// First init.
+	r = run(t, home, "init")
+	if r.code != ExitOK {
+		t.Fatalf("init exit %d: %s", r.code, r.stderr)
+	}
+	out := decode(t, r.stdout)
+	if out["database"] != db || out["schema_version"].(float64) < 1 {
+		t.Fatalf("init output: %v", out)
+	}
+	if fi, err := os.Stat(home); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Fatalf("home permissions: %v %v", fi, err)
+	}
+
+	// Second init: conflict.
+	assertError(t, run(t, home, "init"), ExitConflict, "already_initialized")
+	// Dry run on an initialized home without --force is also a conflict.
+	assertError(t, run(t, home, "init", "--dry-run"), ExitConflict, "already_initialized")
+
+	// --force --dry-run previews a replace.
+	r = run(t, home, "init", "--force", "--dry-run")
+	if r.code != ExitDryRun || !strings.Contains(r.stdout, `"replace"`) {
+		t.Fatalf("force dry-run: exit %d\n%s", r.code, r.stdout)
+	}
+	// --force recreates.
+	if r = run(t, home, "init", "--force"); r.code != ExitOK {
+		t.Fatalf("init --force exit %d: %s", r.code, r.stderr)
+	}
+}
+
+func TestInitWithoutHome(t *testing.T) {
+	var out, errOut bytes.Buffer
+	app := &App{Stdout: &out, Stderr: &errOut, Getenv: func(string) string { return "" }}
+	assertError(t, result{app.Run([]string{"init"}), out.String(), errOut.String()}, ExitError, "no_home")
+}
+
+func TestHelpWithoutCommandNeverHangs(t *testing.T) {
+	// No args prints root help and exits 0 without reading stdin.
+	if r := run(t, t.TempDir()); r.code != ExitOK || !strings.Contains(r.stdout, "Commands:") {
+		t.Fatalf("exit %d\n%s", r.code, r.stdout)
+	}
+}
+
+func TestExitCodesAreUniqueAndSorted(t *testing.T) {
+	for i := 1; i < len(ExitCodes); i++ {
+		if ExitCodes[i].Code <= ExitCodes[i-1].Code {
+			t.Fatalf("exit codes not strictly ascending at %v", ExitCodes[i])
+		}
+	}
+}

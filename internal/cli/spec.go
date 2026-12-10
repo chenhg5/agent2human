@@ -1,0 +1,87 @@
+package cli
+
+// FlagType is the value type of a flag.
+type FlagType string
+
+const (
+	FlagString FlagType = "string"
+	FlagBool   FlagType = "bool"
+	FlagInt    FlagType = "int"
+)
+
+// Flag is a long flag (--name). Short flags are not supported.
+type Flag struct {
+	Name        string   `json:"name"`
+	Type        FlagType `json:"type"`
+	Required    bool     `json:"required"`
+	Default     any      `json:"default,omitempty"`
+	Enum        []string `json:"enum,omitempty"`
+	Env         string   `json:"env,omitempty"`
+	Description string   `json:"description"`
+}
+
+// Arg is an optional positional argument. Only a few commands take one
+// (e.g. `a2h schema [command]`); everything else uses long flags.
+type Arg struct {
+	Name        string `json:"name"`
+	Variadic    bool   `json:"variadic"`
+	Description string `json:"description"`
+}
+
+// Example is one usage example; help shows examples first.
+type Example struct {
+	Command string `json:"command"`
+	Comment string `json:"comment,omitempty"`
+}
+
+// Command is the single source of truth for a command: help text and
+// `a2h schema` are both generated from it.
+type Command struct {
+	Name      string                      `json:"name"` // full path, e.g. "init" or "policy apply"
+	Summary   string                      `json:"summary"`
+	Examples  []Example                   `json:"examples"`
+	Flags     []Flag                      `json:"flags"`
+	Arg       *Arg                        `json:"arg,omitempty"`
+	Mutates   bool                        `json:"mutates"` // has side effects; gets --dry-run
+	ExitCodes []int                       `json:"exit_codes"`
+	Output    string                      `json:"output"`
+	Run       func(*Context) (any, error) `json:"-"`
+}
+
+var dryRunFlag = Flag{
+	Name:        "dry-run",
+	Type:        FlagBool,
+	Default:     false,
+	Description: "Preview the changes as a structured diff and write nothing; exits 10",
+}
+
+// GlobalFlags apply to every command.
+var GlobalFlags = []Flag{
+	{Name: "format", Type: FlagString, Default: "auto", Enum: []string{"auto", "json", "text"}, Env: "A2H_FORMAT",
+		Description: "Output format; auto = text on a terminal, JSON otherwise"},
+	{Name: "help", Type: FlagBool, Default: false, Description: "Show help for the command"},
+}
+
+// AllFlags returns the command's own flags plus --dry-run when it mutates.
+func (c *Command) AllFlags() []Flag {
+	flags := append([]Flag{}, c.Flags...)
+	if c.Mutates {
+		flags = append(flags, dryRunFlag)
+	}
+	return flags
+}
+
+// DryRun is returned by a mutating command run with --dry-run. The CLI exits 10.
+type DryRun struct {
+	DryRun  bool     `json:"dry_run"`
+	Command string   `json:"command"`
+	Changes []Change `json:"changes"`
+}
+
+// Change is one entry of a structured diff.
+type Change struct {
+	Op     string `json:"op"` // create, update, delete, replace, apply
+	Kind   string `json:"kind"`
+	Target string `json:"target"`
+	Detail string `json:"detail,omitempty"`
+}

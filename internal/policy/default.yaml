@@ -1,0 +1,4 @@
+# a2h default policy pack (placeholder).
+# T2 fills in the default roles, principles and scenarios; the format is
+# documented in docs/cli.md once it lands.
+version: 1

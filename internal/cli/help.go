@@ -1,0 +1,120 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+)
+
+// helpText renders help for the root, a noun group or a command. Examples
+// come first; every page stays under 50 lines (enforced by tests).
+func (a *App) helpText(inv *invocation) string {
+	if inv.cmd != nil {
+		return a.commandHelp(inv.cmd)
+	}
+	if len(inv.path) > 0 && a.isGroup(inv.path) {
+		return a.groupHelp(strings.Join(inv.path, " "))
+	}
+	return a.rootHelp()
+}
+
+func (a *App) rootHelp() string {
+	var b strings.Builder
+	b.WriteString("a2h — communication policy for agents: who to talk to, how, and whether a draft follows the rules\n\n")
+	b.WriteString("Examples:\n")
+	writeExamples(&b, []Example{
+		{"a2h init", "create ~/.a2h/a2h.db (or $A2H_HOME)"},
+		{"a2h schema", "every command, flag and exit code as JSON"},
+		{"a2h init --help", "help for one command"},
+	})
+	b.WriteString("\nCommands:\n")
+	for _, c := range a.Commands() {
+		fmt.Fprintf(&b, "  %-22s %s\n", c.Name, c.Summary)
+	}
+	b.WriteString("\n")
+	writeFlags(&b, "Global flags", GlobalFlags)
+	b.WriteString("\nExit codes:\n")
+	for _, e := range ExitCodes {
+		fmt.Fprintf(&b, "  %-3d %s\n", e.Code, e.Meaning)
+	}
+	b.WriteString("\nOutput: JSON on stdout when not a terminal; errors are JSON on stderr.\n")
+	return b.String()
+}
+
+func (a *App) groupHelp(group string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "a2h %s — commands:\n\n", group)
+	for _, c := range a.Commands() {
+		if strings.HasPrefix(c.Name, group+" ") {
+			fmt.Fprintf(&b, "  %-22s %s\n", c.Name, c.Summary)
+		}
+	}
+	fmt.Fprintf(&b, "\nRun a2h %s <verb> --help for details.\n", group)
+	return b.String()
+}
+
+func (a *App) commandHelp(c *Command) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "a2h %s — %s\n\n", c.Name, c.Summary)
+	b.WriteString("Examples:\n")
+	writeExamples(&b, c.Examples)
+	usage := "a2h " + c.Name
+	if c.Arg != nil {
+		usage += " [" + c.Arg.Name + "]"
+	}
+	if len(c.AllFlags()) > 0 {
+		usage += " [flags]"
+	}
+	fmt.Fprintf(&b, "\nUsage: %s\n", usage)
+	if c.Arg != nil {
+		fmt.Fprintf(&b, "  %-24s %s\n", c.Arg.Name, c.Arg.Description)
+	}
+	if flags := c.AllFlags(); len(flags) > 0 {
+		b.WriteString("\n")
+		writeFlags(&b, "Flags", flags)
+	}
+	if c.Output != "" {
+		fmt.Fprintf(&b, "\nOutput: %s\n", c.Output)
+	}
+	codes := make([]string, 0, len(c.ExitCodes))
+	for _, code := range c.ExitCodes {
+		for _, e := range ExitCodes {
+			if e.Code == code {
+				codes = append(codes, fmt.Sprintf("%d %s", code, e.Name))
+			}
+		}
+	}
+	fmt.Fprintf(&b, "Exit codes: %s\n", strings.Join(codes, ", "))
+	b.WriteString("Global flags: --format auto|json|text, --help. Errors: JSON on stderr.\n")
+	return b.String()
+}
+
+func writeExamples(b *strings.Builder, examples []Example) {
+	for _, e := range examples {
+		if e.Comment != "" {
+			fmt.Fprintf(b, "  %-34s # %s\n", e.Command, e.Comment)
+		} else {
+			fmt.Fprintf(b, "  %s\n", e.Command)
+		}
+	}
+}
+
+func writeFlags(b *strings.Builder, title string, flags []Flag) {
+	b.WriteString(title + ":\n")
+	for _, f := range flags {
+		name := "--" + f.Name
+		switch {
+		case len(f.Enum) > 0:
+			name += " <" + strings.Join(f.Enum, "|") + ">"
+		case f.Type != FlagBool:
+			name += " <" + string(f.Type) + ">"
+		}
+		desc := f.Description
+		if f.Required {
+			desc += " (required)"
+		}
+		if f.Env != "" {
+			desc += " [env " + f.Env + "]"
+		}
+		fmt.Fprintf(b, "  %-24s %s\n", name, desc)
+	}
+}

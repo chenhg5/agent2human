@@ -1,0 +1,218 @@
+// Package cli implements the a2h command line: parsing, output, errors and
+// exit codes. Commands are declared once (see commands.go) and both help text
+// and `a2h schema` are generated from those declarations.
+package cli
+
+import (
+	"encoding/json"
+	"io"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// App holds everything a command run needs from the outside world, so tests
+// can inject stdout, stderr and the environment.
+type App struct {
+	Stdout   io.Writer
+	Stderr   io.Writer
+	Getenv   func(string) string
+	IsTTY    bool // stdout is a terminal
+	commands []*Command
+}
+
+// Context is passed to a command's Run function.
+type Context struct {
+	App     *App
+	Command *Command
+	Flags   map[string]any
+	Args    []string
+	DryRun  bool
+}
+
+// String returns a string flag value ("" when unset).
+func (c *Context) String(name string) string { s, _ := c.Flags[name].(string); return s }
+
+// Bool returns a bool flag value.
+func (c *Context) Bool(name string) bool { b, _ := c.Flags[name].(bool); return b }
+
+// Int returns an int flag value.
+func (c *Context) Int(name string) int { i, _ := c.Flags[name].(int); return i }
+
+// Main runs a2h with the process environment and returns the exit code.
+func Main(args []string) int {
+	app := &App{Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout)}
+	return app.Run(args)
+}
+
+func isTerminal(f *os.File) bool {
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
+// Commands returns the command table, sorted by name.
+func (a *App) Commands() []*Command {
+	if a.commands == nil {
+		a.commands = commandTable(a)
+		sort.Slice(a.commands, func(i, j int) bool { return a.commands[i].Name < a.commands[j].Name })
+	}
+	return a.commands
+}
+
+// Lookup finds a command by its full name.
+func (a *App) Lookup(name string) *Command {
+	for _, c := range a.Commands() {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+// Run parses args, runs the command and returns the exit code.
+func (a *App) Run(args []string) int {
+	inv, err := a.parse(args)
+	format := "json"
+	if inv != nil {
+		format = a.resolveFormat(inv.flags)
+	}
+	if err != nil {
+		return a.fail(err, inv)
+	}
+	if inv.help {
+		io.WriteString(a.Stdout, a.helpText(inv))
+		return ExitOK
+	}
+	ctx := &Context{App: a, Command: inv.cmd, Flags: inv.flags, Args: inv.args, DryRun: inv.flags["dry-run"] == true}
+	result, err := inv.cmd.Run(ctx)
+	if err != nil {
+		return a.fail(err, inv)
+	}
+	if werr := a.write(result, format); werr != nil {
+		return a.fail(Internal(werr, "check that stdout is writable"), inv)
+	}
+	if _, ok := result.(*DryRun); ok {
+		return ExitDryRun
+	}
+	return ExitOK
+}
+
+func (a *App) resolveFormat(flags map[string]any) string {
+	f, _ := flags["format"].(string)
+	if f == "" {
+		f = a.Getenv("A2H_FORMAT")
+	}
+	switch f {
+	case "json", "text":
+		return f
+	}
+	if a.IsTTY {
+		return "text"
+	}
+	return "json"
+}
+
+func (a *App) write(v any, format string) error {
+	if format == "text" {
+		_, err := io.WriteString(a.Stdout, renderText(v))
+		return err
+	}
+	enc := json.NewEncoder(a.Stdout)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+
+// fail writes err as JSON to stderr and returns its exit code. Errors are
+// always JSON, whatever --format says, so callers can parse them.
+func (a *App) fail(err error, inv *invocation) int {
+	e, ok := err.(*Error)
+	if !ok {
+		e = Internal(err, "")
+	}
+	if e.Input == nil {
+		e.Input = inv.input()
+	}
+	if e.Exit == 0 {
+		e.Exit = ExitError
+	}
+	enc := json.NewEncoder(a.Stderr)
+	enc.SetEscapeHTML(false)
+	enc.Encode(e)
+	return e.Exit
+}
+
+// renderText renders a result for a human on a terminal: an indented,
+// YAML-like view of the same data the JSON output carries.
+func renderText(v any) string {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return ""
+	}
+	var generic any
+	json.Unmarshal(raw, &generic)
+	var b strings.Builder
+	renderValue(&b, generic, 0)
+	return b.String()
+}
+
+func renderValue(b *strings.Builder, v any, indent int) {
+	pad := strings.Repeat("  ", indent)
+	switch t := v.(type) {
+	case map[string]any:
+		keys := make([]string, 0, len(t))
+		for k := range t {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			if scalar(t[k]) {
+				b.WriteString(pad + k + ": " + scalarString(t[k]) + "\n")
+			} else {
+				b.WriteString(pad + k + ":\n")
+				renderValue(b, t[k], indent+1)
+			}
+		}
+	case []any:
+		for _, item := range t {
+			if scalar(item) {
+				b.WriteString(pad + "- " + scalarString(item) + "\n")
+			} else {
+				b.WriteString(pad + "-\n")
+				renderValue(b, item, indent+1)
+			}
+		}
+	default:
+		b.WriteString(pad + scalarString(t) + "\n")
+	}
+}
+
+func scalar(v any) bool {
+	switch t := v.(type) {
+	case map[string]any:
+		return len(t) == 0
+	case []any:
+		return len(t) == 0
+	}
+	return true
+}
+
+func scalarString(v any) string {
+	switch t := v.(type) {
+	case nil:
+		return "null"
+	case string:
+		return t
+	case float64:
+		return strconv.FormatFloat(t, 'f', -1, 64)
+	case bool:
+		return strconv.FormatBool(t)
+	case map[string]any:
+		return "{}"
+	case []any:
+		return "[]"
+	}
+	raw, _ := json.Marshal(v)
+	return string(raw)
+}
