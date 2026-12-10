@@ -20,6 +20,11 @@ func TestBriefEtagCache(t *testing.T) {
 	if !b.Unchanged || b.BriefEtag != etag {
 		t.Fatalf("if-none-match unchanged: %+v", b)
 	}
+	// The older flag accepts an etag too.
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "status_update", "--if-changed-since", etag)
+	if !b.Unchanged || b.BriefEtag != etag {
+		t.Fatalf("--if-changed-since with an etag: %+v", b)
+	}
 	// A change to someone else keeps it.
 	ok(t, home, nil, "contact", "update", "--id", "c_chen", "--title", "SRE")
 	b = struct {

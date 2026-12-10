@@ -6,7 +6,7 @@ All notable changes for users of a2h. Each version has the English notes first, 
 
 Released 2026-12-10. a2h now knows the groups and projects people work in and who handles what, so an agent can find the right person for a matter and write to a group chat. It knows what each person may be told and blocks drafts that disclose more, and it sorts replies so that a quick "thanks" does not need the full workflow, while an agent fetches each brief once and keeps it.
 
-**Upgrading.** The database migrates in place to schema 10 the first time the new a2h opens it; policy packs move to format 3, and formats 1 and 2 still load. **After upgrading from v0.2, run `a2h sensitivity add --defaults`** (try `--dry-run` first; `--lang zh|en`): an upgraded database has no sensitivity categories, so until then nothing is withheld and briefs and checks warn `no_sensitivity_categories`. The first `brief get --if-changed-since` after upgrading may return a full brief once.
+**Upgrading.** The database migrates in place to schema 10 the first time the new a2h opens it; policy packs move to format 3, and formats 1 and 2 still load. **After upgrading from v0.2, run `a2h sensitivity add --defaults`** (try `--dry-run` first; `--lang zh|en`): an upgraded database has no sensitivity categories, so until then nothing is withheld and briefs and checks warn `no_sensitivity_categories`. `brief get --if-changed-since <policy_version>` still works (any policy change counts as a change, and the first call after upgrading returns a full brief once); prefer `--if-none-match <brief_etag>`, which only reports a change when that brief changes.
 
 - See clearance and its source in the web workbench, inspect withheld categories in briefs, and see which terms caused a draft to be blocked.
 - Browse contact facts and groups in the web workbench, preview a group chat’s brief, and find who to ask from the command palette.
@@ -24,7 +24,7 @@ Released 2026-12-10. a2h now knows the groups and projects people work in and wh
 
 发布日期：2026-12-10。a2h 现在知道每个人在哪些组和项目里、谁负责什么，agent 可以按事情找到该找的人，也可以往群里发消息。它知道每个人能知道到什么程度，草稿透露得太多会被拦下；回复也分了档，一句「谢谢」不用走完整流程；简报取一次就能一直用。
 
-**升级说明。** 新版第一次打开数据库时会原地迁移到 schema 10；策略包升级到格式 3，格式 1 和 2 仍能读取。**从 v0.2 升级后请执行 `a2h sensitivity add --defaults`**（可以先加 `--dry-run` 看看；`--lang zh|en`）：升级后的库里没有敏感类别，在那之前什么都不会被拦下，简报和检查都会带 `no_sensitivity_categories` 警告。升级后第一次 `brief get --if-changed-since` 可能会多返回一次完整简报。
+**升级说明。** 新版第一次打开数据库时会原地迁移到 schema 10；策略包升级到格式 3，格式 1 和 2 仍能读取。**从 v0.2 升级后请执行 `a2h sensitivity add --defaults`**（可以先加 `--dry-run` 看看；`--lang zh|en`）：升级后的库里没有敏感类别，在那之前什么都不会被拦下，简报和检查都会带 `no_sensitivity_categories` 警告。`brief get --if-changed-since <policy_version>` 仍然可用（策略里任何改动都算变化，升级后第一次也会多返回一次完整简报）；推荐改用 `--if-none-match <brief_etag>`，只有这份简报本身变了才算变化。
 
 - 网页工作台可查看知悉级别及其来源、简报不能提的类别，以及触发草稿拦截的关键词。
 - 网页工作台可查看联系人的职责、汇报关系和所在的组，预览群简报，并用命令面板按事情找人。

@@ -131,7 +131,7 @@ A chat id works as `--to` in `brief get`, `draft check`, `contact reach` and `me
 
 ### `a2h brief get --to <c>[,<c>...] --scenario <id> [--channel <id>]`
 
-`brief_etag` identifies what the brief says: equal for equal content, and unchanged by policy edits that do not touch these recipients, scenario and channel (unlike `policy_version`). `--if-none-match <brief_etag>` returns `{unchanged: true, brief_etag}` while it still matches, else the full brief. `--compact` returns the short form `{to[], locale, scenario, channel, knobs{path: value}, must[], avoid[], withheld[], approval, warnings[], brief_etag, policy_version}`, about half the size or less. Over HTTP: `GET /api/brief?...&if_none_match=<etag>&compact=1`.
+`brief_etag` identifies what the brief says: equal for equal content, and unchanged by policy edits that do not touch these recipients, scenario and channel (unlike `policy_version`). `--if-none-match <brief_etag>` returns `{unchanged: true, brief_etag}` while it still matches, else the full brief; prefer it to `--if-changed-since <policy_version>`, which counts any policy change (it stays for compatibility and also accepts an etag). `--compact` returns the short form `{to[], locale, scenario, channel, knobs{path: value}, must[], avoid[], withheld[], approval, warnings[], brief_etag, policy_version}`, about half the size or less. Over HTTP: `GET /api/brief?...&if_none_match=<etag>&compact=1`.
 
 The effective policy for writing to these people in this scenario. Every item says where it came from.
 
