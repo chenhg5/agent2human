@@ -3,9 +3,11 @@ package cli
 // commandTable declares every command. Help text and `a2h schema` are
 // generated from these declarations; there is no other source.
 func commandTable(a *App) []*Command {
-	return []*Command{
+	cmds := []*Command{
 		versionCommand(),
 		schemaCommand(a),
 		initCommand(),
 	}
+	cmds = append(cmds, policyCommands()...)
+	return cmds
 }

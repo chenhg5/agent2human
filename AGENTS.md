@@ -19,9 +19,9 @@ Tests must not touch the real home directory: construct `cli.App` with an inject
 | Path | What |
 |---|---|
 | `cmd/a2h` | `main`; only calls `cli.Main` |
-| `internal/domain` | entities and pure logic; imports nothing else from a2h |
+| `internal/domain` | entities, identity normalization, validation; imports nothing else from a2h |
 | `internal/store` | SQLite (`modernc.org/sqlite`, no cgo); numbered migrations in `migrations/NNNN_name.sql` |
-| `internal/policy` | YAML policy packs; the embedded default pack |
+| `internal/policy` | YAML policy packs: parse with located errors, marshal, merge, diff; the embedded default pack (`default.yaml`) |
 | `internal/resolve` | merges policy layers into a brief (`a2h brief get`) |
 | `internal/check` | draft checkers (`a2h draft check`) |
 | `internal/cli` | command table, parsing, output, errors, exit codes |
@@ -44,6 +44,7 @@ Tests must not touch the real home directory: construct `cli.App` with an inject
 - [ ] Never prompt, never wait on stdin; missing required input is exit 2.
 - [ ] Every write supports `--dry-run`.
 - [ ] Schema changes are new migration files; never edit an applied migration.
+- [ ] Policy format changes update docs/policy.md and keep `export` → `apply --prune` an empty diff (tested).
 
 ## Data rules
 

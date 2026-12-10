@@ -52,6 +52,9 @@ func assertError(t *testing.T, r result, exit int, code string) map[string]any {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+	if len(keys) == 6 && keys[0] == "details" {
+		keys = keys[1:] // details is the one optional key
+	}
 	if want := []string{"error", "input", "message", "retryable", "suggestion"}; !reflect.DeepEqual(keys, want) {
 		t.Fatalf("error keys %v, want %v", keys, want)
 	}

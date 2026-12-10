@@ -80,8 +80,12 @@ type DryRun struct {
 
 // Change is one entry of a structured diff.
 type Change struct {
-	Op     string `json:"op"` // create, update, delete, replace, apply
-	Kind   string `json:"kind"`
-	Target string `json:"target"`
-	Detail string `json:"detail,omitempty"`
+	Op     string   `json:"op"` // create, update, delete, replace, apply
+	Kind   string   `json:"kind"`
+	Target string   `json:"target"`
+	Detail string   `json:"detail,omitempty"`
+	Fields []string `json:"fields,omitempty"` // for update: fields that change
 }
+
+// Raw is output written to stdout as-is, ignoring --format (e.g. a YAML export).
+type Raw []byte

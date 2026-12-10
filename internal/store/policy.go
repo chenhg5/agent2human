@@ -1,0 +1,364 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/chenhg5/agent2human/internal/domain"
+)
+
+// PolicyVersion is one recorded policy change.
+type PolicyVersion struct {
+	ID           int64  `json:"-"`
+	Name         string `json:"id"` // pv_0001
+	CreatedAt    string `json:"created_at"`
+	SnapshotHash string `json:"snapshot_hash"`
+	Source       string `json:"source"`
+}
+
+// VersionName formats a policy version id.
+func VersionName(id int64) string { return fmt.Sprintf("pv_%04d", id) }
+
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// LoadPolicy reads the whole policy from the database, sorted by id.
+func (s *Store) LoadPolicy(ctx context.Context) (*domain.Policy, error) {
+	return loadPolicy(ctx, s.DB)
+}
+
+func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
+	p := &domain.Policy{Version: domain.PolicyFormat}
+	knobs := map[string]*domain.Knobs{}
+	err := each(ctx, q, `SELECT scope_type, scope_id, knobs_json FROM knobs`, func(rows *sql.Rows) error {
+		var t, id, raw string
+		if err := rows.Scan(&t, &id, &raw); err != nil {
+			return err
+		}
+		var k domain.Knobs
+		if err := json.Unmarshal([]byte(raw), &k); err != nil {
+			return err
+		}
+		knobs[t+":"+id] = &k
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	p.Knobs = knobs["global:"]
+
+	err = each(ctx, q, `SELECT id, name, COALESCE(parent_id, ''), description, disabled_rules_json FROM roles ORDER BY id`, func(rows *sql.Rows) error {
+		var r domain.Role
+		var dis string
+		if err := rows.Scan(&r.ID, &r.Name, &r.Extends, &r.Description, &dis); err != nil {
+			return err
+		}
+		r.Knobs = knobs["role:"+r.ID]
+		r.DisableRules = strList(dis)
+		p.Roles = append(p.Roles, r)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = each(ctx, q, `SELECT id, name, description, template_json, disabled_rules_json FROM scenarios ORDER BY id`, func(rows *sql.Rows) error {
+		var sc domain.Scenario
+		var tmpl, dis string
+		if err := rows.Scan(&sc.ID, &sc.Name, &sc.Description, &tmpl, &dis); err != nil {
+			return err
+		}
+		sc.Template = strList(tmpl)
+		sc.Knobs = knobs["scenario:"+sc.ID]
+		sc.DisableRules = strList(dis)
+		p.Scenarios = append(p.Scenarios, sc)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = each(ctx, q, `SELECT id, name, description, disabled_rules_json FROM channels ORDER BY id`, func(rows *sql.Rows) error {
+		var c domain.Channel
+		var dis string
+		if err := rows.Scan(&c.ID, &c.Name, &c.Description, &dis); err != nil {
+			return err
+		}
+		c.Knobs = knobs["channel:"+c.ID]
+		c.DisableRules = strList(dis)
+		p.Channels = append(p.Channels, c)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	contacts := map[string]*domain.Contact{}
+	err = each(ctx, q, `SELECT id, name, org, title, notes, tags_json, disabled_rules_json FROM contacts ORDER BY id`, func(rows *sql.Rows) error {
+		var c domain.Contact
+		var tags, dis string
+		if err := rows.Scan(&c.ID, &c.Name, &c.Org, &c.Title, &c.Notes, &tags, &dis); err != nil {
+			return err
+		}
+		c.Tags = strList(tags)
+		c.Knobs = knobs["contact:"+c.ID]
+		c.DisableRules = strList(dis)
+		p.Contacts = append(p.Contacts, c)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for i := range p.Contacts {
+		contacts[p.Contacts[i].ID] = &p.Contacts[i]
+	}
+	err = each(ctx, q, `SELECT contact_id, role_id, is_primary FROM contact_roles ORDER BY contact_id, position`, func(rows *sql.Rows) error {
+		var cid string
+		var cr domain.ContactRole
+		if err := rows.Scan(&cid, &cr.Role, &cr.Primary); err != nil {
+			return err
+		}
+		if c := contacts[cid]; c != nil {
+			c.Roles = append(c.Roles, cr)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = each(ctx, q, `SELECT contact_id, kind, value FROM identities ORDER BY contact_id, kind, value`, func(rows *sql.Rows) error {
+		var cid string
+		var id domain.Identity
+		if err := rows.Scan(&cid, &id.Kind, &id.Value); err != nil {
+			return err
+		}
+		if c := contacts[cid]; c != nil {
+			c.Identities = append(c.Identities, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = each(ctx, q, `SELECT id, scope_type, scope_id, category, statement, strength, enforcement_json,
+		COALESCE(check_spec_json, ''), COALESCE(rubric_json, ''), overridable, COALESCE(examples_json, ''), enabled, version
+		FROM rules ORDER BY id`, func(rows *sql.Rows) error {
+		var r domain.Rule
+		var st, sid, enf, chk, rub, ex string
+		var over, enabled bool
+		if err := rows.Scan(&r.ID, &st, &sid, &r.Category, &r.Statement, &r.Strength, &enf, &chk, &rub, &over, &ex, &enabled, &r.Version); err != nil {
+			return err
+		}
+		r.Scope = st
+		if sid != "" {
+			r.Scope += ":" + sid
+		}
+		r.Enforcement = strList(enf)
+		r.Overridable, r.Enabled = &over, &enabled
+		if chk != "" {
+			json.Unmarshal([]byte(chk), &r.Check)
+		}
+		if rub != "" {
+			json.Unmarshal([]byte(rub), &r.Rubric)
+		}
+		if ex != "" {
+			r.Examples = &domain.Examples{}
+			json.Unmarshal([]byte(ex), r.Examples)
+		}
+		p.Rules = append(p.Rules, r)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// SavePolicy replaces the stored policy with p in one transaction and, when
+// changes is non-empty, records a policy version. It returns the version
+// written (nil if none).
+func (s *Store) SavePolicy(ctx context.Context, p *domain.Policy, hash, source string, changes any) (*PolicyVersion, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `PRAGMA defer_foreign_keys = ON`); err != nil {
+		return nil, err
+	}
+	if err := writePolicy(ctx, tx, p); err != nil {
+		return nil, err
+	}
+	var pv *PolicyVersion
+	if changes != nil {
+		raw, _ := json.Marshal(changes)
+		now := time.Now().UTC().Format(time.RFC3339)
+		res, err := tx.ExecContext(ctx, `INSERT INTO policy_versions(created_at, snapshot_hash, source, changes_json) VALUES (?, ?, ?, ?)`,
+			now, hash, source, string(raw))
+		if err != nil {
+			return nil, err
+		}
+		id, _ := res.LastInsertId()
+		pv = &PolicyVersion{ID: id, Name: VersionName(id), CreatedAt: now, SnapshotHash: hash, Source: source}
+	}
+	return pv, tx.Commit()
+}
+
+func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
+	for _, t := range []string{"identities", "contact_roles", "knobs", "rules", "contacts", "channels", "scenarios", "roles"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+t); err != nil {
+			return err
+		}
+	}
+	exec := func(q string, args ...any) error {
+		_, err := tx.ExecContext(ctx, q, args...)
+		return err
+	}
+	putKnobs := func(scopeType, id string, k *domain.Knobs) error {
+		if k.IsZero() {
+			return nil
+		}
+		return exec(`INSERT INTO knobs(scope_type, scope_id, knobs_json) VALUES (?, ?, ?)`, scopeType, id, jsonStr(k))
+	}
+	if err := putKnobs("global", "", p.Knobs); err != nil {
+		return err
+	}
+	for _, r := range p.Roles {
+		var parent any
+		if r.Extends != "" {
+			parent = r.Extends
+		}
+		if err := exec(`INSERT INTO roles(id, name, parent_id, description, disabled_rules_json) VALUES (?, ?, ?, ?, ?)`,
+			r.ID, r.Name, parent, r.Description, jsonList(r.DisableRules)); err != nil {
+			return fmt.Errorf("role %s: %w", r.ID, err)
+		}
+		if err := putKnobs("role", r.ID, r.Knobs); err != nil {
+			return err
+		}
+	}
+	for _, sc := range p.Scenarios {
+		if err := exec(`INSERT INTO scenarios(id, name, description, template_json, disabled_rules_json) VALUES (?, ?, ?, ?, ?)`,
+			sc.ID, sc.Name, sc.Description, jsonList(sc.Template), jsonList(sc.DisableRules)); err != nil {
+			return fmt.Errorf("scenario %s: %w", sc.ID, err)
+		}
+		if err := putKnobs("scenario", sc.ID, sc.Knobs); err != nil {
+			return err
+		}
+	}
+	for _, c := range p.Channels {
+		if err := exec(`INSERT INTO channels(id, name, description, disabled_rules_json) VALUES (?, ?, ?, ?)`,
+			c.ID, c.Name, c.Description, jsonList(c.DisableRules)); err != nil {
+			return fmt.Errorf("channel %s: %w", c.ID, err)
+		}
+		if err := putKnobs("channel", c.ID, c.Knobs); err != nil {
+			return err
+		}
+	}
+	for _, c := range p.Contacts {
+		if err := putContact(ctx, tx, c); err != nil {
+			return err
+		}
+	}
+	for _, r := range p.Rules {
+		var chk, rub, ex any
+		if r.Check != nil {
+			chk = jsonStr(r.Check)
+		}
+		if r.Rubric != nil {
+			rub = jsonStr(r.Rubric)
+		}
+		if r.Examples != nil {
+			ex = jsonStr(r.Examples)
+		}
+		version := r.Version
+		if version == 0 {
+			version = 1
+		}
+		if err := exec(`INSERT INTO rules(id, scope_type, scope_id, category, statement, strength, enforcement_json,
+			check_spec_json, rubric_json, overridable, examples_json, enabled, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			r.ID, r.ScopeType(), r.ScopeID(), r.Category, r.Statement, r.Strength, jsonList(r.Enforcement),
+			chk, rub, r.IsOverridable(), ex, r.IsEnabled(), version); err != nil {
+			return fmt.Errorf("rule %s: %w", r.ID, err)
+		}
+	}
+	return nil
+}
+
+func putContact(ctx context.Context, tx *sql.Tx, c domain.Contact) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO contacts(id, name, org, title, notes, tags_json, disabled_rules_json) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		c.ID, c.Name, c.Org, c.Title, c.Notes, jsonList(c.Tags), jsonList(c.DisableRules)); err != nil {
+		return fmt.Errorf("contact %s: %w", c.ID, err)
+	}
+	for i, r := range c.Roles {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO contact_roles(contact_id, role_id, is_primary, position) VALUES (?, ?, ?, ?)`,
+			c.ID, r.Role, r.Primary, i); err != nil {
+			return fmt.Errorf("contact %s role %s: %w", c.ID, r.Role, err)
+		}
+	}
+	for _, id := range c.Identities {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO identities(kind, value, contact_id) VALUES (?, ?, ?)`, id.Kind, id.Value, c.ID); err != nil {
+			return fmt.Errorf("contact %s identity %s: %w", c.ID, id, err)
+		}
+	}
+	if !c.Knobs.IsZero() {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO knobs(scope_type, scope_id, knobs_json) VALUES ('contact', ?, ?)`, c.ID, jsonStr(c.Knobs)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// LatestPolicyVersion returns the newest policy version, or nil if none.
+func (s *Store) LatestPolicyVersion(ctx context.Context) (*PolicyVersion, error) {
+	var pv PolicyVersion
+	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, snapshot_hash, source FROM policy_versions ORDER BY id DESC LIMIT 1`).
+		Scan(&pv.ID, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	pv.Name = VersionName(pv.ID)
+	return &pv, nil
+}
+
+func each(ctx context.Context, q querier, query string, fn func(*sql.Rows) error) error {
+	rows, err := q.QueryContext(ctx, query)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if err := fn(rows); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+func jsonStr(v any) string {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(raw)
+}
+
+func jsonList(list []string) string {
+	if list == nil {
+		list = []string{}
+	}
+	return jsonStr(list)
+}
+
+func strList(raw string) []string {
+	var out []string
+	json.Unmarshal([]byte(raw), &out)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}

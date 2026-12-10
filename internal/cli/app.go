@@ -114,6 +114,10 @@ func (a *App) resolveFormat(flags map[string]any) string {
 }
 
 func (a *App) write(v any, format string) error {
+	if raw, ok := v.(Raw); ok {
+		_, err := a.Stdout.Write(raw)
+		return err
+	}
 	if format == "text" {
 		_, err := io.WriteString(a.Stdout, renderText(v))
 		return err

@@ -9,6 +9,7 @@ type Error struct {
 	Suggestion string         `json:"suggestion"`
 	Retryable  bool           `json:"retryable"`
 	Input      map[string]any `json:"input"`
+	Details    any            `json:"details,omitempty"` // optional structured detail, e.g. validation problems
 	Exit       int            `json:"-"`
 }
 

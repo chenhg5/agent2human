@@ -1,0 +1,453 @@
+// Package domain holds a2h's entities (roles, contacts, identities,
+// scenarios, channels, rules, knobs) and pure logic on them. It imports
+// nothing else from a2h.
+package domain
+
+import (
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// PolicyFormat is the policy pack format version.
+const PolicyFormat = 1
+
+// Policy is a complete or partial policy: what a YAML pack declares and
+// what the database holds.
+type Policy struct {
+	Version   int        `yaml:"version" json:"version"`
+	Knobs     *Knobs     `yaml:"knobs,omitempty" json:"knobs,omitempty"` // global layer
+	Roles     []Role     `yaml:"roles,omitempty" json:"roles"`
+	Scenarios []Scenario `yaml:"scenarios,omitempty" json:"scenarios"`
+	Channels  []Channel  `yaml:"channels,omitempty" json:"channels"`
+	Contacts  []Contact  `yaml:"contacts,omitempty" json:"contacts"`
+	Rules     []Rule     `yaml:"rules,omitempty" json:"rules"`
+}
+
+// Role is a relationship type ("boss", "peer"); Extends names its parent.
+type Role struct {
+	ID           string   `yaml:"id" json:"id"`
+	Name         string   `yaml:"name" json:"name"`
+	Extends      string   `yaml:"extends,omitempty" json:"extends,omitempty"`
+	Description  string   `yaml:"description,omitempty" json:"description,omitempty"`
+	Knobs        *Knobs   `yaml:"knobs,omitempty" json:"knobs,omitempty"`
+	DisableRules []string `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
+}
+
+// Scenario is a communication intent with a structure template.
+type Scenario struct {
+	ID           string   `yaml:"id" json:"id"`
+	Name         string   `yaml:"name" json:"name"`
+	Description  string   `yaml:"description,omitempty" json:"description,omitempty"`
+	Template     []string `yaml:"template,omitempty" json:"template,omitempty"`
+	Knobs        *Knobs   `yaml:"knobs,omitempty" json:"knobs,omitempty"`
+	DisableRules []string `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
+}
+
+// Channel is a delivery channel (plain text, Lark, Slack, email). M0 only
+// uses it as a policy layer for knobs and rules.
+type Channel struct {
+	ID           string   `yaml:"id" json:"id"`
+	Name         string   `yaml:"name" json:"name"`
+	Description  string   `yaml:"description,omitempty" json:"description,omitempty"`
+	Knobs        *Knobs   `yaml:"knobs,omitempty" json:"knobs,omitempty"`
+	DisableRules []string `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
+}
+
+// Contact is a specific person.
+type Contact struct {
+	ID           string        `yaml:"id" json:"id"`
+	Name         string        `yaml:"name" json:"name"`
+	Org          string        `yaml:"org,omitempty" json:"org,omitempty"`
+	Title        string        `yaml:"title,omitempty" json:"title,omitempty"`
+	Notes        string        `yaml:"notes,omitempty" json:"notes,omitempty"`
+	Roles        []ContactRole `yaml:"roles,omitempty" json:"roles,omitempty"`
+	Identities   []Identity    `yaml:"identities,omitempty" json:"identities,omitempty"`
+	Tags         []string      `yaml:"tags,omitempty" json:"tags,omitempty"`
+	Knobs        *Knobs        `yaml:"knobs,omitempty" json:"knobs,omitempty"`
+	DisableRules []string      `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
+}
+
+// ContactRole links a contact to a role.
+type ContactRole struct {
+	Role    string `yaml:"role" json:"role"`
+	Primary bool   `yaml:"primary,omitempty" json:"primary,omitempty"`
+}
+
+// PrimaryRole returns the contact's primary role id, or "" if none.
+func (c *Contact) PrimaryRole() string {
+	for _, r := range c.Roles {
+		if r.Primary {
+			return r.Role
+		}
+	}
+	return ""
+}
+
+// Rule is one communication rule attached to a layer (its Scope).
+type Rule struct {
+	ID          string         `yaml:"id" json:"id"`
+	Scope       string         `yaml:"scope" json:"scope"` // global | role:<id> | scenario:<id> | channel:<id> | contact:<id>
+	Category    string         `yaml:"category" json:"category"`
+	Statement   string         `yaml:"statement" json:"statement"`
+	Strength    string         `yaml:"strength" json:"strength"`
+	Enforcement []string       `yaml:"enforcement" json:"enforcement"`
+	Check       map[string]any `yaml:"check,omitempty" json:"check,omitempty"`
+	Rubric      map[string]any `yaml:"rubric,omitempty" json:"rubric,omitempty"`
+	Overridable *bool          `yaml:"overridable" json:"overridable"`
+	Examples    *Examples      `yaml:"examples,omitempty" json:"examples,omitempty"`
+	Enabled     *bool          `yaml:"enabled" json:"enabled"`
+	Version     int            `yaml:"-" json:"version,omitempty"` // bumped by apply on every change
+}
+
+// Examples are good and bad sample sentences (synthetic or anonymized).
+type Examples struct {
+	Good []string `yaml:"good,omitempty" json:"good,omitempty"`
+	Bad  []string `yaml:"bad,omitempty" json:"bad,omitempty"`
+}
+
+// Enum values for rules.
+var (
+	ScopeTypes       = []string{"global", "role", "scenario", "channel", "contact"}
+	Categories       = []string{"tone", "structure", "content", "taboo", "timing", "approval", "format"}
+	Strengths        = []string{"must", "should", "avoid"}
+	EnforcementKinds = []string{"guide", "check", "judge", "approval"}
+)
+
+// ScopeType returns the layer type of the rule's scope.
+func (r *Rule) ScopeType() string { t, _, _ := strings.Cut(r.Scope, ":"); return t }
+
+// ScopeID returns the object id of the rule's scope ("" for global).
+func (r *Rule) ScopeID() string { _, id, _ := strings.Cut(r.Scope, ":"); return id }
+
+// IsOverridable reports whether lower layers may disable the rule.
+func (r *Rule) IsOverridable() bool { return r.Overridable != nil && *r.Overridable }
+
+// IsEnabled reports whether the rule is enabled.
+func (r *Rule) IsEnabled() bool { return r.Enabled == nil || *r.Enabled }
+
+// Has reports whether the rule uses the given enforcement kind.
+func (r *Rule) Has(enforcement string) bool { return Contains(r.Enforcement, enforcement) }
+
+// Problem is one validation failure at a field path such as "roles[2].extends".
+type Problem struct {
+	Path    string `json:"path"`
+	Message string `json:"message"`
+}
+
+func (p Problem) Error() string { return p.Path + ": " + p.Message }
+
+var idRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+// Normalize fills defaults, canonicalizes identities and sorts every list by
+// id so that equal policies compare equal. It returns problems for
+// identities that cannot be normalized.
+func (p *Policy) Normalize() []Problem {
+	var ps []Problem
+	if p.Version == 0 {
+		p.Version = PolicyFormat
+	}
+	for i := range p.Contacts {
+		c := &p.Contacts[i]
+		for j, id := range c.Identities {
+			n, err := NormalizeIdentity(id.Kind, id.Value)
+			if err != nil {
+				ps = append(ps, Problem{fmt.Sprintf("contacts[%d].identities[%d]", i, j), err.Error()})
+				continue
+			}
+			c.Identities[j] = n
+		}
+		sort.SliceStable(c.Identities, func(a, b int) bool { return c.Identities[a].String() < c.Identities[b].String() })
+	}
+	for i := range p.Rules {
+		r := &p.Rules[i]
+		if len(r.Enforcement) == 0 {
+			r.Enforcement = []string{"guide"}
+		}
+		if r.Overridable == nil {
+			r.Overridable = boolPtr(r.Strength != "must")
+		}
+		if r.Enabled == nil {
+			r.Enabled = boolPtr(true)
+		}
+		if r.Examples != nil && len(r.Examples.Good) == 0 && len(r.Examples.Bad) == 0 {
+			r.Examples = nil
+		}
+	}
+	for _, k := range p.allKnobs() {
+		if k.v != nil && (*k.v).IsZero() {
+			*k.v = nil
+		}
+	}
+	p.Sort()
+	return ps
+}
+
+// Sort orders every list by id.
+func (p *Policy) Sort() {
+	sort.SliceStable(p.Roles, func(i, j int) bool { return p.Roles[i].ID < p.Roles[j].ID })
+	sort.SliceStable(p.Scenarios, func(i, j int) bool { return p.Scenarios[i].ID < p.Scenarios[j].ID })
+	sort.SliceStable(p.Channels, func(i, j int) bool { return p.Channels[i].ID < p.Channels[j].ID })
+	sort.SliceStable(p.Contacts, func(i, j int) bool { return p.Contacts[i].ID < p.Contacts[j].ID })
+	sort.SliceStable(p.Rules, func(i, j int) bool { return p.Rules[i].ID < p.Rules[j].ID })
+}
+
+type knobsRef struct {
+	path string
+	v    **Knobs
+}
+
+func (p *Policy) allKnobs() []knobsRef {
+	refs := []knobsRef{{"knobs", &p.Knobs}}
+	for i := range p.Roles {
+		refs = append(refs, knobsRef{fmt.Sprintf("roles[%d].knobs", i), &p.Roles[i].Knobs})
+	}
+	for i := range p.Scenarios {
+		refs = append(refs, knobsRef{fmt.Sprintf("scenarios[%d].knobs", i), &p.Scenarios[i].Knobs})
+	}
+	for i := range p.Channels {
+		refs = append(refs, knobsRef{fmt.Sprintf("channels[%d].knobs", i), &p.Channels[i].Knobs})
+	}
+	for i := range p.Contacts {
+		refs = append(refs, knobsRef{fmt.Sprintf("contacts[%d].knobs", i), &p.Contacts[i].Knobs})
+	}
+	return refs
+}
+
+// Validate checks a policy on its own: field values, enums, ids, duplicate
+// ids, check specs and identities. References to objects the policy does not
+// contain are checked by ValidateRefs on the merged result. Call it before
+// Normalize so paths match the order the author wrote.
+func (p *Policy) Validate() []Problem {
+	var ps []Problem
+	add := func(path, format string, args ...any) { ps = append(ps, Problem{path, fmt.Sprintf(format, args...)}) }
+	if p.Version != 0 && p.Version != PolicyFormat {
+		add("version", "unsupported policy format %d; this a2h reads version %d", p.Version, PolicyFormat)
+	}
+	checkID := func(path, id string, seen map[string]bool) {
+		switch {
+		case id == "":
+			add(path+".id", "is required")
+		case !idRE.MatchString(id):
+			add(path+".id", "%q must be lowercase letters, digits and _ and start with a letter", id)
+		case seen[id]:
+			add(path+".id", "duplicate id %q", id)
+		}
+		seen[id] = true
+	}
+	need := func(path, field, v string) {
+		if strings.TrimSpace(v) == "" {
+			add(path+"."+field, "is required")
+		}
+	}
+	for _, k := range p.allKnobs() {
+		if *k.v != nil {
+			ps = append(ps, (*k.v).Validate(k.path)...)
+		}
+	}
+
+	seen := map[string]bool{}
+	for i, r := range p.Roles {
+		path := fmt.Sprintf("roles[%d]", i)
+		checkID(path, r.ID, seen)
+		need(path, "name", r.Name)
+		if r.Extends == r.ID && r.ID != "" {
+			add(path+".extends", "a role cannot extend itself")
+		}
+	}
+	seen = map[string]bool{}
+	for i, s := range p.Scenarios {
+		path := fmt.Sprintf("scenarios[%d]", i)
+		checkID(path, s.ID, seen)
+		need(path, "name", s.Name)
+		for j, t := range s.Template {
+			if strings.TrimSpace(t) == "" {
+				add(fmt.Sprintf("%s.template[%d]", path, j), "must not be empty")
+			}
+		}
+	}
+	seen = map[string]bool{}
+	for i, c := range p.Channels {
+		path := fmt.Sprintf("channels[%d]", i)
+		checkID(path, c.ID, seen)
+		need(path, "name", c.Name)
+	}
+	seen = map[string]bool{}
+	identityOwner := map[string]string{}
+	for i, c := range p.Contacts {
+		path := fmt.Sprintf("contacts[%d]", i)
+		checkID(path, c.ID, seen)
+		need(path, "name", c.Name)
+		primaries, roles := 0, map[string]bool{}
+		for j, r := range c.Roles {
+			rp := fmt.Sprintf("%s.roles[%d]", path, j)
+			need(rp, "role", r.Role)
+			if roles[r.Role] {
+				add(rp+".role", "role %q listed twice", r.Role)
+			}
+			roles[r.Role] = true
+			if r.Primary {
+				primaries++
+			}
+		}
+		if primaries > 1 {
+			add(path+".roles", "at most one role can be primary, got %d", primaries)
+		}
+		for j, id := range c.Identities {
+			ip := fmt.Sprintf("%s.identities[%d]", path, j)
+			n, err := NormalizeIdentity(id.Kind, id.Value)
+			if err != nil {
+				add(ip, "%s", err.Error())
+				continue
+			}
+			if owner, dup := identityOwner[n.String()]; dup {
+				add(ip, "identity %s also belongs to contact %q", n, owner)
+			}
+			identityOwner[n.String()] = c.ID
+		}
+	}
+	seen = map[string]bool{}
+	for i := range p.Rules {
+		r := &p.Rules[i]
+		path := fmt.Sprintf("rules[%d]", i)
+		checkID(path, r.ID, seen)
+		need(path, "statement", r.Statement)
+		if !Contains(ScopeTypes, r.ScopeType()) {
+			add(path+".scope", "must be global or <%s>:<id>, got %q", strings.Join(ScopeTypes[1:], "|"), r.Scope)
+		} else if (r.ScopeType() == "global") != (r.ScopeID() == "") {
+			add(path+".scope", "global takes no id; other scopes need one, e.g. role:boss (got %q)", r.Scope)
+		}
+		if !Contains(Categories, r.Category) {
+			add(path+".category", "must be one of %v, got %q", Categories, r.Category)
+		}
+		if !Contains(Strengths, r.Strength) {
+			add(path+".strength", "must be one of %v, got %q", Strengths, r.Strength)
+		}
+		for j, e := range r.Enforcement {
+			if !Contains(EnforcementKinds, e) {
+				add(fmt.Sprintf("%s.enforcement[%d]", path, j), "must be one of %v, got %q", EnforcementKinds, e)
+			}
+		}
+		hasCheck := Contains(r.Enforcement, "check")
+		switch {
+		case hasCheck && r.Check == nil:
+			add(path+".check", "enforcement includes check, so a check spec is required")
+		case !hasCheck && r.Check != nil:
+			add(path+".enforcement", "has a check spec but enforcement does not include check")
+		case r.Check != nil:
+			ps = append(ps, ValidateCheckSpec(path+".check", r.Check)...)
+		}
+		if r.Strength == "must" && r.IsOverridable() {
+			add(path+".overridable", "must rules cannot be overridable")
+		}
+	}
+	return ps
+}
+
+// ValidateRefs checks references between objects: role parents (and cycles),
+// contact roles, rule scopes and disable_rules. Run it on the merged policy
+// (database plus pack). Paths name objects by id, e.g. "roles[boss].extends".
+func (p *Policy) ValidateRefs() []Problem {
+	var ps []Problem
+	add := func(path, format string, args ...any) { ps = append(ps, Problem{path, fmt.Sprintf(format, args...)}) }
+	roles := map[string]*Role{}
+	for i := range p.Roles {
+		roles[p.Roles[i].ID] = &p.Roles[i]
+	}
+	ids := map[string]map[string]bool{"role": {}, "scenario": {}, "channel": {}, "contact": {}}
+	for _, r := range p.Roles {
+		ids["role"][r.ID] = true
+	}
+	for _, s := range p.Scenarios {
+		ids["scenario"][s.ID] = true
+	}
+	for _, c := range p.Channels {
+		ids["channel"][c.ID] = true
+	}
+	for _, c := range p.Contacts {
+		ids["contact"][c.ID] = true
+	}
+	rules := map[string]*Rule{}
+	for i := range p.Rules {
+		rules[p.Rules[i].ID] = &p.Rules[i]
+	}
+	for _, r := range p.Roles {
+		if r.Extends != "" && roles[r.Extends] == nil {
+			add("roles["+r.ID+"].extends", "unknown role %q", r.Extends)
+		}
+		seen := map[string]bool{r.ID: true}
+		for cur := roles[r.Extends]; cur != nil; cur = roles[cur.Extends] {
+			if seen[cur.ID] {
+				add("roles["+r.ID+"].extends", "role inheritance cycle through %q", cur.ID)
+				break
+			}
+			seen[cur.ID] = true
+		}
+	}
+	for _, c := range p.Contacts {
+		for _, cr := range c.Roles {
+			if roles[cr.Role] == nil {
+				add("contacts["+c.ID+"].roles", "unknown role %q", cr.Role)
+			}
+		}
+	}
+	for _, r := range p.Rules {
+		if t := r.ScopeType(); t != "global" && ids[t] != nil && !ids[t][r.ScopeID()] {
+			add("rules["+r.ID+"].scope", "unknown %s %q", t, r.ScopeID())
+		}
+	}
+	checkDisables := func(path string, list []string) {
+		for _, id := range list {
+			r := rules[id]
+			switch {
+			case r == nil:
+				add(path, "unknown rule %q", id)
+			case !r.IsOverridable():
+				add(path, "rule %q is not overridable (%s rules cannot be disabled)", id, r.Strength)
+			}
+		}
+	}
+	for _, r := range p.Roles {
+		checkDisables("roles["+r.ID+"].disable_rules", r.DisableRules)
+	}
+	for _, s := range p.Scenarios {
+		checkDisables("scenarios["+s.ID+"].disable_rules", s.DisableRules)
+	}
+	for _, c := range p.Channels {
+		checkDisables("channels["+c.ID+"].disable_rules", c.DisableRules)
+	}
+	for _, c := range p.Contacts {
+		checkDisables("contacts["+c.ID+"].disable_rules", c.DisableRules)
+	}
+	return ps
+}
+
+// IdentityConflict reports an identity that two contacts claim.
+type IdentityConflict struct {
+	Identity Identity `json:"identity"`
+	Contacts []string `json:"contacts"`
+}
+
+// IdentityConflicts returns identities owned by more than one contact.
+func (p *Policy) IdentityConflicts() []IdentityConflict {
+	owners := map[string][]string{}
+	byKey := map[string]Identity{}
+	for _, c := range p.Contacts {
+		for _, id := range c.Identities {
+			owners[id.String()] = append(owners[id.String()], c.ID)
+			byKey[id.String()] = id
+		}
+	}
+	var out []IdentityConflict
+	for k, cs := range owners {
+		if len(cs) > 1 {
+			sort.Strings(cs)
+			out = append(out, IdentityConflict{byKey[k], cs})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Identity.String() < out[j].Identity.String() })
+	return out
+}
+
+func boolPtr(b bool) *bool { return &b }

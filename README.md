@@ -6,7 +6,7 @@ a2h tells an AI agent **how to talk to a specific person in a specific situation
 
 It keeps a local communication policy — principles, roles, contacts with their identities on different platforms, scenarios and rules — in a single SQLite file. An agent asks for a brief (`a2h brief get`) before it writes, and runs the checks (`a2h draft check`) after. Every item in a brief says where it came from.
 
-> **Status: M0, in progress.** Working today: `a2h init`, `a2h version`, `a2h schema`. Coming in M0: the policy model and `a2h policy apply`, contact and identity commands, `a2h brief get`, `a2h draft check`, and the agent skill. M0 has no server, web UI, model-based review or sending.
+> **Status: M0, in progress.** Working today: `a2h init` (with a default policy pack), `a2h policy validate|apply|export`, `a2h version`, `a2h schema`. Coming in M0: contact and identity commands, `a2h brief get`, `a2h draft check`, and the agent skill. M0 has no server, web UI, model-based review or sending.
 
 ## Install
 
@@ -23,6 +23,8 @@ make build   # writes bin/a2h
 ```sh
 a2h init              # creates ~/.a2h/a2h.db (set A2H_HOME to use another directory)
 a2h init --dry-run    # preview what init would do; exits 10
+a2h policy export > policy.yaml          # the default policy as an editable pack
+a2h policy apply --file policy.yaml --dry-run
 a2h schema            # every command, flag and exit code as JSON
 a2h --help
 ```
@@ -40,6 +42,8 @@ a2h follows [agent-cli-guide](https://github.com/Johnixr/agent-cli-guide):
 - never prompts and never reads stdin unless told to.
 
 ## Data
+
+Policy packs are described in [docs/policy.md](docs/policy.md).
 
 Everything lives in `$A2H_HOME` (default `~/.a2h`): `a2h.db` is the database. Schema changes are numbered migrations embedded in the binary.
 

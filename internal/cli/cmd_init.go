@@ -40,6 +40,7 @@ type InitResult struct {
 type PackInfo struct {
 	Name   string `json:"name"`
 	SHA256 string `json:"sha256"`
+	Counts Counts `json:"counts"`
 }
 
 func initCommand() *Command {
@@ -90,9 +91,13 @@ func runInit(ctx *Context) (any, error) {
 	for _, m := range store.Migrations() {
 		changes = append(changes, Change{Op: "apply", Kind: "migration", Target: fmt.Sprintf("%04d_%s", m.Version, m.Name)})
 	}
-	pack := policy.DefaultPack()
-	info := PackInfo{Name: "default", SHA256: policy.Hash(pack)}
-	changes = append(changes, Change{Op: "apply", Kind: "policy_pack", Target: "default", Detail: "placeholder until the policy model lands (T2)"})
+	raw := policy.DefaultPack()
+	pack, err := policy.Parse(raw)
+	if err != nil {
+		return nil, Internal(err, "the embedded default policy pack is invalid; report this as a bug")
+	}
+	info := PackInfo{Name: "default", SHA256: policy.Hash(raw), Counts: countsOf(pack.Policy)}
+	changes = append(changes, Change{Op: "apply", Kind: "policy_pack", Target: "default", Detail: info.Counts.String()})
 
 	if ctx.DryRun {
 		return &DryRun{DryRun: true, Command: "init", Changes: changes}, nil
@@ -116,6 +121,9 @@ func runInit(ctx *Context) (any, error) {
 	defer s.Close()
 	if _, err := s.Migrate(bg); err != nil {
 		return nil, Internal(err, "report this as a bug; the database may be half-initialized, rerun with --force")
+	}
+	if _, err := applyPack(nil, s, pack, "default", false, "init:default"); err != nil {
+		return nil, err
 	}
 	for k, v := range map[string]string{
 		"initialized_at":        time.Now().UTC().Format(time.RFC3339),

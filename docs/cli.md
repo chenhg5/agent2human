@@ -39,11 +39,23 @@ Codes 4, 6, 7 and 21 are reserved for later milestones (permission, wait timeout
 
 ### `a2h init`
 
-Creates `$A2H_HOME` (default `~/.a2h`, mode 0700) and `a2h.db`, applies migrations and loads the default policy pack (a placeholder until the policy model lands).
+Creates `$A2H_HOME` (default `~/.a2h`, mode 0700) and `a2h.db`, applies migrations and loads the default policy pack (8 roles, 8 scenarios, 12 general principles plus role and scenario rules), recording policy version `pv_0001`.
 
 - Already initialized: exit 5 `already_initialized`.
 - `--force`: delete and recreate the database.
 - `--dry-run`: print the planned changes, exit 10.
+
+### `a2h policy validate --file <pack>`
+
+Checks a pack without writing. When a database exists, references are also checked against it. Output `{valid, file, sha256, counts}`; problems are exit 2 with `details.problems[{line, column, path, message}]`; an identity claimed by two contacts is exit 5. See [policy.md](policy.md).
+
+### `a2h policy apply --file <pack> [--prune] [--dry-run]`
+
+Declarative, idempotent load. Output `{changed, changes[], summary{create,update,delete}, policy_version}`. `--prune` deletes objects the pack omits. Needs `a2h init` (exit 3 `not_initialized` otherwise).
+
+### `a2h policy export [--format yaml|json]`
+
+Prints the stored policy as a pack. This command's `--format` (yaml by default) replaces the global one.
 
 ### `a2h version`
 

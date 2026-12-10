@@ -6,7 +6,7 @@ a2h 告诉 AI Agent：**在某个场景下，该怎么和某个具体的人沟�
 
 它把本地的沟通策略——原则、角色、联系人及其在各平台的身份、场景、规则——存在一个 SQLite 文件里。Agent 写之前用 `a2h brief get` 拿简报，写完用 `a2h draft check` 做检查。简报里的每一项都注明来源。
 
-> **状态：M0 开发中。** 目前可用：`a2h init`、`a2h version`、`a2h schema`。M0 后续会加入：策略模型和 `a2h policy apply`、联系人与身份命令、`a2h brief get`、`a2h draft check`，以及给 Agent 用的 Skill。M0 不做服务端、网页、模型评分和发送。
+> **状态：M0 开发中。** 目前可用：`a2h init`（含默认策略包）、`a2h policy validate|apply|export`、`a2h version`、`a2h schema`。M0 后续会加入：联系人与身份命令、`a2h brief get`、`a2h draft check`，以及给 Agent 用的 Skill。M0 不做服务端、网页、模型评分和发送。
 
 ## 安装
 
@@ -23,6 +23,8 @@ make build   # 生成 bin/a2h
 ```sh
 a2h init              # 创建 ~/.a2h/a2h.db（设置 A2H_HOME 可换目录）
 a2h init --dry-run    # 预览 init 会做什么，退出码 10
+a2h policy export > policy.yaml          # 把默认策略导出成可编辑的策略包
+a2h policy apply --file policy.yaml --dry-run
 a2h schema            # 以 JSON 输出所有命令、参数和退出码
 a2h --help
 ```
@@ -40,6 +42,8 @@ a2h 遵循 [agent-cli-guide](https://github.com/Johnixr/agent-cli-guide)：
 - 从不交互提问，除非明确要求，否则不读 stdin。
 
 ## 数据
+
+策略包格式见 [docs/policy.md](docs/policy.md)。
 
 所有数据在 `$A2H_HOME`（默认 `~/.a2h`）下，数据库文件为 `a2h.db`。表结构变更是内嵌在二进制里、带编号的迁移脚本。
 

@@ -4,6 +4,9 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+
+	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/policy"
 )
 
 func TestMigrateIsIdempotent(t *testing.T) {
@@ -65,5 +68,47 @@ func TestMigrationsAreNumberedWithoutGaps(t *testing.T) {
 		if m.Version != i+1 || m.Name == "" || m.SQL == "" {
 			t.Fatalf("migration %d: %+v", i, m)
 		}
+	}
+}
+
+func TestSaveLoadPolicyRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(filepath.Join(t.TempDir(), "a2h.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, err := s.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pack, err := policy.Parse(policy.DefaultPack())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := policy.Merge(&domain.Policy{}, pack.Policy, false)
+	want.Contacts = []domain.Contact{{ID: "c_zhang", Name: "张总",
+		Roles:      []domain.ContactRole{{Role: "boss", Primary: true}, {Role: "partner"}},
+		Identities: []domain.Identity{{Kind: "email", Value: "zhang@example.com"}, {Kind: "phone", Value: "+8613800000000"}}}}
+	_, hash := policy.Snapshot(want)
+	pv, err := s.SavePolicy(ctx, want, hash, "test", []string{"x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pv.Name != "pv_0001" {
+		t.Fatalf("version %s", pv.Name)
+	}
+	got, err := s.LoadPolicy(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := policy.Diff(want, got); len(d) != 0 {
+		t.Fatalf("load differs from save: %+v", d)
+	}
+	if _, h := policy.Snapshot(got); h != hash {
+		t.Fatal("snapshot hash changed after load")
+	}
+	latest, _ := s.LatestPolicyVersion(ctx)
+	if latest == nil || latest.Name != "pv_0001" || latest.SnapshotHash != hash {
+		t.Fatalf("latest %+v", latest)
 	}
 }
