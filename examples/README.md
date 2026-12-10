@@ -59,6 +59,8 @@ a2h brief get --to g_pay_chat --scenario status_update --channel slack
 a2h brief get --to g_pay --scenario status_update          # exit 3: a project cannot receive messages; the suggestion names its chat
 a2h contact update --id c_dana --familiarity close --dry-run   # only familiarity: tone changes, the line limit does not
 a2h contact familiarity suggest --id c_alex                # a suggestion from the message log; writes nothing
+a2h disclosure check --to c_casey --topic "How are bonuses paid this year?"   # an intern is public: not allowed; the suggestion says how to decline
+a2h brief get --to c_casey --scenario ask_info            # disclosure.withheld lists the categories to stay away from
 a2h attribute list                                         # customer_tier: description, values, who uses it
 a2h contact update --id c_alex --attr customerTier=B       # exit 2 unknown_attribute, suggests customer_tier
 ```

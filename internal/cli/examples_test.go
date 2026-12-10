@@ -15,7 +15,7 @@ func TestExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := apply(t, home, "--file", writeFile(t, "people.yaml", string(people)))
-	if a.Summary["create"] != 14 { // 3 channels, 6 contacts, 2 groups, 1 attribute, 2 rules
+	if a.Summary["create"] != 15 { // 3 channels, 7 contacts, 2 groups, 1 attribute, 2 rules
 		t.Fatalf("apply examples/people.yaml: %+v", a.Summary)
 	}
 	var zhang contactOut
@@ -66,6 +66,12 @@ func TestExamples(t *testing.T) {
 		t.Errorf("customer_tier A rule missing for 刘总")
 	}
 
+	var d disclosureOut
+	ok(t, home, &d, "disclosure", "check", "--to", "c_xu", "--topic", "今年年终奖怎么发")
+	if d.Allowed || d.Clearance != "public" {
+		t.Errorf("intern and the year-end bonus: %+v", d)
+	}
+
 	// 李工 turned off one_core_ask: four questions to him only fail nothing about questions.
 	r := run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info", "--file", writeFile(t, "q.json", `{"text": "文档在哪？谁负责？什么时候改的？影响范围呢？"}`))
 	if r.code != ExitOK {
@@ -85,7 +91,7 @@ func TestExamplesEnglish(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := apply(t, home, "--file", writeFile(t, "people.yaml", string(people)))
-	if a.Summary["create"] != 14 {
+	if a.Summary["create"] != 15 {
 		t.Fatalf("apply examples/en/people.yaml: %+v", a.Summary)
 	}
 	var dana contactOut
@@ -127,6 +133,11 @@ func TestExamplesEnglish(t *testing.T) {
 	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat", "--scenario", "status_update", "--channel", "slack")
 	if len(b.To) != 2 || b.To[1].ID != "c_dana" || b.Knobs["length.max_lines"].Value != float64(3) || !ruleSet(b)["group_mention_actor"] {
 		t.Fatalf("chat brief: %+v", b)
+	}
+	var d disclosureOut
+	ok(t, home, &d, "disclosure", "check", "--to", "c_casey", "--topic", "How are bonuses paid this year?")
+	if d.Allowed || d.Clearance != "public" {
+		t.Errorf("intern and bonuses: %+v", d)
 	}
 	r := run(t, home, "draft", "check", "--to", "c_alex", "--scenario", "ask_info", "--file", writeFile(t, "q.json", `{"text": "Where is the doc? Who owns it? When did it change? What does it affect?"}`))
 	if r.code != ExitOK {

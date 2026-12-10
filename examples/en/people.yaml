@@ -83,6 +83,19 @@ contacts:
     familiarity: familiar
     responsibilities: [frontend]
 
+  # Intern: role intern, clearance public; pay and personnel topics are off limits
+  - id: c_casey
+    name: Casey Brooks
+    org: Example Corp
+    title: Frontend Intern
+    roles: [{role: intern, primary: true}]
+    accounts:
+      slack: {user_id: U0EXAMPLE6, display_name: casey}
+    knobs: {honorific: Casey}
+    reports_to: c_sam
+    familiarity: acquaintance
+    responsibilities: [frontend]
+
   # Ops: on call for the payments project
   - id: c_morgan
     name: Morgan Diaz

@@ -81,6 +81,7 @@ Every object has an `id`: lowercase letters, digits and `_`, starting with a let
 | `groups[]` | `id`, `name`, `kind` (`chat`, `team`, `project`), `purpose`, `locale`, `aliases[]`, `members[]` (`{contact, role, key}`), `links[]` (group ids), `accounts[]` (chats only), `attrs`, `knobs`, `disable_rules` (see Groups) |
 | `familiarity` | map of level to `{description, adjust, disable_rules}` (see Familiarity) |
 | `attributes[]` | custom attribute definitions (see Attributes) |
+| `sensitivity[]` | categories of information and the clearance they need (see Clearance) |
 | `rules[]` | see below |
 
 ### Contact facts
@@ -131,6 +132,23 @@ familiarity:
 ```
 
 A familiarity layer does not set knobs; `adjust` shifts `formality`, `warmth` and `directness` by -4 to +4 from what the earlier layers produced, clamped to 1-5. Rules reach a level with scope `familiarity:<level>`.
+
+### Clearance
+
+```yaml
+knobs: {clearance: public}            # global default
+roles:
+  - id: manager
+    knobs: {clearance: confidential}
+sensitivity:
+  - id: compensation
+    name: Compensation
+    level: confidential               # internal | confidential | restricted
+    terms: [salary, bonus, equity]
+    description: Pay, bonuses and equity
+```
+
+`clearance` is a knob (`public` < `internal` < `confidential` < `restricted`): what a recipient may be told. Only the global layer, roles, contacts and groups may set it; on a locale, scenario, channel or attribute layer it is a validation error (familiarity has no knobs). Several recipients get the lowest; a chat gets the lowest of its own setting and every member's, key or not. A brief withholds every category above that level and adds the must check `disclosure`. The default packs give `customer`, `user`, `partner` and `intern` public, `peer`, `cross_team` and `report` internal, `manager` confidential and `boss` restricted, and ship six categories. Reading a format 1 or 2 pack, and migration 0008, give roles with those ids the same clearance when they set none.
 
 ### Attributes
 

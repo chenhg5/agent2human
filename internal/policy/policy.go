@@ -116,6 +116,11 @@ func Parse(data []byte) (*Pack, error) {
 	if ps := p.Validate(); len(ps) > 0 {
 		return nil, pack.invalid(ps)
 	}
+	if p.Version != 0 && p.Version < 3 {
+		// Format 1 and 2 had no clearance: the default packs' roles get
+		// theirs, as the database migration (0008) does.
+		p.ApplyDefaultRoleClearance()
+	}
 	p.Normalize()
 	return pack, nil
 }

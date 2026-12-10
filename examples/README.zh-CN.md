@@ -61,6 +61,8 @@ a2h brief get --to g_pay_chat --scenario status_update --channel lark
 a2h brief get --to g_pay --scenario status_update          # 退出码 3：项目不能收消息，suggestion 给出对接群和成员
 a2h contact update --id c_zhang --familiarity close --dry-run   # 只改熟悉程度：语气变，行数上限不变
 a2h contact familiarity suggest --id c_li                  # 按发送记录给建议，不写入
+a2h disclosure check --to c_xu --topic "今年年终奖怎么发"   # 实习生是公开级别：不允许，suggestion 给出婉拒方式
+a2h brief get --to c_xu --scenario ask_info               # disclosure.withheld 列出不能提的类别
 a2h attribute list                                         # customer_tier：说明、取值、谁在用
 a2h contact update --id c_li --attr customerTier=B         # 退出码 2 unknown_attribute，提示 customer_tier
 ```

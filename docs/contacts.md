@@ -135,6 +135,14 @@ a2h contact update --id c_jordan --attr customer_tier=A
 
 Types are `text`, `enum`, `number` and `date`; every attribute has a description, so an agent knows what it means before setting it. An undefined name is exit 2 `unknown_attribute` with the closest defined names (`customerTier` → `customer_tier`). An attribute applies to contacts, groups or both, at most 50 can be defined, and one still in use cannot be removed (exit 5). Rules can use the scope `attr:customer_tier=A`, and an enum value can carry knobs and `disable_rules` in the policy pack (see [policy.md](policy.md)).
 
+## Clearance: what someone may be told
+
+Each person has a `clearance`: `public` < `internal` < `confidential` < `restricted`. It comes from their role (interns and external people are public, peers internal, managers confidential, the boss restricted), and `contact update --clearance` overrides it. Familiarity and custom attributes never change it: knowing someone well is not authorization. Raising it warns `clearance_raised`; an agent writes it only after the user explicitly confirms.
+
+Sensitivity categories (`a2h sensitivity list`) say which information needs which clearance: compensation, fundraising and valuation, personnel changes, contract value and terms, non-public financials, unreleased product plans. Every brief carries `disclosure`: the recipients' lowest clearance, who sets it, and the categories withheld. A draft that mentions a withheld category is blocked, with evidence such as "mentions "bonus" (Compensation, confidential); Casey's clearance is public". Before answering someone's question, run `a2h disclosure check --to <id> --topic "<their question>"`; when it is not allowed, decline as its `suggestion` says, without hinting at the details.
+
+A chat counts as its lowest member, key or not: one external customer makes the whole chat public. A chat whose members are not all recorded can be set `--clearance public`.
+
 ## Masking
 
 `contact get` and `contact list` mask identifier fields (`wxid_example_zhang` → `wxi***ng`) and list them in the account's `masked`; `--reveal` shows them. Descriptive fields are shown as they are. `contact reach` and `brief get --channel` are unmasked. Errors never repeat an identifier, and `--account`/`--field` values are echoed as `***`.

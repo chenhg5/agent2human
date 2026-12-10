@@ -80,6 +80,12 @@ came from: `a2h contact find --account lark.open_id=ou_xxx` (or `wechat.wxid=...
 `a2h brief get --to c_dana --scenario bad_news --if-changed-since pv_0007`: `{"unchanged": true}` means your brief
 is still valid; otherwise you get the new one.
 
+**Answering a question.** Before you answer someone's question (or pass on what they asked about), run
+`a2h disclosure check --to <id> --topic "<their question>"`. `allowed: false` → do not answer it, do not hint at
+the details and do not reword to get around it; decline as the `suggestion` says and tell your human who asked.
+`allowed: true` with no `matched` only means no keyword matched: still judge for yourself. Every brief has
+`disclosure.withheld`: the categories you must not touch for these recipients; a chat counts as its lowest member.
+
 **Several recipients:** `--to c_dana,c_alex`. The brief combines them to the strictest settings. If `warnings` says
 the recipients use different locales, send one message per locale instead.
 
@@ -95,7 +101,7 @@ private, about pay or performance, or promised one-to-one in a chat: take it to 
 ## Recording people
 
 When your human asks you to add or update someone, or you offered to record an answer, ask only for facts:
-their role (boss, peer, customer...), how well your human knows them (`stranger`, `acquaintance`, `familiar`,
+their role (boss, peer, customer, intern...), how well your human knows them (`stranger`, `acquaintance`, `familiar`,
 `close`), who they report to, what they are responsible for or good at, other names people use for them, and
 which projects or teams they are in with what role there. Never ask for tone scores, length or formality: the
 policy works those out from the facts. Then propose the change with `--dry-run` and write it once your human
@@ -113,6 +119,8 @@ their agreement.
 
 - Never send a message that has not passed `a2h draft check`, and never skip `a2h message log add` afterwards.
 - Never change a contact's familiarity or define an attribute without your human's agreement: `--dry-run` first.
+- Never raise anyone's clearance (`--clearance`) unless your human explicitly confirmed that exact change; a
+  `clearance_raised` warning in a dry run is the point to ask. Lowering it needs no confirmation.
 - Send only to the account `a2h contact reach` gives you; never look people up elsewhere or guess an account.
 - Never invent facts or make promises on your human's behalf (dates, prices, scope). Write "expected" or "planned"
   (or the equivalent in the brief's language) and say it needs confirmation.

@@ -370,7 +370,8 @@ func groupsAndAttributes(t *testing.T, f port.StoreFactory) {
 	ctx := context.Background()
 	s := migrated(t, f)
 	p := &domain.Policy{
-		Roles: []domain.Role{{ID: "boss", Name: "上级"}},
+		Roles:       []domain.Role{{ID: "boss", Name: "上级", Knobs: &domain.Knobs{Clearance: ptr("restricted")}}},
+		Sensitivity: []domain.Sensitivity{{ID: "compensation", Name: "薪酬", Level: "confidential", Terms: []string{"薪资", "年终奖"}, Description: "个人薪酬"}},
 		Contacts: []domain.Contact{
 			{ID: "c_chen", Name: "陈工", ReportsTo: "c_li", Familiarity: "familiar", Responsibilities: []string{"运维", "值班"}},
 			{ID: "c_li", Name: "李工", Aliases: []string{"老李", "Li"}, Attrs: map[string]string{"customer_tier": "A"}},
@@ -436,7 +437,7 @@ func groupsAndAttributes(t *testing.T, f port.StoreFactory) {
 	if _, err := s.SavePolicy(ctx, &domain.Policy{}, port.PolicyRecord{Hash: "h3", Source: "test", Changes: []string{"x"}}); err != nil {
 		t.Fatal(err)
 	}
-	if after, _ := s.LoadPolicy(ctx); len(after.Groups)+len(after.Attributes)+len(after.Familiarity) != 0 {
+	if after, _ := s.LoadPolicy(ctx); len(after.Groups)+len(after.Attributes)+len(after.Familiarity)+len(after.Sensitivity) != 0 {
 		t.Fatalf("empty save left %+v", after)
 	}
 }

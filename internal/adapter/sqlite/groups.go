@@ -136,6 +136,19 @@ func loadAttributes(ctx context.Context, q querier, p *domain.Policy, contacts m
 	if err != nil {
 		return err
 	}
+	err = each(ctx, q, `SELECT id, name, level, terms_json, description FROM sensitivity ORDER BY id`, func(rows *sql.Rows) error {
+		var c domain.Sensitivity
+		var terms string
+		if err := rows.Scan(&c.ID, &c.Name, &c.Level, &terms, &c.Description); err != nil {
+			return err
+		}
+		c.Terms = strList(terms)
+		p.Sensitivity = append(p.Sensitivity, c)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
 	groups := map[string]*domain.Group{}
 	for i := range p.Groups {
 		groups[p.Groups[i].ID] = &p.Groups[i]
@@ -234,6 +247,12 @@ func writeAttributes(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 		if err := exec(`INSERT INTO attribute_defs(name, type, values_json, description, applies_to, searchable, layers_json) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 			d.Name, d.Type, jsonList(d.Values), d.Description, appliesTo, d.Searchable, layers); err != nil {
 			return fmt.Errorf("attribute %s: %w", d.Name, err)
+		}
+	}
+	for _, c := range p.Sensitivity {
+		if err := exec(`INSERT INTO sensitivity(id, name, level, terms_json, description) VALUES (?, ?, ?, ?, ?)`,
+			c.ID, c.Name, c.Level, jsonList(c.Terms), c.Description); err != nil {
+			return fmt.Errorf("sensitivity %s: %w", c.ID, err)
 		}
 	}
 	put := func(typ, id string, attrs map[string]string) error {

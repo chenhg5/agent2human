@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
 // IdentityView is an identity as shown to callers: phone numbers and emails
@@ -62,6 +63,8 @@ type ContactView struct {
 	DirectReports    []string             `json:"direct_reports"`
 	Groups           []domain.Membership  `json:"groups"` // groups the contact is in, with their role there
 	Attrs            map[string]string    `json:"attrs,omitempty"`
+	Clearance        string               `json:"clearance"`      // effective: the contact's, else their role's, else public
+	ClearanceFrom    string               `json:"clearance_from"` // the layer that sets it
 	Knobs            *domain.Knobs        `json:"knobs,omitempty"`
 	DisableRules     []string             `json:"disable_rules,omitempty"`
 	Rules            []string             `json:"rules"` // ids of rules scoped to this contact
@@ -77,6 +80,7 @@ func viewContact(p *domain.Policy, c *domain.Contact, reveal bool) ContactView {
 	if v.Groups == nil {
 		v.Groups = []domain.Membership{}
 	}
+	v.Clearance, v.ClearanceFrom = resolve.ContactClearance(p, c)
 	if v.Roles == nil {
 		v.Roles = []domain.ContactRole{}
 	}
@@ -277,11 +281,13 @@ type NewContact struct {
 	Aliases, Responsibilities   []string
 	Familiarity, ReportsTo      string
 	Attrs                       []string // name=value
+	Clearance                   string   // "" keeps the role's
 }
 
 // AddContact creates a contact. With exactly one role and none marked
 // primary, that role becomes primary.
 func (s *Service) AddContact(in NewContact, dryRun bool) (*ContactResult, error) {
+	var warnings []string
 	res, p, err := s.mutate("contact add", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		if p.Contact(in.ID) != nil {
 			return nil, Conflict("contact_exists", "use a2h contact update --id "+in.ID+", or pick another id", "contact %q already exists", in.ID)
@@ -302,6 +308,16 @@ func (s *Service) AddContact(in NewContact, dryRun bool) (*ContactResult, error)
 			return nil, err
 		}
 		c.Attrs = attrs
+		if len(c.Roles) == 1 {
+			c.Roles[0].Primary = true
+		}
+		if in.Clearance != "" {
+			before := clearanceOf(p, &c)
+			if err := setClearance(&c, &in.Clearance); err != nil {
+				return nil, err
+			}
+			warnings = append(warnings, raisedWarning(c.ID, before, clearanceOf(p, &c))...)
+		}
 		if len(c.Roles) == 1 {
 			c.Roles[0].Primary = true
 		}
@@ -329,8 +345,43 @@ func (s *Service) AddContact(in NewContact, dryRun bool) (*ContactResult, error)
 		return nil, err
 	}
 	out := s.contactResult(res, p, in.ID)
-	out.Warnings = legacyWarnings(in.Identities)
+	out.Warnings = append(legacyWarnings(in.Identities), warnings...)
 	return out, nil
+}
+
+// clearanceOf resolves a contact's effective clearance.
+func clearanceOf(p *domain.Policy, c *domain.Contact) string {
+	v, _ := resolve.ContactClearance(p, c)
+	return v
+}
+
+// setClearance sets (or, with "", clears) the contact's own clearance.
+func setClearance(c *domain.Contact, level *string) error {
+	if level == nil {
+		return nil
+	}
+	l := strings.TrimSpace(*level)
+	if l != "" && !domain.Contains(domain.ClearanceLevels, l) {
+		return Invalid("invalid_clearance", "use one of: "+strings.Join(domain.ClearanceLevels, ", "), "unknown clearance %q", l)
+	}
+	if c.Knobs == nil {
+		c.Knobs = &domain.Knobs{}
+	}
+	if l == "" {
+		c.Knobs.Clearance = nil
+	} else {
+		c.Knobs.Clearance = &l
+	}
+	return nil
+}
+
+// raisedWarning is the clearance_raised warning when after ranks above
+// before. Raising what someone may be told needs the user's explicit OK.
+func raisedWarning(id, before, after string) []string {
+	if domain.ClearanceRank(after) <= domain.ClearanceRank(before) {
+		return nil
+	}
+	return []string{"clearance_raised: " + id + " goes from " + before + " to " + after + "; only write this after the user explicitly confirmed it"}
 }
 
 func checkRoles(p *domain.Policy, roles []domain.ContactRole) error {
@@ -364,11 +415,12 @@ type ContactUpdate struct {
 	Familiarity, ReportsTo                      *string  // "" clears
 	Attrs                                       []string // name=value
 	RemoveAttrs                                 []string
+	Clearance                                   *string // "" clears: back to the role's
 }
 
 // Empty reports whether the update changes nothing.
 func (in ContactUpdate) Empty() bool {
-	return in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil &&
+	return in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil && in.Clearance == nil &&
 		len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags)+len(in.Accounts)+len(in.AddAliases)+len(in.RemoveAliases)+
 			len(in.AddResponsibilities)+len(in.RemoveResponsibilities)+len(in.Attrs)+len(in.RemoveAttrs) == 0
 }
@@ -407,6 +459,7 @@ func setFacts(p *domain.Policy, c *domain.Contact, familiarity, reportsTo *strin
 
 // UpdateContact edits a contact's profile, roles and tags.
 func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, error) {
+	var warnings []string
 	res, p, err := s.mutate("contact update", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		c := p.Contact(in.ID)
 		if c == nil {
@@ -479,12 +532,22 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 		if err := addAccounts(p, c, accounts); err != nil {
 			return nil, err
 		}
+		before := clearanceOf(p, c)
+		if err := setClearance(c, in.Clearance); err != nil {
+			return nil, err
+		}
+		if c.Knobs.IsZero() {
+			c.Knobs = nil
+		}
+		warnings = append(warnings, raisedWarning(c.ID, before, clearanceOf(p, c))...)
 		return nil, nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return s.contactResult(res, p, in.ID), nil
+	out := s.contactResult(res, p, in.ID)
+	out.Warnings = warnings
+	return out, nil
 }
 
 // DeleteContact deletes a contact, its identities, its group memberships

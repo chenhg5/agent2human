@@ -10,7 +10,7 @@ import (
 // Change is one entry of an apply diff.
 type Change struct {
 	Op     string   `json:"op"`   // create | update | delete
-	Kind   string   `json:"kind"` // knobs | settings | locale | role | scenario | channel | contact | group | familiarity | attribute | rule
+	Kind   string   `json:"kind"` // knobs | settings | locale | role | scenario | channel | contact | group | familiarity | attribute | sensitivity | rule
 	Target string   `json:"target"`
 	Fields []string `json:"fields,omitempty"` // for update: top-level fields that changed
 }
@@ -47,6 +47,7 @@ func Merge(current, pack *domain.Policy, prune bool) *domain.Policy {
 	out.Contacts = mergeList(cur.Contacts, next.Contacts, prune, func(c domain.Contact) string { return c.ID })
 	out.Groups = mergeList(cur.Groups, next.Groups, prune, func(g domain.Group) string { return g.ID })
 	out.Attributes = mergeList(cur.Attributes, next.Attributes, prune, func(a domain.AttributeDef) string { return a.Name })
+	out.Sensitivity = mergeList(cur.Sensitivity, next.Sensitivity, prune, func(c domain.Sensitivity) string { return c.ID })
 	out.Familiarity = map[string]*domain.FamiliarityLayer{}
 	if !prune {
 		for lvl, l := range cur.Familiarity {
@@ -132,6 +133,7 @@ func Diff(current, next *domain.Policy) []Change {
 	changes = append(changes, diffList("group", current.Groups, next.Groups, func(g domain.Group) string { return g.ID })...)
 	changes = append(changes, diffList("familiarity", familiarityList(current), familiarityList(next), func(l taggedFamiliarity) string { return l.Level })...)
 	changes = append(changes, diffList("attribute", current.Attributes, next.Attributes, func(a domain.AttributeDef) string { return a.Name })...)
+	changes = append(changes, diffList("sensitivity", current.Sensitivity, next.Sensitivity, func(c domain.Sensitivity) string { return c.ID })...)
 	strip := func(rs []domain.Rule) []domain.Rule {
 		out := make([]domain.Rule, len(rs))
 		for i, r := range rs {

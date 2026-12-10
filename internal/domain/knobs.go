@@ -20,6 +20,9 @@ type Knobs struct {
 	Emoji      *string `yaml:"emoji,omitempty" json:"emoji,omitempty"`           // none | few | free
 	AskStyle   *string `yaml:"ask_style,omitempty" json:"ask_style,omitempty"`   // options | open
 	Timing     *Timing `yaml:"timing,omitempty" json:"timing,omitempty"`
+	// Clearance is the highest sensitivity level the recipient may be
+	// told about: public | internal | confidential | restricted.
+	Clearance *string `yaml:"clearance,omitempty" json:"clearance,omitempty"`
 }
 
 // Length bounds the size of a message.
@@ -78,6 +81,7 @@ func (k *Knobs) Validate(path string) []Problem {
 	enum("language", k.Language, LanguageValues)
 	enum("emoji", k.Emoji, EmojiValues)
 	enum("ask_style", k.AskStyle, AskStyleValues)
+	enum("clearance", k.Clearance, ClearanceLevels)
 	if k.Honorific != nil && *k.Honorific == "" {
 		ps = append(ps, Problem{path + ".honorific", "must not be empty; omit it instead"})
 	}

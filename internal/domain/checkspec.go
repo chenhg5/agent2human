@@ -21,6 +21,9 @@ var CheckTypes = map[string]map[string]string{
 	"commitment_terms":  {"terms": "strings?", "negations": "locale_strings?"},
 	"secret_patterns":   {"patterns": "regexes?"},
 	"language_is":       {"value": "language"},
+	// disclosure is added to briefs by a2h from the recipients' clearance
+	// and the policy's sensitivity categories; rules rarely need it.
+	"disclosure": {"clearance": "clearance", "categories": "categories", "recipient": "text?", "via": "text?", "negations": "locale_strings?"},
 }
 
 // CheckTypeNames returns the checker names, sorted.
@@ -67,6 +70,27 @@ func ValidateCheckSpec(path string, spec map[string]any) []Problem {
 			n, ok := asInt(v)
 			if !ok || n < 0 {
 				add(p, "must be a whole number >= 0")
+			}
+		case "clearance":
+			if s, _ := v.(string); !Contains(ClearanceLevels, s) {
+				add(p, "must be one of %v", ClearanceLevels)
+			}
+		case "text":
+			if s, ok := v.(string); !ok || s == "" {
+				add(p, "must be a non-empty string")
+			}
+		case "categories":
+			list, ok := v.([]any)
+			if !ok {
+				add(p, "must be a list of {id, name, level, terms}")
+				continue
+			}
+			for i, item := range list {
+				m, _ := item.(map[string]any)
+				terms, tok := asStrings(m["terms"])
+				if id, _ := m["id"].(string); id == "" || !tok || len(terms) == 0 {
+					add(fmt.Sprintf("%s[%d]", p, i), "needs id, name, level and terms")
+				}
 			}
 		case "language":
 			if s, _ := v.(string); s != "zh" && s != "en" {

@@ -8,7 +8,8 @@
       ],
       "primary_role": "peer",
       "locale": "zh-CN",
-      "honorific": "李工"
+      "honorific": "李工",
+      "clearance": "internal"
     }
   ],
   "locale": "zh-CN",
@@ -22,6 +23,10 @@
     "ask_style": {
       "value": "options",
       "from": "global"
+    },
+    "clearance": {
+      "value": "internal",
+      "from": "role:peer"
     },
     "directness": {
       "value": 4,
@@ -88,7 +93,7 @@
     {
       "rule_id": "no_internal_info_external",
       "rule_version": 1,
-      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址",
+      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）",
       "from": "global",
       "enforcement": [
         "guide",
@@ -112,6 +117,16 @@
       "from": "global",
       "enforcement": [
         "check"
+      ]
+    },
+    {
+      "rule_id": "no_disclosure_above_clearance",
+      "rule_version": 1,
+      "text": "不透露高于收件人知悉级别（内部）的信息，见 disclosure.withheld",
+      "from": "clearance",
+      "enforcement": [
+        "check",
+        "judge"
       ]
     }
   ],
@@ -244,6 +259,92 @@
       "from": "global"
     },
     {
+      "rule_id": "no_disclosure_above_clearance",
+      "type": "disclosure",
+      "params": {
+        "categories": [
+          {
+            "id": "compensation",
+            "level": "confidential",
+            "name": "薪酬",
+            "terms": [
+              "薪资",
+              "工资",
+              "薪水",
+              "年终奖",
+              "奖金",
+              "期权",
+              "股票激励",
+              "调薪",
+              "涨薪",
+              "绩效工资"
+            ]
+          },
+          {
+            "id": "deal_terms",
+            "level": "confidential",
+            "name": "合同金额与商务条款",
+            "terms": [
+              "合同金额",
+              "合同额",
+              "底价",
+              "折扣",
+              "返点",
+              "付款条件",
+              "违约金",
+              "商务条款"
+            ]
+          },
+          {
+            "id": "financials",
+            "level": "restricted",
+            "name": "未公开财务数据",
+            "terms": [
+              "营收",
+              "利润",
+              "毛利",
+              "亏损",
+              "现金流",
+              "财报"
+            ]
+          },
+          {
+            "id": "fundraising",
+            "level": "restricted",
+            "name": "融资与估值",
+            "terms": [
+              "融资",
+              "估值",
+              "投资人",
+              "投资方",
+              "新一轮",
+              "股权结构",
+              "条款清单"
+            ]
+          },
+          {
+            "id": "personnel",
+            "level": "confidential",
+            "name": "人事变动",
+            "terms": [
+              "裁员",
+              "优化名单",
+              "晋升名单",
+              "离职",
+              "辞退",
+              "降级",
+              "人员调整",
+              "架构调整"
+            ]
+          }
+        ],
+        "clearance": "internal",
+        "recipient": "李工"
+      },
+      "strength": "must",
+      "from": "clearance"
+    },
+    {
       "rule_id": "concise",
       "type": "max_chars",
       "params": {
@@ -310,7 +411,7 @@
     },
     {
       "rule_id": "no_internal_info_external",
-      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址",
+      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）",
       "strength": "must",
       "from": "global",
       "status": "not_evaluated"
@@ -328,11 +429,53 @@
       "strength": "should",
       "from": "global",
       "status": "not_evaluated"
+    },
+    {
+      "rule_id": "no_disclosure_above_clearance",
+      "text": "关键词匹配会漏掉换了说法的敏感信息：对照 disclosure.withheld 再读一遍，换种说法提到也不行",
+      "strength": "must",
+      "from": "clearance",
+      "status": "not_evaluated"
     }
   ],
   "gate": {
     "approval": "none",
     "reasons": []
+  },
+  "disclosure": {
+    "clearance": "internal",
+    "limited_by": {
+      "id": "c_li",
+      "name": "李工",
+      "from": "role:peer"
+    },
+    "withheld": [
+      {
+        "id": "compensation",
+        "name": "薪酬",
+        "level": "confidential"
+      },
+      {
+        "id": "deal_terms",
+        "name": "合同金额与商务条款",
+        "level": "confidential"
+      },
+      {
+        "id": "financials",
+        "name": "未公开财务数据",
+        "level": "restricted"
+      },
+      {
+        "id": "fundraising",
+        "name": "融资与估值",
+        "level": "restricted"
+      },
+      {
+        "id": "personnel",
+        "name": "人事变动",
+        "level": "confidential"
+      }
+    ]
   },
   "disabled": [],
   "warnings": [

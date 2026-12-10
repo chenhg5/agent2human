@@ -30,6 +30,7 @@ import (
 	"strings"
 
 	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/i18n"
 )
 
 // Input selects what to resolve.
@@ -63,6 +64,7 @@ type Brief struct {
 	Checks        []Check         `json:"checks"`
 	JudgeItems    []JudgeItem     `json:"judge_items"`
 	Gate          Gate            `json:"gate"`
+	Disclosure    Disclosure      `json:"disclosure"`
 	Disabled      []Disabled      `json:"disabled"`
 	Warnings      []string        `json:"warnings"`
 }
@@ -83,9 +85,38 @@ type Recipient struct {
 	Mention   bool   `json:"mention,omitempty"`
 	Via       string `json:"via,omitempty"`
 	GroupRole string `json:"group_role,omitempty"`
+	// Clearance is the highest sensitivity level this recipient may be
+	// told about; for a chat, the lowest of the chat's own setting and all
+	// its members'.
+	Clearance string     `json:"clearance"`
+	limit     *LimitedBy // who sets Clearance; for the brief's disclosure
 	// Reach lists the recipient's accounts on the brief's channel platform
 	// (when the channel id names a platform, e.g. lark or wechat), unmasked.
 	Reach []domain.Account `json:"reach,omitempty"`
+}
+
+// Disclosure says what the brief's recipients may be told: the lowest
+// clearance among them, who sets it, and the sensitivity categories above
+// it that the message must not touch.
+type Disclosure struct {
+	Clearance string     `json:"clearance"`
+	LimitedBy *LimitedBy `json:"limited_by,omitempty"`
+	Withheld  []Withheld `json:"withheld"`
+}
+
+// LimitedBy names the recipient (or chat member) with the lowest clearance.
+type LimitedBy struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Via  string `json:"via,omitempty"` // the chat they are a member of
+	From string `json:"from"`          // the layer that set their clearance
+}
+
+// Withheld is a sensitivity category above the brief's clearance.
+type Withheld struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Level string `json:"level"`
 }
 
 // Ref names a scenario or channel.
@@ -277,6 +308,16 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 			}
 		}
 		knobs := resolveKnobs(layers)
+		cur := &b.To[len(b.To)-1]
+		if t.chatFor {
+			knobs["clearance"], cur.limit = ChatClearance(p, p.Group(id))
+		} else {
+			if _, ok := knobs["clearance"]; !ok {
+				knobs["clearance"] = Knob{Value: domain.DefaultClearance, From: "default"}
+			}
+			cur.limit = &LimitedBy{ID: id, Name: cur.Name, From: knobs["clearance"].From}
+		}
+		cur.Clearance, _ = knobs["clearance"].Value.(string)
 		// The honorific addresses one person: it goes on the recipient and
 		// never merges across recipients.
 		if h, ok := knobs["honorific"]; ok {
@@ -359,6 +400,14 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 			b.Gate.Approval = "required"
 			b.Gate.Reasons = append(b.Gate.Reasons, GateReason{RuleID: r.ID, Text: r.Statement, From: r.Scope})
 		}
+	}
+	b.Disclosure = disclosure(p, b)
+	if len(b.Disclosure.Withheld) > 0 {
+		lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
+		text := i18n.T(lang, "disclosure.rule", i18n.T(lang, "clearance."+b.Disclosure.Clearance))
+		b.Must = append(b.Must, Item{RuleID: DisclosureRuleID, RuleVersion: 1, Text: text, From: "clearance", Enforcement: []string{"check", "judge"}})
+		b.Checks = append(b.Checks, disclosureCheck(p, b))
+		b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: DisclosureRuleID, Text: i18n.T(lang, "disclosure.judge"), Strength: "must", From: "clearance", Status: "not_evaluated"})
 	}
 	b.Checks = append(b.Checks, knobChecks(b.Knobs)...)
 	b.Checks = tightenChecks(b.Checks)
@@ -592,6 +641,10 @@ func combineKnobs(to []Recipient, per []map[string]Knob) (map[string]Knob, []str
 				if num(k.Value) < num(best.Value) {
 					best = k
 				}
+			case path == "clearance":
+				if domain.ClearanceRank(fmt.Sprint(k.Value)) < domain.ClearanceRank(fmt.Sprint(best.Value)) {
+					best = k
+				}
 			case maxKnobs[path], path == "formality":
 				if num(k.Value) > num(best.Value) {
 					best = k
@@ -606,7 +659,7 @@ func combineKnobs(to []Recipient, per []map[string]Knob) (map[string]Knob, []str
 				}
 			}
 		}
-		if differ && !minKnobs[path] && !maxKnobs[path] && path != "formality" && path != "emoji" && path != "length.level" {
+		if differ && !minKnobs[path] && !maxKnobs[path] && path != "formality" && path != "emoji" && path != "length.level" && path != "clearance" {
 			if k, ok := per[formal][path]; ok {
 				k.Recipient = to[formal].ID
 				best = k
@@ -773,4 +826,118 @@ func groupAccountsOn(g *domain.Group, platform string) []domain.Account {
 		}
 	}
 	return out
+}
+
+// DisclosureRuleID is the must item and check every brief with withheld
+// sensitivity categories carries.
+const DisclosureRuleID = "no_disclosure_above_clearance"
+
+// ContactClearance resolves one contact's clearance and the layer that
+// sets it ("default" when none does).
+func ContactClearance(p *domain.Policy, c *domain.Contact) (string, string) {
+	k, ok := resolveKnobs(layersFor(p, c, nil, nil))["clearance"]
+	if !ok {
+		return domain.DefaultClearance, "default"
+	}
+	v, _ := k.Value.(string)
+	return v, k.From
+}
+
+// ChatClearance is the lowest of the chat's own clearance (when it sets
+// one) and every member's, key or not.
+func ChatClearance(p *domain.Policy, g *domain.Group) (Knob, *LimitedBy) {
+	var best Knob
+	var lim *LimitedBy
+	set := false
+	if g.Knobs != nil && g.Knobs.Clearance != nil {
+		best, set = Knob{Value: *g.Knobs.Clearance, From: "group:" + g.ID}, true
+		lim = &LimitedBy{ID: g.ID, Name: g.Name, From: "group:" + g.ID}
+	}
+	for _, m := range g.Members {
+		c := p.Contact(m.Contact)
+		if c == nil {
+			continue
+		}
+		v, from := ContactClearance(p, c)
+		if !set || domain.ClearanceRank(v) < domain.ClearanceRank(best.Value.(string)) {
+			best, set = Knob{Value: v, From: from, Recipient: c.ID}, true
+			lim = &LimitedBy{ID: c.ID, Name: c.Name, Via: g.ID, From: from}
+		}
+	}
+	if !set {
+		return Knob{Value: domain.DefaultClearance, From: "default"}, &LimitedBy{ID: g.ID, Name: g.Name, From: "default"}
+	}
+	return best, lim
+}
+
+// disclosure fills the brief's disclosure from its combined clearance.
+func disclosure(p *domain.Policy, b *Brief) Disclosure {
+	level, _ := b.Knobs["clearance"].Value.(string)
+	if level == "" {
+		level = domain.DefaultClearance
+	}
+	d := Disclosure{Clearance: level, Withheld: []Withheld{}}
+	for _, r := range b.To {
+		if r.Clearance == level && r.limit != nil {
+			l := *r.limit
+			d.LimitedBy = &l
+			break
+		}
+	}
+	for _, s := range p.Withheld(level) {
+		d.Withheld = append(d.Withheld, Withheld{ID: s.ID, Name: s.Name, Level: s.Level})
+	}
+	return d
+}
+
+// disclosureCheck is the disclosure check for the brief: the withheld
+// categories with their terms, and who limits the clearance.
+func disclosureCheck(p *domain.Policy, b *Brief) Check {
+	var cats []any
+	for _, w := range b.Disclosure.Withheld {
+		s := p.SensitivityCategory(w.ID)
+		terms := make([]any, len(s.Terms))
+		for i, t := range s.Terms {
+			terms[i] = t
+		}
+		cats = append(cats, map[string]any{"id": s.ID, "name": s.Name, "level": s.Level, "terms": terms})
+	}
+	params := map[string]any{"clearance": b.Disclosure.Clearance, "categories": cats}
+	if lb := b.Disclosure.LimitedBy; lb != nil {
+		params["recipient"] = lb.Name
+		if lb.Via != "" {
+			if g := p.Group(lb.Via); g != nil {
+				params["via"] = g.Name
+			}
+		}
+	}
+	return Check{RuleID: DisclosureRuleID, Type: "disclosure", Params: params, Strength: "must", From: "clearance"}
+}
+
+// ClearanceFor is the lowest clearance among contacts and chats ids, and
+// who sets it. Unknown ids are a *NotFoundError; a team or project is
+// kind "chat".
+func ClearanceFor(p *domain.Policy, ids []string) (string, *LimitedBy, error) {
+	level, lowest := "", (*LimitedBy)(nil)
+	for _, id := range ids {
+		var v string
+		var lim *LimitedBy
+		switch g, c := p.Group(id), p.Contact(id); {
+		case g != nil && g.Kind != domain.GroupChat:
+			return "", nil, &NotFoundError{"chat", id}
+		case g != nil:
+			k, l := ChatClearance(p, g)
+			v, lim = k.Value.(string), l
+		case c != nil:
+			from := ""
+			v, from = ContactClearance(p, c)
+			lim = &LimitedBy{ID: c.ID, Name: c.Name, From: from}
+		default:
+			return "", nil, &NotFoundError{"contact", id}
+		}
+		if level == "" || domain.ClearanceRank(v) < domain.ClearanceRank(level) {
+			level, lowest = v, lim
+		}
+	}
+	return level, lowest, nil
 }

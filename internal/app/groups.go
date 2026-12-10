@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
 // MemberView is a group member as shown to callers.
@@ -40,6 +41,10 @@ type GroupView struct {
 	Knobs        *domain.Knobs     `json:"knobs,omitempty"`
 	DisableRules []string          `json:"disable_rules,omitempty"`
 	Rules        []string          `json:"rules"` // ids of rules scoped to this group
+	// Clearance is what the group may be told: the lowest of its own
+	// setting and every member's; LimitedBy names who sets it.
+	Clearance string             `json:"clearance"`
+	LimitedBy *resolve.LimitedBy `json:"limited_by,omitempty"`
 }
 
 func viewGroup(p *domain.Policy, g *domain.Group, reveal bool) GroupView {
@@ -69,6 +74,9 @@ func viewGroup(p *domain.Policy, g *domain.Group, reveal bool) GroupView {
 	for _, a := range g.Accounts {
 		v.Accounts = append(v.Accounts, viewAccount(a, reveal))
 	}
+	k, lim := resolve.ChatClearance(p, g)
+	v.Clearance, _ = k.Value.(string)
+	v.LimitedBy = lim
 	return v
 }
 
@@ -201,6 +209,7 @@ type GroupInput struct {
 	AddLinks, RemoveLinks     []string
 	Attrs                     []string // name=value
 	RemoveAttrs               []string
+	Clearance                 *string // the group's own; "" clears
 }
 
 // AddGroup creates a group.
@@ -264,6 +273,22 @@ func applyGroupInput(p *domain.Policy, g *domain.Group, in GroupInput) error {
 		return err
 	}
 	g.Attrs = attrs
+	if in.Clearance != nil {
+		l := strings.TrimSpace(*in.Clearance)
+		if l != "" && !domain.Contains(domain.ClearanceLevels, l) {
+			return Invalid("invalid_clearance", "use one of: "+strings.Join(domain.ClearanceLevels, ", "), "unknown clearance %q", l)
+		}
+		if g.Knobs == nil {
+			g.Knobs = &domain.Knobs{}
+		}
+		g.Knobs.Clearance = nil
+		if l != "" {
+			g.Knobs.Clearance = &l
+		}
+		if g.Knobs.IsZero() {
+			g.Knobs = nil
+		}
+	}
 	return nil
 }
 

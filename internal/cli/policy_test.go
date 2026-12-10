@@ -77,7 +77,7 @@ func TestInitLoadsDefaultPack(t *testing.T) {
 	r := run(t, home, "init")
 	out := decode(t, r.stdout)
 	counts := out["policy_pack"].(map[string]any)["counts"].(map[string]any)
-	if counts["roles"].(float64) != 8 || counts["scenarios"].(float64) != 8 || counts["rules"].(float64) < 12 {
+	if counts["roles"].(float64) != 9 || counts["scenarios"].(float64) != 8 || counts["rules"].(float64) < 12 {
 		t.Fatalf("counts %v", counts)
 	}
 	// The stored policy equals the default pack: applying it again changes nothing.

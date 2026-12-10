@@ -33,7 +33,10 @@ type Policy struct {
 	// Familiarity holds the layer of each familiarity level (stranger, ...).
 	Familiarity map[string]*FamiliarityLayer `yaml:"familiarity,omitempty" json:"familiarity,omitempty"`
 	Attributes  []AttributeDef               `yaml:"attributes,omitempty" json:"attributes,omitempty"`
-	Rules       []Rule                       `yaml:"rules,omitempty" json:"rules"`
+	// Sensitivity lists categories of information and the clearance needed
+	// to be told about them.
+	Sensitivity []Sensitivity `yaml:"sensitivity,omitempty" json:"sensitivity,omitempty"`
+	Rules       []Rule        `yaml:"rules,omitempty" json:"rules"`
 }
 
 // Role is a relationship type ("boss", "peer"); Extends names its parent.
@@ -264,6 +267,13 @@ func (p *Policy) Normalize() []Problem {
 	if len(p.Familiarity) == 0 {
 		p.Familiarity = nil
 	}
+	for i := range p.Sensitivity {
+		p.Sensitivity[i].Name = strings.TrimSpace(p.Sensitivity[i].Name)
+		p.Sensitivity[i].Terms = cleanList(p.Sensitivity[i].Terms)
+	}
+	if len(p.Sensitivity) == 0 {
+		p.Sensitivity = nil
+	}
 	p.normalizeAttrValues()
 	for i := range p.Rules {
 		r := &p.Rules[i]
@@ -304,6 +314,7 @@ func (p *Policy) Sort() {
 	sort.SliceStable(p.Contacts, func(i, j int) bool { return p.Contacts[i].ID < p.Contacts[j].ID })
 	sort.SliceStable(p.Groups, func(i, j int) bool { return p.Groups[i].ID < p.Groups[j].ID })
 	sort.SliceStable(p.Attributes, func(i, j int) bool { return p.Attributes[i].Name < p.Attributes[j].Name })
+	sort.SliceStable(p.Sensitivity, func(i, j int) bool { return p.Sensitivity[i].ID < p.Sensitivity[j].ID })
 	sort.SliceStable(p.Rules, func(i, j int) bool { return p.Rules[i].ID < p.Rules[j].ID })
 }
 
@@ -517,6 +528,8 @@ func (p *Policy) Validate() []Problem {
 	p.validateGroups(add, contactIDs)
 	p.validateAttributeDefs(add)
 	p.validateFamiliarity(add)
+	p.validateSensitivity(add)
+	p.clearanceOutsideLayers(add)
 	seen = map[string]bool{}
 	type pathRule struct {
 		path string

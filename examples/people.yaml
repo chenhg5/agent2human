@@ -94,6 +94,19 @@ contacts:
     familiarity: familiar
     responsibilities: [前端]
 
+  # 实习生 — 角色 intern，知悉级别是公开：薪酬、人事这类话题不能和他谈
+  - id: c_xu
+    name: 小徐
+    org: 示例科技
+    title: 前端实习生
+    roles: [{role: intern, primary: true}]
+    accounts:
+      lark: {open_id: ou_example_xu, name: 徐九}
+    knobs: {honorific: 小徐}
+    reports_to: c_wang
+    familiarity: acquaintance
+    responsibilities: [前端]
+
   # 运维 — 支付项目里的值守人
   - id: c_zhou
     name: 周工

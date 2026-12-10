@@ -32,8 +32,8 @@ func TestDefaultPackTemplatesPassForEveryRole(t *testing.T) {
 
 func templatesPassForEveryRole(t *testing.T, lang string) {
 	p := defaultPolicyFor(t, lang)
-	if len(p.Roles) != 8 || len(p.Scenarios) != 8 {
-		t.Fatalf("expected 8 roles and 8 scenarios, got %d and %d", len(p.Roles), len(p.Scenarios))
+	if len(p.Roles) != 9 || len(p.Scenarios) != 8 {
+		t.Fatalf("expected 9 roles and 8 scenarios, got %d and %d", len(p.Roles), len(p.Scenarios))
 	}
 	for _, r := range p.Roles {
 		for _, sc := range p.Scenarios {
@@ -112,7 +112,7 @@ func TestEnglishPackMirrorsChinese(t *testing.T) {
 			global++
 		}
 	}
-	if len(en.Roles) != 8 || len(en.Scenarios) != 8 || global != 12 {
+	if len(en.Roles) != 9 || len(en.Scenarios) != 8 || global != 12 {
 		t.Fatalf("en pack: %d roles, %d scenarios, %d principles", len(en.Roles), len(en.Scenarios), global)
 	}
 	for _, r := range string(policy.DefaultPackFor("en")) {

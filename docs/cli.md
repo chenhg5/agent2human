@@ -100,6 +100,17 @@ Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
 
 Write outputs share `{changed, changes[{op, kind, target, fields}], policy_version}`; contact writes add `contact` (masked).
 
+### Clearance and sensitivity
+
+| Command | Notes |
+|---|---|
+| `contact add\|update --clearance <level>` | `public`, `internal`, `confidential`, `restricted`; `""` goes back to the role's. Raising a contact's effective clearance adds the warning `clearance_raised` (also in a dry run's `details.warnings`); confirm with the user first. Invalid: exit 2 `invalid_clearance`. `contact get` shows `clearance` and `clearance_from` |
+| `group add\|update --clearance <level>` | the chat's own clearance; a chat counts as the lowest of this and every member's |
+| `sensitivity list` · `sensitivity add --id --name --level --term...` · `sensitivity update --id [--name] [--level] [--term]... [--remove-term]... [--description]` · `sensitivity remove --id` | categories of information and the clearance they need. Errors: `sensitivity_exists` (5), `sensitivity_not_found`, `term_not_found` (3), `invalid_level` (2) |
+| `disclosure check --to <c>[,<c>...] --topic <text>` | before answering: `{to[], allowed, clearance, limited_by{id, name, via, from}, matched[{category, name, level, term, above}], reason, suggestion}`; exit 0 either way. When not allowed, `suggestion` says how to decline. A match is reliable; no match is not proof |
+
+Briefs carry `to[].clearance` and `disclosure: {clearance, limited_by, withheld[{id, name, level}]}`; with anything withheld, `must` has `no_disclosure_above_clearance`, `checks` a `disclosure` check and `judge_items` a reminder that keywords miss rewordings.
+
 ### Groups and attributes
 
 | Command | Notes |
@@ -194,6 +205,7 @@ Checkers (one file each in `internal/check`, registered by name):
 | `mention_max` | `value` | `@name`; an `@` inside an email address is not a mention |
 | `link_domain_allow` | `domains` | links must be https to a listed domain or its subdomain; `http`, `javascript:`, `file:`, `data:` and URLs with a user name or password fail |
 | `commitment_terms` | `terms` (optional) | promise words. The default policies list their own terms (English: definitely, guarantee, I promise, 100%, for sure, no later than, without fail); without terms a built-in Chinese and English list is used. Optional `negations` (locale or language tag → list) exempt a promise word that closely follows a negation in the same clause ("can't guarantee"); see docs/policy.md |
+| `disclosure` | `clearance`, `categories` (`[{id, name, level, terms}]`), optional `recipient`, `via`, `negations` | added by a2h to every brief with withheld sensitivity categories (rule `no_disclosure_above_clearance`, must): a term of a category above the clearance blocks the draft; the evidence names the category, its level and whose clearance limits it. A negation close by in the same clause, before or after the term, exempts it ("can't share the salary", "salary details I can't share"); built-in Chinese and English lists unless `negations` is given |
 | `secret_patterns` | `patterns` (optional, added to the built-ins) | private key headers, AWS keys, GitHub/Slack tokens, `sk-…` keys, `Bearer …`, `password=`/`token:`/`api_key=` assignments; scans the text and the facts. Matches are masked (`ghp_****`, `password=****`) everywhere in the output |
 | `language_is` | `value` (`zh`/`en`) | heuristic: share of CJK characters among CJK characters plus Latin words; ≥70% zh, ≤30% en, otherwise mixed (which passes neither) |
 

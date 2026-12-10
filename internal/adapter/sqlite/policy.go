@@ -304,7 +304,7 @@ func nonNil(ids []domain.Identity) []domain.Identity {
 }
 
 func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
-	for _, t := range []string{"attribute_values", "attribute_defs", "familiarity_layers", "group_account_fields", "group_accounts", "group_links", "group_members", "groups",
+	for _, t := range []string{"sensitivity", "attribute_values", "attribute_defs", "familiarity_layers", "group_account_fields", "group_accounts", "group_links", "group_members", "groups",
 		"account_fields", "accounts", "identities", "contact_roles", "knobs", "rules", "contacts", "channels", "scenarios", "roles", "locales", "policy_settings"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+t); err != nil {
 			return err

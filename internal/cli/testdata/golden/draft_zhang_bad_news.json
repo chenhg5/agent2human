@@ -110,7 +110,7 @@
     },
     {
       "rule_id": "no_internal_info_external",
-      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址",
+      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）",
       "strength": "must",
       "from": "global",
       "status": "not_evaluated"

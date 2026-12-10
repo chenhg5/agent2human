@@ -135,6 +135,14 @@ a2h contact update --id c_liu --attr customer_tier=A
 
 类型有 `text`、`enum`、`number`、`date`；每个属性都必须写说明，agent 设置之前先看说明就知道它是什么意思。写入未定义的属性时退出码 2（`unknown_attribute`），并提示最接近的已有属性（`customerTier` 会提示 `customer_tier`）。属性可以用在联系人、组或两者上，最多定义 50 个，还在使用的属性不能删除（退出码 5）。规则可以用 `attr:customer_tier=A` 作为作用范围，策略包里枚举值还可以带风格设置和 `disable_rules`（见 [policy.md](policy.md)）。
 
+## 知悉级别：能告诉谁什么
+
+每个人有一个 `clearance`：`public` < `internal` < `confidential` < `restricted`（公开、内部、机密、绝密）。默认值来自角色（实习生和外部的人是公开，平级是内部，上级是机密，老板是绝密），`contact update --clearance` 可以单独设置。熟悉程度和自定义属性都不能改变它：再熟也不等于有授权。提升级别会给出 warning `clearance_raised`，agent 只有在用户明确确认后才能写入。
+
+敏感类别（`a2h sensitivity list`）规定每类信息需要什么级别：薪酬、融资与估值、人事变动、合同金额与商务条款、未公开财务数据、未发布产品计划。每份简报都带 `disclosure`：收件人中最低的级别、由谁决定、哪些类别不能提。草稿里提到不能提的类别会被拦截，证据例如「提到「年终奖」（薪酬，机密），小王的级别是公开」。回答别人的问题之前，先执行 `a2h disclosure check --to <id> --topic "<他的问题>"`；不允许时按 `suggestion` 得体地婉拒，不透露也不暗示细节。
+
+群的级别取全部成员中最低的，不只是关键成员：群里有一个外部客户，整个群就是公开。成员没录全的群可以设 `--clearance public`。
+
 ## 打码
 
 `contact get` 和 `contact list` 会给标识字段打码（`wxid_example_zhang` 显示为 `wxi***ng`），并在账号的 `masked` 里列出；加 `--reveal` 显示原值。描述字段原样显示。`contact reach` 和 `brief get --channel` 不打码。错误信息不会重复标识字段的值，`--account`、`--field` 的值回显为 `***`。

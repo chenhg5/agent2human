@@ -43,6 +43,15 @@ func parseRoles(values []string, flag string) ([]domain.ContactRole, error) {
 	return out, nil
 }
 
+// warningDetails puts write warnings (e.g. clearance_raised) into a dry
+// run's details so the preview shows them.
+func warningDetails(w []string) any {
+	if len(w) == 0 {
+		return nil
+	}
+	return map[string]any{"warnings": w}
+}
+
 var revealFlag = Flag{Name: "reveal", Type: FlagBool, Default: false, Description: "Show phone numbers and emails unmasked"}
 
 func contactCommands() []*Command {
@@ -120,6 +129,7 @@ func contactCommands() []*Command {
 				{Name: "familiarity", Type: FlagString, Description: "How well you know them: stranger, acquaintance, familiar or close"},
 				{Name: "reports-to", Type: FlagString, Description: "Contact id of their manager"},
 				{Name: "attr", Type: FlagString, Repeatable: true, Description: "name=value of a defined attribute (a2h attribute list)"},
+				{Name: "clearance", Type: FlagString, Description: "What they may be told: public, internal, confidential or restricted (default: their role's); raising it needs the user's explicit OK"},
 			},
 			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact, warnings[]}",
 			Run: func(ctx *Context) (any, error) {
@@ -131,11 +141,11 @@ func contactCommands() []*Command {
 					res, err := s.AddContact(app.NewContact{ID: ctx.String("id"), Name: ctx.String("name"), Locale: ctx.String("locale"), Org: ctx.String("org"),
 						Title: ctx.String("title"), Notes: ctx.String("notes"), Roles: roles, Identities: ctx.Strings("identity"), Accounts: ctx.Strings("account"), Tags: ctx.Strings("tag"),
 						Aliases: ctx.Strings("alias"), Responsibilities: ctx.Strings("responsibility"), Familiarity: ctx.String("familiarity"), ReportsTo: ctx.String("reports-to"),
-						Attrs: ctx.Strings("attr")}, ctx.DryRun)
+						Attrs: ctx.Strings("attr"), Clearance: ctx.String("clearance")}, ctx.DryRun)
 					if err != nil {
 						return nil, err
 					}
-					return dryRunOr(ctx, res.MutationResult, res, nil)
+					return dryRunOr(ctx, res.MutationResult, res, warningDetails(res.Warnings))
 				})
 			},
 		},
@@ -167,6 +177,7 @@ func contactCommands() []*Command {
 				{Name: "reports-to", Type: FlagString, Description: "Contact id of their manager (\"\" clears)"},
 				{Name: "attr", Type: FlagString, Repeatable: true, Description: "name=value of a defined attribute (a2h attribute list)"},
 				{Name: "remove-attr", Type: FlagString, Repeatable: true, Description: "Attribute name to clear"},
+				{Name: "clearance", Type: FlagString, Description: "public, internal, confidential or restricted; \"\" goes back to the role's. Raising it warns clearance_raised: confirm with the user first"},
 			},
 			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, contact}",
 			Run: func(ctx *Context) (any, error) {
@@ -177,7 +188,8 @@ func contactCommands() []*Command {
 				in := app.ContactUpdate{ID: ctx.String("id"), Name: ctx.Optional("name"), Locale: ctx.Optional("locale"), Org: ctx.Optional("org"), Title: ctx.Optional("title"),
 					Notes: ctx.Optional("notes"), AddRoles: addRoles, RemoveRoles: ctx.Strings("remove-role"), AddTags: ctx.Strings("add-tag"), RemoveTags: ctx.Strings("remove-tag"), Accounts: ctx.Strings("account"),
 					AddAliases: ctx.Strings("alias"), RemoveAliases: ctx.Strings("remove-alias"), AddResponsibilities: ctx.Strings("responsibility"), RemoveResponsibilities: ctx.Strings("remove-responsibility"),
-					Familiarity: ctx.Optional("familiarity"), ReportsTo: ctx.Optional("reports-to"), Attrs: ctx.Strings("attr"), RemoveAttrs: ctx.Strings("remove-attr")}
+					Familiarity: ctx.Optional("familiarity"), ReportsTo: ctx.Optional("reports-to"), Attrs: ctx.Strings("attr"), RemoveAttrs: ctx.Strings("remove-attr"),
+					Clearance: ctx.Optional("clearance")}
 				if in.Empty() {
 					return nil, usageError("nothing_to_update", "pass at least one field flag, e.g. --title, --add-role, --alias, --responsibility, --familiarity, --reports-to or --attr (a2h contact update --help)", "no change requested")
 				}
@@ -186,7 +198,7 @@ func contactCommands() []*Command {
 					if err != nil {
 						return nil, err
 					}
-					return dryRunOr(ctx, res.MutationResult, res, nil)
+					return dryRunOr(ctx, res.MutationResult, res, warningDetails(res.Warnings))
 				})
 			},
 		},

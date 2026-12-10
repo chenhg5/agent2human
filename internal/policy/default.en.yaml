@@ -42,6 +42,7 @@ knobs:
   language: en
   emoji: few
   ask_style: options
+  clearance: public
   timing: {timezone: America/New_York, quiet_hours: "22:00-08:00"}
 
 # Familiarity: independent of role, and only relative: it shifts what the
@@ -64,36 +65,77 @@ roles:
   - id: manager
     name: Manager
     description: Your direct or skip-level manager; cares about outcomes, risks and decisions they need to make
-    knobs: {formality: 3, directness: 4, length: {level: short, max_lines: 8, max_chars: 600}, emoji: none}
+    knobs: {formality: 3, directness: 4, length: {level: short, max_lines: 8, max_chars: 600}, emoji: none, clearance: confidential}
   - id: boss
     name: Executive
     extends: manager
     description: The head of the organization; least time, wants the bottom line, the impact and any decision needed
-    knobs: {formality: 3, length: {level: very_short, max_lines: 6, max_chars: 450}, emoji: none, ask_style: options}
+    knobs: {formality: 3, length: {level: very_short, max_lines: 6, max_chars: 450}, emoji: none, ask_style: options, clearance: restricted}
   - id: peer
     name: Peer
     description: A teammate at the same level; direct and relaxed is fine
-    knobs: {formality: 2, directness: 4, warmth: 4, emoji: few}
+    knobs: {formality: 2, directness: 4, warmth: 4, emoji: few, clearance: internal}
   - id: cross_team
     name: Cross-team partner
     description: A colleague in another team who lacks your context; give background and say how it affects them
-    knobs: {formality: 3, structure: context_first, ask_style: options}
+    knobs: {formality: 3, structure: context_first, ask_style: options, clearance: internal}
   - id: report
     name: Direct report
     description: Someone who reports to you; state expectations clearly, praise specifically, criticize in private
-    knobs: {formality: 2, directness: 4, warmth: 4}
+    knobs: {formality: 2, directness: 4, warmth: 4, clearance: internal}
   - id: customer
     name: Customer
     description: A paying or prospective customer; formal and precise, no internal details, no unapproved commitments
-    knobs: {formality: 4, directness: 3, warmth: 4, emoji: none}
+    knobs: {formality: 4, directness: 3, warmth: 4, emoji: none, clearance: public}
   - id: user
     name: End user
     description: Someone who uses the product; use their words and avoid jargon
-    knobs: {formality: 3, warmth: 5, emoji: few}
+    knobs: {formality: 3, warmth: 5, emoji: few, clearance: public}
   - id: partner
     name: External partner
     description: Another company you work with; peer-to-peer, professional, clear boundaries
-    knobs: {formality: 4, directness: 3, emoji: none}
+    knobs: {formality: 4, directness: 3, emoji: none, clearance: public}
+  - id: intern
+    name: Intern
+    extends: report
+    description: An intern; managed like a direct report, told only what is public
+    knobs: {clearance: public}
+
+# Sensitivity categories: the clearance each kind of information needs
+# (public < internal < confidential < restricted). Roles give people a
+# default clearance, contacts can set their own; a draft that mentions a
+# category above its recipients' clearance is blocked.
+sensitivity:
+  - id: compensation
+    name: Compensation
+    level: confidential
+    terms: [salary, salaries, bonus, bonuses, equity, stock options, pay raise, comp band, compensation]
+    description: Pay, bonuses and equity of a person or a team
+  - id: fundraising
+    name: Fundraising and valuation
+    level: restricted
+    terms: [fundraising, valuation, investors, term sheet, funding round, cap table, Series A, Series B]
+    description: Fundraising progress, valuation and investor information
+  - id: personnel
+    name: Personnel changes
+    level: confidential
+    terms: [layoff, layoffs, laid off, promotion list, termination, let go, reorg, headcount cut]
+    description: Layoffs, promotions, departures and reorganizations before they are announced
+  - id: deal_terms
+    name: Contract value and commercial terms
+    level: confidential
+    terms: [contract value, contract amount, floor price, discount, rebate, payment terms, penalty clause]
+    description: Contract amounts, prices and commercial terms
+  - id: financials
+    name: Non-public financials
+    level: restricted
+    terms: [revenue, profit, gross margin, burn rate, cash flow, financials]
+    description: Financial figures the company has not published
+  - id: roadmap
+    name: Unreleased product plans
+    level: internal
+    terms: [roadmap, unreleased, beta program, launch plan, upcoming feature, product plan]
+    description: Product plans and launch dates not yet announced
 
 scenarios:
   - id: ask_info
@@ -194,7 +236,7 @@ rules:
   - id: no_internal_info_external
     scope: global
     category: taboo
-    statement: Never share internal schedules, staffing, unannounced plans or internal system addresses with people outside the company
+    statement: Never share internal schedules, staffing, unannounced plans or internal system addresses with people outside the company; how much each recipient may be told follows their clearance (the brief's disclosure)
     strength: must
     enforcement: [guide, judge]
   - id: concise

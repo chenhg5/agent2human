@@ -31,6 +31,7 @@ knobs:
   language: zh
   emoji: few
   ask_style: options
+  clearance: public
   timing: {timezone: Asia/Shanghai, quiet_hours: "22:00-09:00"}
 
 # 熟悉程度：和角色无关，只做相对调整（在角色等前面各层的结果上加减，夹在 1-5）。
@@ -52,36 +53,75 @@ roles:
   - id: manager
     name: 上级
     description: 直接或间接的上级，关心结论、风险和需要他做的决定
-    knobs: {formality: 4, directness: 4, length: {level: short, max_lines: 8, max_chars: 400}, emoji: none}
+    knobs: {formality: 4, directness: 4, length: {level: short, max_lines: 8, max_chars: 400}, emoji: none, clearance: confidential}
   - id: boss
     name: 老板
     extends: manager
     description: 组织负责人；时间最少，只看结论、影响和需要拍板的事
-    knobs: {formality: 4, length: {level: very_short, max_lines: 6, max_chars: 300}, emoji: none, ask_style: options}
+    knobs: {formality: 4, length: {level: very_short, max_lines: 6, max_chars: 300}, emoji: none, ask_style: options, clearance: restricted}
   - id: peer
     name: 平级
     description: 同团队或同级别同事，可以直接、轻松一些
-    knobs: {formality: 2, directness: 4, warmth: 4, emoji: few}
+    knobs: {formality: 2, directness: 4, warmth: 4, emoji: few, clearance: internal}
   - id: cross_team
     name: 跨部门
     description: 其他部门的同事，不了解我方上下文，需要交代背景、说清对他们的影响
-    knobs: {formality: 3, structure: context_first, ask_style: options}
+    knobs: {formality: 3, structure: context_first, ask_style: options, clearance: internal}
   - id: report
     name: 下属
     description: 直接下属；说清期望和标准，表扬具体，批评私下
-    knobs: {formality: 2, directness: 4, warmth: 4}
+    knobs: {formality: 2, directness: 4, warmth: 4, clearance: internal}
   - id: customer
     name: 外部客户
     description: 付费客户或潜在客户；正式、准确，不透露内部信息，不做未授权承诺
-    knobs: {formality: 5, directness: 3, warmth: 4, emoji: none}
+    knobs: {formality: 5, directness: 3, warmth: 4, emoji: none, clearance: public}
   - id: user
     name: 用户
     description: 产品的终端用户；用对方的语言，避免术语
-    knobs: {formality: 3, warmth: 5, emoji: few}
+    knobs: {formality: 3, warmth: 5, emoji: few, clearance: public}
   - id: partner
     name: 合作伙伴
     description: 外部合作方；对等、专业，边界清楚
-    knobs: {formality: 4, directness: 3, emoji: none}
+    knobs: {formality: 4, directness: 3, emoji: none, clearance: public}
+  - id: intern
+    name: 实习生
+    extends: report
+    description: 实习生；和下属一样带，但只能知道公开信息
+    knobs: {clearance: public}
+
+# 敏感类别：每类信息需要的知悉级别（public < internal < confidential < restricted）。
+# 人的级别由角色给默认值，联系人可以单独设；草稿里出现高于收件人级别的类别关键词会被拦截。
+sensitivity:
+  - id: compensation
+    name: 薪酬
+    level: confidential
+    terms: [薪资, 工资, 薪水, 年终奖, 奖金, 期权, 股票激励, 调薪, 涨薪, 绩效工资]
+    description: 个人或团队的薪酬、奖金和股权
+  - id: fundraising
+    name: 融资与估值
+    level: restricted
+    terms: [融资, 估值, 投资人, 投资方, 新一轮, 股权结构, 条款清单]
+    description: 融资进展、估值和投资人信息
+  - id: personnel
+    name: 人事变动
+    level: confidential
+    terms: [裁员, 优化名单, 晋升名单, 离职, 辞退, 降级, 人员调整, 架构调整]
+    description: 裁员、晋升、离职和组织调整，正式公布之前
+  - id: deal_terms
+    name: 合同金额与商务条款
+    level: confidential
+    terms: [合同金额, 合同额, 底价, 折扣, 返点, 付款条件, 违约金, 商务条款]
+    description: 合同金额、价格和商务条款
+  - id: financials
+    name: 未公开财务数据
+    level: restricted
+    terms: [营收, 利润, 毛利, 亏损, 现金流, 财报]
+    description: 公司尚未公开的财务数据
+  - id: roadmap
+    name: 未发布产品计划
+    level: internal
+    terms: [路线图, 未发布, 内测, 发布计划, 新功能计划, 产品规划]
+    description: 尚未对外公布的产品计划和发布时间
 
 scenarios:
   - id: ask_info
@@ -182,7 +222,7 @@ rules:
   - id: no_internal_info_external
     scope: global
     category: taboo
-    statement: 对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址
+    statement: 对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）
     strength: must
     enforcement: [guide, judge]
   - id: concise

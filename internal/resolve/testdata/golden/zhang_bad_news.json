@@ -8,7 +8,8 @@
       ],
       "primary_role": "boss",
       "locale": "zh-CN",
-      "honorific": "张总"
+      "honorific": "张总",
+      "clearance": "restricted"
     }
   ],
   "locale": "zh-CN",
@@ -21,6 +22,10 @@
   "knobs": {
     "ask_style": {
       "value": "options",
+      "from": "role:boss"
+    },
+    "clearance": {
+      "value": "restricted",
       "from": "role:boss"
     },
     "directness": {
@@ -92,7 +97,7 @@
     {
       "rule_id": "no_internal_info_external",
       "rule_version": 1,
-      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址",
+      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）",
       "from": "global",
       "enforcement": [
         "guide",
@@ -374,7 +379,7 @@
     },
     {
       "rule_id": "no_internal_info_external",
-      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址",
+      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）",
       "strength": "must",
       "from": "global",
       "status": "not_evaluated"
@@ -417,6 +422,15 @@
         "from": "role:boss"
       }
     ]
+  },
+  "disclosure": {
+    "clearance": "restricted",
+    "limited_by": {
+      "id": "c_zhang",
+      "name": "张总",
+      "from": "role:boss"
+    },
+    "withheld": []
   },
   "disabled": [],
   "warnings": [

@@ -143,7 +143,7 @@ func TestUpgradeFromV010(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 7 || v.PolicyFormat != 3 {
+	if v.SchemaVersion != 8 || v.PolicyFormat != 3 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 }
@@ -175,10 +175,22 @@ func TestUpgradeFromV020(t *testing.T) {
 	if r.code != ExitOK {
 		t.Fatalf("export after upgrade: %d %s", r.code, r.stderr)
 	}
-	// Line for line the v0.2.0 export, except the format number.
+	// Line for line the v0.2.0 export, except the format number and the
+	// clearance migration 0008 gives the default roles.
 	want := strings.Replace(string(before), "version: 2\n", "version: 3\n", 1)
-	if r.stdout != want {
-		gl, wl := strings.Split(r.stdout, "\n"), strings.Split(want, "\n")
+	var kept, clearances []string
+	for _, l := range strings.Split(r.stdout, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "clearance: ") {
+			clearances = append(clearances, strings.TrimSpace(l))
+			continue
+		}
+		kept = append(kept, l)
+	}
+	if got := strings.Join(clearances, ","); got != "clearance: restricted,clearance: internal,clearance: public,clearance: confidential,clearance: public,clearance: internal,clearance: internal,clearance: public" {
+		t.Errorf("role clearances after upgrade (roles by id: boss, cross_team, customer, manager, partner, peer, report, user): %s", got)
+	}
+	if got := strings.Join(kept, "\n"); got != want {
+		gl, wl := kept, strings.Split(want, "\n")
 		for i := 0; i < len(gl) && i < len(wl); i++ {
 			if gl[i] != wl[i] {
 				t.Fatalf("export after upgrade differs at line %d:\n got: %s\nwant: %s", i+1, gl[i], wl[i])
@@ -231,7 +243,7 @@ func TestUpgradeFromV020(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 7 || v.PolicyFormat != 3 {
+	if v.SchemaVersion != 8 || v.PolicyFormat != 3 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 
@@ -241,7 +253,7 @@ func TestUpgradeFromV020(t *testing.T) {
 	if r := run(t, fresh, "policy", "apply", "--file", filepath.Join("testdata", "v0.2.0", "export-v0.2.0.yaml"), "--prune"); r.code != ExitOK {
 		t.Fatalf("apply v0.2.0 export: %d %s", r.code, r.stderr)
 	}
-	if got := run(t, fresh, "policy", "export").stdout; got != want {
+	if got := run(t, fresh, "policy", "export").stdout; got != r.stdout {
 		t.Errorf("fresh apply of the v0.2.0 export differs from the upgraded store")
 	}
 }

@@ -421,7 +421,7 @@ func TestCatalogCommands(t *testing.T) {
 	}
 	var roles []map[string]any
 	ok(t, home, &roles, "role", "list")
-	if len(roles) != 8 {
+	if len(roles) != 9 {
 		t.Fatalf("%d roles", len(roles))
 	}
 	var sc struct {

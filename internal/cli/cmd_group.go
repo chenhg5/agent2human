@@ -13,6 +13,7 @@ func groupCommands() []*Command {
 	profile := []Flag{
 		{Name: "purpose", Type: FlagString, Description: "What the group is for, in one line"},
 		{Name: "locale", Type: FlagString, Description: "BCP 47 locale of a chat, e.g. zh-CN (default: the policy's)"},
+		{Name: "clearance", Type: FlagString, Description: "The group's own clearance; the chat counts as the lowest of this and every member's. public when members are not all recorded"},
 	}
 	groupWrite := func(ctx *Context, fn func(s svc) (*app.GroupResult, error)) (any, error) {
 		return withService(ctx, func(s svc) (any, error) {
@@ -59,7 +60,7 @@ func groupCommands() []*Command {
 			Run: func(ctx *Context) (any, error) {
 				return groupWrite(ctx, func(s svc) (*app.GroupResult, error) {
 					return s.AddGroup(app.GroupInput{ID: ctx.String("id"), Name: ctx.Optional("name"), Kind: ctx.Optional("kind"), Purpose: ctx.Optional("purpose"),
-						Locale: ctx.Optional("locale"), AddAliases: ctx.Strings("alias"), AddLinks: ctx.Strings("link"), Attrs: ctx.Strings("attr")}, ctx.DryRun)
+						Locale: ctx.Optional("locale"), AddAliases: ctx.Strings("alias"), AddLinks: ctx.Strings("link"), Attrs: ctx.Strings("attr"), Clearance: ctx.Optional("clearance")}, ctx.DryRun)
 				})
 			},
 		},
@@ -83,8 +84,8 @@ func groupCommands() []*Command {
 			Run: func(ctx *Context) (any, error) {
 				in := app.GroupInput{ID: ctx.String("id"), Name: ctx.Optional("name"), Kind: ctx.Optional("kind"), Purpose: ctx.Optional("purpose"), Locale: ctx.Optional("locale"),
 					AddAliases: ctx.Strings("add-alias"), RemoveAliases: ctx.Strings("remove-alias"), AddLinks: ctx.Strings("add-link"), RemoveLinks: ctx.Strings("remove-link"),
-					Attrs: ctx.Strings("attr"), RemoveAttrs: ctx.Strings("remove-attr")}
-				if in.Name == nil && in.Kind == nil && in.Purpose == nil && in.Locale == nil &&
+					Attrs: ctx.Strings("attr"), RemoveAttrs: ctx.Strings("remove-attr"), Clearance: ctx.Optional("clearance")}
+				if in.Name == nil && in.Kind == nil && in.Purpose == nil && in.Locale == nil && in.Clearance == nil &&
 					len(in.AddAliases)+len(in.RemoveAliases)+len(in.AddLinks)+len(in.RemoveLinks)+len(in.Attrs)+len(in.RemoveAttrs) == 0 {
 					return nil, usageError("nothing_to_update", "pass at least one of --name, --kind, --purpose, --locale, --add-alias, --remove-alias, --add-link, --remove-link, --attr, --remove-attr", "no change requested")
 				}

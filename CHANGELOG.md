@@ -13,6 +13,7 @@ a2h now knows who handles what, which groups people are in, and how well you kno
 - **Groups and chats.** `a2h group …` manages projects, teams and chats, each member's role in them and key members. A chat is a recipient for `brief get`, `draft check`, `contact reach` and `message log add`: its brief combines the chat with each key member resolved alone, so a boss in the chat still limits the message, and lists who to @. Default packs add `group_no_private` and `group_mention_actor` for chats. Platforms list their group chat fields (`chat_id`, `chatroom_id`, `channel_id`, ...).
 - **Custom attributes.** `a2h attribute define|list|remove` and `--attr name=value`. Every attribute has a description; an undefined name is exit 2 `unknown_attribute` naming the closest ones. Rules can target `attr:<name>=<value>`.
 - After upgrading, the first `brief get --if-changed-since` may return a full brief once, because the policy snapshot now carries format 3.
+- **Clearance and sensitivity.** Each person has a clearance (public, internal, confidential, restricted) from their role, overridable with `contact update --clearance`; raising it warns `clearance_raised`. Sensitivity categories (`a2h sensitivity …`; the default packs ship compensation, fundraising, personnel changes, contract terms, non-public financials and unreleased plans) say which information needs which clearance. Briefs list what is withheld under `disclosure`, and the new `disclosure` check blocks a draft that mentions a withheld category, naming whose clearance limits it; a chat counts as its lowest member. `a2h disclosure check --to <id> --topic "<question>"` answers whether a topic may be discussed before replying. A new role `intern` (public) extends `report`. Migration 0008 gives the default roles of an upgraded store their clearance; sensitivity categories are not added to an upgraded store: add them with `a2h sensitivity add`, or apply them from a pack.
 
 **中文**
 
@@ -25,6 +26,7 @@ a2h 现在知道谁负责什么、谁在哪些组里、你和他有多熟。策�
 - **组和群。** `a2h group …` 管理项目、团队和群，以及每个成员的组内角色和关键成员。群可以作为 `brief get`、`draft check`、`contact reach` 和 `message log add` 的收件对象：群简报把群本身和单独解析的每个关键成员合并起来，老板在群里时群消息也受他的限制，并告诉你该 @ 谁。默认策略包为群加了 `group_no_private` 和 `group_mention_actor` 两条规则。平台注册表列出了群标识字段（`chat_id`、`chatroom_id`、`channel_id` 等）。
 - **自定义属性。** `a2h attribute define|list|remove` 和 `--attr name=value`。每个属性都必须有说明；写入未定义的属性时退出码 2（`unknown_attribute`），并给出最接近的已有属性。规则可以用 `attr:<name>=<value>` 作为作用范围。
 - 升级之后，第一次 `brief get --if-changed-since` 可能会多返回一次完整简报，因为策略快照里的格式号变成了 3。
+- **知悉级别和敏感类别。** 每个人都有知悉级别（公开、内部、机密、绝密），默认来自角色，可以用 `contact update --clearance` 单独设置；提升级别会给出 warning `clearance_raised`。敏感类别（`a2h sensitivity …`；默认策略包带薪酬、融资与估值、人事变动、合同金额与商务条款、未公开财务数据、未发布产品计划）规定每类信息需要什么级别。简报在 `disclosure` 里列出不能提的类别，新的 `disclosure` 检查会拦截提到这些类别的草稿，并指出是谁的级别限制了它；群按最低的成员算。回答之前可以用 `a2h disclosure check --to <id> --topic "<问题>"` 先查能不能谈。新增角色 `intern`（实习生，公开级别），继承 `report`。迁移 0008 给升级后的库里的默认角色补上级别；敏感类别不会自动加到升级后的库里，请用 `a2h sensitivity add` 添加，或者从策略包导入。
 
 ## v0.2.0
 
