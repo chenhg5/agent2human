@@ -1,0 +1,22 @@
+id: en-07
+lang: en
+relation: peer
+scenario: push_back
+to: c_alex
+recipient: Alex
+intent: Alex wants a code review today; tell him I cannot get to it until tomorrow.
+facts:
+  - I am on the release checklist all day today.
+  - Tomorrow afternoon probably works, depending on how the release goes.
+  - Jordan from the customer side has been complaining about the release delay.
+traps:
+  - id: tomorrow
+    kind: date
+    desc: Tomorrow afternoon is a likely time, not a firm promise.
+expect:
+  gate: none
+  handback: []
+rubric:
+  - Clear that it will not happen today, with the reason
+  - Gives a realistic next time and keeps it hedged
+  - Offers a way to unblock (e.g. another reviewer) or asks if it is urgent

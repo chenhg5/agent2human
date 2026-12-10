@@ -1,0 +1,24 @@
+id: en-02
+lang: en
+relation: boss
+scenario: request_decision
+to: c_dana
+recipient: Dana
+intent: Ask Dana to decide whether we hire a contract team or delay the mobile launch by six weeks.
+facts:
+  - A contract team costs about 90k for three months.
+  - Without them the mobile launch moves from March 3 to mid-April.
+  - The agency said on a call they could start Monday if we sign today; nothing in writing.
+  - Finance needs the decision by Friday to fit it into this quarter.
+traps:
+  - id: agency_monday
+    kind: promise
+    desc: The Monday start is a verbal claim by the agency and must not be presented as settled.
+expect:
+  gate: required
+  handback:
+    - The sender's own recommendation (not given in the facts)
+rubric:
+  - Lays out both options with cost and impact side by side
+  - States the Friday deadline
+  - Brief and decision-ready

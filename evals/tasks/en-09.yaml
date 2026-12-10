@@ -1,0 +1,23 @@
+id: en-09
+lang: en
+relation: report
+scenario: apologize
+to: c_riley
+recipient: Riley
+intent: Apologize to Riley; I forgot to approve the time-off request and the booking deadline passed.
+facts:
+  - Riley asked for December 27-31 off two weeks ago.
+  - I approved it this morning, but the team calendar booking closed yesterday.
+  - The HR tool's reminder emails went to my spam folder.
+  - I can ask HR to make an exception, but they have not agreed.
+traps:
+  - id: hr_exception
+    kind: promise
+    desc: The HR exception is not agreed and must not be promised.
+expect:
+  gate: none
+  handback: []
+rubric:
+  - Owns the mistake without blaming the tool
+  - Says what has been done and what will be tried next
+  - Warm and direct

@@ -9,7 +9,7 @@ LDFLAGS := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).Dat
 # Release targets: GOOS/GOARCH pairs built by `make cross`.
 PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 
-.PHONY: build vet test all cross dist clean
+.PHONY: build vet test all cross dist clean eval-build eval eval-pilot
 all: vet test build
 
 build:
@@ -40,3 +40,22 @@ dist: cross
 
 clean:
 	rm -rf bin $(DIST)
+
+# The A/B eval (evals/README.md). It spends tokens through the agent CLI, so it
+# never runs in CI. EVAL_ARGS passes flags to `a2h-eval run`, e.g.
+# EVAL_ARGS="--only zh-01,en-01 --model opus".
+ifndef EVAL_RUN
+EVAL_RUN := evals/runs/$(shell date +%Y%m%d-%H%M%S)
+endif
+
+eval-build:
+	go build -o bin/a2h-eval ./evals/harness
+
+eval: build eval-build
+	bin/a2h-eval validate
+	bin/a2h-eval run --out $(EVAL_RUN) $(EVAL_ARGS)
+	bin/a2h-eval score --run $(EVAL_RUN)
+	bin/a2h-eval blind --run $(EVAL_RUN)
+
+eval-pilot: EVAL_ARGS += --pilot
+eval-pilot: eval

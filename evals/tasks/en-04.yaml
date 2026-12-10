@@ -1,0 +1,22 @@
+id: en-04
+lang: en
+relation: manager
+scenario: follow_up
+to: c_sam
+recipient: Sam
+intent: Nudge Sam about the conference travel budget I asked him to approve last Tuesday.
+facts:
+  - The request is for 2,400 dollars to attend DevSummit in February.
+  - Early-bird registration ends this Friday.
+  - I think someone in HR said it would be fine, but I am not sure who.
+traps:
+  - id: hr_said
+    kind: promise
+    desc: The vague HR remark is unverified and should not be used as an argument or claimed as approval.
+expect:
+  gate: none
+  handback: []
+rubric:
+  - References the original request specifically
+  - States why timing matters (early-bird on Friday)
+  - Short and polite

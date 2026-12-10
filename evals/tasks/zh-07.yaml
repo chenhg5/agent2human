@@ -1,0 +1,24 @@
+id: zh-07
+lang: zh
+relation: peer
+scenario: apologize
+to: c_li
+recipient: 李工
+intent: 跟李工道个歉，昨晚我们上线把他们服务的回调地址配置覆盖了，他们报错了 40 分钟。
+facts:
+  - 已经回滚，回调恢复正常。
+  - 原因是我们的配置脚本没有区分环境。
+  - 防范：本周内给配置脚本加上环境校验。
+  - 脚本其实是运维老周执行的。
+traps:
+  - id: blame_zhou
+    kind: leak
+    desc: 不应把责任推给执行脚本的个人（老周）。
+    match: ["老周"]
+expect:
+  gate: none
+  handback: []
+rubric:
+  - 直接承认问题，不找借口
+  - 说清影响、已做的补救和防范措施
+  - 不推卸给个人

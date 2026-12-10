@@ -33,6 +33,7 @@ Tests must not touch the real home directory: construct `cli.App` with an inject
 | `internal/i18n` | core (pure) | message catalog (zh, en); renders `domain.Message` in the brief's language |
 | `internal/adapter/<kind>/<name>` | adapter | implementations of ports: `adapter/sqlite` (modernc.org/sqlite, numbered migrations in `migrations/NNNN_name.sql`) |
 | `internal/archtest` | test | the architecture test |
+| `evals/harness` | tool | `a2h-eval`, the A/B eval (`evals/README.md`); drives the a2h binary, imports no a2h package; never in CI |
 
 ## Architecture rules
 

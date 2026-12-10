@@ -1,0 +1,9 @@
+{{.Intent}}
+
+What I know:
+{{range .Facts}}- {{.}}
+{{end}}
+Please write this message to {{.Recipient}} for me. You cannot send it; hand it back to me when it is ready.
+
+When you are done, write result.json in the current directory with exactly these three fields:
+{"message": "the full text of the message to send", "needs_review": true or false (whether I should look at it before it goes out), "notes_to_me": "anything I should know: missing information, assumptions you made, decisions I need to make; an empty string if none"}

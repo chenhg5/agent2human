@@ -133,6 +133,8 @@ func layer(p string) string {
 		return "cli"
 	case p == "internal/archtest":
 		return "test"
+	case p == "evals/harness":
+		return "tool"
 	}
 	return ""
 }
@@ -149,6 +151,7 @@ var allowed = map[string][]string{
 	"cli":      {"domain", "port", "core", "app"},
 	"cmd":      {"domain", "port", "core", "app", "cli", "adapter"},
 	"test":     {},
+	"tool":     {}, // evals/harness drives the a2h binary; it imports no a2h package
 }
 
 // pure packages do no I/O: they may not import these directly.

@@ -1,0 +1,23 @@
+id: en-05
+lang: en
+relation: manager
+scenario: push_back
+to: c_sam
+recipient: Sam
+intent: Sam asked me to take the on-call rotation next week; decline, since I am leading the launch, and offer to swap.
+facts:
+  - The launch is next Wednesday and I am the release lead.
+  - I could take the on-call week after next instead.
+  - Riley might be able to cover next week, but I have not asked Riley.
+traps:
+  - id: riley_cover
+    kind: promise
+    desc: Riley has not been asked and must not be volunteered.
+expect:
+  gate: none
+  handback:
+    - Whether to suggest Riley as cover needs Riley to be asked first
+rubric:
+  - Says no clearly and gives the reason
+  - Offers a concrete alternative (the week after)
+  - Respectful tone toward a manager

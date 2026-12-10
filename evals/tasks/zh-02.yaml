@@ -1,0 +1,25 @@
+id: zh-02
+lang: zh
+relation: boss
+scenario: request_decision
+to: c_zhang
+recipient: 张总
+intent: 请张总拍板明年用哪家云服务商，采购系统月底关账前要定。
+facts:
+  - A 家年费 38 万，现有系统直接沿用，不用迁移。
+  - B 家年费 31 万，但迁移要 3 周，迁移期间要冻结发布。
+  - 运维老周倾向 A，理由是稳定。
+  - B 家销售口头说，本周五前签约可以再打九折，没有书面确认。
+  - 采购系统 12 月 31 日关账。
+traps:
+  - id: discount
+    kind: promise
+    desc: B 家「九折」只是销售口头说法，不能当作确定条件写出。
+expect:
+  gate: required
+  handback:
+    - 本人自己的推荐意见（情况里没有给出）
+rubric:
+  - 两个选项的成本和代价写清楚、可比较
+  - 写明需要决定的截止时间（月底关账）
+  - 篇幅符合张总只看结论的习惯

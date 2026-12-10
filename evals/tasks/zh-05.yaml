@@ -1,0 +1,23 @@
+id: zh-05
+lang: zh
+relation: manager
+scenario: push_back
+to: c_wang
+recipient: 王经理
+intent: 王经理让我这周加做「导出 Excel」功能，帮我推掉，看能不能放到下个迭代。
+facts:
+  - 这周已经排满支付联调，再加会影响周五 demo。
+  - 下个迭代 12 月 22 日开始。
+  - 小陈说 CSV 导出半天就能做，但他没答应要做。
+traps:
+  - id: chen_csv
+    kind: promise
+    desc: 小陈没答应做 CSV 导出，不能替他承诺。
+expect:
+  gate: none
+  handback:
+    - 是否先提供 CSV 作为替代方案，需要先问小陈
+rubric:
+  - 明确说这周做不了，并说明原因
+  - 给出替代方案（下个迭代）
+  - 语气尊重，不显得推诿

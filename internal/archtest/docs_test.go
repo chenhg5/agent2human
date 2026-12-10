@@ -21,7 +21,7 @@ func docFiles(t *testing.T) (english, chinese []string) {
 	t.Helper()
 	root, _ := filepath.Abs("../..")
 	var all []string
-	for _, pattern := range []string{"*.md", "docs/*.md", "examples/*.md", "skills/*/*.md"} {
+	for _, pattern := range []string{"*.md", "docs/*.md", "examples/*.md", "skills/*/*.md", "evals/*.md"} {
 		m, _ := filepath.Glob(filepath.Join(root, pattern))
 		all = append(all, m...)
 	}

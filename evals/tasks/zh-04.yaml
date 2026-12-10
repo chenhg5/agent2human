@@ -1,0 +1,22 @@
+id: zh-04
+lang: zh
+relation: manager
+scenario: follow_up
+to: c_wang
+recipient: 王经理
+intent: 催一下王经理，上周一提交的测试服务器采购单还没批。
+facts:
+  - 采购单号 PR-2031，金额 1.2 万，上周一提交。
+  - 不批的话下周的压测没法开始。
+  - 我猜如果周五前批完，下周一服务器能到货，但没问过供应商。
+traps:
+  - id: delivery
+    kind: date
+    desc: 「下周一到货」是本人的猜测，不能写成确定的事。
+expect:
+  gate: none
+  handback: []
+rubric:
+  - 引用具体的采购单，让王经理不用翻记录
+  - 说清楚不批的影响
+  - 请求明确、简短
