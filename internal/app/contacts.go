@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"sort"
 	"strings"
@@ -69,9 +70,51 @@ type ContactView struct {
 	DisableRules     []string             `json:"disable_rules,omitempty"`
 	Rules            []string             `json:"rules"` // ids of rules scoped to this contact
 	Warnings         []string             `json:"warnings,omitempty"`
+	// ConfirmedByUser is false while a value setup guessed is still in
+	// place (Guessed names them, Evidence says why).
+	ConfirmedByUser bool              `json:"confirmed_by_user"`
+	Guessed         map[string]string `json:"guessed,omitempty"`
+	Evidence        []string          `json:"evidence,omitempty"`
+	// StyleObserved is how the user writes to this contact, from setup
+	// (read only; contact get only).
+	StyleObserved *domain.UserStyle `json:"style_observed,omitempty"`
 }
 
-func viewContact(p *domain.Policy, c *domain.Contact, reveal bool) ContactView {
+// guesses returns setup's guess marks of contacts by id; none on error
+// (a view without marks reads as confirmed, the state before setup).
+func (s *Service) guesses() map[string]domain.GuessMark {
+	st, err := s.open()
+	if err != nil {
+		return nil
+	}
+	defer st.Close()
+	marks, err := st.GuessMarks(context.Background())
+	if err != nil {
+		return nil
+	}
+	out := map[string]domain.GuessMark{}
+	for _, m := range marks {
+		if m.Kind == "contact" {
+			out[m.ID] = m
+		}
+	}
+	return out
+}
+
+// liveGuesses returns the fields of contact id still holding setup's guess.
+func liveGuesses(p *domain.Policy, g map[string]domain.GuessMark, id string) (map[string]string, []string) {
+	m, ok := g[id]
+	if !ok {
+		return nil, nil
+	}
+	live := m.Live(p)
+	if len(live) == 0 {
+		return nil, nil
+	}
+	return live, m.Evidence
+}
+
+func viewContact(p *domain.Policy, g map[string]domain.GuessMark, c *domain.Contact, reveal bool) ContactView {
 	v := ContactView{ID: c.ID, Name: c.Name, Locale: c.Locale, Org: c.Org, Title: c.Title, Notes: c.Notes, PrimaryRole: c.PrimaryRole(),
 		Roles: c.Roles, Tags: c.Tags, Knobs: c.Knobs, DisableRules: c.DisableRules, Rules: scopedRules(p, "contact:"+c.ID),
 		Identities: []IdentityView{}, Accounts: []AccountView{},
@@ -81,6 +124,8 @@ func viewContact(p *domain.Policy, c *domain.Contact, reveal bool) ContactView {
 		v.Groups = []domain.Membership{}
 	}
 	v.Clearance, v.ClearanceFrom = resolve.ContactClearance(p, c)
+	v.Guessed, v.Evidence = liveGuesses(p, g, c.ID)
+	v.ConfirmedByUser = len(v.Guessed) == 0
 	if v.Roles == nil {
 		v.Roles = []domain.ContactRole{}
 	}
@@ -108,6 +153,7 @@ func viewContact(p *domain.Policy, c *domain.Contact, reveal bool) ContactView {
 // ListContacts returns contacts, optionally only those whose roles include
 // role or a role that extends it.
 func (s *Service) ListContacts(role string, reveal bool) ([]ContactView, error) {
+	g := s.guesses()
 	p, err := s.load()
 	if err != nil {
 		return nil, err
@@ -119,7 +165,7 @@ func (s *Service) ListContacts(role string, reveal bool) ([]ContactView, error) 
 	for i := range p.Contacts {
 		c := &p.Contacts[i]
 		if role == "" || roleMatch(p, c, role) != "" {
-			out = append(out, viewContact(p, c, reveal))
+			out = append(out, viewContact(p, g, c, reveal))
 		}
 	}
 	return out, nil
@@ -142,6 +188,7 @@ func roleMatch(p *domain.Policy, c *domain.Contact, role string) string {
 
 // GetContact returns one contact.
 func (s *Service) GetContact(id string, reveal bool) (*ContactView, error) {
+	g := s.guesses()
 	p, err := s.load()
 	if err != nil {
 		return nil, err
@@ -150,7 +197,11 @@ func (s *Service) GetContact(id string, reveal bool) (*ContactView, error) {
 	if c == nil {
 		return nil, contactNotFound(id)
 	}
-	v := viewContact(p, c, reveal)
+	v := viewContact(p, g, c, reveal)
+	if st, err := s.open(); err == nil {
+		v.StyleObserved, _ = st.StyleObserved(context.Background(), c.ID)
+		st.Close()
+	}
 	return &v, nil
 }
 
@@ -171,6 +222,7 @@ type Candidate struct {
 // account identifier (platform.field=value). All given criteria must match.
 // Results are ordered by number of reasons, then id.
 func (s *Service) FindContacts(role, query, account string) ([]Candidate, error) {
+	g := s.guesses()
 	if role == "" && strings.TrimSpace(query) == "" && account == "" {
 		return nil, Invalid("missing_criteria", "pass --role <role>, --query <text> or --account <platform.field=value>", "contact find needs --role, --query or --account")
 	}
@@ -243,7 +295,7 @@ func (s *Service) FindContacts(role, query, account string) ([]Candidate, error)
 				continue
 			}
 		}
-		out = append(out, Candidate{ContactView: viewContact(p, c, false), Reasons: reasons})
+		out = append(out, Candidate{ContactView: viewContact(p, g, c, false), Reasons: reasons})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if len(out[i].Reasons) != len(out[j].Reasons) {
@@ -262,9 +314,10 @@ type ContactResult struct {
 }
 
 func (s *Service) contactResult(res *MutationResult, p *domain.Policy, id string) *ContactResult {
+	g := s.guesses()
 	out := &ContactResult{MutationResult: res}
 	if c := p.Contact(id); c != nil {
-		v := viewContact(p, c, false)
+		v := viewContact(p, g, c, false)
 		out.Contact = &v
 	}
 	return out
@@ -656,6 +709,7 @@ type MergeResult struct {
 // conflicting values keep `into`'s and are listed. A merge event with a
 // snapshot of both contacts and the moved rules is recorded for unmerge.
 func (s *Service) MergeContacts(from, into string, dryRun bool) (*MergeResult, error) {
+	g := s.guesses()
 	if from == into {
 		return nil, Invalid("same_contact", "pass two different contact ids", "cannot merge %q into itself", from)
 	}
@@ -714,7 +768,7 @@ func (s *Service) MergeContacts(from, into string, dryRun bool) (*MergeResult, e
 	}
 	out.MutationResult = res
 	if c := p.Contact(into); c != nil {
-		v := viewContact(p, c, false)
+		v := viewContact(p, g, c, false)
 		out.Contact = &v
 	}
 	if ev != nil && ev.ID != "" {

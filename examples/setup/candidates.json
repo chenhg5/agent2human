@@ -28,6 +28,30 @@
       }
     ]
   },
+  "user_style": {
+    "messages": 320,
+    "avg_chars": 16,
+    "p90_chars": 42,
+    "punctuation": "light",
+    "emoji": "sometimes",
+    "emoji_common": [
+      "👍",
+      "🙏"
+    ],
+    "openings": [
+      "在吗",
+      "hello"
+    ],
+    "closings": [
+      "辛苦了",
+      "多谢"
+    ],
+    "phrases": [
+      "收到",
+      "我看下",
+      "没问题"
+    ]
+  },
   "people": [
     {
       "name": "王建国",
@@ -51,7 +75,20 @@
       "hints": [
         "用户称呼他王总",
         "经常给用户派活"
-      ]
+      ],
+      "user_style": {
+        "messages": 160,
+        "avg_chars": 22,
+        "punctuation": "standard",
+        "emoji": "never",
+        "openings": [
+          "王总"
+        ],
+        "closings": [
+          "辛苦了"
+        ],
+        "address": "王总"
+      }
     },
     {
       "name": "Jianguo Wang",
@@ -108,7 +145,17 @@
       "hints": [
         "用户叫她静姐",
         "常一起排查线上问题"
-      ]
+      ],
+      "user_style": {
+        "messages": 150,
+        "avg_chars": 12,
+        "punctuation": "light",
+        "emoji": "often",
+        "emoji_common": [
+          "😂"
+        ],
+        "address": "静姐"
+      }
     },
     {
       "name": "张伟",
@@ -385,7 +432,10 @@
       "tenant": "示例科技",
       "dm_count_in": 12,
       "dm_count_out": 6,
-      "last_contact": "2026-10-15"
+      "last_contact": "2026-10-15",
+      "hints": [
+        "用户称呼他李总"
+      ]
     },
     {
       "name": "Sam Rivera",

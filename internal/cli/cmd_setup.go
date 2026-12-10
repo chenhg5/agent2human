@@ -27,14 +27,14 @@ func setupCommands() []*Command {
 			Run:       func(ctx *Context) (any, error) { return app.SetupSchema(), nil },
 		},
 		{
-			Name: "setup import", Summary: "Load candidates.json: merge people across platforms, match contacts, rank, guess, plan questions",
+			Name: "setup import", Summary: "Load candidates.json: merge people across platforms, match contacts, guess, list what to ask",
 			Examples: []Example{
 				{"a2h setup import --file candidates.json --dry-run", "stats and question plan, nothing stored"},
 				{"a2h setup import --file candidates.json", "starts (or restarts) the setup session; earlier answers carry over"},
 			},
 			Flags:   []Flag{{Name: "file", Type: FlagString, Required: true, Description: "candidates.json (a2h setup schema); - reads stdin"}},
 			Mutates: true, ExitCodes: write,
-			Output: "{session, stats{people, merged, matched, excluded, groups, kept}, plan{individual[{id, name, text, options[], evidence[], ask[], suggest[]}], batch{ids[], count, text, role, familiarity}, groups[], open[], remaining}}",
+			Output: "{session, stats{people, merged, matched, excluded, groups, kept}, plan{questions[{id, name, text, options[], evidence[], ask[], suggest[]}], open[], guessed, deferred, remaining}}",
 			Run: func(ctx *Context) (any, error) {
 				data, err := readInput(ctx.String("file"))
 				if err != nil {
@@ -55,7 +55,7 @@ func setupCommands() []*Command {
 		{
 			Name: "setup answer", Summary: "Record the user's answers about candidates (any number of times)",
 			Examples: []Example{
-				{"a2h setup answer --file answers.json", `{"answers": [{"id": "cand_0001", "role": "manager", "familiarity": "familiar"}], "batch": {...}, "add": [...]}`},
+				{"a2h setup answer --file answers.json", `{"answers": [{"id": "cand_0001", "role": "manager", "confirm": true}], "add": [{"name": "...", "role": "..."}]}`},
 				{"a2h setup answer --id cand_0003 --role peer --familiarity acquaintance", "one candidate"},
 				{"a2h setup answer --id cand_0007 --skip", ""},
 			},
@@ -72,9 +72,10 @@ func setupCommands() []*Command {
 				{Name: "key-member", Type: FlagString, Repeatable: true, Description: "For a group: a candidate id of a key member"},
 				{Name: "merge-into", Type: FlagString, Description: "The same person as this candidate"},
 				{Name: "skip", Type: FlagBool, Default: false, Description: "Do not import this candidate"},
+				{Name: "confirm", Type: FlagBool, Default: false, Description: "Accept a2h's guesses for the fields not given"},
 			},
 			ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound},
-			Output:    "{updated[], added[], progress{total, pending, confirmed, skipped, merged}, plan}",
+			Output:    "{updated[], added[], progress{total, pending, guessed, confirmed, skipped, merged}, plan}",
 			Run: func(ctx *Context) (any, error) {
 				var in *app.SetupAnswers
 				switch {
@@ -91,7 +92,7 @@ func setupCommands() []*Command {
 				case ctx.String("id") != "":
 					a := domain.SetupAnswer{Skip: ctx.Bool("skip"), Name: ctx.String("name"), Role: ctx.String("role"), Familiarity: ctx.String("familiarity"),
 						Clearance: ctx.String("clearance"), Aliases: ctx.Strings("alias"), Responsibilities: ctx.Strings("responsibility"),
-						GroupKind: ctx.String("group-kind"), KeyMembers: ctx.Strings("key-member"), MergeInto: ctx.String("merge-into")}
+						GroupKind: ctx.String("group-kind"), KeyMembers: ctx.Strings("key-member"), MergeInto: ctx.String("merge-into"), Confirm: ctx.Bool("confirm")}
 					in = &app.SetupAnswers{Answers: []app.SetupAnswerEntry{{ID: ctx.String("id"), SetupAnswer: a}}}
 				default:
 					return nil, usageError("missing_flag", "pass --file answers.json, or --id cand_x with --role, --familiarity, ... or --skip", "setup answer needs --file or --id")

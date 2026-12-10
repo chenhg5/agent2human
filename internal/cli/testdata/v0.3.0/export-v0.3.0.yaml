@@ -1,0 +1,608 @@
+version: 3
+locale: zh-CN
+knobs:
+  formality: 3
+  length:
+    level: short
+    max_chars: 600
+  structure: conclusion_first
+  directness: 3
+  warmth: 3
+  language: zh
+  emoji: few
+  ask_style: options
+  timing:
+    timezone: Asia/Shanghai
+    quiet_hours: 22:00-09:00
+  clearance: public
+locales:
+  zh-CN:
+    description: 中文职场的表达习惯
+roles:
+  - id: boss
+    name: 老板
+    extends: manager
+    description: 组织负责人；时间最少，只看结论、影响和需要拍板的事
+    knobs:
+      formality: 4
+      length:
+        level: very_short
+        max_chars: 300
+        max_lines: 6
+      emoji: none
+      ask_style: options
+      clearance: restricted
+  - id: cross_team
+    name: 跨部门
+    description: 其他部门的同事，不了解我方上下文，需要交代背景、说清对他们的影响
+    knobs:
+      formality: 3
+      structure: context_first
+      ask_style: options
+      clearance: internal
+  - id: customer
+    name: 外部客户
+    description: 付费客户或潜在客户；正式、准确，不透露内部信息，不做未授权承诺
+    knobs:
+      formality: 5
+      directness: 3
+      warmth: 4
+      emoji: none
+      clearance: public
+  - id: intern
+    name: 实习生
+    extends: report
+    description: 实习生；和下属一样带，但只能知道公开信息
+    knobs:
+      clearance: public
+  - id: manager
+    name: 上级
+    description: 直接或间接的上级，关心结论、风险和需要他做的决定
+    knobs:
+      formality: 4
+      length:
+        level: short
+        max_chars: 400
+        max_lines: 8
+      directness: 4
+      emoji: none
+      clearance: confidential
+  - id: partner
+    name: 合作伙伴
+    description: 外部合作方；对等、专业，边界清楚
+    knobs:
+      formality: 4
+      directness: 3
+      emoji: none
+      clearance: public
+  - id: peer
+    name: 平级
+    description: 同团队或同级别同事，可以直接、轻松一些
+    knobs:
+      formality: 2
+      directness: 4
+      warmth: 4
+      emoji: few
+      clearance: internal
+  - id: report
+    name: 下属
+    description: 直接下属；说清期望和标准，表扬具体，批评私下
+    knobs:
+      formality: 2
+      directness: 4
+      warmth: 4
+      clearance: internal
+  - id: user
+    name: 用户
+    description: 产品的终端用户；用对方的语言，避免术语
+    knobs:
+      formality: 3
+      warmth: 5
+      emoji: few
+      clearance: public
+scenarios:
+  - id: apologize
+    name: 道歉
+    description: 自己这边出了错，需要向受影响的人道歉，说明怎么补救和避免再犯
+    template:
+      - acknowledge
+      - impact
+      - fix
+      - prevention
+  - id: ask_info
+    name: 索取信息
+    description: 向对方要一个事实、文件或答复
+    template:
+      - context
+      - question
+      - deadline
+  - id: bad_news
+    name: 汇报坏消息
+    description: 已经发现延期、故障或超预算，需要尽早说明影响和后续安排
+    template:
+      - summary
+      - impact
+      - plan
+      - ask
+  - id: follow_up
+    name: 催办
+    description: 之前提过的请求还没有回复
+    template:
+      - reference
+      - ask
+      - deadline
+    knobs:
+      length:
+        level: very_short
+  - id: push_back
+    name: 推回
+    description: 对方提出的要求接不下来，需要拒绝或婉拒、推迟、调整范围，尽量给出替代方案
+    template:
+      - summary
+      - reason
+      - alternative
+  - id: request_decision
+    name: 请求决策
+    description: 需要对方在几个选项中拍板
+    template:
+      - summary
+      - options
+      - recommendation
+      - deadline
+  - id: status_update
+    name: 同步进度
+    description: 主动告知事情进展，不需要对方做决定
+    template:
+      - summary
+      - progress
+      - risks
+      - next_steps
+  - id: thanks
+    name: 感谢
+    description: 感谢对方的具体帮助
+    template:
+      - specific_help
+      - impact
+    knobs:
+      warmth: 5
+contacts:
+  - id: c_li
+    name: 李工
+    title: 后端负责人
+    roles:
+      - role: peer
+        primary: true
+    accounts:
+      - platform: lark
+        open_id: ou_example_li
+    responsibilities:
+      - 支付接口
+  - id: c_zhang
+    name: 张总
+    roles:
+      - role: boss
+        primary: true
+    identities:
+      - email:zhang@example.com
+    accounts:
+      - platform: lark
+        open_id: ou_example_zhang
+        name: 张三
+    familiarity: familiar
+groups:
+  - id: g_pay_chat
+    name: 支付项目对接群
+    kind: chat
+    members:
+      - contact: c_li
+        key: true
+familiarity:
+  acquaintance:
+    description: 认识，偶尔联系；作为基准，不调整
+  close:
+    description: 很熟，可以直接说
+    adjust:
+      formality: -1
+      warmth: 1
+  familiar:
+    description: 经常合作
+    adjust:
+      warmth: 1
+  stranger:
+    description: 第一次联系或几乎没打过交道
+    adjust:
+      formality: 1
+      warmth: -1
+sensitivity:
+  - id: compensation
+    name: 薪酬
+    level: confidential
+    terms:
+      - 薪资
+      - 工资
+      - 薪水
+      - 年终奖
+      - 奖金
+      - 期权
+      - 股票激励
+      - 调薪
+      - 涨薪
+      - 绩效工资
+    description: 个人或团队的薪酬、奖金和股权
+  - id: deal_terms
+    name: 合同金额与商务条款
+    level: confidential
+    terms:
+      - 合同金额
+      - 合同额
+      - 底价
+      - 折扣
+      - 返点
+      - 付款条件
+      - 违约金
+      - 商务条款
+    description: 合同金额、价格和商务条款
+  - id: financials
+    name: 未公开财务数据
+    level: restricted
+    terms:
+      - 营收
+      - 利润
+      - 毛利
+      - 亏损
+      - 现金流
+      - 财报
+    description: 公司尚未公开的财务数据
+  - id: fundraising
+    name: 融资与估值
+    level: restricted
+    terms:
+      - 融资
+      - 估值
+      - 投资人
+      - 投资方
+      - 新一轮
+      - 股权结构
+      - 条款清单
+    description: 融资进展、估值和投资人信息
+  - id: personnel
+    name: 人事变动
+    level: confidential
+    terms:
+      - 裁员
+      - 优化名单
+      - 晋升名单
+      - 离职
+      - 辞退
+      - 降级
+      - 人员调整
+      - 架构调整
+    description: 裁员、晋升、离职和组织调整，正式公布之前
+  - id: roadmap
+    name: 未发布产品计划
+    level: internal
+    terms:
+      - 路线图
+      - 未发布
+      - 内测
+      - 发布计划
+      - 新功能计划
+      - 产品规划
+    description: 尚未对外公布的产品计划和发布时间
+rules:
+  - id: apologize_no_excuses
+    scope: scenario:apologize
+    category: tone
+    statement: 道歉先承认问题，不先解释原因
+    strength: should
+    enforcement:
+      - guide
+      - judge
+    overridable: true
+    enabled: true
+  - id: bad_news_early
+    scope: scenario:bad_news
+    category: content
+    statement: 坏消息开门见山，说清影响范围和补救方案，不淡化
+    strength: must
+    enforcement:
+      - guide
+      - judge
+    overridable: false
+    enabled: true
+  - id: boss_approval
+    scope: role:boss
+    category: approval
+    statement: 发给老板的消息需要本人先过目
+    strength: must
+    enforcement:
+      - approval
+    overridable: false
+    enabled: true
+  - id: boss_no_emoji
+    scope: role:boss
+    category: tone
+    statement: 给老板的消息不使用表情
+    strength: should
+    enforcement:
+      - check
+    check:
+      type: emoji_max
+      value: 0
+    overridable: true
+    enabled: true
+  - id: clear_ask_and_deadline
+    scope: global
+    category: structure
+    statement: 需要对方做事时，写清请求是什么、什么时候要
+    strength: should
+    enforcement:
+      - guide
+      - judge
+    overridable: true
+    enabled: true
+  - id: concise
+    scope: global
+    category: format
+    statement: 篇幅不超过 600 字；更长的内容放文档，消息里给链接
+    strength: should
+    enforcement:
+      - check
+    check:
+      type: max_chars
+      value: 600
+    overridable: true
+    enabled: true
+  - id: conclusion_first
+    scope: global
+    category: structure
+    statement: 先说结论或请求，再说原因和细节
+    strength: should
+    enforcement:
+      - guide
+      - judge
+    overridable: true
+    examples:
+      good:
+        - 结论：周五上线推迟到下周二。原因是支付回调还有一个问题没修完。
+      bad:
+        - 最近我们在排查支付回调的问题，过程中发现……所以可能要推迟。
+    enabled: true
+  - id: customer_approval
+    scope: role:customer
+    category: approval
+    statement: 发给外部客户的消息需要本人先过目
+    strength: must
+    enforcement:
+      - approval
+    overridable: false
+    enabled: true
+  - id: customer_no_emoji
+    scope: role:customer
+    category: tone
+    statement: 对外部客户不使用表情
+    strength: should
+    enforcement:
+      - check
+    check:
+      type: emoji_max
+      value: 0
+    overridable: true
+    enabled: true
+  - id: familiarity_close_skip_pleasantries
+    scope: familiarity:close
+    category: tone
+    statement: 很熟的人可以省掉客套话，直接说事
+    strength: should
+    enforcement:
+      - guide
+    overridable: true
+    enabled: true
+  - id: familiarity_stranger_intro
+    scope: familiarity:stranger
+    category: content
+    statement: 第一次联系先说明你是谁、为什么找他，再说事
+    strength: should
+    enforcement:
+      - guide
+      - judge
+    overridable: true
+    enabled: true
+  - id: follow_up_reference
+    scope: scenario:follow_up
+    category: content
+    statement: 催办时引用原请求（时间或链接），语气客气，不指责
+    strength: should
+    enforcement:
+      - guide
+      - judge
+    overridable: true
+    enabled: true
+  - id: group_mention_actor
+    scope: group_kind:chat
+    category: structure
+    statement: 需要某人处理的事，@ 到具体的人，并写清要他做什么、什么时候
+    strength: should
+    enforcement:
+      - guide
+      - judge
+    overridable: true
+    enabled: true
+  - id: group_no_private
+    scope: group_kind:chat
+    category: taboo
+    statement: 群里不谈个人隐私、薪资、绩效和私下的承诺，这些单独私聊
+    strength: must
+    enforcement:
+      - guide
+      - judge
+    overridable: false
+    enabled: true
+  - id: manager_options
+    scope: role:manager
+    category: structure
+    statement: 请上级做决定时，给出选项和你的推荐
+    strength: should
+    enforcement:
+      - guide
+      - judge
+    overridable: true
+    enabled: true
+  - id: no_blame
+    scope: global
+    category: tone
+    statement: 不推卸责任，不暗示是对方的错
+    strength: should
+    enforcement:
+      - guide
+      - judge
+    overridable: true
+    enabled: true
+  - id: no_commitment
+    scope: global
+    category: content
+    statement: 未经本人确认，不承诺日期、价格和范围
+    strength: must
+    enforcement:
+      - check
+      - judge
+    check:
+      negations:
+        en:
+          - can't
+          - can’t
+          - cannot
+          - can not
+          - unable to
+          - not able to
+          - won't
+          - won’t
+          - don't
+          - don’t
+          - no way to
+        zh:
+          - 不能
+          - 无法
+          - 没法
+          - 不敢
+          - 不一定
+          - 没办法
+          - 难以
+      terms:
+        - 保证
+        - 一定
+        - 肯定能
+        - 绝对
+        - 百分之百
+        - 包在我身上
+        - guarantee
+        - promise
+      type: commitment_terms
+    overridable: false
+    examples:
+      good:
+        - 预计周四可以开始，确认后我再告诉你。
+      bad:
+        - 周四一定能开始，你放心。
+    enabled: true
+  - id: no_fabrication
+    scope: global
+    category: content
+    statement: 不编造事实；没有来源的信息要标明是推测
+    strength: must
+    enforcement:
+      - guide
+      - judge
+    overridable: false
+    enabled: true
+  - id: no_internal_info_external
+    scope: global
+    category: taboo
+    statement: 对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）
+    strength: must
+    enforcement:
+      - guide
+      - judge
+    overridable: false
+    enabled: true
+  - id: no_public_criticism
+    scope: global
+    category: tone
+    statement: 不在群里点名批评个人；问题对事不对人
+    strength: must
+    enforcement:
+      - guide
+      - judge
+    overridable: false
+    enabled: true
+  - id: no_secrets
+    scope: global
+    category: taboo
+    statement: 不发送密码、密钥、令牌等凭证
+    strength: must
+    enforcement:
+      - check
+    check:
+      type: secret_patterns
+    overridable: false
+    enabled: true
+  - id: one_core_ask
+    scope: global
+    category: structure
+    statement: 一条消息只提一个核心请求，问题不超过 2 个
+    strength: should
+    enforcement:
+      - guide
+      - check
+    check:
+      type: question_max
+      value: 2
+    overridable: true
+    enabled: true
+  - id: push_back_alternative
+    scope: scenario:push_back
+    category: content
+    statement: 推回时给出原因和可行的替代方案
+    strength: should
+    enforcement:
+      - guide
+      - judge
+    overridable: true
+    enabled: true
+  - id: report_praise_specific
+    scope: role:report
+    category: tone
+    statement: 表扬要具体到做了什么、带来什么影响
+    strength: should
+    enforcement:
+      - guide
+    overridable: true
+    enabled: true
+  - id: respect_quiet_hours
+    scope: global
+    category: timing
+    statement: 非紧急消息不在对方免打扰时段发送
+    strength: should
+    enforcement:
+      - guide
+    overridable: true
+    enabled: true
+  - id: self_contained
+    scope: global
+    category: content
+    statement: 消息要能独立看懂：给出必要背景和链接，不说「上次那个」
+    strength: should
+    enforcement:
+      - guide
+      - judge
+    overridable: true
+    enabled: true
+  - id: zh_title_address
+    scope: locale:zh-CN
+    category: tone
+    statement: 称呼老板、上级和客户用「姓 + 职务」，例如张总、王经理，不直呼其名
+    strength: should
+    enforcement:
+      - guide
+    overridable: true
+    enabled: true

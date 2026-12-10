@@ -39,6 +39,9 @@ type Input struct {
 	Scenario      string
 	Channel       string // optional
 	PolicyVersion string // copied into the brief
+	// Guessed maps contact ids to the fields whose value setup guessed and
+	// the user has not confirmed; the brief warns about them.
+	Guessed map[string]map[string]string
 }
 
 // NotFoundError reports an unknown contact, scenario or channel.
@@ -201,8 +204,15 @@ var (
 	maxKnobs = map[string]bool{"timing.cooldown_minutes": true}
 )
 
+// guessedContact is a recipient with values setup guessed.
+type guessedContact struct {
+	name   string
+	fields map[string]string
+}
+
 // Resolve builds the brief.
 func Resolve(p *domain.Policy, in Input) (*Brief, error) {
+	var guessedFor []guessedContact
 	// No scenario: only the general and personal layers apply (used by
 	// draft check for short replies).
 	var sc *domain.Scenario
@@ -313,6 +323,9 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 			if c.Familiarity == "" {
 				b.Warnings = append(b.Warnings, fmt.Sprintf("%s has no familiarity: the familiarity layer is skipped; ask the user how well they know %s (stranger, acquaintance, familiar or close) and record it with a2h contact update --id %s --familiarity ... --dry-run", c.ID, c.Name, c.ID))
 			}
+			if f := in.Guessed[c.ID]; len(f) > 0 {
+				guessedFor = append(guessedFor, guessedContact{c.Name, f})
+			}
 			layers = layersFor(p, c, sc, ch)
 		}
 		for _, l := range layers {
@@ -415,6 +428,22 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		}
 	}
 	b.Disclosure = disclosure(p, b)
+	if len(guessedFor) > 0 {
+		lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
+		for _, gc := range guessedFor {
+			var names []string
+			for _, f := range []string{domain.GuessRole, domain.GuessFamiliarity, domain.GuessClearance} {
+				if _, ok := gc.fields[f]; ok {
+					names = append(names, i18n.T(lang, "setup.field_"+f))
+				}
+			}
+			sep := ", "
+			if lang == "zh" {
+				sep = "、"
+			}
+			b.Warnings = append(b.Warnings, "guessed_values: "+i18n.T(lang, "setup.warn_guessed", gc.name, strings.Join(names, sep))+"; a2h setup review")
+		}
+	}
 	if len(p.Sensitivity) == 0 {
 		b.Warnings = append(b.Warnings, "no_sensitivity_categories: the policy has no sensitivity categories, so nothing is withheld and the disclosure check finds nothing; add the defaults with a2h sensitivity add --defaults --dry-run")
 	}

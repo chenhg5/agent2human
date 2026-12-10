@@ -79,6 +79,16 @@ type Store interface {
 	LoadSetup(ctx context.Context) (*domain.SetupSession, []domain.SetupCandidate, error)
 	// ResetSetup deletes every setup session and candidate.
 	ResetSetup(ctx context.Context) error
+	// SaveGuessMarks replaces the marks of the contacts and groups given;
+	// a mark with no fields deletes it.
+	SaveGuessMarks(ctx context.Context, marks []domain.GuessMark) error
+	// GuessMarks returns every mark.
+	GuessMarks(ctx context.Context) ([]domain.GuessMark, error)
+	// SaveStyleObserved stores style statistics for scope ("" overall, or
+	// a contact id); nil deletes them.
+	SaveStyleObserved(ctx context.Context, scope string, s *domain.UserStyle, at string) error
+	// StyleObserved returns the statistics for scope, or nil.
+	StyleObserved(ctx context.Context, scope string) (*domain.UserStyle, error)
 }
 
 // PolicyRecord describes a policy change for SavePolicy.

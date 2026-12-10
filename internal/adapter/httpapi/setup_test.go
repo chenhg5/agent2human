@@ -45,6 +45,10 @@ func TestSetupReviewFlow(t *testing.T) {
 		Candidates []struct {
 			ID, Name, Status string
 			Accounts         []struct{ Value string }
+			Values           map[string]string
+			Guessed          []string
+			ConfirmedByUser  bool `json:"confirmed_by_user"`
+			Guess            struct{ Evidence []string }
 		}
 	}
 	if err := json.Unmarshal([]byte(body), &view); err != nil || view.Session.Status != "collecting" || len(view.Candidates) == 0 {
@@ -52,6 +56,18 @@ func TestSetupReviewFlow(t *testing.T) {
 	}
 	if strings.Contains(body, "wang.jianguo@example.com") || strings.Contains(body, "ou_example_wang") || strings.Contains(body, "oc_example_pay") || !strings.Contains(body, `"shared_groups":["cand_0021","cand_0022"]`) {
 		t.Error("setup view shows identifiers unmasked")
+	}
+	guessed := 0
+	for _, c := range view.Candidates {
+		if c.Status == "guessed" {
+			guessed++
+			if len(c.Guessed) == 0 || len(c.Guess.Evidence) == 0 || c.ConfirmedByUser || len(c.Values) == 0 {
+				t.Fatalf("guessed candidate without guesses or evidence: %+v", c)
+			}
+		}
+	}
+	if guessed == 0 {
+		t.Fatal("nothing guessed")
 	}
 	id := view.Candidates[0].ID
 	do(t, client, "PATCH", base+"/api/setup/candidates/"+id, "", "", `{"role":"peer"}`, http.StatusForbidden)
@@ -62,9 +78,28 @@ func TestSetupReviewFlow(t *testing.T) {
 	if !strings.Contains(body, `"confirmed"`) {
 		t.Fatalf("patch: %s", body)
 	}
+	// Before confirming, applied guesses show on the contact as guesses.
+	applied, err := svc.SetupApply(false)
+	if err != nil || len(applied.Created) == 0 {
+		t.Fatal(err)
+	}
+	created := applied.Created[0]
+	_, body = do(t, client, "GET", base+"/api/contacts/"+created, "", "", "", http.StatusOK)
+	if !strings.Contains(body, `"confirmed_by_user":false`) || !strings.Contains(body, `"evidence":[`) {
+		t.Fatalf("guessed contact: %s", body)
+	}
 	_, body = do(t, client, "POST", base+"/api/setup/confirm", base, "", "{}", http.StatusOK)
 	if err := json.Unmarshal([]byte(body), &view); err != nil || !view.Done || view.Session.Status != "confirmed" {
 		t.Fatalf("confirm: %s", body)
+	}
+	for _, c := range view.Candidates {
+		if c.Status == "guessed" || (c.Status == "confirmed" && !c.ConfirmedByUser) {
+			t.Fatalf("after confirm all: %+v", c)
+		}
+	}
+	_, body = do(t, client, "GET", base+"/api/contacts/"+created, "", "", "", http.StatusOK)
+	if !strings.Contains(body, `"confirmed_by_user":true`) {
+		t.Fatalf("confirmed contact: %s", body)
 	}
 	// After confirmation an edit goes straight to the policy.
 	do(t, client, "PATCH", base+"/api/setup/candidates/"+id, base, "", `{"familiarity":"close"}`, http.StatusOK)

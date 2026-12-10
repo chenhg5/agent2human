@@ -257,3 +257,60 @@ func TestUpgradeFromV020(t *testing.T) {
 		t.Errorf("fresh apply of the v0.2.0 export differs from the upgraded store")
 	}
 }
+
+// testdata/v0.3.0/a2h.db was written by a2h built from the v0.3.0 tag
+// (c367779; schema 10, policy format 3):
+//
+//	a2h init --lang zh
+//	a2h contact add --id c_zhang --name 张总 --role boss --identity email:zhang@example.com \
+//	  --account lark:open_id=ou_example_zhang,name=张三 --familiarity familiar
+//	a2h contact add --id c_li --name 李工 --role peer --title 后端负责人 --account lark:open_id=ou_example_li --responsibility 支付接口
+//	a2h group add --id g_pay_chat --name 支付项目对接群 --kind chat
+//	a2h group member add --id g_pay_chat --contact c_li --key
+//	a2h sensitivity add --defaults
+//	a2h brief get --to c_li --scenario bad_news
+//	a2h policy export > testdata/v0.3.0/export-v0.3.0.yaml
+//
+// All data is synthetic.
+func TestUpgradeFromV030(t *testing.T) {
+	home := upgradedHome(t, "v0.3.0")
+	before, err := os.ReadFile(filepath.Join("testdata", "v0.3.0", "export-v0.3.0.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := run(t, home, "policy", "export"); r.code != ExitOK || r.stdout != string(before) {
+		t.Fatalf("export after upgrade differs from the v0.3.0 export: %d %s", r.code, r.stderr)
+	}
+	var v struct {
+		SchemaVersion int `json:"schema_version"`
+	}
+	ok(t, home, &v, "version")
+	if v.SchemaVersion != 11 {
+		t.Fatalf("schema after upgrade: %d", v.SchemaVersion)
+	}
+	// Setup runs on the upgraded store: the existing contacts are matched
+	// (c_zhang by its Lark account), their values kept, and nothing of
+	// theirs is marked as a guess.
+	f := writeFile(t, "c.json", `{"version":1,"sources":["lark"],"people":[
+ {"name":"张总","accounts":[{"platform":"lark","field":"open_id","value":"ou_example_zhang"}],"dm_count_in":40,"dm_count_out":30},
+ {"name":"王五","accounts":[{"platform":"lark","field":"open_id","value":"ou_example_wang5"}],"department":"研发部","dm_count_in":3}],
+ "me":{"department":"研发部"}}`)
+	var imp setupImportOut
+	ok(t, home, &imp, "setup", "import", "--file", f)
+	if imp.Stats.Matched != 1 || imp.Plan.Guessed != 2 {
+		t.Fatalf("import after upgrade: %+v %+v", imp.Stats, imp.Plan)
+	}
+	ok(t, home, nil, "setup", "apply")
+	var c setupContactOut
+	ok(t, home, &c, "contact", "get", "--id", "c_zhang")
+	if c.Familiarity != "familiar" || c.Roles[0].Role != "boss" || !c.ConfirmedByUser {
+		t.Fatalf("existing contact after setup: %+v", c)
+	}
+	var brief struct{ Warnings []string }
+	ok(t, home, &brief, "brief", "get", "--to", "c_li", "--scenario", "bad_news")
+	for _, w := range brief.Warnings {
+		if strings.HasPrefix(w, "guessed_values") {
+			t.Errorf("a contact setup did not touch is reported as guessed: %s", w)
+		}
+	}
+}

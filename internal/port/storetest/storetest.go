@@ -28,6 +28,8 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("GroupsAndAttributes", func(t *testing.T) { groupsAndAttributes(t, f) })
 	t.Run("BriefSnapshots", func(t *testing.T) { briefSnapshots(t, f) })
 	t.Run("Setup", func(t *testing.T) { setupSessions(t, f) })
+	t.Run("GuessMarks", func(t *testing.T) { guessMarks(t, f) })
+	t.Run("StyleObserved", func(t *testing.T) { styleObserved(t, f) })
 }
 
 func open(t *testing.T, f port.StoreFactory) port.Store {
@@ -501,3 +503,60 @@ func setupSessions(t *testing.T, f port.StoreFactory) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// guessMarks: marks round-trip; saving replaces per contact or group; a
+// mark without fields deletes it.
+func guessMarks(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	marks := []domain.GuessMark{
+		{Kind: "contact", ID: "c_wang", Fields: map[string]string{"role": "manager", "familiarity": "familiar"}, Evidence: []string{"leader"}, Candidate: "cand_0001"},
+		{Kind: "group", ID: "g_pay", Fields: map[string]string{"group_kind": "chat"}, Evidence: []string{}},
+	}
+	if err := s.SaveGuessMarks(ctx, marks); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GuessMarks(ctx)
+	if err != nil || len(got) != 2 || got[0].ID != "c_wang" || got[0].Fields["role"] != "manager" || got[0].Evidence[0] != "leader" || got[0].Candidate != "cand_0001" {
+		t.Fatalf("marks: %+v %v", got, err)
+	}
+	if err := s.SaveGuessMarks(ctx, []domain.GuessMark{{Kind: "contact", ID: "c_wang", Fields: map[string]string{"familiarity": "familiar"}}, {Kind: "group", ID: "g_pay"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.GuessMarks(ctx)
+	if len(got) != 1 || len(got[0].Fields) != 1 || got[0].Evidence == nil {
+		t.Fatalf("after replace: %+v", got)
+	}
+}
+
+// styleObserved: statistics per scope round-trip, are replaced, and nil
+// deletes them.
+func styleObserved(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	if st, err := s.StyleObserved(ctx, ""); st != nil || err != nil {
+		t.Fatalf("empty: %+v %v", st, err)
+	}
+	in := &domain.UserStyle{Messages: 120, AvgChars: 18, Emoji: "never", Phrases: []string{"收到"}}
+	if err := s.SaveStyleObserved(ctx, "", in, "2026-12-10T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveStyleObserved(ctx, "c_wang", &domain.UserStyle{Messages: 40, Address: "王总"}, "2026-12-10T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveStyleObserved(ctx, "", &domain.UserStyle{Messages: 130}, "2026-12-11T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := s.StyleObserved(ctx, ""); st == nil || st.Messages != 130 {
+		t.Fatalf("overall: %+v", st)
+	}
+	if st, _ := s.StyleObserved(ctx, "c_wang"); st == nil || st.Address != "王总" {
+		t.Fatalf("per contact: %+v", st)
+	}
+	if err := s.SaveStyleObserved(ctx, "c_wang", nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := s.StyleObserved(ctx, "c_wang"); st != nil {
+		t.Fatalf("not deleted: %+v", st)
+	}
+}

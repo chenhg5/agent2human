@@ -45,6 +45,7 @@ type AboutResult struct {
 // (see resolve.About), optionally only contacts with role. Nobody
 // matching is not an error: the suggestion says to ask the user.
 func (s *Service) FindAbout(about, role string) (*AboutResult, error) {
+	g := s.guesses()
 	about = strings.TrimSpace(about)
 	if about == "" {
 		return nil, Invalid("missing_criteria", "describe the matter, e.g. --about \"支付项目今晚发版，需要运维值守\"", "--about is empty")
@@ -73,7 +74,7 @@ func (s *Service) FindAbout(about, role string) (*AboutResult, error) {
 		if c == nil || (role != "" && roleMatch(p, c, role) == "") {
 			continue
 		}
-		ac := AboutCandidate{ContactView: viewContact(p, c, false), Score: m.Score, Matched: m.Reasons, Reasons: []string{}}
+		ac := AboutCandidate{ContactView: viewContact(p, g, c, false), Score: m.Score, Matched: m.Reasons, Reasons: []string{}}
 		for _, r := range m.Reasons {
 			switch r.Kind {
 			case "group_role":

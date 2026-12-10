@@ -18,8 +18,9 @@ import (
 	"github.com/chenhg5/agent2human/internal/i18n"
 )
 
-// DefaultIndividual is how many people the plan asks about one by one.
-const DefaultIndividual = 15
+// MaxQuestions bounds the questions about people in a plan: two rounds of
+// four. Whatever else is uncertain waits for the review page.
+const MaxQuestions = 8
 
 // Stats summarizes an import.
 type Stats struct {
@@ -156,9 +157,38 @@ func Import(p *domain.Policy, f *domain.SetupFile, prev []domain.SetupCandidate,
 			st.Matched++
 		}
 		c.Guess = Guess(p, f.Me, c, f.WindowDays, lang)
+		if NeedsQuestion(c) {
+			c.Status = domain.CandidatePending
+		} else {
+			c.Status = domain.CandidateGuessed
+		}
 	}
 	st.Kept = carryAnswers(cands, prev)
+	for i := range cands {
+		cands[i].ConfirmedByUser = ConfirmedByUser(&cands[i])
+	}
 	return cands, st
+}
+
+// NeedsQuestion reports whether a2h cannot settle a candidate by guessing:
+// no clue to the role, contradicting clues, an external person's
+// clearance, or a possible duplicate.
+func NeedsQuestion(c *domain.SetupCandidate) bool {
+	if c.Kind == "group" {
+		return false
+	}
+	return domain.Contains(c.Guess.Uncertain, "role") || domain.Contains(c.Guess.Uncertain, "clearance") ||
+		len(c.Suggestions) > 0
+}
+
+// ConfirmedByUser reports whether every value setup uses for c comes from
+// the user: answered, or guesses the user confirmed.
+func ConfirmedByUser(c *domain.SetupCandidate) bool {
+	if c.Status != domain.CandidateConfirmed {
+		return false
+	}
+	_, guessed := c.Used()
+	return len(guessed) == 0
 }
 
 func groupField(platform string) string {
@@ -251,6 +281,10 @@ func mergePeople(all []domain.SetupPerson, idx []int) domain.SetupCandidate {
 				c.Groups = append(c.Groups, g)
 			}
 		}
+		if pe.UserStyle != nil && (c.UserStyle == nil || pe.UserStyle.Messages > c.UserStyle.Messages) {
+			st := *pe.UserStyle
+			c.UserStyle = &st
+		}
 		for _, h := range pe.Hints {
 			if len(c.Hints) < domain.MaxHints && !domain.Contains(c.Hints, h) {
 				c.Hints = append(c.Hints, strings.TrimSpace(h))
@@ -335,18 +369,20 @@ func carryAnswers(cands, prev []domain.SetupCandidate) int {
 	for i := range cands {
 		keys := candKeys(cands[i])
 		for _, old := range prev {
-			if old.Answer == nil || old.Kind != cands[i].Kind {
+			if (old.Answer == nil && old.ContactID == "" && old.GroupID == "") || old.Kind != cands[i].Kind {
 				continue
 			}
 			okeys := candKeys(old)
 			if !overlap(keys, okeys) {
 				continue
 			}
-			a := *old.Answer
-			cands[i].Answer = &a
-			cands[i].Status = old.Status
 			cands[i].ContactID, cands[i].GroupID = old.ContactID, old.GroupID
-			n++
+			if old.Answer != nil {
+				a := *old.Answer
+				cands[i].Answer = &a
+				cands[i].Status = old.Status
+				n++
+			}
 			break
 		}
 	}
@@ -356,6 +392,17 @@ func carryAnswers(cands, prev []domain.SetupCandidate) int {
 func overlap(a, b []string) bool {
 	for _, x := range a {
 		if domain.Contains(b, x) {
+			return true
+		}
+	}
+	return false
+}
+
+var seniorWords = regexp.MustCompile(`(?i)[王张李刘陈杨赵黄周吴徐孙胡朱高林何郭马罗]总|老板|领导|上级|\bboss\b|\bsir\b`)
+
+func seniorHint(hints []string) bool {
+	for _, h := range hints {
+		if seniorWords.MatchString(h) {
 			return true
 		}
 	}
@@ -392,7 +439,14 @@ func Guess(p *domain.Policy, me *domain.SetupMe, c *domain.SetupCandidate, windo
 		external = true
 		ev("setup.ev_external_domain", emailDomain(c))
 	}
+	var known *domain.Contact
+	if p != nil && c.Match != "" && c.Kind == "person" {
+		known = p.Contact(c.Match)
+	}
 	switch {
+	case known != nil && known.PrimaryRole() != "":
+		g.Role = known.PrimaryRole()
+		ev("setup.ev_known_role", g.Role)
 	case me != nil && me.Leader != nil && domain.Contains(keys, me.Leader.Key()) && hasRole("manager"):
 		g.Role = "manager"
 		ev("setup.ev_my_leader")
@@ -409,6 +463,11 @@ func Guess(p *domain.Policy, me *domain.SetupMe, c *domain.SetupCandidate, windo
 	default:
 		g.Uncertain = append(g.Uncertain, "role")
 	}
+	if (g.Role == "report" || g.Role == "peer") && seniorHint(c.Hints) {
+		// The directory and the way the user talks disagree: ask.
+		ev("setup.ev_conflict", g.Role)
+		g.Uncertain = append(g.Uncertain, "role")
+	}
 	if external {
 		g.Clearance = domain.DefaultClearance
 		g.Uncertain = append(g.Uncertain, "clearance")
@@ -422,6 +481,9 @@ func Guess(p *domain.Policy, me *domain.SetupMe, c *domain.SetupCandidate, windo
 		}
 	}
 	switch {
+	case known != nil && known.Familiarity != "":
+		g.Familiarity = known.Familiarity
+		ev("setup.ev_known_familiarity", known.Familiarity)
 	case dm == 0 && len(c.Groups) == 0:
 		g.Familiarity = "stranger"
 		ev("setup.ev_no_contact")
@@ -485,13 +547,15 @@ func containsFold(list []string, s string) bool {
 	return false
 }
 
-// Plan is the order in which the agent asks.
+// Plan lists what a2h could not guess, as questions for the agent: at most
+// MaxQuestions about people, then open questions. Everything else is
+// guessed and shown on the review page.
 type Plan struct {
-	Individual []Question `json:"individual"` // one question per person, best first
-	Batch      Batch      `json:"batch"`      // everyone else, in one question
-	Groups     []Question `json:"groups"`     // one question per group
-	Open       []string   `json:"open"`       // open questions to finish with
-	Remaining  int        `json:"remaining"`  // candidates still pending
+	Questions []Question `json:"questions"` // one per person, most active first
+	Open      []string   `json:"open"`      // open questions to finish with
+	Guessed   int        `json:"guessed"`   // candidates settled by guessing
+	Deferred  int        `json:"deferred"`  // uncertain candidates left for the review page
+	Remaining int        `json:"remaining"` // candidates still pending
 }
 
 // Question is one prepared question.
@@ -499,75 +563,108 @@ type Question struct {
 	ID       string   `json:"id"`
 	Name     string   `json:"name"`
 	Text     string   `json:"text"`
-	Options  []string `json:"options"`           // the likeliest answers first; "skip" last
+	Options  []string `json:"options"`           // the guess first; "skip" last
 	Evidence []string `json:"evidence"`          // why a2h guesses so
-	Ask      []string `json:"ask,omitempty"`     // fields to ask about: role, familiarity, clearance
+	Ask      []string `json:"ask,omitempty"`     // fields to ask about: role, clearance, same_person
 	Suggest  []string `json:"suggest,omitempty"` // other candidates that may be the same person
 }
 
-// Batch is the one question for the rest.
-type Batch struct {
-	IDs         []string `json:"ids"`
-	Count       int      `json:"count"`
-	Text        string   `json:"text,omitempty"`
-	Role        string   `json:"role,omitempty"`        // suggested answer for all of them
-	Familiarity string   `json:"familiarity,omitempty"` // suggested answer for all of them
-}
-
-// MakePlan prepares questions for pending candidates: the first n people
-// one by one, the rest in one batch, groups apart, and open questions.
-func MakePlan(p *domain.Policy, cands []domain.SetupCandidate, n int, lang string) Plan {
-	if n <= 0 {
-		n = DefaultIndividual
-	}
-	pl := Plan{Individual: []Question{}, Groups: []Question{}, Batch: Batch{IDs: []string{}}}
+// MakePlan prepares the questions for pending candidates.
+func MakePlan(p *domain.Policy, cands []domain.SetupCandidate, lang string) Plan {
+	pl := Plan{Questions: []Question{}}
 	roles := roleOrder(p)
 	for _, c := range cands {
-		if c.Status != domain.CandidatePending {
+		switch c.Status {
+		case domain.CandidateGuessed:
+			pl.Guessed++
+			continue
+		case domain.CandidatePending:
+		default:
 			continue
 		}
 		pl.Remaining++
-		switch {
-		case c.Kind == "group":
-			pl.Groups = append(pl.Groups, Question{ID: c.ID, Name: c.Name, Text: i18n.T(lang, "setup.q_group", c.Name, c.MemberCount, c.Messages),
-				Options: []string{"chat", "project", "team", "skip"}, Evidence: c.Guess.Evidence})
-		case len(pl.Individual) < n:
-			q := Question{ID: c.ID, Name: c.Name, Evidence: c.Guess.Evidence, Ask: askFields(c), Suggest: c.Suggestions}
-			q.Text = i18n.T(lang, "setup.q_person", c.Name, strings.Join(c.Sources, "/"), c.DMIn+c.DMOut, evidenceSummary(c))
-			q.Options = roleOptions(c.Guess.Role, roles)
-			pl.Individual = append(pl.Individual, q)
-		default:
-			pl.Batch.IDs = append(pl.Batch.IDs, c.ID)
+		if c.Kind != "person" {
+			continue
 		}
-	}
-	pl.Batch.Count = len(pl.Batch.IDs)
-	if pl.Batch.Count > 0 {
-		pl.Batch.Role, pl.Batch.Familiarity = "peer", "acquaintance"
-		pl.Batch.Text = i18n.T(lang, "setup.q_batch", pl.Batch.Count)
+		if askedAlready(pl.Questions, c.Suggestions) {
+			continue // the question about its likely twin covers it
+		}
+		if len(pl.Questions) >= MaxQuestions {
+			pl.Deferred++
+			continue
+		}
+		q := Question{ID: c.ID, Name: c.Name, Evidence: c.Guess.Evidence, Ask: askFields(c), Suggest: c.Suggestions}
+		switch {
+		case domain.Contains(q.Ask, "role"):
+			q.Text = i18n.T(lang, "setup.q_person", c.Name, details(c, lang))
+			q.Options = roleOptions(c.Guess.Role, roles)
+		case domain.Contains(q.Ask, "clearance"):
+			q.Text = i18n.T(lang, "setup.q_clearance", c.Name, details(c, lang))
+			q.Options = clearanceOptions(p, c.Guess.Clearance)
+		default:
+			q.Text = i18n.T(lang, "setup.q_same_person", c.Name, strings.Join(c.Suggestions, ", "))
+			q.Options = []string{"same", "different", "skip"}
+		}
+		pl.Questions = append(pl.Questions, q)
 	}
 	pl.Open = []string{i18n.T(lang, "setup.q_open_missing"), i18n.T(lang, "setup.q_open_careful"), i18n.T(lang, "setup.q_open_aliases")}
 	return pl
 }
 
+func askedAlready(qs []Question, ids []string) bool {
+	for _, q := range qs {
+		if domain.Contains(ids, q.ID) {
+			return true
+		}
+	}
+	return false
+}
+
 func askFields(c domain.SetupCandidate) []string {
-	out := []string{"role"}
-	if domain.Contains(c.Guess.Uncertain, "familiarity") || c.Guess.Familiarity == "" {
-		out = append(out, "familiarity")
+	var out []string
+	if domain.Contains(c.Guess.Uncertain, "role") {
+		out = append(out, "role")
 	}
 	if domain.Contains(c.Guess.Uncertain, "clearance") {
 		out = append(out, "clearance")
 	}
+	if len(c.Suggestions) > 0 {
+		out = append(out, "same_person")
+	}
 	return out
 }
 
-func evidenceSummary(c domain.SetupCandidate) string {
-	if len(c.Hints) > 0 {
-		return c.Hints[0]
+// clearanceOptions gives the guess first, then the policy's other levels.
+func clearanceOptions(p *domain.Policy, guess string) []string {
+	out := []string{}
+	if guess != "" {
+		out = append(out, guess)
 	}
-	if len(c.Guess.Evidence) > 0 {
-		return c.Guess.Evidence[0]
+	for _, l := range domain.ClearanceLevels {
+		if !domain.Contains(out, l) && len(out) < 3 {
+			out = append(out, l)
+		}
 	}
-	return ""
+	return append(out, "skip")
+}
+
+// details describes a candidate in a question: platforms, direct
+// messages, and one hint or the title.
+func details(c domain.SetupCandidate, lang string) string {
+	parts := []string{strings.Join(c.Sources, "/"), i18n.T(lang, "setup.q_dm", c.DMIn+c.DMOut)}
+	switch {
+	case len(c.Hints) > 0:
+		parts = append(parts, c.Hints[0])
+	case c.Title != "":
+		parts = append(parts, i18n.T(lang, "setup.ev_title", c.Title))
+	case c.Department != "":
+		parts = append(parts, c.Department)
+	}
+	sep := "; "
+	if lang == "zh" {
+		sep = "；"
+	}
+	return strings.Join(parts, sep)
 }
 
 // roleOrder lists the policy's roles, the common ones first.
@@ -640,6 +737,7 @@ func ApplyAnswer(c *domain.SetupCandidate, a domain.SetupAnswer) {
 		keep(&a.Notes, prev.Notes)
 		keep(&a.GroupKind, prev.GroupKind)
 		keep(&a.Purpose, prev.Purpose)
+		a.Confirm = a.Confirm || prev.Confirm
 		if a.Aliases == nil {
 			a.Aliases = prev.Aliases
 		}
@@ -655,17 +753,25 @@ func ApplyAnswer(c *domain.SetupCandidate, a domain.SetupAnswer) {
 
 // Built maps candidates to the contacts and groups Build wrote.
 type Built struct {
-	Contacts map[string]string // candidate id → contact id
-	Groups   map[string]string // candidate id → group id
-	Created  []string          // new contact and group ids
-	Updated  []string          // existing ones changed
+	Contacts map[string]string  // candidate id → contact id
+	Groups   map[string]string  // candidate id → group id
+	Created  []string           // new contact and group ids
+	Updated  []string           // existing ones changed
+	Marks    []domain.GuessMark // values written from guesses, with evidence
 }
 
-// Build writes confirmed candidates into p: new contacts or updates of the
-// matched ones (accounts, identities, role, facts) and groups with members.
-// Only answered values are written; guesses never are. Merged candidates
-// add their accounts to the candidate they merge into.
-func Build(p *domain.Policy, cands []domain.SetupCandidate) Built {
+// Build writes guessed and confirmed candidates into p: new contacts or
+// updates of the matched ones (accounts, identities, role, facts) and groups
+// with members. Answers win over guesses; a guess never replaces a value an
+// existing contact already has, and each value written from a guess is
+// returned as a mark. Pending and skipped candidates are not written; merged
+// ones add their accounts to the candidate they merge into. marks are the
+// guess marks of earlier applies.
+func Build(p *domain.Policy, cands []domain.SetupCandidate, marks []domain.GuessMark) Built {
+	prev := map[string]domain.GuessMark{}
+	for _, m := range marks {
+		prev[m.Kind+":"+m.ID] = m
+	}
 	b := Built{Contacts: map[string]string{}, Groups: map[string]string{}}
 	byID := map[string]*domain.SetupCandidate{}
 	for i := range cands {
@@ -679,10 +785,15 @@ func Build(p *domain.Policy, cands []domain.SetupCandidate) Built {
 	}
 	for i := range cands {
 		c := &cands[i]
-		if c.Kind != "person" || c.Status != domain.CandidateConfirmed || c.Answer == nil {
+		if c.Kind != "person" || (c.Status != domain.CandidateConfirmed && c.Status != domain.CandidateGuessed) {
 			continue
 		}
-		a := c.Answer
+		a := &domain.SetupAnswer{}
+		if c.Answer != nil {
+			a = c.Answer
+		}
+		values, guessed := c.Used()
+		mark := domain.GuessMark{Kind: "contact", Fields: map[string]string{}, Evidence: c.Guess.Evidence, Candidate: c.ID}
 		var con *domain.Contact
 		id := c.ContactID
 		if id == "" {
@@ -705,24 +816,54 @@ func Build(p *domain.Policy, cands []domain.SetupCandidate) Built {
 		if con.Title == "" {
 			con.Title = c.Title
 		}
-		if a.Role != "" && p.Role(a.Role) != nil {
+		// A guess fills only what is empty; the user's answer replaces. A
+		// value is marked as a guess when setup sets it now or marked it
+		// before, never when the contact already had it.
+		isGuess := func(f string) bool { _, g := guessed[f]; return g }
+		before := prev["contact:"+id].Fields
+		markIf := func(f, v string, setNow bool) {
+			if isGuess(f) && (setNow || before[f] == v) {
+				mark.Fields[f] = v
+			}
+		}
+		if r := values[domain.GuessRole]; r != "" && p.Role(r) != nil {
 			has := false
-			for _, r := range con.Roles {
-				has = has || r.Role == a.Role
+			for _, x := range con.Roles {
+				has = has || x.Role == r
 			}
-			if !has {
-				con.Roles = append(con.Roles, domain.ContactRole{Role: a.Role, Primary: len(con.Roles) == 0})
+			setNow := false
+			if !has && (!isGuess(domain.GuessRole) || len(con.Roles) == 0) {
+				con.Roles = append(con.Roles, domain.ContactRole{Role: r, Primary: len(con.Roles) == 0})
+				has, setNow = true, true
+			}
+			if has {
+				markIf(domain.GuessRole, r, setNow)
 			}
 		}
-		if a.Familiarity != "" {
-			con.Familiarity = a.Familiarity
-		}
-		if a.Clearance != "" {
-			if con.Knobs == nil {
-				con.Knobs = &domain.Knobs{}
+		if f := values[domain.GuessFamiliarity]; f != "" {
+			setNow := false
+			if con.Familiarity != f && (!isGuess(domain.GuessFamiliarity) || con.Familiarity == "") {
+				con.Familiarity, setNow = f, true
 			}
-			l := a.Clearance
-			con.Knobs.Clearance = &l
+			if con.Familiarity == f {
+				markIf(domain.GuessFamiliarity, f, setNow)
+			}
+		}
+		if l := values[domain.GuessClearance]; l != "" {
+			cur := ""
+			if con.Knobs != nil && con.Knobs.Clearance != nil {
+				cur = *con.Knobs.Clearance
+			}
+			setNow := false
+			if cur != l && (!isGuess(domain.GuessClearance) || cur == "") {
+				if con.Knobs == nil {
+					con.Knobs = &domain.Knobs{}
+				}
+				con.Knobs.Clearance, cur, setNow = &l, l, true
+			}
+			if cur == l {
+				markIf(domain.GuessClearance, l, setNow)
+			}
 		}
 		con.Aliases = appendNew(con.Aliases, a.Aliases...)
 		con.Responsibilities = appendNew(con.Responsibilities, a.Responsibilities...)
@@ -740,34 +881,47 @@ func Build(p *domain.Policy, cands []domain.SetupCandidate) Built {
 		}
 		c.ContactID = id
 		b.Contacts[c.ID] = id
+		mark.ID = id
+		b.Marks = append(b.Marks, mark)
 	}
 	for i := range cands {
 		c := &cands[i]
-		if c.Kind != "group" || c.Status != domain.CandidateConfirmed || c.Answer == nil {
+		if c.Kind != "group" || (c.Status != domain.CandidateConfirmed && c.Status != domain.CandidateGuessed) {
 			continue
 		}
-		a := c.Answer
-		kind := a.GroupKind
-		if kind == "" {
-			kind = domain.GroupChat
+		a := &domain.SetupAnswer{}
+		if c.Answer != nil {
+			a = c.Answer
 		}
+		values, guessed := c.Used()
+		kind := firstNonEmpty(values[domain.GuessGroupKind], domain.GroupChat)
+		mark := domain.GuessMark{Kind: "group", Fields: map[string]string{}, Evidence: c.Guess.Evidence, Candidate: c.ID}
 		var g *domain.Group
 		id := firstNonEmpty(c.GroupID, c.Match)
 		if id != "" {
 			g = p.Group(id)
 		}
+		setNow := false
 		if g == nil {
 			id = newID(p, "g_", firstNonEmpty(a.Name, c.Name), c.ID)
 			p.Groups = append(p.Groups, domain.Group{ID: id, Name: firstNonEmpty(a.Name, c.Name), Kind: kind})
 			g = &p.Groups[len(p.Groups)-1]
 			b.Created = append(b.Created, id)
+			setNow = true
 		} else {
 			b.Updated = append(b.Updated, id)
 		}
 		if a.Name != "" {
 			g.Name = a.Name
 		}
-		g.Kind = kind
+		_, isGuess := guessed[domain.GuessGroupKind]
+		if g.Kind != kind && (!isGuess || g.Kind == "") {
+			g.Kind, setNow = kind, true
+		}
+		if isGuess && g.Kind == kind && (setNow || prev["group:"+id].Fields[domain.GuessGroupKind] == kind) {
+			mark.Fields[domain.GuessGroupKind] = kind
+		}
+		kind = g.Kind
 		if a.Purpose != "" {
 			g.Purpose = a.Purpose
 		}
@@ -796,6 +950,8 @@ func Build(p *domain.Policy, cands []domain.SetupCandidate) Built {
 		}
 		c.GroupID = id
 		b.Groups[c.ID] = id
+		mark.ID = id
+		b.Marks = append(b.Marks, mark)
 	}
 	return b
 }

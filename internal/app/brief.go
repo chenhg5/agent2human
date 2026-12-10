@@ -58,7 +58,16 @@ func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, 
 	if err != nil {
 		return nil, Internal(err, "")
 	}
-	in := resolve.Input{To: to, Scenario: scenario, Channel: channel}
+	in := resolve.Input{To: to, Scenario: scenario, Channel: channel, Guessed: map[string]map[string]string{}}
+	if marks, err := st.GuessMarks(ctx); err == nil {
+		for _, m := range marks {
+			if m.Kind == "contact" {
+				if live := m.Live(p); len(live) > 0 {
+					in.Guessed[m.ID] = live
+				}
+			}
+		}
+	}
 	if pv != nil {
 		in.PolicyVersion = pv.ID
 	}

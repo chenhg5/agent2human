@@ -83,16 +83,25 @@ func SetupSchema() map[string]any {
 // SetupView is a setup session as shown to callers: candidates with their
 // identifiers masked.
 type SetupView struct {
-	Session    *domain.SetupSession    `json:"session"`
-	Progress   SetupProgress           `json:"progress"`
-	Done       bool                    `json:"done"`
-	Candidates []domain.SetupCandidate `json:"candidates"`
+	Session    *domain.SetupSession `json:"session"`
+	Progress   SetupProgress        `json:"progress"`
+	Done       bool                 `json:"done"`
+	Candidates []SetupCandidateView `json:"candidates"`
+}
+
+// SetupCandidateView is a candidate as the review page shows it: the values
+// setup uses and which of them are still guesses.
+type SetupCandidateView struct {
+	domain.SetupCandidate
+	Values  map[string]string `json:"values"`  // role, familiarity, clearance or group_kind written
+	Guessed []string          `json:"guessed"` // fields of Values that are guesses
 }
 
 // SetupProgress counts candidates by state.
 type SetupProgress struct {
 	Total     int `json:"total"`
 	Pending   int `json:"pending"`
+	Guessed   int `json:"guessed"`
 	Confirmed int `json:"confirmed"`
 	Skipped   int `json:"skipped"`
 	Merged    int `json:"merged"`
@@ -104,6 +113,8 @@ func progressOf(cands []domain.SetupCandidate) SetupProgress {
 		switch c.Status {
 		case domain.CandidatePending:
 			p.Pending++
+		case domain.CandidateGuessed:
+			p.Guessed++
 		case domain.CandidateConfirmed:
 			p.Confirmed++
 		case domain.CandidateSkipped:
@@ -211,6 +222,9 @@ func (s *Service) saveSetup(ss *domain.SetupSession, cands []domain.SetupCandida
 	}
 	defer st.Close()
 	ss.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+	for i := range cands {
+		cands[i].ConfirmedByUser = setup.ConfirmedByUser(&cands[i])
+	}
 	if err := st.SaveSetup(context.Background(), ss, cands); err != nil {
 		return Internal(err, "")
 	}
@@ -289,11 +303,11 @@ func (s *Service) SetupImport(data []byte, dryRun bool) (*SetupImportResult, err
 	lang := s.policyLang(p)
 	cands, stats := setup.Import(p, f, prev, exclude, now, lang)
 	sess := &domain.SetupSession{ID: "su_" + now.Format("20060102T150405"), Status: domain.SetupCollecting, Sources: nonNilStrings(f.Sources),
-		Exclude: exclude, CreatedAt: now.Format(time.RFC3339)}
+		Exclude: exclude, CreatedAt: now.Format(time.RFC3339), UserStyle: f.UserStyle}
 	if stats.Kept > 0 {
 		sess.Status = domain.SetupInterviewing
 	}
-	res := &SetupImportResult{Session: sess, Stats: stats, Plan: setup.MakePlan(p, cands, 0, lang), DryRun: dryRun}
+	res := &SetupImportResult{Session: sess, Stats: stats, Plan: setup.MakePlan(p, cands, lang), DryRun: dryRun}
 	if !dryRun {
 		if err := s.saveSetup(sess, cands); err != nil {
 			return nil, err
@@ -461,7 +475,7 @@ func (s *Service) SetupAnswer(in *SetupAnswers) (*SetupAnswerResult, error) {
 		return nil, err
 	}
 	res.Progress = progressOf(cands)
-	res.Plan = setup.MakePlan(p, cands, 0, s.policyLang(p))
+	res.Plan = setup.MakePlan(p, cands, s.policyLang(p))
 	return res, nil
 }
 
@@ -493,7 +507,7 @@ func (s *Service) SetupStatusWait(wait time.Duration) (*SetupStatus, error) {
 			if err != nil {
 				return nil, err
 			}
-			out := &SetupStatus{Session: ss, Progress: progressOf(cands), Done: done, Plan: setup.MakePlan(p, cands, 0, s.policyLang(p)), TimedOut: wait > 0 && !done}
+			out := &SetupStatus{Session: ss, Progress: progressOf(cands), Done: done, Plan: setup.MakePlan(p, cands, s.policyLang(p)), TimedOut: wait > 0 && !done}
 			switch {
 			case done:
 				out.Next = "setup is complete"
@@ -520,10 +534,10 @@ type SetupApplyResult struct {
 	AddedDefaults []string `json:"added_sensitivity,omitempty"` // default categories added because the policy had none
 }
 
-// SetupApply writes the confirmed candidates (and nothing guessed) into the
-// policy as one version with source "setup"; with no sensitivity
-// categories it adds the defaults too. Skipped and pending candidates stay
-// in the session.
+// SetupApply writes the guessed and confirmed candidates into the policy as
+// one version with source "setup", marking the values that are guesses;
+// with no sensitivity categories it adds the defaults too. Skipped and
+// pending candidates stay in the session.
 func (s *Service) SetupApply(dryRun bool) (*SetupApplyResult, error) {
 	ss, cands, err := s.loadSetup()
 	if err != nil {
@@ -534,9 +548,14 @@ func (s *Service) SetupApply(dryRun bool) (*SetupApplyResult, error) {
 	}
 	out := &SetupApplyResult{Created: []string{}, Updated: []string{}}
 	var lang string
+	var b setup.Built
+	marks, err := s.allGuessMarks()
+	if err != nil {
+		return nil, err
+	}
 	res, _, err := s.mutateFrom("setup", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		lang = s.policyLang(p)
-		b := setup.Build(p, cands)
+		b = setup.Build(p, cands, marks)
 		out.Created, out.Updated = nonNilStrings(b.Created), nonNilStrings(b.Updated)
 		if len(p.Sensitivity) == 0 {
 			if pack, err := policy.Parse(policy.DefaultPackFor(lang)); err == nil {
@@ -561,6 +580,9 @@ func (s *Service) SetupApply(dryRun bool) (*SetupApplyResult, error) {
 		}
 	}
 	if !dryRun {
+		if err := s.saveSetupEffects(ss, cands, b); err != nil {
+			return nil, err
+		}
 		ss.Status = domain.SetupApplied
 		if res.PolicyVersion != nil {
 			ss.AppliedVersion = res.PolicyVersion.ID
@@ -570,6 +592,47 @@ func (s *Service) SetupApply(dryRun bool) (*SetupApplyResult, error) {
 		}
 	}
 	return out, nil
+}
+
+func (s *Service) allGuessMarks() ([]domain.GuessMark, error) {
+	st, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	marks, err := st.GuessMarks(context.Background())
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	return marks, nil
+}
+
+// saveSetupEffects stores what apply wrote besides the policy: the guess
+// marks, and the user's observed style overall and per contact.
+func (s *Service) saveSetupEffects(ss *domain.SetupSession, cands []domain.SetupCandidate, b setup.Built) error {
+	st, err := s.open()
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	ctx := context.Background()
+	if err := st.SaveGuessMarks(ctx, b.Marks); err != nil {
+		return Internal(err, "")
+	}
+	at := time.Now().UTC().Format(time.RFC3339)
+	if ss.UserStyle != nil {
+		if err := st.SaveStyleObserved(ctx, "", ss.UserStyle, at); err != nil {
+			return Internal(err, "")
+		}
+	}
+	for _, c := range cands {
+		if c.UserStyle != nil && c.ContactID != "" {
+			if err := st.SaveStyleObserved(ctx, c.ContactID, c.UserStyle, at); err != nil {
+				return Internal(err, "")
+			}
+		}
+	}
+	return nil
 }
 
 // SetupReset deletes the setup session and its candidates.
@@ -608,25 +671,44 @@ func (s *Service) GetSetup() (*SetupView, error) {
 	if cands == nil {
 		cands = []domain.SetupCandidate{}
 	}
-	return &SetupView{Session: ss, Progress: progressOf(cands), Done: ss.Status == domain.SetupConfirmed, Candidates: maskCandidates(cands)}, nil
+	view := &SetupView{Session: ss, Progress: progressOf(cands), Done: ss.Status == domain.SetupConfirmed, Candidates: []SetupCandidateView{}}
+	for _, c := range maskCandidates(cands) {
+		values, guessed := c.Used()
+		v := SetupCandidateView{SetupCandidate: c, Values: values, Guessed: []string{}}
+		for _, f := range []string{domain.GuessRole, domain.GuessFamiliarity, domain.GuessClearance, domain.GuessGroupKind} {
+			if _, ok := guessed[f]; ok {
+				v.Guessed = append(v.Guessed, f)
+			}
+		}
+		view.Candidates = append(view.Candidates, v)
+	}
+	return view, nil
 }
 
-// ConfirmSetup marks the session confirmed by the user ("confirm all").
-// Confirmed candidates not yet written are written first.
+// ConfirmSetup is "confirm all" on the review page: the guesses in place
+// become the user's, everything is written, and the session is done.
+// Pending candidates (a2h could not guess) stay unwritten.
 func (s *Service) ConfirmSetup() (*SetupView, error) {
-	ss, _, err := s.loadSetup()
+	ss, cands, err := s.loadSetup()
 	if err != nil {
 		return nil, err
 	}
 	if ss == nil {
 		return nil, noSetup()
 	}
-	if ss.Status != domain.SetupApplied && ss.Status != domain.SetupConfirmed {
-		if _, err := s.SetupApply(false); err != nil {
-			return nil, err
+	for i := range cands {
+		c := &cands[i]
+		if c.Status == domain.CandidateGuessed || c.Status == domain.CandidateConfirmed {
+			setup.ApplyAnswer(c, domain.SetupAnswer{Confirm: true})
 		}
 	}
-	ss, cands, err := s.loadSetup()
+	if err := s.saveSetup(ss, cands); err != nil {
+		return nil, err
+	}
+	if _, err := s.SetupApply(false); err != nil {
+		return nil, err
+	}
+	ss, cands, err = s.loadSetup()
 	if err != nil {
 		return nil, err
 	}

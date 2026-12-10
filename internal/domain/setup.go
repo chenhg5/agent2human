@@ -16,8 +16,9 @@ const (
 
 // Setup candidate states.
 const (
-	CandidatePending   = "pending"
-	CandidateConfirmed = "confirmed"
+	CandidatePending   = "pending"   // a2h cannot guess: the agent asks
+	CandidateGuessed   = "guessed"   // a2h's guesses are used until the user changes them
+	CandidateConfirmed = "confirmed" // the user answered or confirmed
 	CandidateSkipped   = "skipped"
 	CandidateMerged    = "merged" // folded into another candidate (MergedInto)
 )
@@ -39,6 +40,7 @@ type SetupFile struct {
 	People     []SetupPerson `json:"people"`
 	Groups     []SetupGroup  `json:"groups,omitempty"`
 	Exclude    *SetupExclude `json:"exclude,omitempty"`
+	UserStyle  *UserStyle    `json:"user_style,omitempty"` // how the user writes overall
 }
 
 // SetupMe describes the user, for telling colleagues from outsiders.
@@ -82,7 +84,8 @@ type SetupPerson struct {
 	DMOut        int        `json:"dm_count_out,omitempty"`
 	LastContact  string     `json:"last_contact,omitempty"` // YYYY-MM-DD or RFC 3339
 	SharedGroups []string   `json:"shared_groups,omitempty"`
-	Hints        []string   `json:"hints,omitempty"` // conclusions, at most 80 characters each; never quotes
+	Hints        []string   `json:"hints,omitempty"`      // conclusions, at most 80 characters each; never quotes
+	UserStyle    *UserStyle `json:"user_style,omitempty"` // how the user writes to this person
 }
 
 // SetupGroup is one group chat the user takes part in.
@@ -104,13 +107,14 @@ type SetupExclude struct {
 
 // SetupSession is one run of setup.
 type SetupSession struct {
-	ID             string   `json:"id"`
-	Status         string   `json:"status"`
-	Sources        []string `json:"sources"`
-	Exclude        []string `json:"exclude"` // kept across sessions
-	CreatedAt      string   `json:"created_at"`
-	UpdatedAt      string   `json:"updated_at"`
-	AppliedVersion string   `json:"applied_version,omitempty"`
+	ID             string     `json:"id"`
+	Status         string     `json:"status"`
+	Sources        []string   `json:"sources"`
+	Exclude        []string   `json:"exclude"` // kept across sessions
+	CreatedAt      string     `json:"created_at"`
+	UpdatedAt      string     `json:"updated_at"`
+	AppliedVersion string     `json:"applied_version,omitempty"`
+	UserStyle      *UserStyle `json:"user_style,omitempty"` // overall, from the file
 }
 
 // SetupCandidate is a person or group setup proposes, with what a2h
@@ -137,6 +141,7 @@ type SetupCandidate struct {
 	Groups      []string     `json:"shared_groups,omitempty"`
 	Members     []string     `json:"members,omitempty"` // groups: candidate ids of members seen
 	Hints       []string     `json:"hints,omitempty"`
+	UserStyle   *UserStyle   `json:"user_style,omitempty"` // how the user writes to them
 	Score       float64      `json:"score"`
 	Guess       SetupGuess   `json:"guess"`
 	Answer      *SetupAnswer `json:"answer,omitempty"`
@@ -146,6 +151,41 @@ type SetupCandidate struct {
 	ContactID   string       `json:"contact_id,omitempty"` // written by apply
 	GroupID     string       `json:"group_id,omitempty"`
 	Origin      string       `json:"origin"` // imported | user (added while answering)
+	// ConfirmedByUser is true once every value used comes from the user.
+	ConfirmedByUser bool `json:"confirmed_by_user"`
+}
+
+// Used returns the values setup writes for c: the user's answer where
+// given, else a2h's guess (for guessed and confirmed candidates), and which
+// of them are still guesses.
+func (c *SetupCandidate) Used() (values, guessed map[string]string) {
+	values, guessed = map[string]string{}, map[string]string{}
+	if c.Status != CandidateGuessed && c.Status != CandidateConfirmed {
+		return
+	}
+	var a SetupAnswer
+	if c.Answer != nil {
+		a = *c.Answer
+	}
+	pick := func(field, answer, guess string) {
+		switch {
+		case answer != "":
+			values[field] = answer
+		case guess != "":
+			values[field] = guess
+			if !a.Confirm {
+				guessed[field] = guess
+			}
+		}
+	}
+	if c.Kind == "group" {
+		pick(GuessGroupKind, a.GroupKind, c.Guess.GroupKind)
+		return
+	}
+	pick(GuessRole, a.Role, c.Guess.Role)
+	pick(GuessFamiliarity, a.Familiarity, c.Guess.Familiarity)
+	pick(GuessClearance, a.Clearance, c.Guess.Clearance)
+	return
 }
 
 // SetupGuess is what a2h infers, with evidence; Uncertain names the
@@ -173,6 +213,63 @@ type SetupAnswer struct {
 	Purpose          string   `json:"purpose,omitempty"`
 	KeyMembers       []string `json:"key_members,omitempty"` // candidate ids
 	MergeInto        string   `json:"merge_into,omitempty"`  // the same person as this candidate
+	// Confirm accepts the guesses that the answer does not replace.
+	Confirm bool `json:"confirm,omitempty"`
+}
+
+// Guess-marked fields of a contact or group.
+const (
+	GuessRole        = "role"
+	GuessFamiliarity = "familiarity"
+	GuessClearance   = "clearance"
+	GuessGroupKind   = "group_kind"
+)
+
+// GuessMark records which values setup wrote from a guess, not from the
+// user, with the evidence. A field stays guessed while its value is still
+// the guessed one; a change by anyone, or a confirmation, ends it.
+type GuessMark struct {
+	Kind      string            `json:"kind"` // contact | group
+	ID        string            `json:"id"`
+	Fields    map[string]string `json:"fields"` // field → guessed value
+	Evidence  []string          `json:"evidence"`
+	Candidate string            `json:"candidate,omitempty"`
+}
+
+// Live returns the fields of m whose value in p is still the guessed one.
+func (m GuessMark) Live(p *Policy) map[string]string {
+	out := map[string]string{}
+	switch m.Kind {
+	case "contact":
+		c := p.Contact(m.ID)
+		if c == nil {
+			return out
+		}
+		for f, v := range m.Fields {
+			switch f {
+			case GuessRole:
+				for _, r := range c.Roles {
+					if r.Role == v {
+						out[f] = v
+					}
+				}
+			case GuessFamiliarity:
+				if c.Familiarity == v {
+					out[f] = v
+				}
+			case GuessClearance:
+				if c.Knobs != nil && c.Knobs.Clearance != nil && *c.Knobs.Clearance == v {
+					out[f] = v
+				}
+			}
+		}
+	case "group":
+		g := p.Group(m.ID)
+		if g != nil && m.Fields[GuessGroupKind] != "" && g.Kind == m.Fields[GuessGroupKind] {
+			out[GuessGroupKind] = g.Kind
+		}
+	}
+	return out
 }
 
 // SetupCandidateID formats a candidate number as cand_0001.
@@ -188,6 +285,7 @@ func ValidateSetupFile(f *SetupFile) []Problem {
 	if f.WindowDays < 0 || f.WindowDays > 366 {
 		add("window_days", "must be 0 to 366")
 	}
+	ps = append(ps, ValidateUserStyle("user_style", f.UserStyle)...)
 	ref := func(path string, r SetupRef) {
 		if strings.TrimSpace(r.Value) == "" {
 			add(path+".value", "is required")
@@ -218,6 +316,7 @@ func ValidateSetupFile(f *SetupFile) []Problem {
 				add(fmt.Sprintf("%s.hints[%d]", path, j), "longer than %d characters: write a conclusion (e.g. the user calls them by a title), never quote a message", MaxHintRunes)
 			}
 		}
+		ps = append(ps, ValidateUserStyle(path+".user_style", p.UserStyle)...)
 	}
 	for i, g := range f.Groups {
 		path := fmt.Sprintf("groups[%d]", i)
