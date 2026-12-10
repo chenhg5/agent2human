@@ -130,7 +130,7 @@ func normalizeIDField(platform, field, v string) (string, error) {
 	if strings.ContainsAny(v, " \t\n") {
 		return "", fmt.Errorf("must not contain spaces")
 	}
-	if platform == "slack" && field == "user_id" {
+	if platform == "slack" && (field == "user_id" || field == "channel_id") {
 		v = strings.ToUpper(v)
 	}
 	return v, nil

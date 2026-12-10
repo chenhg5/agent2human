@@ -10,7 +10,7 @@ import (
 // Change is one entry of an apply diff.
 type Change struct {
 	Op     string   `json:"op"`   // create | update | delete
-	Kind   string   `json:"kind"` // knobs | role | scenario | channel | contact | rule
+	Kind   string   `json:"kind"` // knobs | settings | locale | role | scenario | channel | contact | group | familiarity | attribute | rule
 	Target string   `json:"target"`
 	Fields []string `json:"fields,omitempty"` // for update: top-level fields that changed
 }
@@ -45,6 +45,20 @@ func Merge(current, pack *domain.Policy, prune bool) *domain.Policy {
 	out.Scenarios = mergeList(cur.Scenarios, next.Scenarios, prune, func(s domain.Scenario) string { return s.ID })
 	out.Channels = mergeList(cur.Channels, next.Channels, prune, func(c domain.Channel) string { return c.ID })
 	out.Contacts = mergeList(cur.Contacts, next.Contacts, prune, func(c domain.Contact) string { return c.ID })
+	out.Groups = mergeList(cur.Groups, next.Groups, prune, func(g domain.Group) string { return g.ID })
+	out.Attributes = mergeList(cur.Attributes, next.Attributes, prune, func(a domain.AttributeDef) string { return a.Name })
+	out.Familiarity = map[string]*domain.FamiliarityLayer{}
+	if !prune {
+		for lvl, l := range cur.Familiarity {
+			out.Familiarity[lvl] = l
+		}
+	}
+	for lvl, l := range next.Familiarity {
+		out.Familiarity[lvl] = l
+	}
+	if len(out.Familiarity) == 0 {
+		out.Familiarity = nil
+	}
 	out.Rules = mergeList(cur.Rules, next.Rules, prune, func(r domain.Rule) string { return r.ID })
 
 	old := map[string]domain.Rule{}
@@ -115,6 +129,9 @@ func Diff(current, next *domain.Policy) []Change {
 	changes = append(changes, diffList("scenario", current.Scenarios, next.Scenarios, func(s domain.Scenario) string { return s.ID })...)
 	changes = append(changes, diffList("channel", current.Channels, next.Channels, func(c domain.Channel) string { return c.ID })...)
 	changes = append(changes, diffList("contact", current.Contacts, next.Contacts, func(c domain.Contact) string { return c.ID })...)
+	changes = append(changes, diffList("group", current.Groups, next.Groups, func(g domain.Group) string { return g.ID })...)
+	changes = append(changes, diffList("familiarity", familiarityList(current), familiarityList(next), func(l taggedFamiliarity) string { return l.Level })...)
+	changes = append(changes, diffList("attribute", current.Attributes, next.Attributes, func(a domain.AttributeDef) string { return a.Name })...)
 	strip := func(rs []domain.Rule) []domain.Rule {
 		out := make([]domain.Rule, len(rs))
 		for i, r := range rs {
@@ -197,5 +214,22 @@ func localeList(p *domain.Policy) []taggedLocale {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Tag < out[j].Tag })
+	return out
+}
+
+// taggedFamiliarity is a familiarity layer with its level, for diffing.
+type taggedFamiliarity struct {
+	Level string `json:"level"`
+	domain.FamiliarityLayer
+}
+
+func familiarityList(p *domain.Policy) []taggedFamiliarity {
+	var out []taggedFamiliarity
+	for lvl, l := range p.Familiarity {
+		if l != nil {
+			out = append(out, taggedFamiliarity{lvl, *l})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Level < out[j].Level })
 	return out
 }

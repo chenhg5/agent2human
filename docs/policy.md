@@ -12,7 +12,7 @@ a2h policy export > policy.yaml               # everything, as a pack
 ## Example
 
 ```yaml
-version: 2
+version: 3
 knobs:                       # global layer; omit to leave the stored one unchanged
   formality: 3
   length: {max_chars: 600}
@@ -67,7 +67,7 @@ rules:
 
 ## Objects
 
-Every object has an `id`: lowercase letters, digits and `_`, starting with a letter, unique within its kind.
+Every object has an `id`: lowercase letters, digits and `_`, starting with a letter, unique within its kind. Contacts and groups share one id space.
 
 | Key | Fields |
 |---|---|
@@ -77,8 +77,76 @@ Every object has an `id`: lowercase letters, digits and `_`, starting with a let
 | `roles[]` | `id`, `name`, `extends` (parent role id), `description`, `knobs`, `disable_rules` |
 | `scenarios[]` | `id`, `name`, `description`, `template` (ordered section names), `knobs`, `disable_rules` |
 | `channels[]` | `id`, `name`, `description`, `knobs`, `disable_rules` |
-| `contacts[]` | `id`, `name`, `locale`, `org`, `title`, `notes`, `roles[]` (`{role, primary}`; at most one primary), `identities[]`, `accounts[]`, `tags[]`, `knobs`, `disable_rules` |
+| `contacts[]` | `id`, `name`, `locale`, `org`, `title`, `notes`, `roles[]` (`{role, primary}`; at most one primary), `identities[]`, `accounts[]`, `tags[]`, `aliases[]`, `responsibilities[]`, `familiarity`, `reports_to`, `attrs`, `knobs`, `disable_rules` |
+| `groups[]` | `id`, `name`, `kind` (`chat`, `team`, `project`), `purpose`, `locale`, `aliases[]`, `members[]` (`{contact, role, key}`), `links[]` (group ids), `accounts[]` (chats only), `attrs`, `knobs`, `disable_rules` (see Groups) |
+| `familiarity` | map of level to `{description, adjust, disable_rules}` (see Familiarity) |
+| `attributes[]` | custom attribute definitions (see Attributes) |
 | `rules[]` | see below |
+
+### Contact facts
+
+| Field | Meaning |
+|---|---|
+| `aliases` | other names people use for the contact; `contact find --query` and `--about` search them |
+| `responsibilities` | what the contact is in charge of or good at (`ops`, `payments API`); `contact find --about` matches them |
+| `familiarity` | `stranger`, `acquaintance`, `familiar` or `close`: how well you know them, independent of their role |
+| `reports_to` | the contact id of their manager; no cycles. `contact get` also lists direct reports |
+| `attrs` | custom attribute values, by attribute name; each must be defined in `attributes` |
+
+Record facts, not preferences: tone and length come out of the policy, and a contact's `knobs` override them where needed.
+
+### Groups
+
+```yaml
+groups:
+  - id: g_pay
+    name: Payments project
+    kind: project
+    purpose: Payments API rework, live by the end of December
+    aliases: [payments]
+    members:
+      - {contact: c_chen, role: ops}
+      - {contact: c_li, role: backend lead, key: true}
+    links: [g_pay_chat]
+  - id: g_pay_chat
+    name: Payments project chat
+    kind: chat
+    accounts:
+      - {platform: lark, chat_id: oc_example_pay}
+    members:
+      - {contact: c_li, key: true}
+    knobs: {length: {max_lines: 8}}
+```
+
+`members[].role` is the member's role in this group, free text. `key: true` marks a key member: a chat's brief resolves each key member on their own and combines them with the chat. Only a `chat` receives messages and only a chat has `accounts`; their group chat fields (`chat_id`, `chatroom_id`, `channel_id`, ...) are identifier fields like a contact's and are unique across groups. `a2h platform list` shows them.
+
+### Familiarity
+
+```yaml
+familiarity:
+  close:
+    adjust: {formality: -1, warmth: +1}
+  stranger:
+    adjust: {formality: +1, warmth: -1}
+```
+
+A familiarity layer does not set knobs; `adjust` shifts `formality`, `warmth` and `directness` by -4 to +4 from what the earlier layers produced, clamped to 1-5. Rules reach a level with scope `familiarity:<level>`.
+
+### Attributes
+
+```yaml
+attributes:
+  - name: customer_tier
+    type: enum            # text | enum | number | date
+    values: [A, B, C]     # enum only
+    description: Customer tier; A matters most
+    applies_to: contact   # contact (default) | group | both
+    searchable: true      # contact find --query and --about match it
+    layers:               # enum only: a policy layer per value
+      A: {knobs: {formality: 4}}
+```
+
+Every attribute needs a `description`. Names follow the id rules and cannot be a built-in field name (`familiarity`, `aliases`, ...); at most 50 attributes can be defined. Values are checked against the type: an enum value must be one of `values` (matched without case), a number is stored without trailing zeros, a date as `YYYY-MM-DD`. Rules reach a value with scope `attr:<name>=<value>`.
 
 ### Knobs
 
@@ -145,7 +213,7 @@ The registry decides for known platforms. For any other field, and on unknown pl
 | Field | Values |
 |---|---|
 | `id` | unique rule id |
-| `scope` | `global`, or `locale:<tag>`, `role:<id>`, `scenario:<id>`, `channel:<id>`, `contact:<id>` |
+| `scope` | `global`, or `locale:<tag>`, `role:<id>`, `familiarity:<level>`, `attr:<name>=<value>`, `group_kind:<kind>`, `scenario:<id>`, `channel:<id>`, `group:<id>`, `contact:<id>` |
 | `category` | `tone`, `structure`, `content`, `taboo`, `timing`, `approval`, `format` |
 | `statement` | one sentence a person can read |
 | `strength` | `must`, `should`, `avoid` |
@@ -235,7 +303,9 @@ Paths index lists by position as written (`roles[0]`) or, for reference problems
 
 ## Format versions
 
-`version: 2` (a2h v0.2) added `accounts`. a2h writes format 2 and reads 1 and 2. In a format 1 pack, the identities `lark_open_id`, `lark_union_id` and `slack_user_id` become account fields; a contact's first value of each kind goes to the unlabelled account of that platform, further values to accounts labelled `migrated_2`, `migrated_3`, ... The database migration (0005) does the same for stored contacts.
+`version: 3` (a2h v0.3) added `groups`, `familiarity`, `attributes`, the contact fields `aliases`, `responsibilities`, `familiarity`, `reports_to` and `attrs`, and the rule scopes `familiarity`, `attr`, `group_kind` and `group`. a2h writes format 3 and reads 1, 2 and 3; format 1 and 2 packs need no change. The first `brief get --if-changed-since` after upgrading may return a full brief once, because the policy snapshot now carries the new format number.
+
+`version: 2` (a2h v0.2) added `accounts`. In a format 1 pack, the identities `lark_open_id`, `lark_union_id` and `slack_user_id` become account fields; a contact's first value of each kind goes to the unlabelled account of that platform, further values to accounts labelled `migrated_2`, `migrated_3`, ... The database migration (0005) does the same for stored contacts.
 
 ## Changes from the M0 plan draft
 

@@ -51,8 +51,8 @@ func TestUpgradeFromV010(t *testing.T) {
 		t.Fatalf("export after upgrade: %d %s", r.code, r.stderr)
 	}
 	exported := r.stdout
-	if !strings.HasPrefix(exported, "version: 2\n") {
-		t.Errorf("export should be format 2:\n%.80s", exported)
+	if !strings.HasPrefix(exported, "version: 3\n") {
+		t.Errorf("export should be format 3:\n%.80s", exported)
 	}
 	// Legacy platform identities became accounts; phone and email stayed.
 	// c_wang's second open_id got its own lark account.
@@ -139,7 +139,7 @@ func TestUpgradeFromV010(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 6 || v.PolicyFormat != 2 {
+	if v.SchemaVersion != 7 || v.PolicyFormat != 3 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 }

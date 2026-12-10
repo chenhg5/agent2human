@@ -108,13 +108,16 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 		return nil, err
 	}
 	contacts := map[string]*domain.Contact{}
-	err = each(ctx, q, `SELECT id, name, locale, org, title, notes, tags_json, disabled_rules_json FROM contacts ORDER BY id`, func(rows *sql.Rows) error {
+	err = each(ctx, q, `SELECT id, name, locale, org, title, notes, tags_json, disabled_rules_json,
+		aliases_json, responsibilities_json, familiarity, reports_to FROM contacts ORDER BY id`, func(rows *sql.Rows) error {
 		var c domain.Contact
-		var tags, dis string
-		if err := rows.Scan(&c.ID, &c.Name, &c.Locale, &c.Org, &c.Title, &c.Notes, &tags, &dis); err != nil {
+		var tags, dis, aliases, resp string
+		if err := rows.Scan(&c.ID, &c.Name, &c.Locale, &c.Org, &c.Title, &c.Notes, &tags, &dis, &aliases, &resp, &c.Familiarity, &c.ReportsTo); err != nil {
 			return err
 		}
 		c.Tags = strList(tags)
+		c.Aliases = strList(aliases)
+		c.Responsibilities = strList(resp)
 		c.Knobs = knobs["contact:"+c.ID]
 		c.DisableRules = strList(dis)
 		p.Contacts = append(p.Contacts, c)
@@ -187,6 +190,12 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 		return nil
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := loadGroups(ctx, q, p, knobs); err != nil {
+		return nil, err
+	}
+	if err := loadAttributes(ctx, q, p, contacts); err != nil {
 		return nil, err
 	}
 	err = each(ctx, q, `SELECT id, scope_type, scope_id, category, statement, strength, enforcement_json,
@@ -295,7 +304,8 @@ func nonNil(ids []domain.Identity) []domain.Identity {
 }
 
 func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
-	for _, t := range []string{"account_fields", "accounts", "identities", "contact_roles", "knobs", "rules", "contacts", "channels", "scenarios", "roles", "locales", "policy_settings"} {
+	for _, t := range []string{"attribute_values", "attribute_defs", "familiarity_layers", "group_account_fields", "group_accounts", "group_links", "group_members", "groups",
+		"account_fields", "accounts", "identities", "contact_roles", "knobs", "rules", "contacts", "channels", "scenarios", "roles", "locales", "policy_settings"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+t); err != nil {
 			return err
 		}
@@ -365,6 +375,12 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 			return err
 		}
 	}
+	if err := writeGroups(ctx, tx, p); err != nil {
+		return err
+	}
+	if err := writeAttributes(ctx, tx, p); err != nil {
+		return err
+	}
 	for _, r := range p.Rules {
 		var chk, rub, ex any
 		if r.Check != nil {
@@ -391,8 +407,10 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 }
 
 func putContact(ctx context.Context, tx *sql.Tx, c domain.Contact) error {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO contacts(id, name, locale, org, title, notes, tags_json, disabled_rules_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.ID, c.Name, c.Locale, c.Org, c.Title, c.Notes, jsonList(c.Tags), jsonList(c.DisableRules)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO contacts(id, name, locale, org, title, notes, tags_json, disabled_rules_json,
+		aliases_json, responsibilities_json, familiarity, reports_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		c.ID, c.Name, c.Locale, c.Org, c.Title, c.Notes, jsonList(c.Tags), jsonList(c.DisableRules),
+		jsonList(c.Aliases), jsonList(c.Responsibilities), c.Familiarity, c.ReportsTo); err != nil {
 		return fmt.Errorf("contact %s: %w", c.ID, err)
 	}
 	for i, r := range c.Roles {

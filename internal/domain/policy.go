@@ -13,7 +13,10 @@ import (
 // PolicyFormat is the policy pack format version this a2h writes. Format 2
 // added platform accounts; packs in format 1 are still read, and their
 // lark_open_id, lark_union_id and slack_user_id identities become accounts.
-const PolicyFormat = 2
+// Format 3 added groups, custom attributes, familiarity and the contact
+// fields aliases, responsibilities, familiarity and reports_to; formats 1
+// and 2 are read unchanged.
+const PolicyFormat = 3
 
 // Policy is a complete or partial policy: what a YAML pack declares and
 // what the database holds.
@@ -26,7 +29,11 @@ type Policy struct {
 	Scenarios []Scenario              `yaml:"scenarios,omitempty" json:"scenarios"`
 	Channels  []Channel               `yaml:"channels,omitempty" json:"channels"`
 	Contacts  []Contact               `yaml:"contacts,omitempty" json:"contacts"`
-	Rules     []Rule                  `yaml:"rules,omitempty" json:"rules"`
+	Groups    []Group                 `yaml:"groups,omitempty" json:"groups,omitempty"`
+	// Familiarity holds the layer of each familiarity level (stranger, ...).
+	Familiarity map[string]*FamiliarityLayer `yaml:"familiarity,omitempty" json:"familiarity,omitempty"`
+	Attributes  []AttributeDef               `yaml:"attributes,omitempty" json:"attributes,omitempty"`
+	Rules       []Rule                       `yaml:"rules,omitempty" json:"rules"`
 }
 
 // Role is a relationship type ("boss", "peer"); Extends names its parent.
@@ -72,18 +79,26 @@ type LocaleLayer struct {
 
 // Contact is a specific person.
 type Contact struct {
-	ID           string        `yaml:"id" json:"id"`
-	Name         string        `yaml:"name" json:"name"`
-	Locale       string        `yaml:"locale,omitempty" json:"locale,omitempty"` // BCP 47, e.g. en-US; default: the policy's
-	Org          string        `yaml:"org,omitempty" json:"org,omitempty"`
-	Title        string        `yaml:"title,omitempty" json:"title,omitempty"`
-	Notes        string        `yaml:"notes,omitempty" json:"notes,omitempty"`
-	Roles        []ContactRole `yaml:"roles,omitempty" json:"roles,omitempty"`
-	Identities   []Identity    `yaml:"identities,omitempty" json:"identities,omitempty"` // cross-platform: phone, email
-	Accounts     Accounts      `yaml:"accounts,omitempty" json:"accounts,omitempty"`     // per platform
-	Tags         []string      `yaml:"tags,omitempty" json:"tags,omitempty"`
-	Knobs        *Knobs        `yaml:"knobs,omitempty" json:"knobs,omitempty"`
-	DisableRules []string      `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
+	ID         string        `yaml:"id" json:"id"`
+	Name       string        `yaml:"name" json:"name"`
+	Locale     string        `yaml:"locale,omitempty" json:"locale,omitempty"` // BCP 47, e.g. en-US; default: the policy's
+	Org        string        `yaml:"org,omitempty" json:"org,omitempty"`
+	Title      string        `yaml:"title,omitempty" json:"title,omitempty"`
+	Notes      string        `yaml:"notes,omitempty" json:"notes,omitempty"`
+	Roles      []ContactRole `yaml:"roles,omitempty" json:"roles,omitempty"`
+	Identities []Identity    `yaml:"identities,omitempty" json:"identities,omitempty"` // cross-platform: phone, email
+	Accounts   Accounts      `yaml:"accounts,omitempty" json:"accounts,omitempty"`     // per platform
+	Tags       []string      `yaml:"tags,omitempty" json:"tags,omitempty"`
+	// Aliases are other names people use for the contact (老张, Zhang).
+	Aliases []string `yaml:"aliases,omitempty" json:"aliases,omitempty"`
+	// Responsibilities are what the contact is in charge of or good at
+	// (运维, payments API); contact find --about matches them.
+	Responsibilities []string          `yaml:"responsibilities,omitempty" json:"responsibilities,omitempty"`
+	Familiarity      string            `yaml:"familiarity,omitempty" json:"familiarity,omitempty"` // stranger | acquaintance | familiar | close
+	ReportsTo        string            `yaml:"reports_to,omitempty" json:"reports_to,omitempty"`   // contact id
+	Attrs            map[string]string `yaml:"attrs,omitempty" json:"attrs,omitempty"`             // custom attributes by name
+	Knobs            *Knobs            `yaml:"knobs,omitempty" json:"knobs,omitempty"`
+	DisableRules     []string          `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
 }
 
 // ContactRole links a contact to a role.
@@ -105,7 +120,7 @@ func (c *Contact) PrimaryRole() string {
 // Rule is one communication rule attached to a layer (its Scope).
 type Rule struct {
 	ID          string         `yaml:"id" json:"id"`
-	Scope       string         `yaml:"scope" json:"scope"` // global | role:<id> | scenario:<id> | channel:<id> | contact:<id>
+	Scope       string         `yaml:"scope" json:"scope"` // global | <type>:<id>, see ScopeTypes
 	Category    string         `yaml:"category" json:"category"`
 	Statement   string         `yaml:"statement" json:"statement"`
 	Strength    string         `yaml:"strength" json:"strength"`
@@ -126,7 +141,7 @@ type Examples struct {
 
 // Enum values for rules.
 var (
-	ScopeTypes       = []string{"global", "locale", "role", "scenario", "channel", "contact"}
+	ScopeTypes       = []string{"global", "locale", "role", "familiarity", "attr", "group_kind", "scenario", "channel", "group", "contact"}
 	Categories       = []string{"tone", "structure", "content", "taboo", "timing", "approval", "format"}
 	Strengths        = []string{"must", "should", "avoid"}
 	EnforcementKinds = []string{"guide", "check", "judge", "approval"}
@@ -218,7 +233,38 @@ func (p *Policy) Normalize() []Problem {
 		if len(c.Identities) == 0 {
 			c.Identities = nil
 		}
+		c.Aliases = cleanList(c.Aliases)
+		c.Responsibilities = cleanList(c.Responsibilities)
+		c.ReportsTo = strings.TrimSpace(c.ReportsTo)
 	}
+	for i := range p.Groups {
+		ps = append(ps, normalizeGroup(fmt.Sprintf("groups[%d]", i), &p.Groups[i])...)
+	}
+	for i := range p.Attributes {
+		d := &p.Attributes[i]
+		if d.AppliesTo == "" {
+			d.AppliesTo = "contact"
+		}
+		for v, l := range d.Layers {
+			if l == nil || (l.Knobs.IsZero() && len(l.DisableRules) == 0) {
+				delete(d.Layers, v)
+			}
+		}
+		if len(d.Layers) == 0 {
+			d.Layers = nil
+		}
+	}
+	for lvl, l := range p.Familiarity {
+		if l == nil {
+			p.Familiarity[lvl] = &FamiliarityLayer{}
+		} else if l.Adjust.IsZero() {
+			l.Adjust = nil
+		}
+	}
+	if len(p.Familiarity) == 0 {
+		p.Familiarity = nil
+	}
+	p.normalizeAttrValues()
 	for i := range p.Rules {
 		r := &p.Rules[i]
 		if len(r.Enforcement) == 0 {
@@ -249,6 +295,8 @@ func (p *Policy) Sort() {
 	sort.SliceStable(p.Scenarios, func(i, j int) bool { return p.Scenarios[i].ID < p.Scenarios[j].ID })
 	sort.SliceStable(p.Channels, func(i, j int) bool { return p.Channels[i].ID < p.Channels[j].ID })
 	sort.SliceStable(p.Contacts, func(i, j int) bool { return p.Contacts[i].ID < p.Contacts[j].ID })
+	sort.SliceStable(p.Groups, func(i, j int) bool { return p.Groups[i].ID < p.Groups[j].ID })
+	sort.SliceStable(p.Attributes, func(i, j int) bool { return p.Attributes[i].Name < p.Attributes[j].Name })
 	sort.SliceStable(p.Rules, func(i, j int) bool { return p.Rules[i].ID < p.Rules[j].ID })
 }
 
@@ -280,6 +328,16 @@ func (p *Policy) allKnobs() []knobsRef {
 	}
 	for i := range p.Contacts {
 		refs = append(refs, knobsRef{fmt.Sprintf("contacts[%d].knobs", i), &p.Contacts[i].Knobs})
+	}
+	for i := range p.Groups {
+		refs = append(refs, knobsRef{fmt.Sprintf("groups[%d].knobs", i), &p.Groups[i].Knobs})
+	}
+	for i := range p.Attributes {
+		for _, v := range sortedKeys(p.Attributes[i].Layers) {
+			if l := p.Attributes[i].Layers[v]; l != nil {
+				refs = append(refs, knobsRef{fmt.Sprintf("attributes[%d].layers.%s.knobs", i, v), &l.Knobs})
+			}
+		}
 	}
 	return refs
 }
@@ -384,6 +442,22 @@ func (p *Policy) Validate() []Problem {
 		if primaries > 1 {
 			add(path+".roles", "at most one role can be primary, got %d", primaries)
 		}
+		if c.Familiarity != "" && !Contains(FamiliarityLevels, c.Familiarity) {
+			add(path+".familiarity", "must be one of %v, got %q", FamiliarityLevels, c.Familiarity)
+		}
+		if c.ReportsTo != "" && c.ReportsTo == c.ID {
+			add(path+".reports_to", "a contact cannot report to themselves")
+		}
+		for j, a := range c.Aliases {
+			if strings.TrimSpace(a) == "" {
+				add(fmt.Sprintf("%s.aliases[%d]", path, j), "must not be empty")
+			}
+		}
+		for j, r := range c.Responsibilities {
+			if strings.TrimSpace(r) == "" {
+				add(fmt.Sprintf("%s.responsibilities[%d]", path, j), "must not be empty")
+			}
+		}
 		for j, id := range c.Identities {
 			ip := fmt.Sprintf("%s.identities[%d]", path, j)
 			n, err := NormalizeIdentity(id.Kind, id.Value)
@@ -429,6 +503,13 @@ func (p *Policy) Validate() []Problem {
 			add(path+".accounts", "at most one account can be primary, got %d", primaries)
 		}
 	}
+	contactIDs := map[string]bool{}
+	for _, c := range p.Contacts {
+		contactIDs[c.ID] = true
+	}
+	p.validateGroups(add, contactIDs)
+	p.validateAttributeDefs(add)
+	p.validateFamiliarity(add)
 	seen = map[string]bool{}
 	type pathRule struct {
 		path string
@@ -498,7 +579,16 @@ func (p *Policy) ValidateRefs() []Problem {
 	for i := range p.Roles {
 		roles[p.Roles[i].ID] = &p.Roles[i]
 	}
-	ids := map[string]map[string]bool{"role": {}, "scenario": {}, "channel": {}, "contact": {}}
+	ids := map[string]map[string]bool{"role": {}, "scenario": {}, "channel": {}, "contact": {}, "group": {}, "familiarity": {}, "group_kind": {}}
+	for _, g := range p.Groups {
+		ids["group"][g.ID] = true
+	}
+	for _, l := range FamiliarityLevels {
+		ids["familiarity"][l] = true
+	}
+	for _, k := range GroupKinds {
+		ids["group_kind"][k] = true
+	}
 	for _, r := range p.Roles {
 		ids["role"][r.ID] = true
 	}
@@ -539,7 +629,40 @@ func (p *Policy) ValidateRefs() []Problem {
 		if t := r.ScopeType(); t != "global" && ids[t] != nil && !ids[t][r.ScopeID()] {
 			add("rules["+r.ID+"].scope", "unknown %s %q", t, r.ScopeID())
 		}
+		if r.ScopeType() == "attr" {
+			name, value, ok := ParseAttrScope(r.ScopeID())
+			d := p.Attribute(name)
+			switch {
+			case !ok:
+				add("rules["+r.ID+"].scope", "an attr scope is attr:<name>=<value>, e.g. attr:customer_tier=A")
+			case d == nil:
+				add("rules["+r.ID+"].scope", "unknown attribute %q", name)
+			default:
+				if _, err := d.NormalizeValue(value); err != nil {
+					add("rules["+r.ID+"].scope", "%s", err.Error())
+				}
+			}
+		}
 	}
+	for _, c := range p.Contacts {
+		if c.ReportsTo == "" {
+			continue
+		}
+		if !ids["contact"][c.ReportsTo] {
+			add("contacts["+c.ID+"].reports_to", "unknown contact %q", c.ReportsTo)
+			continue
+		}
+		seen := map[string]bool{c.ID: true}
+		for cur := p.Contact(c.ReportsTo); cur != nil && cur.ReportsTo != ""; cur = p.Contact(cur.ReportsTo) {
+			if seen[cur.ID] {
+				add("contacts["+c.ID+"].reports_to", "reporting cycle through %q", cur.ID)
+				break
+			}
+			seen[cur.ID] = true
+		}
+	}
+	p.validateGroupRefs(add)
+	p.validateAttrValues(add)
 	checkDisables := func(path string, list []string) {
 		for _, id := range list {
 			r := rules[id]
@@ -567,6 +690,21 @@ func (p *Policy) ValidateRefs() []Problem {
 	}
 	for _, c := range p.Contacts {
 		checkDisables("contacts["+c.ID+"].disable_rules", c.DisableRules)
+	}
+	for _, g := range p.Groups {
+		checkDisables("groups["+g.ID+"].disable_rules", g.DisableRules)
+	}
+	for _, lvl := range sortedKeys(p.Familiarity) {
+		if l := p.Familiarity[lvl]; l != nil {
+			checkDisables("familiarity."+lvl+".disable_rules", l.DisableRules)
+		}
+	}
+	for _, d := range p.Attributes {
+		for _, v := range sortedKeys(d.Layers) {
+			if l := d.Layers[v]; l != nil {
+				checkDisables("attributes["+d.Name+"].layers."+v+".disable_rules", l.DisableRules)
+			}
+		}
 	}
 	return ps
 }

@@ -25,6 +25,7 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("MergeEvents", func(t *testing.T) { mergeEvents(t, f) })
 	t.Run("Accounts", func(t *testing.T) { accounts(t, f) })
 	t.Run("MessageLog", func(t *testing.T) { messageLog(t, f) })
+	t.Run("GroupsAndAttributes", func(t *testing.T) { groupsAndAttributes(t, f) })
 }
 
 func open(t *testing.T, f port.StoreFactory) port.Store {
@@ -360,6 +361,83 @@ func messageLog(t *testing.T, f port.StoreFactory) {
 	}
 	if c, _ := s.GetCheck(ctx, "ck_0001"); c == nil {
 		t.Error("a check a kept entry cites must stay")
+	}
+}
+
+// groupsAndAttributes: policy format 3 objects round-trip, and a chat
+// identifier belongs to one group.
+func groupsAndAttributes(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	p := &domain.Policy{
+		Roles: []domain.Role{{ID: "boss", Name: "上级"}},
+		Contacts: []domain.Contact{
+			{ID: "c_chen", Name: "陈工", ReportsTo: "c_li", Familiarity: "familiar", Responsibilities: []string{"运维", "值班"}},
+			{ID: "c_li", Name: "李工", Aliases: []string{"老李", "Li"}, Attrs: map[string]string{"customer_tier": "A"}},
+		},
+		Groups: []domain.Group{
+			{ID: "g_pay", Name: "支付项目", Kind: "project", Purpose: "支付接口重构", Aliases: []string{"支付"},
+				Members: []domain.GroupMember{{Contact: "c_li", Role: "后端负责人", Key: true}, {Contact: "c_chen", Role: "运维"}},
+				Links:   []string{"g_pay_chat"}, Attrs: map[string]string{"region": "华东"}},
+			{ID: "g_pay_chat", Name: "支付项目对接群", Kind: "chat", Locale: "zh-CN",
+				Members:  []domain.GroupMember{{Contact: "c_li", Key: true}},
+				Accounts: domain.Accounts{{Platform: "lark", Fields: map[string]string{"chat_id": "oc_example_pay", "name": "支付对接"}}},
+				Knobs:    &domain.Knobs{Length: &domain.Length{MaxLines: ptr(8)}}, DisableRules: []string{"concise"}},
+		},
+		Familiarity: map[string]*domain.FamiliarityLayer{
+			"close":    {Description: "老朋友", Adjust: &domain.Adjust{Formality: ptr(-1), Warmth: ptr(1)}},
+			"stranger": {DisableRules: []string{"concise"}},
+		},
+		Attributes: []domain.AttributeDef{
+			{Name: "customer_tier", Type: "enum", Values: []string{"A", "B", "C"}, Description: "客户等级", AppliesTo: "contact", Searchable: true,
+				Layers: map[string]*domain.AttributeLayer{"A": {Knobs: &domain.Knobs{Formality: ptr(4)}}}},
+			{Name: "region", Type: "text", Description: "所在区域", AppliesTo: "both"},
+		},
+		Rules: []domain.Rule{
+			{ID: "concise", Scope: "global", Category: "structure", Statement: "简洁", Strength: "should", Enforcement: []string{"guide"}, Overridable: ptr(true), Enabled: ptr(true), Version: 1},
+			{ID: "no_private", Scope: "group_kind:chat", Category: "content", Statement: "不谈隐私", Strength: "must", Enforcement: []string{"guide"}, Overridable: ptr(false), Enabled: ptr(true), Version: 1},
+			{ID: "intro", Scope: "familiarity:stranger", Category: "content", Statement: "先介绍自己", Strength: "should", Enforcement: []string{"guide"}, Overridable: ptr(true), Enabled: ptr(true), Version: 1},
+			{ID: "tier_a", Scope: "attr:customer_tier=A", Category: "approval", Statement: "本人过目", Strength: "must", Enforcement: []string{"approval"}, Overridable: ptr(false), Enabled: ptr(true), Version: 1},
+			{ID: "pay_chat", Scope: "group:g_pay_chat", Category: "format", Statement: "带上工单号", Strength: "should", Enforcement: []string{"guide"}, Overridable: ptr(true), Enabled: ptr(true), Version: 1},
+		},
+	}
+	if ps := p.Validate(); len(ps) > 0 {
+		t.Fatalf("fixture invalid: %v", ps)
+	}
+	p.Normalize()
+	if ps := p.ValidateRefs(); len(ps) > 0 {
+		t.Fatalf("fixture refs invalid: %v", ps)
+	}
+	_, hash := policy.Snapshot(p)
+	if _, err := s.SavePolicy(ctx, p, port.PolicyRecord{Hash: hash, Source: "test", Changes: []string{"x"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.LoadPolicy(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := policy.Diff(p, got); len(d) != 0 {
+		t.Fatalf("load differs from save: %+v", d)
+	}
+	if _, h := policy.Snapshot(got); h != hash {
+		t.Fatal("snapshot hash changed after load")
+	}
+	// The same chat_id on two groups is refused, and the message does not
+	// repeat it.
+	dup := policy.Clone(got)
+	dup.Groups = append(dup.Groups, domain.Group{ID: "g_other", Name: "另一个群", Kind: "chat",
+		Accounts: domain.Accounts{{Platform: "lark", Fields: map[string]string{"chat_id": "oc_example_pay"}}}})
+	if _, err := s.SavePolicy(ctx, dup, port.PolicyRecord{Hash: "h2", Source: "test", Changes: []string{"x"}}); err == nil {
+		t.Fatal("duplicate chat_id across groups was saved")
+	} else if strings.Contains(err.Error(), "oc_example_pay") {
+		t.Errorf("error repeats the identifier: %v", err)
+	}
+	// Removing the policy removes groups, members and values.
+	if _, err := s.SavePolicy(ctx, &domain.Policy{}, port.PolicyRecord{Hash: "h3", Source: "test", Changes: []string{"x"}}); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := s.LoadPolicy(ctx); len(after.Groups)+len(after.Attributes)+len(after.Familiarity) != 0 {
+		t.Fatalf("empty save left %+v", after)
 	}
 }
 

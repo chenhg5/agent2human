@@ -16,8 +16,10 @@ type Conflict struct {
 
 // MergeContacts merges contact `from` into `into` and returns the result.
 // Accounts on the same platform and label are merged field by field; other
-// accounts are added. Identities, roles, tags and disable_rules are unioned; knobs are merged
-// field by field; profile fields (org, title, notes) fill gaps in `into`.
+// accounts are added. Identities, roles, tags, aliases, responsibilities
+// and disable_rules are unioned; knobs and attrs are merged field by field;
+// profile fields (org, title, notes, familiarity, reports_to) fill gaps in
+// `into`.
 // Wherever both set a different value, `into` wins and the difference is
 // returned as a conflict. `into`'s primary role stays; if it has none,
 // `from`'s primary becomes primary.
@@ -35,6 +37,24 @@ func MergeContacts(from, into Contact) (Contact, []Conflict) {
 	fill("org", &out.Org, from.Org)
 	fill("title", &out.Title, from.Title)
 	fill("notes", &out.Notes, from.Notes)
+	fill("familiarity", &out.Familiarity, from.Familiarity)
+	fill("reports_to", &out.ReportsTo, from.ReportsTo)
+	if out.ReportsTo == into.ID || out.ReportsTo == from.ID {
+		out.ReportsTo = ""
+	}
+	out.Aliases = uniqStrings(append(append([]string{}, into.Aliases...), from.Aliases...))
+	out.Responsibilities = uniqStrings(append(append([]string{}, into.Responsibilities...), from.Responsibilities...))
+	if len(from.Attrs) > 0 {
+		out.Attrs = map[string]string{}
+		for k, v := range into.Attrs {
+			out.Attrs[k] = v
+		}
+		for _, k := range sortedKeys(from.Attrs) {
+			v := out.Attrs[k]
+			fill("attrs."+k, &v, from.Attrs[k])
+			out.Attrs[k] = v
+		}
+	}
 	if from.Name != into.Name {
 		conflicts = append(conflicts, Conflict{Field: "name", Kept: into.Name, Dropped: from.Name})
 	}
