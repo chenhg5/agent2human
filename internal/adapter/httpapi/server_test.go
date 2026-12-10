@@ -16,7 +16,7 @@ import (
 	"github.com/chenhg5/agent2human/internal/app"
 )
 
-func startTestServer(t *testing.T) (string, string) {
+func startTestServer(t *testing.T) (string, string, *app.Service) {
 	t.Helper()
 	svc := &app.Service{Home: t.TempDir(), Stores: sqlite.Factory{}}
 	if _, err := svc.Init(false, "zh"); err != nil {
@@ -46,10 +46,10 @@ func startTestServer(t *testing.T) (string, string) {
 	}()
 	select {
 	case url := <-entry:
-		return url, "http://" + listener.Addr().String()
+		return url, "http://" + listener.Addr().String(), svc
 	case err := <-done:
 		t.Fatal(err)
-		return "", ""
+		return "", "", nil
 	}
 }
 
@@ -93,7 +93,7 @@ func do(t *testing.T, client *http.Client, method, url, origin, host, payload st
 }
 
 func TestSessionAndOrigin(t *testing.T) {
-	entry, base := startTestServer(t)
+	entry, base, _ := startTestServer(t)
 	client := testClient(t)
 	do(t, client, "GET", base+"/api/contacts", "", "", "", 401)
 	do(t, client, "GET", entry, "", "evil.example", "", 403)
@@ -120,7 +120,7 @@ func TestSessionAndOrigin(t *testing.T) {
 }
 
 func TestReadAndCheckEndpoints(t *testing.T) {
-	entry, base := startTestServer(t)
+	entry, base, _ := startTestServer(t)
 	client := testClient(t)
 	do(t, client, "GET", entry, "", "", "", 302)
 	for _, item := range []struct{ path, contains string }{
@@ -137,7 +137,7 @@ func TestReadAndCheckEndpoints(t *testing.T) {
 		}
 	}
 	response, reveal := do(t, client, "GET", base+"/api/contacts/c_zhang?reveal=true", "", "", "", 200)
-	if !strings.Contains(reveal, "on_example_zhang") || response.Header.Get("Cache-Control") != "no-store" {
+	if !strings.Contains(reveal, "+8613800000000") || strings.Contains(reveal, "on_example_zhang") || response.Header.Get("Cache-Control") != "no-store" {
 		t.Fatal("explicit identity reveal failed or permitted caching")
 	}
 	for _, sample := range []struct{ file, scenario, to, verdict string }{

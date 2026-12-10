@@ -26,10 +26,28 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/contacts/{id}", func(w http.ResponseWriter, r *http.Request) {
 		reveal := r.URL.Query().Get("reveal") == "true"
 		contact, err := svc.GetContact(r.PathValue("id"), reveal)
-		if contact != nil && !reveal {
-			maskPlatformIDs(contact)
+		if contact != nil {
+			if reveal {
+				// This is the legacy identity reveal. Platform accounts have their own endpoint.
+				contact.Accounts = nil
+			} else {
+				maskPlatformIDs(contact)
+			}
 		}
 		respond(w, r, contact, err)
+	})
+	mux.HandleFunc("GET /api/contacts/{id}/accounts", func(w http.ResponseWriter, r *http.Request) {
+		contactAccounts(w, r, svc)
+	})
+	mux.HandleFunc("GET /api/platforms", func(w http.ResponseWriter, r *http.Request) {
+		platforms, err := svc.Platforms(r.URL.Query().Get("lang"))
+		respond(w, r, platforms, err)
+	})
+	mux.HandleFunc("GET /api/messages", func(w http.ResponseWriter, r *http.Request) {
+		listMessages(w, r, svc)
+	})
+	mux.HandleFunc("GET /api/messages/{id}", func(w http.ResponseWriter, r *http.Request) {
+		getMessage(w, r, svc)
 	})
 	mux.HandleFunc("GET /api/roles", func(w http.ResponseWriter, r *http.Request) {
 		v, err := svc.ListRoles()
@@ -59,6 +77,11 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 			return
 		}
 		v, err := svc.Brief(to, q.Get("scenario"), q.Get("channel"))
+		if v != nil {
+			for i := range v.To {
+				v.To[i].Reach = nil // only the explicit account reveal returns unmasked identifiers
+			}
+		}
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("POST /api/draft/check", func(w http.ResponseWriter, r *http.Request) {
@@ -149,8 +172,12 @@ func maskPlatformIDs(contact *app.ContactView) {
 			identity.Value, identity.Masked = "••••", true
 		}
 	}
-	for i := range contact.Accounts {
-		account := &contact.Accounts[i]
+	maskAccounts(contact.Accounts)
+}
+
+func maskAccounts(accounts []app.AccountView) {
+	for i := range accounts {
+		account := &accounts[i]
 		for field := range account.Fields {
 			if domain.IsIDField(account.Platform, field) && !domain.Contains(account.Masked, field) {
 				account.Fields[field] = "••••"
