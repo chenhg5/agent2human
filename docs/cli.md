@@ -38,7 +38,7 @@ The authoritative, always-current description is `a2h schema` (JSON) and `a2h <c
 
 Codes 4, 6, 7 and 21 are reserved for later milestones (permission, wait timeout, service unavailable, approval required).
 
-## Commands (M0 so far)
+## Commands
 
 ### `a2h ui [--no-open] [--port <n>]`
 
@@ -77,18 +77,20 @@ Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
 | Command | Notes |
 |---|---|
 | `contact list [--role <r>] [--reveal]` | `--role` also matches roles that extend it (a boss counts as a manager) |
-| `contact get --id <c> [--reveal]` | adds `knobs`, `disable_rules`, `rules` (contact-scoped rule ids), `warnings` (no role / no primary role) |
-| `contact find (--role <r> \| --query <text> \| --account <platform.field=value>)` | criteria combine (AND). `--query` is a case-insensitive substring of name, tags, title, org, notes or a descriptive account field (remark, nickname, name, ...). `--account` matches an identifier field exactly after normalization (`lark.open_id=ou_x`, `wechat.wxid=wxid_x`; `feishu` = `lark`); a descriptive field there is exit 2 `invalid_account`. Each candidate has `reasons`; best match first |
-| `contact add --id --name [--locale <bcp47>] [--org] [--title] [--notes] [--role <r>[:primary]]... [--identity <kind>:<value>]... [--account <platform>:<field>=<value>[,...]]... [--tag <t>]...` | a single role becomes primary. `--account` also takes `label=` and `primary=true`. Existing id: exit 5 `contact_exists`; unknown role: exit 3 |
-| `contact update --id [--name] [--locale <bcp47>] [--org] [--title] [--notes] [--add-role <r>[:primary]]... [--remove-role <r>]... [--add-tag]... [--remove-tag]... [--account <platform>:<field>=<value>[,...]]...` | `:primary` makes that role the only primary. `--account` merges fields into the account with that platform and label. No flags: exit 2 `nothing_to_update` |
-| `contact delete --id <c>` | also deletes the contact's identities and contact-scoped rules. Needs `--yes` when stdout is not a terminal (agents, scripts) and `--force` on a terminal; otherwise exit 2 `confirmation_required`. `--dry-run` needs neither |
+| `contact get --id <c> [--reveal]` | adds `knobs`, `disable_rules`, `rules` (contact-scoped rule ids), `warnings` (no role / no primary role), and the facts `aliases[]`, `responsibilities[]`, `familiarity`, `reports_to`, `direct_reports[]`, `groups[{group, name, kind, role, key}]`, `attrs` |
+| `contact find --about <text> [--role <r>]` | who to turn to for a matter: `{about, candidates[{...contact, score, reasons[], matched[], fallback[]}], groups[{id, name, kind, term, chats[]}], suggestion}`. Deterministic; see [contacts.md](contacts.md). Nobody: exit 0, empty `candidates`, `suggestion` to ask the user. Not combinable with `--query`/`--account` (exit 2 `conflicting_flags`) |
+| `contact find (--role <r> \| --query <text> \| --account <platform.field=value>)` | criteria combine (AND). `--query` is a case-insensitive substring of name, aliases, tags, title, org, notes, responsibilities, searchable attributes or a descriptive account field (remark, nickname, name, ...). `--account` matches an identifier field exactly after normalization (`lark.open_id=ou_x`, `wechat.wxid=wxid_x`; `feishu` = `lark`); a descriptive field there is exit 2 `invalid_account`. Each candidate has `reasons`; best match first |
+| `contact add --id --name [--locale <bcp47>] [--org] [--title] [--notes] [--role <r>[:primary]]... [--identity <kind>:<value>]... [--account <platform>:<field>=<value>[,...]]... [--tag <t>]... [--alias <a>]... [--responsibility <r>]... [--familiarity <level>] [--reports-to <c>] [--attr <name>=<value>]...` | a single role becomes primary. `--account` also takes `label=` and `primary=true`. Existing id: exit 5 `contact_exists`; a group id: exit 5 `id_taken`; unknown role: exit 3 |
+| `contact update --id [--name] [--locale <bcp47>] [--org] [--title] [--notes] [--add-role <r>[:primary]]... [--remove-role <r>]... [--add-tag]... [--remove-tag]... [--account <platform>:<field>=<value>[,...]]... [--alias]... [--remove-alias]... [--responsibility]... [--remove-responsibility]... [--familiarity <level>] [--reports-to <c>] [--attr <name>=<value>]... [--remove-attr <name>]...` | `:primary` makes that role the only primary. `--account` merges fields into the account with that platform and label. `--familiarity ""` and `--reports-to ""` clear. Errors: `invalid_familiarity`, `invalid_reports_to`, `reports_to_cycle`, `unknown_attribute` (with `details.similar`), `invalid_attr` (exit 2); `alias_not_found`, `responsibility_not_found`, `attribute_not_set` (exit 3). No flags: exit 2 `nothing_to_update` |
+| `contact familiarity suggest --id <c>` | `{id, name, current, suggestion, change, reasons[], sent, first_sent_at, last_sent_at, next}` from the logged messages; writes nothing |
+| `contact delete --id <c>` | also deletes the contact's identities, group memberships and contact-scoped rules, and clears `reports_to` pointing at it. Needs `--yes` when stdout is not a terminal (agents, scripts) and `--force` on a terminal; otherwise exit 2 `confirmation_required`. `--dry-run` needs neither |
 | `contact link --id <c> --identity <kind>:<value>` | the value is normalized first (`phone:138 0000 0000` = `phone:+8613800000000`). Owned by another contact: exit 5 `identity_conflict`, `details.contact_ids` names the owner. Already on this contact: no change |
 | `contact unlink --id <c> --identity <kind>:<value>` | removing the last identity is allowed. Not linked: exit 3 `identity_not_linked` |
 | `contact account set --id <c> --platform <p> [--label <l>] --field <name>=<value>... [--primary]` | creates the account or merges the fields into it; an empty value removes a field. Identifier fields are normalized; one another contact has: exit 5 `identity_conflict`. `--primary` makes it the contact's only primary account |
 | `contact account remove --id <c> --platform <p> [--label <l>]` | no such account: exit 3 `account_not_found`, the suggestion lists the contact's accounts |
-| `contact reach --to <c>[,<c>...] [--platform <p>]` | how to find each person: `{platform, to[{id, name, honorific, locale, primary_platform, platforms[], timezone, quiet_hours, accounts[]}]}`. `honorific` is resolved as in `brief get` (empty when no layer sets one); `primary_platform` is the primary account's platform (empty when none is primary) and `platforms[]` starts with it. Accounts are **not masked** (finding the person is the point) and come primary first; with `--platform` only that platform's. A recipient without an account there: exit 3 `account_not_found`, `details.platforms` lists what they have |
-| `platform list [--lang zh\|en]` | the platform registry: `[{id, aliases[], name, id_fields[], descriptive_fields[]}]`, descriptions in the policy's language by default |
-| `contact merge --id <a> --into <b>` | identities, roles, tags, `disable_rules`, knobs and contact rules of `a` move to `b`; `a` is deleted. Where both set a value, `b`'s wins and `conflicts[{field, kept, dropped}]` lists it (`--dry-run` shows them in `details`). Records merge event `me_NNNN` with a snapshot of both contacts and the moved rules (for unmerge in M1) |
+| `contact reach --to <c>[,<c>...] [--platform <p>]` | `--to` also takes a chat id: its accounts, `kind: chat` and `key_members[]` (each key member's reach on the chat's platform); a team or project is exit 3 `not_a_chat`. How to find each person: `{platform, to[{id, name, honorific, locale, primary_platform, platforms[], timezone, quiet_hours, accounts[]}]}`. `honorific` is resolved as in `brief get` (empty when no layer sets one); `primary_platform` is the primary account's platform (empty when none is primary) and `platforms[]` starts with it. Accounts are **not masked** (finding the person is the point) and come primary first; with `--platform` only that platform's. A recipient without an account there: exit 3 `account_not_found`, `details.platforms` lists what they have |
+| `platform list [--lang zh\|en]` | the platform registry: `[{id, aliases[], name, id_fields[], descriptive_fields[], group_fields[]}]`, descriptions in the policy's language by default; `group_fields` identify a group chat |
+| `contact merge --id <a> --into <b>` | identities, roles, tags, aliases, responsibilities, attributes, group memberships, `disable_rules`, knobs and contact rules of `a` move to `b`, and `reports_to` pointing at `a` now points at `b`; `a` is deleted. Where both set a value, `b`'s wins and `conflicts[{field, kept, dropped}]` lists it (`--dry-run` shows them in `details`). Records merge event `me_NNNN` with a snapshot of both contacts and the moved rules (for unmerge in M1) |
 
 **Masking.** Phone numbers and emails are masked in every output (`+86138****0000`, `z***@example.com`; `masked: true`) except `contact get`/`list --reveal`. Account identifier fields are masked the same way (`ou_***le`; the account's `masked[]` names them); descriptive fields (name, remark) are not. `contact reach` and `brief get --channel` show accounts unmasked because locating the person is their job. Error messages, `details` and the echoed `input.argv` mask them too (`--account`, `--field` values are echoed as `***`).
 
@@ -97,6 +99,23 @@ Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
 **Versions.** Every write that changes something records a policy version with source `cli:<command>` (e.g. `cli:contact merge`), exactly like `policy apply`. `link`, `unlink` and `merge` also record a merge event. `policy export` always reflects the current state.
 
 Write outputs share `{changed, changes[{op, kind, target, fields}], policy_version}`; contact writes add `contact` (masked).
+
+### Groups and attributes
+
+| Command | Notes |
+|---|---|
+| `group list [--kind chat\|team\|project] [--reveal]` · `group get --id <g> [--reveal]` | `{id, name, kind, purpose, locale, aliases[], members[{contact, name, role, key}], links[], linked_from[], accounts[], attrs, knobs, disable_rules[], rules[]}`; chat identifiers masked unless `--reveal`. Unknown: exit 3 `group_not_found` |
+| `group add --id --name --kind [--purpose] [--locale] [--alias]... [--link <g>]... [--attr <name>=<value>]...` | contacts and groups share ids: a contact id is exit 5 `id_taken`; an existing group exit 5 `group_exists`; bad kind exit 2 `invalid_kind` |
+| `group update --id [--name] [--kind] [--purpose] [--locale] [--add-alias]... [--remove-alias]... [--add-link]... [--remove-link]... [--attr]... [--remove-attr]...` | no flags: exit 2 `nothing_to_update` |
+| `group remove --id <g>` | also removes links to it and its group rules; `--yes`/`--force` as for `contact delete` |
+| `group member add --id <g> --contact <c> [--role <text>] [--key \| --no-key]` | adds the member or changes their role in the group or key flag. Unknown contact: exit 3 |
+| `group member remove --id <g> --contact <c>` | not a member: exit 3 `member_not_found` |
+| `group account set --id <chat> --platform <p> [--label <l>] --field <name>=<value>... [--primary]` · `group account remove` | chats only (exit 2 `not_a_chat`); a group chat identifier another chat has: exit 5 `identity_conflict` |
+| `attribute list` | `[{name, type, values[], description, applies_to, searchable, layers, used}]` |
+| `attribute define --name --type text\|enum\|number\|date [--values A,B,C] --description <text> [--applies-to contact\|group\|both] [--searchable]` | creates or redefines (existing values must stay valid). Built-in names: exit 2 `reserved_attribute`; more than 50: exit 2 `attribute_limit` |
+| `attribute remove --name <n>` | in use by a contact, group or rule: exit 5 `attribute_in_use` with `details.used_by` and `details.rules` |
+
+A chat id works as `--to` in `brief get`, `draft check`, `contact reach` and `message log add`. Its brief lists the chat first in `to[]` (`kind: chat`), then each key member (`mention: true`, `via`, `group_role`), each resolved on their own and combined like several recipients.
 
 ### `a2h brief get --to <c>[,<c>...] --scenario <id> [--channel <id>]`
 

@@ -127,7 +127,8 @@ a2h 合成各层策略，生成带来源的简报、对成稿执行的检查项�
 | --- | --- |
 | `a2h init` | 创建数据库并加载默认策略。 |
 | `a2h policy validate\|apply\|export` | 校验、加载或导出策略包。 |
-| `a2h contact find\|get\|list` | 查找联系人和关系；`find --account` 查出某个平台账号是谁。联系人和账号管理见 `a2h contact`。 |
+| `a2h contact find\|get\|list` | 查找联系人和关系；`find --about` 给出某件事该找谁；`find --account` 查出某个平台账号是谁。联系人和账号管理见 `a2h contact`。 |
+| `a2h group …` · `a2h attribute …` | 项目、团队和群，以及每个成员在里面担任什么；客户等级这类自定义属性。群可以作为收件对象。 |
 | `a2h contact reach` · `a2h platform list` | 在某个平台上怎么找到这个人（账号不打码、免打扰时段）；已知平台及其字段。 |
 | `a2h role\|scenario\|rule list\|get` | 查询策略目录。 |
 | `a2h brief get` | 按收件人、场景和可选渠道生成简报。 |
@@ -143,7 +144,7 @@ a2h 合成各层策略，生成带来源的简报、对成稿执行的检查项�
 
 ## 路线图
 
-- **当前可用。** 本地 Go CLI 和 SQLite 策略库、分层简报、程序化草稿检查、平台账号与 `contact reach`、消息记录、Agent Skill、合成示例和本地网页工作台。
+- **当前可用。** 本地 Go CLI 和 SQLite 策略库、分层简报、程序化草稿检查、平台账号与 `contact reach`、消息记录、组和群、熟悉程度、自定义属性、`contact find --about`、Agent Skill、合成示例和本地网页工作台。
 - **计划中。** 在网页中编辑策略和通讯录、带校准的模型评审，之后增加事项跟踪和人工审批。渠道发送和收回复作为后续可选集成。
 
 ## 许可证

@@ -1,6 +1,6 @@
 ---
 name: a2h-communicate
-description: Use whenever you need to contact a real person, send someone a message, or reply to a person (boss, colleague, report, customer, partner) on their behalf or for a task, on any platform (WeChat, Lark/Feishu, Slack, email, ...). Before writing, get a brief from a2h and the person's account on that platform; after writing, check the draft with a2h; after sending by your own means, record it in a2h.
+description: Use whenever you need to contact a real person or a group chat, send someone a message, reply to a person (boss, colleague, report, customer, partner), work out who to contact about a matter, or record who someone is, on any platform (WeChat, Lark/Feishu, Slack, email, ...). Before writing, find the person (or chat) and get a brief and their account from a2h; after writing, check the draft with a2h; after sending by your own means, record it in a2h.
 ---
 
 # Communicating with people through a2h
@@ -16,6 +16,12 @@ Rules, preferences and limits are NOT in this skill: they come from `a2h brief g
 1. **Be clear on the goal.** What should the person know or do? Which facts do you have, and where are they from?
 2. **Find the person; never guess ids from names.**
    `a2h contact find --query Dana` or `a2h contact find --role boss` → take the `id` (e.g. `c_dana`).
+   When you know the matter but not the person ("tell ops on the payments project we release tonight"), run
+   `a2h contact find --about "<the matter, in the user's words>"`: candidates come best first with `score` and
+   `reasons` (e.g. their role in the project), a `fallback` to ask when they are away, and `groups` with chats you
+   could write to instead. A clear top candidate whose reasons fit → go on; close scores, or reasons that do not
+   fit → show your human the candidates and reasons and let them pick. Empty → ask your human, and offer to record
+   the answer (see "Recording people").
    Nobody matches, or several plausible ones → stop and ask your human.
    Then get how to reach them on the platform you will send on:
    `a2h contact reach --to c_dana --platform slack` → the account (`user_id`, `name`, `remark`, ...), unmasked,
@@ -35,6 +41,8 @@ Rules, preferences and limits are NOT in this skill: they come from `a2h brief g
    formal); `locale:` rules in the brief say how. a2h's check messages follow the locale too.
    Every item has `from`: the layer it comes from. Roles inherit, so a boss gets `from: role:manager` items
    (`a2h role get --id boss` shows `chain`). `global` rules apply to everyone, even if they mention others.
+   A warning that someone `has no familiarity` means the brief could not account for how well your human knows
+   them: ask your human and record it (see "Recording people"), or go on with the brief as it is.
 4. **Write a structured draft** following `template`, saved as `draft.json`:
    `{"summary": "...", "points": ["..."], "ask": {"question": "...", "options": ["..."], "deadline": "..."}, "links": [{"title": "...", "url": "https://..."}], "facts": [{"text": "...", "source": "..."}]}`
    Or `{"text": "..."}`. Every point, option and link becomes one line of the message; facts are never sent.
@@ -75,9 +83,36 @@ is still valid; otherwise you get the new one.
 **Several recipients:** `--to c_dana,c_alex`. The brief combines them to the strictest settings. If `warnings` says
 the recipients use different locales, send one message per locale instead.
 
+**Writing in a group chat.** Only a chat (`kind: chat`) receives messages; a project or team gives exit 3 whose
+suggestion names its chats and members. Use the chat id everywhere you would use a person's:
+`a2h contact reach --to g_pay_chat --platform slack` (the chat's `channel_id`/`chat_id`, plus each key member's
+account), `a2h brief get --to g_pay_chat --scenario status_update`, `a2h draft check --to g_pay_chat ...`,
+`a2h message log add --to g_pay_chat ...`. In the brief, `to[0]` is the chat and the next entries are its key
+members with `mention: true`: their limits and rules already bind the message (a boss in the chat keeps it short).
+@-mention whoever needs to act, by their `honorific`, with what and by when; follow the chat rules (nothing
+private, about pay or performance, or promised one-to-one in a chat: take it to a direct message).
+
+## Recording people
+
+When your human asks you to add or update someone, or you offered to record an answer, ask only for facts:
+their role (boss, peer, customer...), how well your human knows them (`stranger`, `acquaintance`, `familiar`,
+`close`), who they report to, what they are responsible for or good at, other names people use for them, and
+which projects or teams they are in with what role there. Never ask for tone scores, length or formality: the
+policy works those out from the facts. Then propose the change with `--dry-run` and write it once your human
+agrees:
+`a2h contact update --id c_morgan --responsibility ops --familiarity acquaintance --reports-to c_sam --dry-run`,
+`a2h group member add --id g_pay --contact c_morgan --role ops --dry-run`.
+`a2h contact familiarity suggest --id <id>` proposes a familiarity level from the logged messages; it is a
+suggestion for your human, never a reason to change it on your own.
+Custom attributes: run `a2h attribute list` and read each `description` before using `--attr name=value`. An
+unknown name is exit 2 `unknown_attribute` with the closest defined names: use one of those. If none fits, propose
+`a2h attribute define --name ... --type ... --description "..." --dry-run` to your human; never define one without
+their agreement.
+
 ## Hard rules
 
 - Never send a message that has not passed `a2h draft check`, and never skip `a2h message log add` afterwards.
+- Never change a contact's familiarity or define an attribute without your human's agreement: `--dry-run` first.
 - Send only to the account `a2h contact reach` gives you; never look people up elsewhere or guess an account.
 - Never invent facts or make promises on your human's behalf (dates, prices, scope). Write "expected" or "planned"
   (or the equivalent in the brief's language) and say it needs confirmation.

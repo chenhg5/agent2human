@@ -4,11 +4,27 @@ All notable changes for users of a2h. Each version has the English notes first, 
 
 ## Unreleased
 
+a2h now knows who handles what, which groups people are in, and how well you know them. Policy packs move to format 3; formats 1 and 2 still load, and a v0.2 database upgrades in place.
+
 - Switch the web workbench between English, Simplified Chinese, and the system language without losing your current work.
+- **Who handles this?** `a2h contact find --about "<the matter>"` proposes people with a score, reasons and a fallback (their manager), without a model: roles in the groups the question names first, then responsibilities, title, org, aliases, searchable attributes and notes. Nobody matching is an empty list and a suggestion to ask the user. See `docs/contacts.md`.
+- **Facts about people.** Contacts gain `aliases`, `responsibilities`, `familiarity` (stranger, acquaintance, familiar, close) and `reports_to` (`contact get` lists direct reports and the groups a contact is in). Record facts; the policy works out the tone.
+- **Familiarity.** A familiarity layer shifts formality, warmth and directness relative to the role and never changes limits, so a close boss is still kept short. Both default packs set the four levels and add rules for first contact and for people you know well. `contact familiarity suggest` proposes a level from the message log without writing.
+- **Groups and chats.** `a2h group …` manages projects, teams and chats, each member's role in them and key members. A chat is a recipient for `brief get`, `draft check`, `contact reach` and `message log add`: its brief combines the chat with each key member resolved alone, so a boss in the chat still limits the message, and lists who to @. Default packs add `group_no_private` and `group_mention_actor` for chats. Platforms list their group chat fields (`chat_id`, `chatroom_id`, `channel_id`, ...).
+- **Custom attributes.** `a2h attribute define|list|remove` and `--attr name=value`. Every attribute has a description; an undefined name is exit 2 `unknown_attribute` naming the closest ones. Rules can target `attr:<name>=<value>`.
+- After upgrading, the first `brief get --if-changed-since` may return a full brief once, because the policy snapshot now carries format 3.
 
 **中文**
 
+a2h 现在知道谁负责什么、谁在哪些组里、你和他有多熟。策略包升级到格式 3，格式 1 和 2 仍能读取，v0.2 的数据库原地升级。
+
 - 网页工作台可随时切换中文、英文或跟随系统，保留当前草稿和筛选。
+- **这件事该找谁。** `a2h contact find --about "<事情>"` 给出候选人、得分、理由和替补（汇报对象），不调用大模型：先看问题里提到的组和组内角色，再看职责、职位、组织、别名、可搜索的自定义属性和备注。没有命中时返回空列表，并建议去问用户。见 `docs/contacts.zh-CN.md`。
+- **联系人的事实。** 联系人新增 `aliases`、`responsibilities`、`familiarity`（stranger、acquaintance、familiar、close）和 `reports_to`；`contact get` 会列出直接下属和他所在的组。只录事实，语气由策略来算。
+- **熟悉程度。** 熟悉程度层只在角色的基础上调整正式程度、温度和直接程度，不改任何上限，所以再熟的老板也照样要写短。中英默认策略包都给四档设了调整，并加了第一次联系和很熟时的规则。`contact familiarity suggest` 根据消息记录给出建议，不写入。
+- **组和群。** `a2h group …` 管理项目、团队和群，以及每个成员的组内角色和关键成员。群可以作为 `brief get`、`draft check`、`contact reach` 和 `message log add` 的收件对象：群简报把群本身和单独解析的每个关键成员合并起来，老板在群里时群消息也受他的限制，并告诉你该 @ 谁。默认策略包为群加了 `group_no_private` 和 `group_mention_actor` 两条规则。平台注册表列出了群标识字段（`chat_id`、`chatroom_id`、`channel_id` 等）。
+- **自定义属性。** `a2h attribute define|list|remove` 和 `--attr name=value`。每个属性都必须有说明；写入未定义的属性时退出码 2（`unknown_attribute`），并给出最接近的已有属性。规则可以用 `attr:<name>=<value>` 作为作用范围。
+- 升级之后，第一次 `brief get --if-changed-since` 可能会多返回一次完整简报，因为策略快照里的格式号变成了 3。
 
 ## v0.2.0
 

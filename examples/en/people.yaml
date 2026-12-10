@@ -1,7 +1,7 @@
 # Synthetic address book for trying a2h in English. Every person, number and
 # id here is made up. Load it on top of the English default policy:
 #   a2h init --lang en && a2h policy apply --file examples/en/people.yaml
-version: 2
+version: 3
 
 channels:
   - id: slack
@@ -34,6 +34,9 @@ contacts:
     knobs: {length: {max_lines: 3}, honorific: Dana, timing: {quiet_hours: "21:00-09:00"}}
     tags: [bottom line only, decision maker]
     notes: Check budget items with her before sending
+    # Facts, not preferences: aliases and familiarity. The policy works out the tone.
+    aliases: [DC]
+    familiarity: acquaintance
 
   # Manager
   - id: c_sam
@@ -45,6 +48,9 @@ contacts:
     accounts:
       slack: {user_id: U0EXAMPLE3, display_name: sam}
     knobs: {honorific: Sam}
+    reports_to: c_dana
+    familiarity: familiar
+    responsibilities: [release approval, roadmap]
 
   # Peer: prefers several questions in one message, so turns off an overridable rule.
   - id: c_alex
@@ -59,6 +65,9 @@ contacts:
     knobs: {honorific: Alex, emoji: free}
     tags: [backend, payments]
     disable_rules: [one_core_ask]
+    responsibilities: [payments API, backend]
+    reports_to: c_sam
+    familiarity: close
 
   # Direct report
   - id: c_riley
@@ -70,6 +79,22 @@ contacts:
     accounts:
       slack: {user_id: U0EXAMPLE4, display_name: riley}
     knobs: {honorific: Riley}
+    reports_to: c_sam
+    familiarity: familiar
+    responsibilities: [frontend]
+
+  # Ops: on call for the payments project
+  - id: c_morgan
+    name: Morgan Diaz
+    org: Example Corp
+    title: Site Reliability Engineer
+    roles: [{role: peer, primary: true}]
+    accounts:
+      - {platform: slack, user_id: U0EXAMPLE5, display_name: morgan, primary: true}
+    knobs: {honorific: Morgan}
+    reports_to: c_sam
+    familiarity: acquaintance
+    responsibilities: [ops, release on-call]
 
   # External customer
   - id: c_jordan
@@ -83,6 +108,42 @@ contacts:
       - {platform: wechat, wechat_id: jordan_example, remark: Jordan Lee (Example Customer), primary: true}
       - {platform: teams, email: jordan@customer.example.com, display_name: Jordan Lee, workspace: Example Customer Inc.}
     knobs: {honorific: Jordan}
+    familiarity: stranger
+    attrs: {customer_tier: A}
+
+# Custom attributes: define them first (a description is required), then set them on contacts.
+attributes:
+  - name: customer_tier
+    type: enum
+    values: [A, B, C]
+    description: Customer tier, A matters most; sales decides by contract size and strategic value
+    applies_to: contact
+    searchable: true
+
+# Groups: a project (who does what in it) and its chat (which can receive messages).
+groups:
+  - id: g_pay
+    name: Payments project
+    kind: project
+    purpose: Payments API rework, live by the end of December
+    aliases: [payments]
+    members:
+      - {contact: c_morgan, role: ops}
+      - {contact: c_alex, role: backend lead, key: true}
+      - {contact: c_dana, role: sponsor, key: true}
+    links: [g_pay_chat]
+  - id: g_pay_chat
+    name: Payments project channel
+    kind: chat
+    locale: en-US
+    purpose: Day-to-day sync for the payments project
+    accounts:
+      - {platform: slack, channel_id: C0EXAMPLEPAY, name: "#payments-project"}
+    members:
+      - {contact: c_dana, key: true}
+      - {contact: c_alex}
+      - {contact: c_morgan}
+    knobs: {length: {max_lines: 8}}
 
 rules:
   - id: dana_no_weekend
@@ -91,3 +152,9 @@ rules:
     statement: No non-urgent messages on weekends
     strength: should
     enforcement: [guide]
+  - id: tier_a_review
+    scope: attr:customer_tier=A
+    category: approval
+    statement: Messages to tier A customers need their owner's review
+    strength: must
+    enforcement: [approval]

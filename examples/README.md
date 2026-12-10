@@ -6,7 +6,7 @@ The English examples live in `en/` and go with the English default policy (`a2h 
 
 | File | What |
 | --- | --- |
-| `en/people.yaml` | a small address book: Dana Chen (CEO; phone and email, accounts on Slack, WhatsApp and WeChat, personal limits, quiet hours and a personal rule), Sam Patel (manager), Alex Kim (peer; Slack and Telegram; turns off `one_core_ask` with `disable_rules`), Riley Park (direct report), Jordan Lee (external customer on WeChat and Teams); channels Slack, WeChat and Email |
+| `en/people.yaml` | a small address book: Dana Chen (CEO; phone and email, accounts on Slack, WhatsApp and WeChat, personal limits, quiet hours and a personal rule), Sam Patel (manager), Alex Kim (peer; Slack and Telegram; turns off `one_core_ask` with `disable_rules`), Riley Park (direct report), Morgan Diaz (ops), Jordan Lee (external customer on WeChat and Teams; tier A); everyone has a familiarity, a manager and responsibilities; the payments project `g_pay` (who does what in it) and its Slack channel `g_pay_chat`; a custom attribute `customer_tier`; channels Slack, WeChat and Email |
 | `en/drafts/pass.json` | to Alex, `ask_info`, exit 0 |
 | `en/drafts/revise.json` | to Dana, `status_update`, exit 20 (too many lines) |
 | `en/drafts/blocked.json` | to Dana, `bad_news`, exit 22 (promises "definitely") |
@@ -46,6 +46,21 @@ echo "final text as sent" > final.txt
 a2h message log add --check-id ck_0001 --to c_alex --platform slack --account slack.user_id=U0EXAMPLE2 \
   --method computer_use --status sent --text-file final.txt   # flags: text_changed_after_check (not the checked text)
 a2h message log list --flag text_changed
+```
+
+Finding people, writing to a chat, familiarity:
+
+```sh
+a2h contact find --about "Tell ops on the payments project we release tonight"   # Morgan: their role in the project is ops
+a2h group get --id g_pay                                   # members, their roles in it, key members, linked chat
+a2h contact reach --to g_pay_chat --platform slack         # the channel_id, and the key member's (Dana's) Slack account to @ her
+a2h brief get --to g_pay_chat --scenario status_update --channel slack
+                                                           # chat rules; Dana is a key member, so her 3-line limit binds the chat message
+a2h brief get --to g_pay --scenario status_update          # exit 3: a project cannot receive messages; the suggestion names its chat
+a2h contact update --id c_dana --familiarity close --dry-run   # only familiarity: tone changes, the line limit does not
+a2h contact familiarity suggest --id c_alex                # a suggestion from the message log; writes nothing
+a2h attribute list                                         # customer_tier: description, values, who uses it
+a2h contact update --id c_alex --attr customerTier=B       # exit 2 unknown_attribute, suggests customer_tier
 ```
 
 Things to try next:

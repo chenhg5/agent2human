@@ -127,7 +127,8 @@ The resolver combines the relevant layers into a brief with source information, 
 | --- | --- |
 | `a2h init` | Create the database and load default policy. |
 | `a2h policy validate\|apply\|export` | Check, load, or export a policy pack. |
-| `a2h contact find\|get\|list` | Look up people and their relationships; `find --account` finds who a platform account belongs to. Use `a2h contact` for contact and account management. |
+| `a2h contact find\|get\|list` | Look up people and their relationships; `find --about` proposes who handles a matter; `find --account` finds who a platform account belongs to. Use `a2h contact` for contact and account management. |
+| `a2h group …` · `a2h attribute …` | Projects, teams and chats with each member's role in them; custom attributes such as a customer tier. A chat can be a recipient. |
 | `a2h contact reach` · `a2h platform list` | How to find a person on a platform (accounts unmasked, quiet hours); the known platforms and their fields. |
 | `a2h role\|scenario\|rule list\|get` | Inspect the policy catalog. |
 | `a2h brief get` | Resolve policy for a recipient, scenario, and optional channel. |
@@ -143,7 +144,7 @@ Run `a2h ui` to open the local workbench. Check drafts with live evidence, inspe
 
 ## Roadmap
 
-- **Available today.** Local Go CLI and SQLite policy store, layered briefs, deterministic draft checks, platform accounts and `contact reach`, a message log, agent skill, synthetic examples, and a local web workbench.
+- **Available today.** Local Go CLI and SQLite policy store, layered briefs, deterministic draft checks, platform accounts and `contact reach`, a message log, groups and chats, familiarity, custom attributes, `contact find --about`, agent skill, synthetic examples, and a local web workbench.
 - **Planned.** Editing policies and contacts in the browser, model-based review with calibration, then tracked requests and human approval. Channel sending and reply handling are optional later integrations.
 
 ## License

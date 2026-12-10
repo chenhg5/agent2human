@@ -1,7 +1,7 @@
 # Synthetic address book for trying a2h. Every person, number and id here is
 # made up. Load it on top of the default policy:
 #   a2h init && a2h policy apply --file examples/people.yaml
-version: 2
+version: 3
 
 channels:
   - id: lark
@@ -43,6 +43,9 @@ contacts:
     knobs: {length: {max_lines: 3}, honorific: 张总, timing: {quiet_hours: "21:00-10:00"}}
     tags: [只看结论, 决策人]
     notes: 预算相关的事项先和本人确认
+    # 事实，不是偏好：别名、熟悉程度。语气由策略算出来。
+    aliases: [老张, 张总]
+    familiarity: acquaintance
 
   # 上级
   - id: c_wang
@@ -54,6 +57,9 @@ contacts:
     accounts:
       lark: {open_id: ou_example_wang, name: 王五}
     knobs: {honorific: 王经理}
+    reports_to: c_zhang
+    familiarity: familiar
+    responsibilities: [研发排期, 发版审批]
 
   # 平级 — prefers several questions in one message: turns off an overridable rule.
   - id: c_li
@@ -69,6 +75,10 @@ contacts:
     knobs: {honorific: 李工, emoji: free}
     tags: [后端, 支付]
     disable_rules: [one_core_ask]
+    aliases: [老李]
+    responsibilities: [支付接口, 后端]
+    reports_to: c_wang
+    familiarity: close
 
   # 下属
   - id: c_chen
@@ -80,6 +90,22 @@ contacts:
     accounts:
       lark: {open_id: ou_example_chen, name: 陈六}
     knobs: {honorific: 小陈}
+    reports_to: c_wang
+    familiarity: familiar
+    responsibilities: [前端]
+
+  # 运维 — 支付项目里的值守人
+  - id: c_zhou
+    name: 周工
+    org: 示例科技
+    title: 运维工程师
+    roles: [{role: peer, primary: true}]
+    accounts:
+      - {platform: lark, open_id: ou_example_zhou, name: 周八, primary: true}
+    knobs: {honorific: 周工}
+    reports_to: c_wang
+    familiarity: acquaintance
+    responsibilities: [运维, 发版值守]
 
   # 外部客户
   - id: c_liu
@@ -94,6 +120,42 @@ contacts:
       - {platform: wechat, label: 私人, wxid: wxid_example_liu, remark: 刘总（私人）}
       - {platform: wecom, external_userid: wm_example_liu, name: 刘七, corp: 示例客户公司}
     knobs: {honorific: 刘总}
+    familiarity: stranger
+    attrs: {customer_tier: A}
+
+# 自定义属性：先定义（必须有说明），才能写到联系人上。
+attributes:
+  - name: customer_tier
+    type: enum
+    values: [A, B, C]
+    description: 客户等级，A 最重要；按合同金额和战略价值由销售判断
+    applies_to: contact
+    searchable: true
+
+# 组：项目（谁在里面负责什么）和它的对接群（可以作为收件对象）。
+groups:
+  - id: g_pay
+    name: 支付项目
+    kind: project
+    purpose: 支付接口重构，12 月底上线
+    aliases: [支付]
+    members:
+      - {contact: c_zhou, role: 运维}
+      - {contact: c_li, role: 后端负责人, key: true}
+      - {contact: c_zhang, role: 项目发起人, key: true}
+    links: [g_pay_chat]
+  - id: g_pay_chat
+    name: 支付项目对接群
+    kind: chat
+    locale: zh-CN
+    purpose: 支付项目日常同步
+    accounts:
+      - {platform: lark, chat_id: oc_example_pay, name: 支付项目对接群}
+    members:
+      - {contact: c_zhang, key: true}
+      - {contact: c_li}
+      - {contact: c_zhou}
+    knobs: {length: {max_lines: 8}}
 
 rules:
   - id: zhang_no_weekend
@@ -102,3 +164,9 @@ rules:
     statement: 周末不发非紧急消息
     strength: should
     enforcement: [guide]
+  - id: tier_a_review
+    scope: attr:customer_tier=A
+    category: approval
+    statement: 发给 A 类客户的消息必须本人过目
+    strength: must
+    enforcement: [approval]

@@ -1,4 +1,4 @@
-# 联系人与平台账号
+# 联系人、组与平台账号
 
 a2h 管「人是谁、怎么说、说了什么」，不管「怎么发」。有的 Agent 调接口发，有的用 computer use 在聊天软件里点，有的把文本交给本人去发。不管用哪种方式，都要先在对应的平台上找到对的人，平台账号就是为这个准备的。[English](contacts.md)
 
@@ -9,6 +9,9 @@ a2h 管「人是谁、怎么说、说了什么」，不管「怎么发」。有�
 | `identities` | `phone:+8613800000000`、`email:zhang@example.com` | 跨平台通用的标识 |
 | `accounts` | `{platform: wechat, wxid: wxid_example_zhang, remark: 张总-示例科技}` | 这个人在某个平台上是谁 |
 | 角色、标签、风格设置、规则 | `boss`、`只看结论` | 怎么给他写（见 [policy.md](policy.md)） |
+| 事实 | `aliases`、`responsibilities`、`familiarity`、`reports_to` | 他和你的关系、他负责什么、找不到他时找谁 |
+| `attrs` | `customer_tier: A` | 你自己定义的属性 |
+| 所在的组 | 在 `g_pay` 里是 `运维` | 他在哪些项目、团队和群里，担任什么 |
 
 一个联系人可以有任意多个账号，同一平台也可以有多个（用 `label` 区分），其中一个可以设为 `primary`，也就是没有特别说明时优先使用的平台。
 
@@ -82,6 +85,55 @@ a2h contact find --query 示例科技                              # 也会匹�
 ```
 
 `--account` 只接受标识字段，规范化以后精确匹配。查不到时返回空列表，这时去问本人这是谁。
+
+## 录事实，不录偏好
+
+只记录关于这个人的事实，怎么写交给策略去算：
+
+| 字段 | 参数 | 例子 |
+|---|---|---|
+| `aliases` | `--alias` | `老张`；`contact find --query` 和 `--about` 都会搜 |
+| `responsibilities` | `--responsibility` | `运维`、`支付接口`；`contact find --about` 在组内角色之后最先看它 |
+| `familiarity` | `--familiarity` | `stranger`、`acquaintance`、`familiar`、`close`；在角色的基础上调整语气，不改任何上限 |
+| `reports_to` | `--reports-to` | `c_wang`；`contact get` 会列出直接下属，`find --about` 把汇报对象作为替补 |
+
+`contact update` 还支持 `--remove-alias` 和 `--remove-responsibility`；`--familiarity ""`、`--reports-to ""` 表示清除。汇报关系不能成环。`a2h contact familiarity suggest --id c_li` 根据发送记录给出建议，不写入；它只会建议往上走一档，也从不建议 `close`，这一档只能由本人来定。
+
+联系人没有设置熟悉程度时，简报会给出 warning，提醒 agent 去问用户。同一个老板，设成 `close` 和 `stranger`，简报只在正式程度、温度和熟悉程度规则上不同，行数和字数上限不变。
+
+## 组
+
+组分三种：`chat`（平台上的群聊）、`team`（团队）、`project`（项目）：
+
+```sh
+a2h group add --id g_pay --name 支付项目 --kind project --purpose 支付接口重构 --alias 支付
+a2h group add --id g_pay_chat --name 支付项目对接群 --kind chat --link g_pay
+a2h group member add --id g_pay --contact c_zhou --role 运维            # 在这个项目里的角色
+a2h group member add --id g_pay_chat --contact c_zhang --key            # 群里的关键成员
+a2h group account set --id g_pay_chat --platform lark --field chat_id=oc_example_pay
+```
+
+成员的 `role` 是他在这个组里的角色，用自由文本；他本人的职能写在 `responsibilities` 里。只有聊天群能收消息、能有账号；群标识字段（`chat_id`、`chatroom_id`、`channel_id`、`open_conversation_id`、`group_id`）和个人的标识字段一样：在所有组之间唯一，`group get` 默认打码，加 `--reveal` 显示。`--to` 填项目或团队时退出码 3（`not_a_chat`），suggestion 里给出它关联的群和成员。
+
+往群里写：`contact reach --to g_pay_chat` 返回群的账号和每个关键成员的账号（方便 @）；`brief get --to g_pay_chat` 先解析群本身（global → locale → `group_kind:chat` → 场景 → 渠道 → `group:g_pay_chat`），再单独解析每个关键成员，然后按多收件人的规则合并。`to[]` 里先是群，再是带 `mention: true` 的关键成员。其他成员不参与解析，大群不会把限制收得太紧。`draft check` 和 `message log add` 也接受群 id。
+
+## 这件事该找谁：`contact find --about`
+
+```sh
+a2h contact find --about "通知支付项目的运维今晚要发版"
+```
+
+确定性匹配，不调用大模型。先看问题里有没有提到某个组的名字、别名或用途里的短语，在命中的组里，组内角色出现在问题里的成员得分最高（100）；然后依次是职责（60）、命中组里的其他成员（30）、职位（25）、组织（20）、名字和别名（15）、可搜索的自定义属性（10）、备注（5）。含中日韩文字的词按子串匹配，其余按整词匹配。每个候选人带 `score`、按策略语言写的 `reasons`、结构化的 `matched` 和替补 `fallback`（他的汇报对象）。命中项目时，`groups` 里会列出它的群。没有命中时返回空列表、退出码 0，`suggestion` 建议去问用户，并把答案记下来。
+
+## 自定义属性
+
+```sh
+a2h attribute define --name customer_tier --type enum --values A,B,C --description "客户等级，A 最重要" --searchable --dry-run
+a2h attribute list
+a2h contact update --id c_liu --attr customer_tier=A
+```
+
+类型有 `text`、`enum`、`number`、`date`；每个属性都必须写说明，agent 设置之前先看说明就知道它是什么意思。写入未定义的属性时退出码 2（`unknown_attribute`），并提示最接近的已有属性（`customerTier` 会提示 `customer_tier`）。属性可以用在联系人、组或两者上，最多定义 50 个，还在使用的属性不能删除（退出码 5）。规则可以用 `attr:customer_tier=A` 作为作用范围，策略包里枚举值还可以带风格设置和 `disable_rules`（见 [policy.md](policy.md)）。
 
 ## 打码
 
