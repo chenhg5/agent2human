@@ -123,7 +123,11 @@ func nextStep(r *DraftReport, in DraftCheckInput, lang string) string {
 	if r.CheckID != "" {
 		logCmd = "a2h message log add --check-id " + r.CheckID + " --to " + strings.Join(in.To, ",")
 	}
-	logCmd += " --scenario " + in.Scenario + " --platform <platform> --method <method> --status sent --text-file <final text>"
+	platform := "<platform>"
+	if domain.LookupPlatform(in.Channel) != nil {
+		platform = domain.CanonicalPlatform(in.Channel)
+	}
+	logCmd += " --scenario " + in.Scenario + " --platform " + platform + " --method <method> --status sent --text-file <final text>"
 	if r.Gate.Approval == "required" {
 		return i18n.T(lang, "next.pass_approval", judge, logCmd+" --approved-by <who>")
 	}

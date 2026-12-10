@@ -180,8 +180,8 @@ func legacyWarnings(raws []string) []string {
 
 // ReachResult is the answer of Reach.
 type ReachResult struct {
-	To       []resolve.Reach `json:"to"`
 	Platform string          `json:"platform,omitempty"`
+	To       []resolve.Reach `json:"to"`
 }
 
 // Reach tells how to find each contact in to, optionally on one platform.

@@ -40,7 +40,7 @@ We are still confirming whether Thursday is realistic.
 I suggest moving the demo to next Monday. Does that work for you?
 ```
 
-**Exit 0, pass.** The brief still says `approval: required` for Dana, so the agent hands the draft to the person who can approve it. M0 reports that requirement to the caller; it does not send messages.
+**Exit 0, pass.** The brief still says `approval: required` for Dana, so the agent shows the draft to the person who can approve it before sending it by its own means, then records it with `a2h message log add`. a2h does not send messages.
 
 ## Why a2h
 
@@ -59,6 +59,10 @@ a2h follows the [agent-cli-guide](https://github.com/Johnixr/agent-cli-guide): d
 ### Keep policy local
 
 One SQLite database lives at `$A2H_HOME/a2h.db` (default `~/.a2h/a2h.db`). The CLI and deterministic checks run locally with no account, API token, or model call. Use YAML to import and export policy packs.
+
+### Find the person on any platform, keep a record
+
+a2h does not send; your agent sends with whatever it has (an API, a CLI, computer use in WeChat or Lark, or you). `a2h contact reach --to c_jordan --platform wechat` tells it exactly which account to message and when not to. After sending, `a2h message log add` records what went to whom, flagging text that changed after the check, sends without a check and missing approvals. See [contacts](docs/contacts.md) and the [message log](docs/records.md).
 
 ### English or Chinese
 
@@ -113,7 +117,7 @@ The resolver combines the relevant layers into a brief with source information, 
 
 | Exit | Verdict | What the agent should do |
 | --- | --- | --- |
-| `0` | `pass` | Read the approval guidance and hand off the checked draft. |
+| `0` | `pass` | Get approval if the gate requires it, send by your own means, then `a2h message log add`. |
 | `20` | `revise` | Apply the suggestions and check the draft again. |
 | `22` | `blocked` | Stop and address the mandatory rule violations before proceeding. |
 
@@ -123,10 +127,12 @@ The resolver combines the relevant layers into a brief with source information, 
 | --- | --- |
 | `a2h init` | Create the database and load default policy. |
 | `a2h policy validate\|apply\|export` | Check, load, or export a policy pack. |
-| `a2h contact find\|get\|list` | Look up people and their relationships. Use `a2h contact --help` for contact and identity management. |
+| `a2h contact find\|get\|list` | Look up people and their relationships; `find --account` finds who a platform account belongs to. Use `a2h contact` for contact and account management. |
+| `a2h contact reach` · `a2h platform list` | How to find a person on a platform (accounts unmasked, quiet hours); the known platforms and their fields. |
 | `a2h role\|scenario\|rule list\|get` | Inspect the policy catalog. |
 | `a2h brief get` | Resolve policy for a recipient, scenario, and optional channel. |
-| `a2h draft check` | Run deterministic checks on a draft. |
+| `a2h draft check` | Run deterministic checks on a draft; returns a `check_id`. |
+| `a2h message log add\|list\|get\|prune` | Record what was sent by any means, and review it. |
 | `a2h schema [command]` · `a2h version` | Discover commands or verify the installed CLI. |
 
 See the [CLI reference](docs/cli.md) and [policy pack format](docs/policy.md) for flags and examples.
@@ -137,7 +143,7 @@ Run `a2h ui` to open the local workbench. Check drafts with live evidence, inspe
 
 ## Roadmap
 
-- **Available today.** Local Go CLI and SQLite policy store, layered briefs, deterministic draft checks, agent skill, synthetic examples, and a local web workbench.
+- **Available today.** Local Go CLI and SQLite policy store, layered briefs, deterministic draft checks, platform accounts and `contact reach`, a message log, agent skill, synthetic examples, and a local web workbench.
 - **Planned.** Editing policies and contacts in the browser, model-based review with calibration, then tracked requests and human approval. Channel sending and reply handling are optional later integrations.
 
 ## License

@@ -1,0 +1,71 @@
+# Message log
+
+a2h does not send messages. The agent sends by its own means (an API, a CLI, computer use in a chat app, or by handing the text to a person) and then records what happened. The log is the record of what was said to whom on your behalf, and it shows when the sent text is not the checked text. [Chinese version](records.zh-CN.md)
+
+## The flow
+
+1. `a2h draft check ...` → keep the `check_id` (`ck_0001`). a2h stores the hash of the checked text, the verdict, the approval gate and the policy version.
+2. If the gate says approval is required, get it.
+3. Send the text by your own means.
+4. Record it, also when sending failed:
+
+```sh
+a2h message log add --check-id ck_0001 --to c_jordan --platform wechat --account wechat.wechat_id=jordan_example \
+  --method computer_use --status sent --text-file final.txt --approved-by "Sam (in chat)"
+```
+
+The `next` field of a passing `draft check` prints this command with the check id filled in.
+
+## What an entry holds
+
+| Field | Meaning |
+|---|---|
+| `id`, `created_at` | `ml_0001`, UTC time of recording |
+| `actor` | which agent or person sent it (free text, `--actor`) |
+| `to[]`, `platform`, `account` | recipients, the platform, and the account used (`{platform, field, value}` from `--account platform.field=value`) |
+| `scenario`, `channel` | default to the check's |
+| `text`, `text_sha256` | the final text; with `--no-text` only the hash is kept and `text` is `null` |
+| `check_id`, `verdict`, `policy_version` | the check before sending |
+| `approval`, `approved_by`, `approved_at` | `required` or `none`; who approved and when (default: now) |
+| `method` | `cli`, `api`, `computer_use`, `human` or `other` |
+| `status`, `error` | `sent`, `failed`, `cancelled` or `scheduled`; what went wrong |
+| `external_ref`, `in_reply_to`, `notes` | the platform's message id, what this answers, anything else |
+
+## Flags
+
+The entry is always written. Three flags mark what a human should look at, each with a warning in the output:
+
+| Flag | Set when |
+|---|---|
+| `text_changed_after_check` | the final text's hash differs from the checked text's. Line endings, trailing spaces and blank lines at the start or end do not count; any other edit does |
+| `unchecked` | no `--check-id` (for example, a human sent it directly) |
+| `approval_missing` | the check's gate was `required` and `--approved-by` is empty |
+
+```json
+{
+  "flags": ["text_changed_after_check", "approval_missing"],
+  "warnings": [
+    "text_changed_after_check: the text differs from the text checked in ck_0001; check the final text with a2h draft check before sending next time",
+    "approval_missing: the brief requires approval and --approved-by is empty; tell your human"
+  ]
+}
+```
+
+Other warnings: the check was for different recipients, the check did not pass but the message was sent, `--account` does not belong to any recipient, or `status failed` without `--error`.
+
+## Reading and cleaning up
+
+```sh
+a2h message log list --to c_jordan --since 2026-05-01
+a2h message log list --flag text_changed            # also unchecked, approval_missing
+a2h message log list --platform wechat --status failed
+a2h message log get --id ml_0001
+a2h message log prune --before 2026-01-01 --dry-run  # how many would go
+a2h message log prune --before 2026-01-01
+```
+
+`list` is newest first, 50 entries by default (`--limit 0` for all). `prune` deletes entries created before the date and the checks no remaining entry cites.
+
+## Privacy
+
+The log lives only in your local database, which is owner-only (0600). Use `--no-text` to keep only a hash of what was sent, and `prune` to drop old entries. `--text` is echoed as `***` in errors.

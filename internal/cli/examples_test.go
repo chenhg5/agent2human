@@ -14,13 +14,24 @@ func TestExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := apply(t, home, "--file", writeFile(t, "people.yaml", string(people)))
-	if a.Summary["create"] != 8 { // 2 channels, 5 contacts, 1 rule
+	if a.Summary["create"] != 9 { // 3 channels, 5 contacts, 1 rule
 		t.Fatalf("apply examples/people.yaml: %+v", a.Summary)
 	}
 	var zhang contactOut
 	ok(t, home, &zhang, "contact", "get", "--id", "c_zhang")
-	if len(zhang.Identities)+len(zhang.Accounts) != 3 {
-		t.Fatalf("张总 should have three identities: %+v", zhang.Identities)
+	if len(zhang.Identities) != 1 || len(zhang.Accounts) != 3 {
+		t.Fatalf("张总 should have a phone number and three accounts: %+v %+v", zhang.Identities, zhang.Accounts)
+	}
+	// Every person has a platform account; WeChat is among them.
+	var reach reachOut
+	ok(t, home, &reach, "contact", "reach", "--to", "c_zhang,c_li,c_liu", "--platform", "wechat")
+	if len(reach.To) != 3 || reach.To[0].Accounts[0]["remark"] != "张总-示例科技" || len(reach.To[2].Accounts) != 2 {
+		t.Fatalf("examples on wechat: %+v", reach)
+	}
+	var found []struct{ ID string }
+	ok(t, home, &found, "contact", "find", "--account", "feishu.union_id=on_example_zhang")
+	if len(found) != 1 || found[0].ID != "c_zhang" {
+		t.Fatalf("find by lark union_id: %+v", found)
 	}
 	cases := []struct {
 		draft, to, scenario string
@@ -55,13 +66,18 @@ func TestExamplesEnglish(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := apply(t, home, "--file", writeFile(t, "people.yaml", string(people)))
-	if a.Summary["create"] != 8 {
+	if a.Summary["create"] != 9 {
 		t.Fatalf("apply examples/en/people.yaml: %+v", a.Summary)
 	}
 	var dana contactOut
 	ok(t, home, &dana, "contact", "get", "--id", "c_dana")
-	if len(dana.Identities)+len(dana.Accounts) != 3 {
-		t.Fatalf("Dana should have three identities: %+v", dana.Identities)
+	if len(dana.Identities) != 2 || len(dana.Accounts) != 3 {
+		t.Fatalf("Dana should have phone, email and three accounts: %+v %+v", dana.Identities, dana.Accounts)
+	}
+	var reach reachOut
+	ok(t, home, &reach, "contact", "reach", "--to", "c_dana,c_jordan", "--platform", "wechat")
+	if len(reach.To) != 2 || reach.To[1].Accounts[0]["wechat_id"] != "jordan_example" {
+		t.Fatalf("examples on wechat: %+v", reach)
 	}
 	cases := []struct {
 		draft, to, scenario string

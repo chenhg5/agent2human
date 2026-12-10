@@ -6,7 +6,7 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `people.yaml` | 一份小通讯录：张总（老板；有手机、飞书、Slack 三种身份，个人篇幅限制、免打扰时段和一条个人规则）、王经理（上级）、李工（平级；用 `disable_rules` 关掉了 `one_core_ask`）、小陈（下属）、刘总（外部客户）；渠道有飞书和邮件 |
+| `people.yaml` | 一份小通讯录：张总（老板；有手机号，以及微信（首选）、飞书、Slack 三个平台账号，个人篇幅限制、免打扰时段和一条个人规则）、王经理（上级；飞书）、李工（平级；飞书、微信、Slack；用 `disable_rules` 关掉了 `one_core_ask`）、小陈（下属；飞书）、刘总（外部客户；两个微信加企业微信）；渠道有飞书、微信和邮件 |
 | `drafts/pass.json` | 发给李工，`ask_info`，退出码 0 |
 | `drafts/revise.json` | 发给张总，`status_update`，退出码 20（行数太多） |
 | `drafts/blocked.json` | 发给张总，`bad_news`，退出码 22（写了「一定」） |
@@ -27,6 +27,11 @@ a2h contact find --role manager                   # 王经理，以及张总（b
 a2h contact get --id c_zhang                      # 手机号打码：+86138****0000
 a2h contact get --id c_zhang --reveal             # 显示原值
 
+a2h contact reach --to c_zhang --platform wechat  # 在微信上找张总：wxid、备注名，不打码，还有免打扰时段
+a2h contact reach --to c_liu --platform wechat    # 刘总有两个微信，用 label 区分
+a2h contact find --account feishu.union_id=on_example_zhang   # 这个飞书账号是谁？c_zhang
+a2h platform list                                 # 已知平台和各自的字段
+
 a2h scenario list                                 # ask_info、status_update、bad_news……
 a2h brief get --to c_zhang --scenario bad_news    # 正式度 4、不用表情、最多 3 行、需要审批
 a2h brief get --to c_li --scenario bad_news       # 随意一些、可以用表情、不需要审批
@@ -37,10 +42,17 @@ a2h draft check --to c_li --scenario ask_info --file examples/drafts/pass.json  
 a2h draft check --to c_zhang --scenario status_update --file examples/drafts/revise.json # 退出码 20
 a2h draft check --to c_zhang --scenario bad_news --file examples/drafts/blocked.json    # 退出码 22
 echo $?
+
+# 用自己的方式把通过检查的草稿发出去以后，记一笔（check_id 取自上面通过的那次检查）：
+echo "实际发出的文本" > final.txt
+a2h message log add --check-id ck_0001 --to c_li --platform wechat --account wechat.wxid=wxid_example_li \
+  --method computer_use --status sent --text-file final.txt   # 标记 text_changed_after_check：和检查过的文本不一样
+a2h message log list --flag text_changed
 ```
 
 接下来可以试试：
 
 - `a2h contact link --id c_li --identity phone:+86-139-0000-0000`，再把同一个号码关联到 `c_wang`：返回 5，并给出占用者。
-- `a2h contact add --id c_zhang_lark --name 张总 --role boss --identity lark_open_id:ou_example`，然后 `a2h contact merge --id c_zhang_lark --into c_zhang --dry-run`。
+- `a2h contact add --id c_zhang_dt --name 张总 --role boss --account dingtalk:user_id=dt_example_zhang`，然后 `a2h contact merge --id c_zhang_dt --into c_zhang --dry-run`。
+- `a2h contact account set --id c_wang --platform wechat --field wxid=wxid_example_wang --primary`，再 `a2h contact reach --to c_wang`。
 - `a2h policy export > mine.yaml`，改一条规则，再 `a2h policy apply --file mine.yaml --dry-run`。

@@ -39,7 +39,7 @@ var catalog = map[string]map[string]string{
 		"next.revise":         "按每条未通过检查的 suggestion 修改草稿，然后再检查：%s",
 		"next.pass":           "通过了程序检查%s。用你自己的方式发送（a2h 不发送消息）；发完或发送失败都要记一笔：%s",
 		"next.pass_approval":  "通过了程序检查%s。需要审批：先把文本交给本人过目，本人同意后再发送（a2h 不发送消息）；发完记一笔：%s",
-		"next.judge_pending":  "；%d 条模型评审项在 M0 中没有执行，请自己对照它们再读一遍草稿",
+		"next.judge_pending":  "；%d 条模型评审项还没有执行，请自己对照它们再读一遍草稿",
 	},
 	EN: {
 		"max_chars.suggest":   "Cut to %d characters or fewer (now %d): keep the conclusion and the request, and link to a document for details",
@@ -77,6 +77,6 @@ var catalog = map[string]map[string]string{
 		"next.revise":         "Revise the draft following each failed check's suggestion, then check again: %s",
 		"next.pass":           "Passed the programmatic checks%s. Send it by your own means (a2h does not send messages), then record it, also when sending failed: %s",
 		"next.pass_approval":  "Passed the programmatic checks%s. Approval is required: give the text to your human to review first and send only once they agree (a2h does not send messages); then record it: %s",
-		"next.judge_pending":  "; the %d judge items were not evaluated in M0, so reread the draft against them yourself",
+		"next.judge_pending":  "; the %d judge items are not evaluated yet, so reread the draft against them yourself",
 	},
 }

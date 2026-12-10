@@ -2,6 +2,28 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## Unreleased
+
+a2h now knows who a person is on each platform and keeps a record of what was sent. It still does not send: agents send by their own means (an API, a CLI, computer use in a chat app, or a person) and record the result in a2h.
+
+- **Platform accounts.** A contact can have accounts on Lark/Feishu, WeChat, WeCom, Slack, DingTalk, Teams, Telegram, WhatsApp, Discord or any other platform, several per platform told apart by a label, one of them preferred. Identifier fields (open_id, wxid, user_id, email, phone) are normalized, unique per platform and masked by default; descriptive fields (name, remark, nickname) help find the person in an app. Manage them with `a2h contact account set|remove` or `--account` on `contact add|update`; `a2h platform list` shows each platform's fields. See `docs/contacts.md`.
+- **Reach.** `a2h contact reach --to <id> [--platform <p>]` returns how to find the person on that platform, unmasked, together with how to address them, their timezone and quiet hours. `brief get --channel <platform>` includes the same accounts. `contact find --account lark.open_id=...` finds who a message came from; `--query` also searches remarks and nicknames.
+- **Message log.** `draft check` now returns a `check_id`. After sending, `a2h message log add --check-id ... --method ... --status ...` records who it went to, on which account, the text (or only its hash with `--no-text`), the approval and the outcome, failures included. Entries are flagged when the text changed after the check, when there was no check, and when a required approval is missing. `message log list|get|prune` read and clean up the log. See `docs/records.md`.
+- **Upgrading from v0.1.0.** The database is upgraded in place (migrations 0005 and 0006). Policy packs are now written as format 2 and format 1 packs are still read. The identity kinds `lark_open_id`, `lark_union_id` and `slack_user_id` become account fields; `--identity` with them still works and returns a deprecation warning.
+- **Agent skill and examples.** The skill now covers reach, sending by your own means, logging every send and looking up who wrote to you. Both example address books have platform accounts, including WeChat.
+- **Help.** `a2h --help` folds the contact and message commands into one line each; `a2h contact` and `a2h message` list them.
+
+**中文**
+
+a2h 现在知道一个人在各个平台上是谁，并且会记下发了什么。a2h 仍然不负责发送：Agent 用自己的方式发（API、CLI、在聊天软件里用 computer use，或者由人来发），发完把结果记到 a2h。
+
+- **平台账号。** 联系人可以有飞书、微信、企业微信、Slack、钉钉、Teams、Telegram、WhatsApp、Discord 或其他任何平台的账号；同一平台可以有多个，用 label 区分，其中一个设为首选。标识字段（open_id、wxid、user_id、邮箱、手机号）会规范化，在同一平台内唯一，默认打码；描述字段（名字、备注名、昵称）用来在软件里找到人。用 `a2h contact account set|remove` 或 `contact add|update` 的 `--account` 管理；`a2h platform list` 列出每个平台的字段。详见 `docs/contacts.zh-CN.md`。
+- **定位。** `a2h contact reach --to <id> [--platform <平台>]` 返回在这个平台上怎么找到这个人（不打码），以及称呼、时区和免打扰时段。`brief get --channel <平台>` 也会带上这些账号。`contact find --account lark.open_id=...` 用来查出消息是谁发来的；`--query` 也会搜索备注名和昵称。
+- **消息记录。** `draft check` 现在会返回 `check_id`。发完以后用 `a2h message log add --check-id ... --method ... --status ...` 记下发给了谁、用的哪个账号、文本（加 `--no-text` 只存哈希）、审批情况和结果，发送失败也要记。检查之后改过文本、没有检查、或缺少必需的审批时，记录会带上标记。`message log list|get|prune` 用来查看和清理记录。详见 `docs/records.zh-CN.md`。
+- **从 v0.1.0 升级。** 数据库原地升级（迁移 0005 和 0006）。策略包改用格式 2 写出，格式 1 仍然可以读取。身份类型 `lark_open_id`、`lark_union_id`、`slack_user_id` 变成平台账号的字段；`--identity` 继续支持它们，但会给出弃用提示。
+- **Agent Skill 与示例。** Skill 新增：定位联系人、用自己的方式发送、每次发送都记录、收到消息先查出对方是谁。中英文两套示例通讯录都补上了平台账号，包括微信。
+- **帮助。** `a2h --help` 把联系人和消息相关的命令各折叠成一行；`a2h contact`、`a2h message` 会列出全部子命令。
+
 ## v0.1.0
 
 First release: a local CLI and SQLite store that tells AI agents how to write to specific people, and checks their drafts before anything is sent. a2h does not send messages yet.

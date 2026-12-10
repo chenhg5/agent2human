@@ -1,19 +1,24 @@
 # Synthetic address book for trying a2h. Every person, number and id here is
 # made up. Load it on top of the default policy:
 #   a2h init && a2h policy apply --file examples/people.yaml
-version: 1
+version: 2
 
 channels:
   - id: lark
     name: 飞书
     description: 飞书私聊；消息卡片较窄
     knobs: {length: {max_chars: 300}}
+  - id: wechat
+    name: 微信
+    description: 微信私聊；通过 computer use 在微信里发送
+    knobs: {length: {max_chars: 300}}
   - id: email
     name: 邮件
     knobs: {structure: context_first}
 
 contacts:
-  # 老板 — three identities on three platforms, personal preferences, a personal rule.
+  # 老板 — a phone number, accounts on three platforms (WeChat preferred),
+  # personal preferences, a personal rule.
   - id: c_zhang
     name: 张总
     org: 示例科技
@@ -21,8 +26,20 @@ contacts:
     roles: [{role: boss, primary: true}]
     identities:
       - "phone:+86 138 0000 0000"
-      - "lark_union_id:on_example_zhang"
-      - "slack_user_id:U0EXAMPLE1"
+    accounts:
+      - platform: wechat
+        wxid: wxid_example_zhang
+        remark: 张总-示例科技
+        nickname: 张三
+        primary: true
+      - platform: lark
+        open_id: ou_example_zhang
+        union_id: on_example_zhang
+        name: 张三
+      - platform: slack
+        user_id: U0EXAMPLE1
+        display_name: zhang
+        workspace: 示例科技
     knobs: {length: {max_lines: 3}, honorific: 张总, timing: {quiet_hours: "21:00-10:00"}}
     tags: [只看结论, 决策人]
     notes: 预算相关的事项先和本人确认
@@ -34,6 +51,8 @@ contacts:
     title: 研发经理
     roles: [{role: manager, primary: true}]
     identities: ["email:wang@example.com"]
+    accounts:
+      lark: {open_id: ou_example_wang, name: 王五}
     knobs: {honorific: 王经理}
 
   # 平级 — prefers several questions in one message: turns off an overridable rule.
@@ -42,7 +61,11 @@ contacts:
     org: 示例科技
     title: 后端工程师
     roles: [{role: peer, primary: true}]
-    identities: ["email:li@example.com", "slack_user_id:U0EXAMPLE2"]
+    identities: ["email:li@example.com"]
+    accounts:
+      - {platform: lark, open_id: ou_example_li, name: 李四, primary: true}
+      - {platform: wechat, wxid: wxid_example_li, remark: 李工-后端}
+      - {platform: slack, user_id: U0EXAMPLE2, display_name: lisi}
     knobs: {honorific: 李工, emoji: free}
     tags: [后端, 支付]
     disable_rules: [one_core_ask]
@@ -54,6 +77,8 @@ contacts:
     title: 前端工程师
     roles: [{role: report, primary: true}]
     identities: ["email:chen@example.com"]
+    accounts:
+      lark: {open_id: ou_example_chen, name: 陈六}
     knobs: {honorific: 小陈}
 
   # 外部客户
@@ -63,6 +88,11 @@ contacts:
     title: 采购负责人
     roles: [{role: customer, primary: true}]
     identities: ["email:liu@customer.example.com"]
+    accounts:
+      # 外部联系人：两个微信，用 label 区分
+      - {platform: wechat, wechat_id: liu_example_buyer, remark: 刘总-示例客户-采购, primary: true}
+      - {platform: wechat, label: 私人, wxid: wxid_example_liu, remark: 刘总（私人）}
+      - {platform: wecom, external_userid: wm_example_liu, name: 刘七, corp: 示例客户公司}
     knobs: {honorific: 刘总}
 
 rules:

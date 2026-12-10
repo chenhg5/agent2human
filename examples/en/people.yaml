@@ -1,19 +1,24 @@
 # Synthetic address book for trying a2h in English. Every person, number and
 # id here is made up. Load it on top of the English default policy:
 #   a2h init --lang en && a2h policy apply --file examples/en/people.yaml
-version: 1
+version: 2
 
 channels:
   - id: slack
     name: Slack
     description: Slack direct message
     knobs: {length: {max_chars: 500}}
+  - id: wechat
+    name: WeChat
+    description: WeChat direct message, sent with computer use
+    knobs: {length: {max_chars: 300}}
   - id: email
     name: Email
     knobs: {structure: context_first}
 
 contacts:
-  # Executive: three identities on three platforms, personal limits, quiet hours, a personal rule.
+  # Executive: phone and email, accounts on three platforms (Slack preferred),
+  # personal limits, quiet hours, a personal rule.
   - id: c_dana
     name: Dana Chen
     org: Example Corp
@@ -22,7 +27,10 @@ contacts:
     identities:
       - "phone:+1 415 555 0100"
       - "email:dana@example.com"
-      - "slack_user_id:U0EXAMPLE1"
+    accounts:
+      - {platform: slack, user_id: U0EXAMPLE1, display_name: dana, workspace: Example Corp, primary: true}
+      - {platform: whatsapp, phone: "+1 415 555 0100", name: Dana Chen}
+      - {platform: wechat, wxid: wxid_example_dana, remark: Dana (Example Corp)}
     knobs: {length: {max_lines: 3}, honorific: Dana, timing: {quiet_hours: "21:00-09:00"}}
     tags: [bottom line only, decision maker]
     notes: Check budget items with her before sending
@@ -34,6 +42,8 @@ contacts:
     title: Engineering Manager
     roles: [{role: manager, primary: true}]
     identities: ["email:sam@example.com"]
+    accounts:
+      slack: {user_id: U0EXAMPLE3, display_name: sam}
     knobs: {honorific: Sam}
 
   # Peer: prefers several questions in one message, so turns off an overridable rule.
@@ -42,7 +52,10 @@ contacts:
     org: Example Corp
     title: Backend Engineer
     roles: [{role: peer, primary: true}]
-    identities: ["email:alex@example.com", "slack_user_id:U0EXAMPLE2"]
+    identities: ["email:alex@example.com"]
+    accounts:
+      - {platform: slack, user_id: U0EXAMPLE2, display_name: alex, primary: true}
+      - {platform: telegram, user_id: "100000002", handle: alex_example}
     knobs: {honorific: Alex, emoji: free}
     tags: [backend, payments]
     disable_rules: [one_core_ask]
@@ -54,6 +67,8 @@ contacts:
     title: Frontend Engineer
     roles: [{role: report, primary: true}]
     identities: ["email:riley@example.com"]
+    accounts:
+      slack: {user_id: U0EXAMPLE4, display_name: riley}
     knobs: {honorific: Riley}
 
   # External customer
@@ -63,6 +78,10 @@ contacts:
     title: Head of Procurement
     roles: [{role: customer, primary: true}]
     identities: ["email:jordan@customer.example.com"]
+    accounts:
+      # External contact: works with the team over WeChat and Teams.
+      - {platform: wechat, wechat_id: jordan_example, remark: Jordan Lee (Example Customer), primary: true}
+      - {platform: teams, email: jordan@customer.example.com, display_name: Jordan Lee, workspace: Example Customer Inc.}
     knobs: {honorific: Jordan}
 
 rules:

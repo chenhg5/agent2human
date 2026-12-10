@@ -21,7 +21,7 @@ for dir in bin/a2h_*_*; do
 	cp "$dir"/a2h* "$stage/"
 	cp "$root/LICENSE" "$root/README.md" "$root/README.zh-CN.md" "$root/CHANGELOG.md" "$stage/"
 	mkdir -p "$stage/docs"
-	cp "$root/docs/ui.md" "$root/docs/ui.zh-CN.md" "$stage/docs/"
+	cp "$root/docs/ui.md" "$root/docs/ui.zh-CN.md" "$root/docs/contacts.md" "$root/docs/contacts.zh-CN.md" "$root/docs/records.md" "$root/docs/records.zh-CN.md" "$stage/docs/"
 	cp -R "$root/skills" "$stage/skills"
 	cp -R "$root/examples" "$stage/examples"
 	case "$platform" in

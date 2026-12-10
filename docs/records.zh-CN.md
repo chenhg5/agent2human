@@ -1,0 +1,71 @@
+# 消息记录
+
+a2h 不发送消息。Agent 用自己的方式发（接口、命令行、在聊天软件里用 computer use，或者把文本交给本人），发完把结果记下来。这份记录就是「Agent 以本人名义对谁说过什么」，也能看出发出去的文本是不是检查过的那一版。[English](records.md)
+
+## 流程
+
+1. `a2h draft check ...`，记下输出里的 `check_id`（`ck_0001`）。a2h 会存下这次检查的文本哈希、结论、审批要求和策略版本。
+2. 简报要求审批时，先拿到审批。
+3. 用自己的方式发出去。
+4. 记一笔，发送失败也要记：
+
+```sh
+a2h message log add --check-id ck_0001 --to c_zhang --platform wechat --account wechat.wxid=wxid_example_zhang \
+  --method computer_use --status sent --text-file final.txt --approved-by 本人
+```
+
+`draft check` 通过时，输出的 `next` 里会给出这条命令，`check_id` 已经填好。
+
+## 一条记录的字段
+
+| 字段 | 含义 |
+|---|---|
+| `id`、`created_at` | `ml_0001`；记录时间（UTC） |
+| `actor` | 哪个 Agent 或者人发的（自由文本，`--actor`） |
+| `to[]`、`platform`、`account` | 收件人、平台，以及用的哪个账号（`--account platform.field=value` 存成 `{platform, field, value}`） |
+| `scenario`、`channel` | 默认取检查时的值 |
+| `text`、`text_sha256` | 最终文本；加 `--no-text` 时只存哈希，`text` 为 `null` |
+| `check_id`、`verdict`、`policy_version` | 发之前那次检查 |
+| `approval`、`approved_by`、`approved_at` | `required` 或 `none`；谁审批的、什么时候（默认为记录时间） |
+| `method` | `cli`、`api`、`computer_use`、`human` 或 `other` |
+| `status`、`error` | `sent`、`failed`、`cancelled` 或 `scheduled`；失败原因 |
+| `external_ref`、`in_reply_to`、`notes` | 平台上的消息 id、回复的是哪条、备注 |
+
+## 标记
+
+记录总会写入。以下三个标记提示需要人看一眼，输出里同时给出对应的 warning：
+
+| 标记 | 什么时候出现 |
+|---|---|
+| `text_changed_after_check` | 最终文本的哈希和检查时不一致。换行符、行尾空格、首尾空行不算改动，其他任何修改都算 |
+| `unchecked` | 没有 `--check-id`（比如本人直接发的） |
+| `approval_missing` | 检查时的 gate 是 `required`，但 `--approved-by` 为空 |
+
+```json
+{
+  "flags": ["text_changed_after_check", "approval_missing"],
+  "warnings": [
+    "text_changed_after_check: the text differs from the text checked in ck_0001; check the final text with a2h draft check before sending next time",
+    "approval_missing: the brief requires approval and --approved-by is empty; tell your human"
+  ]
+}
+```
+
+其他 warning：检查时的收件人和记录的不同、检查没通过却发了、`--account` 不属于任何收件人、`status failed` 但没写 `--error`。
+
+## 查看和清理
+
+```sh
+a2h message log list --to c_zhang --since 2026-05-01
+a2h message log list --flag text_changed            # 还有 unchecked、approval_missing
+a2h message log list --platform wechat --status failed
+a2h message log get --id ml_0001
+a2h message log prune --before 2026-01-01 --dry-run  # 看看会删多少
+a2h message log prune --before 2026-01-01
+```
+
+`list` 按时间倒序，默认最多 50 条（`--limit 0` 列出全部）。`prune` 删除该日期之前的记录，以及没有被剩余记录引用的检查。
+
+## 隐私
+
+记录只存在本机的数据库里，文件权限是 0600（仅属主可读写）。用 `--no-text` 可以只存哈希，用 `prune` 删除旧记录。错误信息里 `--text` 的值回显为 `***`。
