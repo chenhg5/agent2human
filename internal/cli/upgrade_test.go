@@ -285,7 +285,7 @@ func TestUpgradeFromV030(t *testing.T) {
 		SchemaVersion int `json:"schema_version"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 11 {
+	if v.SchemaVersion != 12 {
 		t.Fatalf("schema after upgrade: %d", v.SchemaVersion)
 	}
 	// Setup runs on the upgraded store: the existing contacts are matched
