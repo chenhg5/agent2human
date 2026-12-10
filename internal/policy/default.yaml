@@ -92,7 +92,7 @@ scenarios:
     knobs: {length: {level: very_short}}
   - id: push_back
     name: 推回
-    description: 对方提出的要求接不下来，需要婉拒、调整范围或商量另一个时间
+    description: 对方提出的要求接不下来，需要拒绝或婉拒、推迟、调整范围，尽量给出替代方案
     template: [summary, reason, alternative]
   - id: apologize
     name: 道歉
