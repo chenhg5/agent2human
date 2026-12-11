@@ -2,31 +2,121 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
-## Unreleased
+## v0.11.0
 
-- **A signature for one message.** When the user says so for a message ("send this one in my voice", "send this one as yourself"), `brief get` and `draft check` take `--identity agent|as_user` with `--said "<their words>"` and `--via cli|web|chat`. Switching to ghostwriting where the settings do not needs their words (`said_required`); switching to the agent needs none. A request goes up to `as_user` at most, so important messages still wait for the user: `as_user_direct` is refused (`identity_override_limit`). External people can be ghostwritten this way, with the `as_user_external` warning; with several recipients the whole message follows the request instead of falling back to the agent. The brief says it was asked for (`format.identity_from: "request"`, `format.identity_configured`), and `--plain` starts with "This time as you asked". The check records `identity_override`; `draft render`, the re-check of a text edited while approving and `message log add` follow it (a different `--identity` on the log warns `identity_differs_from_check`), and `a2h digest` lists such messages. HTTP: `GET /api/brief` and `POST /api/draft/check` take `identity`; on the page the signed-in user picks it themselves, so no words are needed (recorded via web, and the digest says "chosen by you on the web"); without it nothing changes. The database migrates to schema 22 (migration 0022).
-- **Scenarios are gone.** The built-in scenarios (ask for information, status update, bad news, push back, apology, ...) were removed: no list of them is ever complete. What a message looks like is the message format's business (`format.template`), and the brief no longer has a scenario layer, template or scenario settings (`brief.scenario` stays, always empty, and `template` is always `[]`, so older clients keep working). `brief get` no longer needs `--scenario`.
-- **Older agents.** `--scenario` on `brief get`, `draft check`, `message log add`, `voice correct` and in `judge eval` sets, and HTTP's `scenario` field or parameter, are still accepted and ignored: the verdict is exactly the same as without, plus the warning `scenario_ignored`. `a2h scenario list` and `scenario get` still answer (an empty list; "removed") but are hidden from help and `a2h schema`.
-- **Ghostwriting is checked by what the text says.** `as_user_high_risk` no longer looks at scenarios: a ghostwritten draft that brings bad news (delays, outages, over budget), pushes back (can't do it, has to wait), apologizes or asks the other side to decide now waits for the user, like commitments, money and personnel already did, with a reason in words ("Bad news sent as you: you see it first"). Chinese and English; bad news after a negation does not count ("no delay"), push-back words always do ("I can't make it"); courtesy apologies ("sorry for the late reply") and picking a time or place ("your call on the time") do not count. Keywords only: a rephrasing they miss is not held (a judge is not asked, so the gate stays deterministic). It applies to messages switched to `as_user` for one message too.
-- **Your data.** Opening an older database deletes the built-in scenarios and their four rules once, where unchanged (compared with every version shipped). Scenarios you added or changed, and rules and settings you put on `scenario:<id>`, are kept but no longer apply: briefs and `policy validate` list them (`scenario_leftovers`) so you can move them to a person, chat, tag or message format. Nothing new can be put on a scenario (`scope_removed`). Checks, the message log and voice corrections keep their recorded scenario, read only.
-- **Policy format 8.** Exports no longer write `scenarios`; older files still import (built-in scenarios dropped, yours kept without effect, warning `scenarios_removed`). Removing scenarios itself changes no table.
-- **Why a draft waits for you.** A check now keeps the reasons it found, including those read from the text (money, bad news, an apology, ...), and the approval shows them first, then any the brief adds; before, a ghostwritten draft could ask for your look without saying why. Approvals of older checks show the brief's reasons as before. Schema 23 (migration 0023).
-- **Backups.** `a2h backup create` writes everything to one owner-only `.tar.gz`: a consistent snapshot of the database (contacts, rules, formats, message log, checks, approvals, voice samples and corrections, the judge setting with only its key's variable name) and the avatars, with a manifest of versions and counts. The web page's sign-in state and log, the update cache and the skills list stay behind. `a2h backup restore --file <f>` checks the file (known entries only, checksums, sizes, SQLite integrity), refuses a backup from a newer a2h (`backup_too_new`) and upgrades an older one; `--dry-run` compares it with the current data, and the real restore needs `--yes`, backs the current data up to `backups/` first, swaps the files in all at once and is recorded in policy history (`--via`, `--said`). `a2h backup list` shows the automatic backups. INSTALL has a new section on moving to another computer.
-- **Policy files and backups over HTTP**, for the page: `GET /api/policy/export`, `POST /api/policy/preview` (validate and dry run together), `POST /api/policy/apply?confirm=1`, `GET /api/backup`, `POST /api/backup/preview` and `POST /api/backup/restore?confirm=1`, signed-in only, with upload limits and structured errors.
-- **Upgrades no longer collide.** When several processes open an older database at once (the workbench and agents right after an update), they take turns: the first applies the migrations and one-time policy upgrades, the others wait and find them done. Before, some of them failed with `duplicate column name` and a one-time upgrade could be recorded twice in the policy history. The turn-taking uses a small `a2h.db.lock` file next to the database (owner-only, safe to delete while a2h is not running).
+Released 2026-12-11. Scenarios are gone, one message can be signed differently, and your data can be backed up, restored, exported and imported. What a message looks like is now the message format's business, and whether a message sent in your voice waits for your look is read from what it says instead of from a scenario an agent picked. When you say so for one message, an agent can send that one in your voice or as itself. A backup file holds everything to move a2h to another computer, and the workbench exports and imports the rules and restores backups.
+
+**Upgrading.** The database migrates in place to **schema 23** the first time the new a2h opens it (migrations 0022 and 0023). The policy format is now **format 8**: exports no longer write `scenarios`, and older policy files still read as before. The built-in scenarios and their four rules (`bad_news_early`, `follow_up_reference`, `push_back_alternative`, `apologize_no_excuses`) are deleted once where unchanged. Scenarios you added or changed, and rules and settings you put on a scenario, are kept but no longer apply; briefs, `policy validate` and the Rules page point them out so you can move them. Older agents and skills that pass `--scenario` keep working: the result is exactly the same, with one more warning, `scenario_ignored`; run `a2h skills update` after upgrading. The example commands no longer pass `--scenario`. When several processes open an older database at once, they take turns upgrading it (`a2h.db.lock`). From v0.8.0 or later, run `a2h self-update`; from v0.7.0 or older, install once more as in INSTALL step 2.
+
+### Scenarios are gone
+
+- The built-in scenarios (ask for information, status update, bad news, push back, apology, ...) were removed: no list of them is ever complete. What a message looks like is the message format's business (`format.template`), and the brief no longer has a scenario layer, template or scenario settings (`brief.scenario` stays, always empty, and `template` is always `[]`, so older clients keep working). `brief get` no longer needs `--scenario`.
+- Older agents: `--scenario` on `brief get`, `draft check`, `message log add`, `voice correct` and in `judge eval` sets, and HTTP's `scenario` field or parameter, are still accepted and ignored: the verdict is exactly the same as without, plus the warning `scenario_ignored`. `a2h scenario list` and `scenario get` still answer (an empty list; "removed") but are hidden from help and `a2h schema`.
+- Your data: opening an older database deletes the built-in scenarios and their four rules once, where unchanged (compared with every version shipped). Scenarios you added or changed, and rules and settings you put on `scenario:<id>`, are kept but no longer apply: briefs and `policy validate` list them (`scenario_leftovers`) so you can move them to a person, chat, tag or message format. Nothing new can be put on a scenario (`scope_removed`). Checks, the message log and voice corrections keep their recorded scenario, read only.
+- Policy format 8: exports no longer write `scenarios`; older files still import (built-in scenarios dropped, yours kept without effect, warning `scenarios_removed`). Removing scenarios itself changes no table.
+
+### Ghostwriting is checked by what the text says
+
+- `as_user_high_risk` no longer looks at scenarios: a draft sent in your voice that brings bad news (delays, outages, over budget), pushes back (can't do it, has to wait), apologizes or asks the other side to decide waits for you, like commitments, money and personnel already did, with a reason in words ("Bad news sent as you: you see it first"). It applies to messages switched to your voice for one message too.
+- Chinese and English. Bad news after a negation does not count ("no delay", "won't slip"); push-back words carry their own "not" and always count ("I can't make it"). An apology counts when it admits a fault ("my bad", "sorry, that was our mistake"), not as a courtesy ("sorry to bother you", "sorry for the late reply", "sorry I'm late"). Picking a time or a place ("your call on the time") is not a decision.
+- Keywords only: a rephrasing they miss is not held (a judge is not asked, so the gate stays deterministic and costs nothing).
+
+### A signature for one message
+
+- When the user says so for a message ("send this one in my voice", "send this one as yourself"), `brief get` and `draft check` take `--identity agent|as_user` with `--said "<their words>"` and `--via cli|web|chat`. Switching to ghostwriting where the settings do not needs their words (`said_required`); switching to the agent needs none.
+- A request goes up to `as_user` at most, so important messages still wait for the user: `as_user_direct` is refused (`identity_override_limit`). External people can be ghostwritten this way, with the `as_user_external` warning; with several recipients the whole message follows the request instead of falling back to the agent.
+- The brief says it was asked for (`format.identity_from: "request"`, `format.identity_configured`), and `--plain` starts with "This time as you asked". The check records `identity_override`; `draft render`, the re-check of a text edited while approving and `message log add` follow it (a different `--identity` on the log warns `identity_differs_from_check`), and `a2h digest` lists such messages.
+- HTTP: `GET /api/brief` and `POST /api/draft/check` take `identity`; on the page the signed-in user picks it themselves, so no words are needed (recorded via web, and the digest says "chosen by you on the web"); without it nothing changes. Approval views and message summaries carry `identity_override`. Schema 22 (migration 0022).
+
+### Why a draft waits for you
+
+- A check now keeps the reasons it found, including those read from the text (money, bad news, an apology, ...), and the approval shows them first, then any the brief adds; before, a draft sent in your voice could ask for your look without saying why. Approvals of older checks show the brief's reasons as before. Schema 23 (migration 0023).
+
+### Backups and restores
+
+- `a2h backup create` writes everything to one owner-only `.tar.gz`: a consistent snapshot of the database (contacts, rules, formats, message log, checks, approvals, voice samples and corrections, the judge setting with only its key's variable name) and the avatars, with a manifest of versions and counts. The web page's sign-in state and log, the update cache and the skills list stay behind.
+- `a2h backup restore --file <f>` checks the file (known entries only, checksums, sizes, SQLite integrity), refuses a backup from a newer a2h (`backup_too_new`) and upgrades an older one. `--dry-run` compares it with the current data; the real restore needs `--yes`, backs the current data up to `backups/` first, swaps the files in all at once and is recorded in policy history (`--via`, `--said`). `a2h backup list` shows the automatic backups.
+- INSTALL has a new section on backups and moving to another computer.
+
+### Export and import on the web
+
+- HTTP, signed-in only, with upload limits and structured errors: `GET /api/policy/export`, `POST /api/policy/preview` (validate and dry run together), `POST /api/policy/apply?confirm=1`, `GET /api/backup`, `POST /api/backup/preview` and `POST /api/backup/restore?confirm=1`.
+- Settings → Data: export the rules (YAML or JSON), saying what is and isn't in the file. Import rules: the file is previewed first and the changes listed in words; turning on writing in your voice is called out and needs its own confirmation; nothing changes until confirmed. Files too large or unreadable explain themselves (line numbers for policy errors).
+- Download a backup (everything, including the message log, voice examples and photos; no keys; keep it yourself). Restore a backup: when and by which a2h it was made, its counts next to the current data, a tick before Restore; afterwards where the copy of the old data is, and every page reloads. A backup from a newer a2h asks to update a2h first.
+
+### Workbench
+
+- No page mentions scenarios: Try a message no longer asks what a message is about, and formats have no scenario places. The Rules page lists rules and settings left on a scenario; a rule opens to be moved and cannot be saved until it has a place that applies. History keeps the scenario a message was recorded with.
+- Try a message: "How this one is signed", their setting or the other way for this message only. Signed by the agent shows the footer and can use a message format; in your voice it is plain text without a footer.
+- Messages: a mark on messages signed differently, with which way, how they are normally signed and your words (or "you picked it on the web"). To do: This week lists them, and an approval card says when its draft's signature was changed.
+- The settings dialog, the person editor and the photo cropper load when opened: the first screen drops to 195 KB.
+
+### Fixes
+
+- Upgrades no longer collide. When several processes open an older database at once (the workbench and agents right after an update), they take turns: the first applies the migrations and one-time policy upgrades, the others wait and find them done. Before, some of them failed with `duplicate column name` and a one-time upgrade could be recorded twice in the policy history. The turn-taking uses a small `a2h.db.lock` file next to the database (owner-only, safe to delete while a2h is not running).
+
+### Skills
+
+- The communicate skill no longer picks scenarios: it gets the brief for the person and follows `brief.format`. It passes `--identity` with the user's words only when they asked for one message to be signed differently, never on its own.
+- It runs `backup restore` and `policy apply` only when asked, after a dry run and the user's yes (`--yes --via chat --said`), and never sends or uploads a backup file.
 
 **中文**
 
-- **这一条临时指定署名。** 用户明确说「这条用我的口吻发」或「这条用你自己的名义发」时，`brief get` 和 `draft check` 可以带 `--identity agent|as_user`，加上 `--said "<用户原话>"` 和 `--via cli|web|chat`。原本不是代笔、这次改成代笔，必须带原话（否则 `said_required`）；改成 agent 署名不需要。最多改到 `as_user`，重要的仍然先给用户过目：`as_user_direct` 会被拒（`identity_override_limit`）。外部联系人也能这样代笔，但保留 `as_user_external` 警告；多个收件人时整条按指定，不再降级成 agent。brief 里写明是临时指定（`format.identity_from: "request"`、`format.identity_configured`），`--plain` 第一句说明「这次按你指定的方式」。检查记下 `identity_override`；`draft render`、过目时改字后的重新检查、`message log add` 都沿用它（log 的 `--identity` 不一致时警告 `identity_differs_from_check`），`a2h digest` 列出这些消息。HTTP：`GET /api/brief` 和 `POST /api/draft/check` 加 `identity`；网页上是登录的用户本人自己选的，不需要原话（记为 via web，digest 里写「你在网页上选的」）；不传时行为不变。数据库迁移到 schema 22（迁移 0022）。
-- **去掉了「场景」。** 内置的场景（索取信息、同步进度、汇报坏消息、推回、道歉……）全部去掉了：场景永远列不全。消息长什么样交给消息格式（`format.template`），简报里不再有场景层、场景模板和场景上的设置（`brief.scenario` 仍然在，但永远为空，`template` 永远是 `[]`，旧客户端照常能用）。`brief get` 不再要求 `--scenario`。
-- **旧版 agent。** `brief get`、`draft check`、`message log add`、`voice correct` 的 `--scenario`，`judge eval` 标注集里的 `scenario`，以及 HTTP 的 `scenario` 字段和参数，都照收不报错、直接忽略：结论和不传时完全一样，只多一条 `scenario_ignored` 提示。`a2h scenario list` 和 `scenario get` 还能调用（返回空列表、说明已去掉），但不再出现在帮助和 `a2h schema` 里。
-- **代笔过目改看内容。** `as_user_high_risk` 不再看场景：用你的口吻代发的草稿，内容里有坏消息（延期、故障、超预算）、推回（做不了、得往后推）、道歉、请对方拍板的，和承诺、钱、人事一样先给你过目，理由用人话写（「代你发的坏消息，先给你过目」）。中英文都支持，否定说法不算（「没有延期」）。只看关键词，换了说法可能漏掉（不调用判断器，过目与否保持确定）。临时指定成代笔的消息同样适用。
-- **已有数据。** 打开旧数据库时，没改过的内置场景和它们的 4 条规矩会删掉一次（和每个发布过的版本比对）。你自己加的或改过的场景，以及你挂在 `scenario:<id>` 上的规矩和设置都保留，但不再生效：简报和 `policy validate` 会列出来（`scenario_leftovers`），方便你挪到人、群、标签或消息格式上。场景上不能再加新东西（`scope_removed`）。检查记录、消息记录和改过的说法里原有的 scenario 值保留，只读。
-- **策略格式 8。** 导出不再写 `scenarios`；旧文件照常能导入（内置场景丢掉，你自己的保留但不生效，给出 `scenarios_removed` 提示）。去掉场景本身不改数据库结构。
-- **为什么要过目。** 检查会存下它找到的理由，包括从内容里看出来的（钱、坏消息、道歉……），过目页先显示这些，再加上简报的理由；以前代笔的草稿可能只要求过目、却不说为什么。旧检查的过目照旧只显示简报的理由。schema 23（迁移 0023）。
-- **备份。** `a2h backup create` 把所有东西打成一个只有你能读的 `.tar.gz`：数据库的一致快照（联系人、规矩、格式、消息记录、检查记录、过目记录、口吻样本和改过的说法、判断器设置，其中只有 key 的环境变量名）和头像，外加一份写着版本和数量的 manifest。网页的登录状态和日志、更新缓存、skill 列表不放进去。`a2h backup restore --file <f>` 先检查文件（只认识的条目、校验和、大小、SQLite 完整性），拒绝更新版本 a2h 做的备份（`backup_too_new`），旧版本的会升级；`--dry-run` 和当前数据对比，真恢复要 `--yes`，会先把当前数据备份到 `backups/`，一次性换进去，并记进策略历史（`--via`、`--said`）。`a2h backup list` 列出自动备份。INSTALL 新增「备份和换电脑」一节。
-- **网页用的策略文件和备份接口**：`GET /api/policy/export`、`POST /api/policy/preview`（校验和 dry run 一起）、`POST /api/policy/apply?confirm=1`、`GET /api/backup`、`POST /api/backup/preview`、`POST /api/backup/restore?confirm=1`，都要登录，有上传上限，错误都是结构化的。
-- **升级不再撞车。** 多个进程同时第一次打开旧库（比如更新后网页和几个 agent 一起调用），会排队：第一个做迁移和一次性的策略升级，其余的等它做完，发现已经升级好就跳过。以前会有进程报 `duplicate column name` 内部错误，一次性升级也可能在策略历史里记两遍。排队靠数据库旁边一个小文件 `a2h.db.lock`（只有本人可读写，a2h 没在运行时可以删）。
+2026-12-11 发布。去掉了场景，这一条可以临时指定署名，数据可以备份、恢复、导出和导入。消息长什么样交给消息格式；用你的口吻代发的消息要不要先给你过目，改成看内容，而不是看 agent 选了哪个场景。你对某一条明确说了，agent 就可以这一条用你的口吻发，或者用它自己的名义发。一个备份文件就能把 a2h 搬到另一台电脑，网页上也能导出导入规矩、恢复备份。
+
+**升级说明。** 新版 a2h 第一次打开数据库时会原地迁移到 **schema 23**（迁移 0022 和 0023）。策略格式改为 **格式 8**：导出不再写 `scenarios`，旧的策略文件照常能读。内置场景和它们的 4 条规矩（`bad_news_early`、`follow_up_reference`、`push_back_alternative`、`apologize_no_excuses`）没改过的会删掉一次。你自己加的或改过的场景，以及挂在场景上的规矩和设置都保留，但不再生效；简报、`policy validate` 和网页的规矩页会提示你挪走。传 `--scenario` 的旧 agent 和旧 skill 照常能用：结果完全一样，只多一条 `scenario_ignored` 提示；升级后建议跑一次 `a2h skills update`。例子里的命令不再带 `--scenario`。多个进程同时第一次打开旧库时，升级会排队进行（`a2h.db.lock`）。从 v0.8.0 及以后升级直接运行 `a2h self-update`；从 v0.7.0 及更早升级，先按 INSTALL 第 2 步重装一次。
+
+### 去掉了「场景」
+
+- 内置的场景（索取信息、同步进度、汇报坏消息、推回、道歉……）全部去掉了：场景永远列不全。消息长什么样交给消息格式（`format.template`），简报里不再有场景层、场景模板和场景上的设置（`brief.scenario` 仍然在，但永远为空，`template` 永远是 `[]`，旧客户端照常能用）。`brief get` 不再要求 `--scenario`。
+- 旧版 agent：`brief get`、`draft check`、`message log add`、`voice correct` 的 `--scenario`，`judge eval` 标注集里的 `scenario`，以及 HTTP 的 `scenario` 字段和参数，都照收不报错、直接忽略：结论和不传时完全一样，只多一条 `scenario_ignored` 提示。`a2h scenario list` 和 `scenario get` 还能调用（返回空列表、说明已去掉），但不再出现在帮助和 `a2h schema` 里。
+- 已有数据：打开旧数据库时，没改过的内置场景和它们的 4 条规矩会删掉一次（和每个发布过的版本比对）。你自己加的或改过的场景，以及你挂在 `scenario:<id>` 上的规矩和设置都保留，但不再生效：简报和 `policy validate` 会列出来（`scenario_leftovers`），方便你挪到人、群、标签或消息格式上。场景上不能再加新东西（`scope_removed`）。检查记录、消息记录和改过的说法里原有的 scenario 值保留，只读。
+- 策略格式 8：导出不再写 `scenarios`；旧文件照常能导入（内置场景丢掉，你自己的保留但不生效，给出 `scenarios_removed` 提示）。去掉场景本身不改数据库结构。
+
+### 代笔过目改看内容
+
+- `as_user_high_risk` 不再看场景：用你的口吻代发的草稿，内容里有坏消息（延期、故障、超预算）、推回（做不了、得往后推）、道歉、请对方拍板的，和承诺、钱、人事一样先给你过目，理由用人话写（「代你发的坏消息，先给你过目」）。临时指定成代笔的消息同样适用。
+- 中英文都支持。坏消息前面有否定的不算（「没有延期」「不会推迟」）；推回的词本身就带「不」，总是算（「我没法参加」）。道歉要认了错才算（「是我们的问题」「抱歉，数据搞错了」），客套的不算（「抱歉打扰」「不好意思，刚看到」「对不起我来晚了」）。约时间、约地点（「你定个时间吧」）不算请拍板。
+- 只看关键词，换了说法可能漏掉（不调用判断器，过目与否保持确定，也不花钱）。
+
+### 这一条临时指定署名
+
+- 用户明确说「这条用我的口吻发」或「这条用你自己的名义发」时，`brief get` 和 `draft check` 可以带 `--identity agent|as_user`，加上 `--said "<用户原话>"` 和 `--via cli|web|chat`。原本不是代笔、这次改成代笔，必须带原话（否则 `said_required`）；改成 agent 署名不需要。
+- 最多改到 `as_user`，重要的仍然先给用户过目：`as_user_direct` 会被拒（`identity_override_limit`）。外部联系人也能这样代笔，但保留 `as_user_external` 警告；多个收件人时整条按指定，不再降级成 agent。
+- brief 里写明是临时指定（`format.identity_from: "request"`、`format.identity_configured`），`--plain` 第一句说明「这次按你指定的方式」。检查记下 `identity_override`；`draft render`、过目时改字后的重新检查、`message log add` 都沿用它（log 的 `--identity` 不一致时警告 `identity_differs_from_check`），`a2h digest` 列出这些消息。
+- HTTP：`GET /api/brief` 和 `POST /api/draft/check` 加 `identity`；网页上是登录的用户本人自己选的，不需要原话（记为 via web，digest 里写「你在网页上选的」）；不传时行为不变。过目和消息摘要里带 `identity_override`。schema 22（迁移 0022）。
+
+### 过目页显示理由
+
+- 检查会存下它找到的理由，包括从内容里看出来的（钱、坏消息、道歉……），过目页先显示这些，再加上简报的理由；以前代笔的草稿可能只要求过目、却不说为什么。旧检查的过目照旧只显示简报的理由。schema 23（迁移 0023）。
+
+### 备份和恢复
+
+- `a2h backup create` 把所有东西打成一个只有你能读的 `.tar.gz`：数据库的一致快照（联系人、规矩、格式、消息记录、检查记录、过目记录、口吻样本和改过的说法、判断器设置，其中只有 key 的环境变量名）和头像，外加一份写着版本和数量的 manifest。网页的登录状态和日志、更新缓存、skill 列表不放进去。
+- `a2h backup restore --file <f>` 先检查文件（只认识的条目、校验和、大小、SQLite 完整性），拒绝更新版本 a2h 做的备份（`backup_too_new`），旧版本的会升级。`--dry-run` 和当前数据对比；真恢复要 `--yes`，会先把当前数据备份到 `backups/`，一次性换进去，并记进策略历史（`--via`、`--said`）。`a2h backup list` 列出自动备份。
+- INSTALL 新增「备份和换电脑」一节。
+
+### 网页上的导出和导入
+
+- HTTP 接口，都要登录，有上传上限，错误都是结构化的：`GET /api/policy/export`、`POST /api/policy/preview`（校验和 dry run 一起）、`POST /api/policy/apply?confirm=1`、`GET /api/backup`、`POST /api/backup/preview`、`POST /api/backup/restore?confirm=1`。
+- 设置 → 数据：导出规矩（YAML 或 JSON），说明文件里有什么、没有什么。导入规矩：先预览，用人话列出改动；如果会打开「用你的口吻写」，单独提示并要单独确认；确认之前什么都不改。文件太大或读不了会说明原因（策略错误带行号）。
+- 下载备份（所有东西，包括消息记录、口吻样本和照片；不含 key；自己保管）。恢复备份：显示什么时候、哪个版本的 a2h 做的，备份里的数量和当前数据并排，勾选后才能恢复；完成后说明旧数据的副本在哪，所有页面重新加载。更新版本 a2h 做的备份会提示先升级 a2h。
+
+### 网页
+
+- 页面上不再出现场景：「试一条消息」不再问消息是关于什么的，格式也不能挂到场景上。规矩页列出还挂在场景上的规矩和设置；规矩点开可以挪，没挪到会生效的地方之前不能保存。历史记录保留消息当时的场景。
+- 「试一条消息」：「这条怎么署名」，按对方的设置，或者只这一条换成另一种。由 agent 署名时带署名、可以用消息格式；用你的口吻时是不带署名的纯文本。
+- 消息记录：临时改了署名的消息有标记，详情写明改成哪种、原本怎么署名，以及你的原话（或「你在网页上选的」）。待办的「本周」列出这些消息，过目卡片会说明这条草稿临时改了署名。
+- 设置对话框、联系人编辑器和头像裁剪器打开时才加载：首屏降到 195 KB。
+
+### 修正
+
+- 升级不再撞车。多个进程同时第一次打开旧库（比如更新后网页和几个 agent 一起调用），会排队：第一个做迁移和一次性的策略升级，其余的等它做完，发现已经升级好就跳过。以前会有进程报 `duplicate column name` 内部错误，一次性升级也可能在策略历史里记两遍。排队靠数据库旁边一个小文件 `a2h.db.lock`（只有本人可读写，a2h 没在运行时可以删）。
+
+### Skill
+
+- 沟通 skill 不再选场景：按人取简报，照 `brief.format` 写。只有用户明确要求某一条换署名时，才带上 `--identity` 和用户原话，绝不自己决定。
+- 只有用户要求时才跑 `backup restore` 和 `policy apply`：先 dry run，用户同意后再带 `--yes --via chat --said` 执行；备份文件绝不发送或上传。
 
 ## v0.10.1
 

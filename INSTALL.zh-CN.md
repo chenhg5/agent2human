@@ -24,7 +24,7 @@ if command -v make >/dev/null 2>&1; then make --version; fi
 
 ```sh
 a2h_install() {
-  version=${A2H_VERSION:-v0.10.1}
+  version=${A2H_VERSION:-v0.11.0}
   base=${A2H_BASE_URL:-https://github.com/chenhg5/agent2human/releases/download/$version}
   os=$(uname -s | tr '[:upper:]' '[:lower:]')
   case "$os" in linux|darwin) ;; *) echo "unsupported OS $os: download the .zip from the release page" >&2; return 1 ;; esac
@@ -60,7 +60,7 @@ a2h_install && command -v a2h && a2h version --format json
 
 ```powershell
 function a2h_install {
-  $version = if ($env:A2H_VERSION) { $env:A2H_VERSION } else { "v0.10.1" }
+  $version = if ($env:A2H_VERSION) { $env:A2H_VERSION } else { "v0.11.0" }
   $base = if ($env:A2H_BASE_URL) { $env:A2H_BASE_URL } else { "https://github.com/chenhg5/agent2human/releases/download/$version" }
   $arch = switch ($env:PROCESSOR_ARCHITECTURE) { "AMD64" { "amd64" } "ARM64" { "arm64" } default { throw "unsupported architecture $env:PROCESSOR_ARCHITECTURE" } }
   $name = "a2h_$($version.TrimStart('v'))_windows_$arch"
@@ -100,7 +100,7 @@ command -v a2h
 test -x "$GOBIN/a2h"
 ```
 
-`command -v` 应该指向 `$GOBIN` 里的可执行文件。用这种方式安装某个已发布的版本时，`a2h version` 会显示模块的版本号（例如 `v0.10.1`）。
+`command -v` 应该指向 `$GOBIN` 里的可执行文件。用这种方式安装某个已发布的版本时，`a2h version` 会显示模块的版本号（例如 `v0.11.0`）。
 
 ### 从源码构建
 
