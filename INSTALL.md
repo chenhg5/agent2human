@@ -24,7 +24,7 @@ Prebuilt binaries for Linux, macOS and Windows (amd64 and arm64) are attached to
 
 ```sh
 a2h_install() {
-  version=${A2H_VERSION:-v0.7.0}
+  version=${A2H_VERSION:-v0.8.0}
   base=${A2H_BASE_URL:-https://github.com/chenhg5/agent2human/releases/download/$version}
   os=$(uname -s | tr '[:upper:]' '[:lower:]')
   case "$os" in linux|darwin) ;; *) echo "unsupported OS $os: download the .zip from the release page" >&2; return 1 ;; esac
@@ -60,7 +60,7 @@ The same steps in PowerShell 5.1 or newer: pick the package for this machine's a
 
 ```powershell
 function a2h_install {
-  $version = if ($env:A2H_VERSION) { $env:A2H_VERSION } else { "v0.7.0" }
+  $version = if ($env:A2H_VERSION) { $env:A2H_VERSION } else { "v0.8.0" }
   $base = if ($env:A2H_BASE_URL) { $env:A2H_BASE_URL } else { "https://github.com/chenhg5/agent2human/releases/download/$version" }
   $arch = switch ($env:PROCESSOR_ARCHITECTURE) { "AMD64" { "amd64" } "ARM64" { "arm64" } default { throw "unsupported architecture $env:PROCESSOR_ARCHITECTURE" } }
   $name = "a2h_$($version.TrimStart('v'))_windows_$arch"
@@ -100,7 +100,7 @@ command -v a2h
 test -x "$GOBIN/a2h"
 ```
 
-Expect `command -v` to point to the installed executable in `$GOBIN`. `a2h version` reports the module version (for example `v0.7.0`) when you install a tagged release this way.
+Expect `command -v` to point to the installed executable in `$GOBIN`. `a2h version` reports the module version (for example `v0.8.0`) when you install a tagged release this way.
 
 ### Build from a checkout
 

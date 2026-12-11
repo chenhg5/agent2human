@@ -2,65 +2,111 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
-## Unreleased
+## v0.8.0
 
-- **`a2h self-update`.** Installs the latest release (never a pre-release) or `--version vX.Y.Z` (older ones also need `--yes`): downloads this platform's package, verifies its SHA-256 against the release's `checksums.txt`, and replaces the executable in place (on Windows the running file moves aside to `a2h.exe.old`, removed on a later start). Any failure before the replace leaves the old a2h untouched, with a structured, retryable error where it helps. `--check` only looks; `--dry-run` lists the steps; already current exits 0. The checksum only guards against damaged downloads; signed releases come later. Upgrading from v0.7.0 or older: install once more as in INSTALL step 2 (set `A2H_VERSION`), and run `a2h skills install --target …` once for skill folders copied by hand, so later updates refresh them.
-- **`a2h skills install|update|list`.** The skills are built into the binary. `install --target claude|codex|agents|<dir>` copies them and records the directory; `self-update` then refreshes every recorded directory from the new release. Only the `a2h-communicate` and `a2h-setup` folders are ever replaced. INSTALL uses it instead of copying by hand.
-- **New-version notices.** At most once a day, in the background and with a short timeout (no command waits; offline is silent), a2h checks for a newer release. `a2h version` shows `latest` and `update_available`; `brief get`, `draft check` and `setup status` add `notices: [{code: "update_available", current, latest, message}]` once a day per version; `GET /api/meta` gives the same for the workbench. The skills tell agents to ask the user before running `a2h self-update`. `A2H_NO_UPDATE_CHECK=1` turns it all off.
-- **Windows install.** INSTALL has a PowerShell function matching the shell one: picks the architecture, verifies the checksum, installs into `%LOCALAPPDATA%\Programs\a2h` and shows how to add it to `PATH`.
+Released 2026-12-11. Platforms are open: any platform name works, and a platform's limits are ordinary rules you add, not settings a2h presets. Tone can be judged by TypeSafe (Jev), with partly judged checks and a way to measure a judge. The workbench is there when you need it: the agent starts it in the background and sends one sign-in link, every decision records where it was made and in whose words, and `a2h digest` looks back over the week. a2h now updates itself, with its skills, and says when a new version is out.
 
-- **Digest lines say what changed.** A risky change in `a2h digest` now reads like "turned off \"No insults\" (for Li), agreed in the conversation, saying ...": which rule or pack, for whom, what was done; an audience reads as "all group chats", "all direct messages", "all public posts". `policy history` entries (and `GET /api/policy/versions`) carry `action`, `rule_id`, `rule_text`, `scope` and `pack_id` (migration 0019, schema 19). New `GET /api/digest?since=7d` returns the same content as `a2h digest --format json`, for the To do page.
-
-- **Fewer false conflict hints.** `maybe_conflicts` now reports only conflicts that may be real: a permission ("may", "allowed") against a wider restriction on the same check, words or category; a requirement against a prohibition over shared words; or a numeric limit looser than a wider one, which will not take effect (`looser_limit:<check>`, with a `note` naming the stricter rule). Two restrictions pointing the same way, such as two character limits or forbidding "guarantee" next to "make no promises", are no longer reported. Permissions are matched as whole words or verb phrases, so a prohibition containing "canary" or "ability" is not one, and any negation makes a sentence a prohibition. Shared words exclude function characters and words about the addressee or the message itself (`the`, `messages`, `boss`), so they no longer count as a shared subject. Rules in the same layer that say opposite things (a permission or requirement against a prohibition) are reported too, with a note to keep one. A looser limit in the same layer is reported too, and when the stricter limit hangs on another dimension (a platform, an audience) the note says the rule does not take effect only there.
-
-- **The workbench when you need it.** `a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]` starts the workbench in the background if it is not running, detached from the agent's terminal, and returns `{url, login_url, pid, port, started}`. The port is chosen once and kept in `A2H_HOME/ui.json`. `login_url` works once and for 15 minutes; the browser then stays signed in for 30 days, across restarts. An expired session gets a plain page that says to ask the agent for a new link. Links land on the page (`#todo/ap_0003`, `#people/c_li`). The workbench exits after 60 minutes without requests, or after 24 hours while drafts or people wait for the user. `a2h ui status` and `a2h ui stop` look after it; `a2h ui` in a terminal works as before. Works on Linux, macOS and Windows.
-- **Where each decision was made.** `approval approve|reject`, `setup confirm` (new: the user confirmed in the conversation) and every command with `--yes` take `--via cli|web|chat` and `--said "<the user's words>"`. Approvals record `decided_via` and `said`, the setup session records `confirmed_via` and `confirmed_said`, and policy versions record `via`, `said` and `consent` (the warning the user agreed to). The workbench records `via: web`. `a2h policy history` (HTTP `GET /api/policy/versions`) lists them, and `message log get` shows `approval_via` and `approval_said`. This is a trail, not proof. Schema 18 (migration 0018).
-- **`a2h digest [--since 7d]`** looks back over a week: messages sent (by the agent, as the user), messages with a problem, drafts waiting and decided (and where), people to confirm, risky changes the user agreed to, and a sign-in link to To do. `--format text` gives a few lines to send the user, problems first, or "All fine this week." a2h never sends it by itself. `--since` (here and wherever a time is taken) also accepts spans such as `7d` and `36h`.
-- **Skills.** Agents send one link at setup ("N people, M need a look"). They show drafts in full in the conversation and record the user's answer there (`--via chat --said`). They explain risky changes in a sentence or two before `--yes`. They never pass sign-in links to anyone else, and they send the weekly digest when the user agrees.
-- **`make smoke`** builds a2h and runs it for real: the background workbench is started, reused, signed into and stopped.
-
-- **Platforms are open.** Any platform name works everywhere a platform is named: accounts (`platform:field=value`), public places (`group add --kind public --platform mastodon`), `brief get` and `draft check --channel`, and `message log --platform`. Nothing is "unknown" any more. a2h still knows some messaging platforms, but only to fold case and aliases (`feishu` and the Chinese name of Feishu are `lark`) and to suggest account fields in `a2h platform list`; other platforms get plain text.
-- **No platform settings.** The default packs no longer preset Twitter/X, WeChat Moments, Xiaohongshu or a WeChat official account. Channel capabilities (character and title limits, hashtags, public) are gone, and so are `a2h channel list|add|update`, `/api/channels` and the `platform_limit` check. What lark, Slack and email can render (cards, folded details, Markdown) is a2h's own default, not a setting.
-- **Platform rules are ordinary rules.** Rules hang on `platform:<any name>`, and `channel:<id>` is the same scope. They apply to every draft that goes out on that platform: `a2h rule add --scope platform:twitter --kind must --text "At most 280 characters" --check max_chars:280`. The layer sits where channels did, and it takes knobs, turned-off rules and packs. A rule can also hang on one public place (`group:<id>`). `rule add` gains `--check <type>:<value>` (HTTP: `check` in `POST /api/rules`), and the new check type `title_max_chars` checks a draft's `title`. The skill tells agents to add rules for a new platform right away, and to ask the user for a platform's limits instead of guessing them.
-- **Upgrading.** Policy format 6: `platforms` (layers: `name`, `description`, `knobs`, `disable_rules`) replaces `channels`, and formats 1 to 5 are still read. A `channels` list becomes platform layers, and its limits become rules. Opening a v0.7 database does this once:
-  - A preset platform that nobody changed and that no public place, rule or pack uses is removed.
-  - Every other channel's body and title limits become must rules on `platform:<name>` (`twitter_max_chars`, worded in the policy's language, `xiaohongshu_title_max_chars`, ...).
+**Upgrading.** The database migrates in place to **schema 19** the first time the new a2h opens it (migrations 0018 and 0019); policy packs are **format 6** (formats 1 to 5 still read).
+- **From v0.7.0 or older, install once more** with INSTALL step 2, setting `A2H_VERSION=v0.8.0` (`a2h self-update` arrived in this version). From then on `a2h self-update` keeps a2h current.
+- **Skills copied by hand:** run `a2h skills install --target claude` (or `codex`, or the directory) once for each, so later updates refresh them.
+- **Platform presets become rules,** once, on that first open:
+  - A preset public platform (Twitter/X, WeChat Moments, Xiaohongshu, WeChat official account) that nobody changed and that no public place, rule or pack uses is removed.
+  - Every other channel becomes a platform layer, and its body and title limits become must rules on `platform:<name>` (`twitter_max_chars`, worded in the policy's language, `xiaohongshu_title_max_chars`, ...).
   - Every public place's verdicts stay the same (tested against a v0.7.0 database: 45 draft checks and 9 briefs).
-  - `policy apply` counts report `platforms` instead of `channels`. The schema is unchanged.
+- **Removed:** `a2h channel list|add|update`, `/api/channels`, channel capabilities and the `platform_limit` check. In policy packs `platforms` replaces `channels`; `policy apply` counts `platforms`.
 
-- **TypeSafe as the judge.** `a2h judge set --type decision --provider typesafe --key-env TYPESAFE_API_KEY [--model jev-1.14.0] [--pass-above 0.65] [--fail-below 0.05]` (HTTP: `provider`, `pass_above`, `fail_below` in `PUT /api/judge`). One request per check: for each item a yes/no question that counts a rule that does not apply as yes, and a pick of the draft sentence that breaks it, so failures quote the draft. At or above `--pass-above` an item passes, at or below `--fail-below` it fails, in between it is left for a subagent. Rejected keys, rate limits (429), overload (529) and timeouts leave the check unjudged after one attempt, with the reason; the key never appears in output or errors. The generic decision protocol stays the default (`--provider generic`); existing settings are unchanged. See docs/judge.md.
-- **Partly judged checks.** When a judge answers some items and leaves others open, `judge_prompt` holds only the open items and `draft judge` takes answers to those only; the judge's answers stay, and `judged_by` names both (`decision:typesafe/jev-1.14.0+subagent`). Works for every judge type.
-- **`a2h judge eval --file <set.json> [--lang zh|en] [--cached]`** runs the judge over labelled drafts and counts, per rule and in total, what it caught, missed, raised wrongly and left open, with each draft's verdict, the average and largest time per call and the token usage. `examples/judge-eval` has 15 synthetic drafts and how to extend them.
+### Platforms
+
+- **Any platform name works** everywhere a platform is named: accounts (`platform:field=value`), public places (`group add --kind public --platform mastodon`), `brief get` and `draft check --channel`, `message log --platform`. a2h still knows some messaging platforms, only to fold case and aliases (`feishu` is `lark`) and to suggest account fields in `a2h platform list`; what lark, Slack and email can render is a2h's own default.
+- **Platform rules are ordinary rules** on `platform:<any name>` (`channel:<id>` is the same scope), applied to every draft sent there: `a2h rule add --scope platform:twitter --kind must --text "At most 280 characters" --check max_chars:280`. The layer takes knobs, turned-off rules and packs; a rule can also hang on one public place (`group:<id>`). `rule add` gains `--check <type>:<value>` (HTTP: `check` in `POST /api/rules`), and the new check `title_max_chars` checks a draft's `title`. The skill tells agents to add rules for a new platform and to ask the user for its limits instead of guessing.
+
+### Judging tone
+
+- **TypeSafe as the judge.** `a2h judge set --type decision --provider typesafe --key-env TYPESAFE_API_KEY [--model jev-1.14.0] [--pass-above 0.65] [--fail-below 0.05]` (HTTP: `provider`, `pass_above`, `fail_below` in `PUT /api/judge`). One request per check: a yes/no question per item and a pick of the draft sentence that breaks it, so failures quote the draft; items between the two thresholds go to a subagent. Rejected keys, rate limits, overload and timeouts leave the check unjudged after one attempt, with the reason; the key never appears in output. The generic decision protocol stays the default. See docs/judge.md.
+- **Partly judged checks.** When a judge leaves some items open, `judge_prompt` holds only those, `draft judge` takes answers to those only, and `judged_by` names both (`decision:typesafe/jev-1.14.0+subagent`).
+- **`a2h judge eval --file <set.json> [--lang zh|en] [--cached]`** counts, per rule and in total, what a judge caught, missed, raised wrongly and left open, with timings and token usage. `examples/judge-eval` has 15 synthetic drafts.
+
+### The workbench on demand, and what was decided where
+
+- **`a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]`** starts the workbench in the background if needed (detached from the agent's terminal; Linux, macOS, Windows) and returns `{url, login_url, pid, port, started}`. The port is kept in `A2H_HOME/ui.json`. `login_url` works once, for 15 minutes; the browser then stays signed in for 30 days, across restarts. The workbench exits after 60 minutes without requests, or after 24 hours while something waits for the user. `a2h ui status` and `a2h ui stop` look after it.
+- **Decisions record where they were made.** `approval approve|reject`, `setup confirm` (new) and every command with `--yes` take `--via cli|web|chat` and `--said "<the user's words>"`; the workbench records `web`. Approvals, the setup session and policy versions keep them, policy versions also keep `consent` (the warning agreed to) and what the change did: `action`, `rule_id`, `rule_text`, `scope`, `pack_id`. `a2h policy history` (HTTP `GET /api/policy/versions`) lists them. A trail, not proof.
+- **`a2h digest [--since 7d]`** looks back over the week: messages sent (by the agent, in the user's voice), messages with a problem, drafts waiting and decided, people to confirm, and risky changes the user agreed to, each saying which rule or pack, for whom, what was done, where and in their words ("turned off \"No insults\" (for Li), agreed in the conversation, saying ..."; audiences read as "all group chats", "all direct messages", "all public posts"). `--format text` gives a few lines to send, problems first. HTTP: `GET /api/digest`. a2h never sends it by itself. `--since` everywhere also takes spans such as `7d` and `36h`.
+- **Conflict hints only when a conflict may be real.** Adding or changing a rule returns `maybe_conflicts` for: a permission (whole words such as "may" or "allowed", or a Chinese verb phrase, with no negation in the sentence) against a restriction on the same check, quoted words or sensitivity category; a requirement or permission against a prohibition over a shared word (function words, words about the addressee or the message, and people's names do not count); and a numeric limit looser than another of the same check (`looser_limit:<check>`), whose `note` says the rule will not take effect, or only where the stricter one applies (a platform, an audience). These come from wider layers and from the same layer, where the note says to keep one of two opposite rules; a narrower layer is never reported. Two restrictions pointing the same way are not reported.
+
+### Updates
+
+- **`a2h self-update [--version vX.Y.Z] [--check] [--dry-run] [--yes]`** installs the latest release (never a pre-release), or a given one (older ones also need `--yes`): it downloads this platform's package, verifies its SHA-256 against the release's `checksums.txt` and replaces the executable in place (on Windows the running file moves aside to `a2h.exe.old`, removed on a later start). Any failure before the replace leaves the old a2h untouched, with a retryable error where a retry may help; already current exits 0. The checksum only guards against damaged downloads; signed releases come later.
+- **`a2h skills install --target claude|codex|agents|<dir>`, `skills update`, `skills list`.** The skills are built into the binary; install records the directory, and `self-update` refreshes every recorded one from the new release, replacing only the `a2h-communicate` and `a2h-setup` folders.
+- **New-version notices.** At most once a day, in the background with a short timeout (no command waits; offline is silent), a2h checks for a new release. `a2h version` shows `latest` and `update_available`; `brief get`, `draft check` and `setup status` add `notices: [{code: "update_available", current, latest, message}]` once a day per version; `GET /api/meta` serves the workbench banner. The skills tell agents to ask the user before updating. `A2H_NO_UPDATE_CHECK=1` turns it off.
+- **Windows install.** INSTALL has a PowerShell function matching the shell one (architecture, checksum, `%LOCALAPPDATA%\Programs\a2h`, a hint for `PATH`).
+
+### Workbench
+
+- **Platforms:** no platform settings page; platforms are free text with common names as hints; the Rules page lists the platforms in use, each a layer, and the rule form offers automatic checks (body or title at most N characters, none of these words).
+- **Rules:** a list that reads at a glance (search, an icon and rule count per layer, Anywhere first), a change log (Rules → More) saying in words what changed, for whom, where it was agreed and the user's words.
+- **TypeSafe** in the judge settings, with the two thresholds as sliders; a partly judged check says what is left for review.
+- **To do:** This week at the top (problems first, the digest's lines, the user's words), a calm empty state, and approval cards that quote the agent's note.
+- **Links and sign-in:** deep links open a draft, a person or a message (an unknown id is said in plain words); an expired session shows one plain page asking for a new link from the agent; decided drafts and messages show where the user decided and their words.
+- **A new-version banner** tells the user to ask their agent to update, dismissed per version.
+- **Layout and icons:** one layout system with a sidebar window, back and forward arrows (⌘[ and ⌘]), and a hand-drawn icon set.
+
+### Skills and tooling
+
+- The skills send one link at setup, show drafts in full in the conversation and record the user's answer there, explain risky changes before `--yes`, never pass sign-in links on, offer the weekly digest, and ask before updating.
+- `make smoke` builds a2h and runs it for real: the background workbench, a decision, the digest and installing skills.
 
 **中文**
 
-- **`a2h self-update`。** 安装最新的正式版（不含预发布），或 `--version vX.Y.Z` 指定的版本（比当前旧的还要加 `--yes`）：下载本机对应的包，用同一发布的 `checksums.txt` 校验 SHA-256，再原地替换可执行文件（Windows 上把正在运行的文件改名为 `a2h.exe.old`，下次启动时删掉）。替换前任何一步失败，旧版本都不动，错误结构化，能重试的会标明。`--check` 只查不下，`--dry-run` 列出步骤，已是最新返回 0。校验和只能防下载损坏，发布签名以后再做。从 v0.7.0 及更早升级：先按 INSTALL 第 2 步重装一次（设置 `A2H_VERSION`），以前手工复制的 Skill 目录再运行一次 `a2h skills install --target …`，之后更新时才会跟着更新。
-- **`a2h skills install|update|list`。** Skill 内置在二进制里。`install --target claude|codex|agents|<目录>` 复制过去并记下目录；之后 `self-update` 会用新版本的包更新所有记下的目录。只替换 `a2h-communicate` 和 `a2h-setup` 两个目录，别的不碰。INSTALL 改用它，不再手工复制。
-- **新版本提醒。** 最多一天一次，在后台、短超时检查有没有新版本（命令不等它，没网就安静跳过）。`a2h version` 显示 `latest` 和 `update_available`；`brief get`、`draft check`、`setup status` 每个版本每天一次带上 `notices: [{code: "update_available", current, latest, message}]`；网页用 `GET /api/meta`。Skill 让 Agent 先征得用户同意再运行 `a2h self-update`。设置 `A2H_NO_UPDATE_CHECK=1` 全部关掉。
-- **Windows 安装。** INSTALL 加了和 shell 版对等的 PowerShell 函数：选架构、校验 checksum、装到 `%LOCALAPPDATA%\Programs\a2h`，并提示怎么加到 `PATH`。
+2026-12-11 发布。平台是开放的：任何平台名字都能用，平台的限制就是你自己加的普通规矩，不再由 a2h 预设。语气可以交给 TypeSafe（Jev）来判断，支持只判了一部分的检查，也能量一量判断器准不准。工作台随叫随到：agent 在后台启动它，只给你一个登录链接；每个决定都记下在哪儿做的、你原话怎么说；`a2h digest` 帮你回看一周。a2h 现在能自己更新（连同 Skill），有新版本会提醒。
 
-- **周报里写清改了什么。** `a2h digest` 里的风险改动现在写成「关掉了「不骂人」（对李工），在对话里同意，你说：「…」」：哪条规矩或哪个规矩包、对谁、做了什么；受众写成「所有群聊」「所有私聊」「所有公开发布」。`policy history` 每条（以及 `GET /api/policy/versions`）带上 `action`、`rule_id`、`rule_text`、`scope`、`pack_id`（迁移 0019，schema 19）。新增 `GET /api/digest?since=7d`，内容和 `a2h digest --format json` 一样，给网页的待处理用。
-
-- **冲突提示更少误报。** `maybe_conflicts` 只在可能真有冲突时提示：新规矩是放宽的说法（可以、允许）且和一条更宽的限制涉及同一种检查、同样的引号词或同一个敏感类别；要求和禁止方向相反且有相同关键词；或者数值限制比一条同样生效的更宽松，取最小值后这条不会生效（`looser_limit:<检查>`，`note` 里写明是哪条更严）。两条都是限制、方向一致的（比如两个字数上限，或禁止说「保证」和「不乱承诺」）不再提示。许可词按整词或动词搭配匹配，「功能」「可能」「能力」、canary 这类不再被当成许可，句子里有否定就不算许可。共同关键词去掉了含虚字的双字（板的、的事）和只说对象或形式的词（老板、消息、the、messages），它们不再算作同一主题。同一层里说法相反的规矩（许可或要求对禁止）也会提示，note 写「和同一层的「…」说法相反，留一条就好」。同一层里更宽的上限也会提示；更严的那条挂在别的维度（平台、受众、群）上时，note 写明只在那里不生效。
-
-- **工作台随叫随到。** `a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]` 在工作台没运行时把它在后台启动（和 agent 的终端脱开），返回 `{url, login_url, pid, port, started}`。端口第一次选定后记在 `A2H_HOME/ui.json`。`login_url` 只能用一次，15 分钟内有效；之后这个浏览器 30 天内保持登录，重启后也一样。会话过期时，页面用人话说请让 agent 给一个新的登录链接。链接直接落到具体页面（`#todo/ap_0003`、`#people/c_li`）。60 分钟没有请求就自动退出；还有草稿等过目或有人待确认时，最多撑到 24 小时。`a2h ui status` 查看状态，`a2h ui stop` 停止；在终端里运行的 `a2h ui` 和以前一样。Linux、macOS、Windows 都能用。
-- **每个决定都留下在哪儿做的。** `approval approve|reject`、`setup confirm`（新增：用户在对话里确认导入）以及所有需要 `--yes` 的命令都接受 `--via cli|web|chat` 和 `--said "<用户原话>"`。审批记下 `decided_via`、`said`，导入会话记下 `confirmed_via`、`confirmed_said`，策略版本记下 `via`、`said` 和 `consent`（用户同意的那段提示）。网页上的操作记为 `web`。`a2h policy history`（HTTP：`GET /api/policy/versions`）列出这些记录，`message log get` 显示 `approval_via` 和 `approval_said`。这只是留痕，不能防伪造。schema 18（迁移 0018）。
-- **`a2h digest [--since 7d]`** 回看一周：替用户发了多少（署名 agent 和用他的口吻分开）、有问题的消息、等过目和已处理的草稿（以及在哪儿处理的）、待确认的人、用户同意过的风险改动，并附一个去“待处理”的登录链接。`--format text` 给出几行可以直接发给用户的话，有问题的放前面，没事就说“这周一切正常”。a2h 不会自己发。`--since` 在所有接受时间的地方都支持 `7d`、`36h` 这样的时长。
-- **skill。** agent 在导入后只发一个链接（“整理了 N 个人，M 个需要你看一眼”）。草稿要过目时在对话里贴出全文，用户在对话里回答后记下（`--via chat --said`）。风险改动先用一两句话讲清楚再加 `--yes`。登录链接不给用户以外的任何人。用户同意的话每周发一次 digest。
-- **`make smoke`** 编出 a2h 实际跑一遍：后台工作台的启动、复用、登录和停止。
-
-- **平台是开放的。** 凡是要写平台的地方都可以写任何名字：账号（`platform:field=value`）、公开场合（`group add --kind public --platform mastodon`）、`brief get` 和 `draft check` 的 `--channel`、`message log --platform`。不再有“不认识的平台”。a2h 仍然认识一些常用聊天平台，但只用来统一大小写和别名（`feishu`、飞书都算 `lark`），以及在 `a2h platform list` 里给出常见的账号字段；其他平台按纯文本处理。
-- **不再有平台设置。** 默认包不再预设推特、朋友圈、小红书和公众号。渠道能力（字数、标题长度、话题标签、公开）去掉了，`a2h channel list|add|update`、`/api/channels` 和 `platform_limit` 检查也一起去掉。飞书、Slack、邮件能显示什么（卡片、折叠、Markdown）是 a2h 内部的默认值，不是设置项。
-- **平台规矩就是普通规矩。** 规矩挂在 `platform:<任意名字>` 上（`channel:<id>` 是同一个作用域），发到这个平台的草稿都按它检查：`a2h rule add --scope platform:推特 --kind must --text "正文不超过 280 字" --check max_chars:280`。这一层的位置和原来的渠道一样，也可以放设置、关掉更宽的规矩、挂规矩包；规矩也可以只挂在某个公开场合上（`group:<id>`）。`rule add` 新增 `--check <类型>:<值>`（HTTP：`POST /api/rules` 里的 `check`），新增检查类型 `title_max_chars`，检查草稿的 `title`。skill 告诉 agent：遇到新平台直接加规矩，不知道平台限制时问用户，不要自己编数字。
-- **升级说明。** 策略包格式 6：`platforms`（各平台的层：`name`、`description`、`knobs`、`disable_rules`）取代 `channels`，格式 1 到 5 照样能读，其中的 `channels` 会变成平台层，限制变成规矩。打开 v0.7 的数据库时会做一次：
-  - 预设平台如果没被改过，也没有被公开场合、规矩或规矩包用到，就直接删掉。
-  - 其他渠道的正文和标题限制变成 `platform:<名字>` 上的 must 规矩（`twitter_max_chars`：“正文不超过 280 字”，`xiaohongshu_title_max_chars` 等）。
+**升级说明。** 新版 a2h 第一次打开数据库时会原地迁移到 **schema 19**（迁移 0018 和 0019）；策略包是 **格式 6**（格式 1 到 5 照样能读）。
+- **从 v0.7.0 及更早升级，要再装一次：** 按 INSTALL 第 2 步，设置 `A2H_VERSION=v0.8.0`（`a2h self-update` 是这一版才有的）。之后用 `a2h self-update` 就能保持最新。
+- **手工复制过的 Skill 目录：** 对每个目录运行一次 `a2h skills install --target claude`（或 `codex`、或那个目录），以后更新时才会跟着更新。
+- **平台预设变成规矩，** 只在第一次打开时做一次：
+  - 预设的公开平台（推特、朋友圈、小红书、公众号）如果没被改过，也没有被公开场合、规矩或规矩包用到，就删掉。
+  - 其他渠道都变成平台层，正文和标题的长度限制变成 `platform:<名字>` 上的 must 规矩（`twitter_max_chars`：“正文不超过 280 字”，`xiaohongshu_title_max_chars` 等）。
   - 每个公开场合的判定都不变（用 v0.7.0 的数据库测过：45 次草稿检查、9 份简报）。
-  - `policy apply` 的统计里 `channels` 改为 `platforms`。数据库结构不变。
+- **去掉了：** `a2h channel list|add|update`、`/api/channels`、渠道能力和 `platform_limit` 检查。策略包里 `platforms` 取代 `channels`；`policy apply` 的统计改为 `platforms`。
 
-- **用 TypeSafe 做判断器。** `a2h judge set --type decision --provider typesafe --key-env TYPESAFE_API_KEY [--model jev-1.14.0] [--pass-above 0.65] [--fail-below 0.05]`（HTTP：`PUT /api/judge` 里的 `provider`、`pass_above`、`fail_below`）。每次检查只发一个请求：每个判断项一道是非题（规矩不适用也算「是」），再从草稿里挑出违反它的那一句，所以不通过时一定引用原文。不低于 `--pass-above` 算通过，不高于 `--fail-below` 算不通过，两者之间交给 subagent 复核。密钥被拒、限流（429）、过载（529）和超时都只试一次，检查返回 unjudged 并写明原因；密钥不会出现在输出和错误信息里。通用的 decision 协议仍是默认（`--provider generic`），已有配置不受影响。详见 docs/judge.zh-CN.md。
-- **只判了一部分的检查。** 判断器回答了一部分项、其余留空时，`judge_prompt` 只包含还没判的项，`draft judge` 也只收这几项的回答；判断器的结果保留，`judged_by` 写明两者（`decision:typesafe/jev-1.14.0+subagent`）。所有判断器类型都适用。
-- **`a2h judge eval --file <标注集.json> [--lang zh|en] [--cached]`** 用判断器把标注好的草稿跑一遍，按规矩和总计统计抓到、漏掉、误报和拿不准的数量，并给出每份草稿的结论、每次调用的平均和最长耗时以及 token 用量。`examples/judge-eval` 里有 15 份合成草稿和扩充方法。
+### 平台
+
+- **任何平台名字都能用：** 账号（`platform:field=value`）、公开场合（`group add --kind public --platform mastodon`）、`brief get` 和 `draft check` 的 `--channel`、`message log --platform`。a2h 仍认识一些常用聊天平台，只用来统一大小写和别名（`feishu`、飞书都算 `lark`），以及在 `a2h platform list` 里给出常见账号字段；飞书、Slack、邮件能显示什么是 a2h 内部的默认值。
+- **平台规矩就是普通规矩，** 挂在 `platform:<任意名字>` 上（`channel:<id>` 是同一个作用域），发到这个平台的草稿都按它检查：`a2h rule add --scope platform:推特 --kind must --text "正文不超过 280 字" --check max_chars:280`。这一层也可以放设置、关掉更宽的规矩、挂规矩包；规矩也可以只挂在某个公开场合上（`group:<id>`）。`rule add` 新增 `--check <类型>:<值>`（HTTP：`POST /api/rules` 里的 `check`），新增检查 `title_max_chars`。skill 让 agent 遇到新平台直接加规矩，不知道限制时问用户，不要自己编。
+
+### 判断语气
+
+- **用 TypeSafe 做判断器。** `a2h judge set --type decision --provider typesafe --key-env TYPESAFE_API_KEY [--model jev-1.14.0] [--pass-above 0.65] [--fail-below 0.05]`（HTTP：`PUT /api/judge` 里的 `provider`、`pass_above`、`fail_below`）。每次检查只发一个请求：每项一道是非题，再从草稿里挑出违反它的那一句，所以不通过时一定引用原文；落在两个阈值之间的交给 subagent。密钥被拒、限流、过载和超时都只试一次，检查返回 unjudged 并写明原因；密钥不会出现在输出里。默认仍是通用的 decision 协议。详见 docs/judge.zh-CN.md。
+- **只判了一部分的检查。** 判断器留下一些项没判时，`judge_prompt` 只包含这些项，`draft judge` 也只收这些项的回答，`judged_by` 写明两者（`decision:typesafe/jev-1.14.0+subagent`）。
+- **`a2h judge eval --file <标注集.json> [--lang zh|en] [--cached]`** 按规矩和总计统计判断器抓到、漏掉、误报和拿不准的数量，并给出耗时和 token 用量。`examples/judge-eval` 里有 15 份合成草稿。
+
+### 工作台随叫随到，决定都有记录
+
+- **`a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]`** 需要时在后台启动工作台（和 agent 的终端脱开；Linux、macOS、Windows 都行），返回 `{url, login_url, pid, port, started}`。端口记在 `A2H_HOME/ui.json`。`login_url` 只能用一次，15 分钟内有效；之后这个浏览器 30 天内保持登录，重启后也一样。60 分钟没有请求就退出；还有事等用户处理时最多撑到 24 小时。`a2h ui status`、`a2h ui stop` 查看和停止。
+- **每个决定都记下在哪儿做的。** `approval approve|reject`、`setup confirm`（新增）以及所有需要 `--yes` 的命令都接受 `--via cli|web|chat` 和 `--said "<用户原话>"`；网页上的操作记为 `web`。审批、导入会话和策略版本都记下这些；策略版本还记下 `consent`（用户同意的那段提示）和这次改动做了什么：`action`、`rule_id`、`rule_text`、`scope`、`pack_id`。`a2h policy history`（HTTP：`GET /api/policy/versions`）列出这些记录。这只是留痕，不能防伪造。
+- **`a2h digest [--since 7d]`** 回看一周：替用户发了多少（署名 agent 和用他的口吻分开）、有问题的消息、等过目和已处理的草稿、待确认的人，以及用户同意过的风险改动：哪条规矩或哪个规矩包、对谁、做了什么、在哪儿同意、原话（「关掉了「不骂人」（对李工），在对话里同意，你说：「…」」；受众写成「所有群聊」「所有私聊」「所有公开发布」）。`--format text` 给出几行可以直接发的话，有问题的放前面。HTTP：`GET /api/digest`。a2h 不会自己发。所有接受时间的地方都支持 `7d`、`36h` 这样的时长。
+- **冲突提示只在可能真冲突时出现。** 加或改规矩时，`maybe_conflicts` 只报这几种：许可的说法（按整词或动词搭配匹配，句子里有否定就不算）对上同一种检查、同样的引号词或同一敏感类别的限制；要求或许可对上禁止，并且有相同的关键词（虚字、只说对象或形式的词、人名都不算）；数值上限比同类的另一条宽松（`looser_limit:<检查>`），`note` 写明这条不会生效，或者只在更严那条生效的地方（某个平台、某类受众）不生效。这些既看更宽的层，也看同一层（同一层说法相反时 note 提示留一条就好）；更窄的层不报。两条方向一致的限制不报。
+
+### 更新
+
+- **`a2h self-update [--version vX.Y.Z] [--check] [--dry-run] [--yes]`** 安装最新的正式版（不含预发布），或指定版本（比当前旧的还要加 `--yes`）：下载本机对应的包，用同一发布的 `checksums.txt` 校验 SHA-256，原地替换可执行文件（Windows 上把正在运行的文件改名为 `a2h.exe.old`，下次启动时删掉）。替换前任何一步失败，旧版本都不动，重试可能有用的错误会标明；已是最新返回 0。校验和只能防下载损坏，发布签名以后再做。
+- **`a2h skills install --target claude|codex|agents|<目录>`、`skills update`、`skills list`。** Skill 内置在二进制里；install 会记下目录，`self-update` 用新版本的包更新所有记下的目录，只替换 `a2h-communicate` 和 `a2h-setup` 两个目录。
+- **新版本提醒。** 最多一天一次，在后台、短超时检查新版本（命令不等它，没网就安静跳过）。`a2h version` 显示 `latest` 和 `update_available`；`brief get`、`draft check`、`setup status` 每个版本每天一次带上 `notices: [{code: "update_available", current, latest, message}]`；网页横幅用 `GET /api/meta`。Skill 让 agent 先征得用户同意再更新。`A2H_NO_UPDATE_CHECK=1` 可以关掉。
+- **Windows 安装。** INSTALL 加了和 shell 版对等的 PowerShell 函数（选架构、校验、装到 `%LOCALAPPDATA%\Programs\a2h`、提示加 `PATH`）。
+
+### 工作台
+
+- **平台：** 不再有平台设置页；平台名字随便写，常见名字只作提示；规矩页列出用到的平台，每个都是一层；规矩表单可以直接选自动检查（正文或标题最多 N 字、不能出现这些词）。
+- **规矩：** 列表一眼能看清（搜索、每层的图标和规矩数、「任何场合」在最前）；改动记录（规矩 → 更多）用人话写清改了什么、对谁、在哪儿同意、用户原话。
+- **TypeSafe** 出现在判断设置里，两个阈值用滑块调；只判了一部分的检查会说明还剩哪些要复核。
+- **待处理：** 顶部是「这周」（问题在前，用 digest 的说法和用户原话），没事时是安静的空状态，审批卡片引用 agent 的备注。
+- **链接和登录：** 深链直接打开某份草稿、某个人或某条消息（不存在的 id 用人话说明）；登录过期时只显示一页，请用户找 agent 要新链接；已处理的草稿和消息显示用户在哪儿决定、原话是什么。
+- **新版本横幅** 提醒用户让 agent 更新，每个版本可以单独关掉。
+- **布局和图标：** 统一的布局，侧栏窗口、前进后退箭头（⌘[ 和 ⌘]），以及一套手绘图标。
+
+### Skill 和工具
+
+- Skill 在导入后只发一个链接；草稿在对话里贴全文、在对话里记下用户的回答；风险改动先讲清楚再 `--yes`；登录链接不给别人；用户同意的话每周发 digest；更新前先问用户。
+- `make smoke` 编出 a2h 实际跑一遍：后台工作台、一次决定、digest 和安装 Skill。
 
 ## v0.7.0
 
