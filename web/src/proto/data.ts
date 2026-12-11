@@ -13,7 +13,7 @@ export type Person = {
   guessed?: ("relation" | "familiarity")[]; evidence?: string[]; pendingSetup?: boolean; inYourName?: boolean; external?: boolean
   accounts: [platform: string, value: string][]; groups: string[]; members?: string[]
 }
-export type GuideLine = { text: string; why: string; tag?: "must" | "better" | "avoid" | "approval" }
+export type GuideLine = { text: string; why: string; tag?: "must" | "better" | "avoid" | "approval"; off?: boolean }
 export type Verdict = "ok" | "revise" | "blocked" | "unjudged"
 export type Issue = { snippet: string; what: string; fix: string; by: "rule" | "model" }
 export type CheckResult = {
@@ -57,12 +57,15 @@ export function guide(lang: Lang, id: string, about: string): GuideLine[] {
   const p = (t: T) => pick(lang, t)
   const boss = id === "c_zhang"
   const lines: GuideLine[] = [
-    { text: p(["Lead with the conclusion, at most 5 lines.", "先说结论，最多 5 行。"]), why: p(["Boss role: short and direct", "来自角色「老板」：简短、直接"]) },
+    // The effective value only: for Dana, "only for them" (3 lines) overrides the boss role's 5.
+    boss
+      ? { text: p(["Lead with the conclusion, at most 3 lines.", "先说结论，最多 3 行。"]), why: p(["Only for them: Dana reads on the phone (overrides the boss role's 5 lines)", "只对 TA：张总多在手机上看（覆盖了角色「老板」的 5 行）"]) }
+      : { text: p(["Lead with the conclusion, at most 5 lines.", "先说结论，最多 5 行。"]), why: p(["Role: short and direct", "来自角色：简短、直接"]) },
     about === "bad_news"
       ? { text: p(["Say what happened, the impact and the fix. Don't play it down.", "说清出了什么事、影响和补救，不淡化。"]), why: p(["What it's about: bad news", "来自要说的事「说坏消息」"]), tag: "must" }
       : about === "request_decision"
         ? { text: p(["Give two or three options and say which one you recommend.", "给两三个选项，并说你推荐哪个。"]), why: p(["What it's about: ask for a decision", "来自要说的事「请他拍板」"]), tag: "better" }
-        : { text: p(["One ask per message, with a clear deadline.", "一条消息只提一个请求，写清截止时间。"]), why: p(["Everyone", "所有人都适用"]), tag: "better" },
+        : { text: p(["One ask per message, with a clear deadline.", "一条消息只提一个请求，写清截止时间。"]), why: p(["Everyone", "所有人都适用"]), tag: "better", off: boss },
     { text: p(["No emoji.", "不用表情。"]), why: p(["You know them well, but they are your boss", "熟悉，但对方是老板"]), tag: "avoid" },
     { text: boss ? p(["Address them as “Dana”.", "称呼「张总」。"]) : p(["Address them by name.", "直接叫名字。"]), why: p(["This person's own setting", "这个人自己的设置"]) },
     ...(about === "bad_news" || about === "request_decision" ? [{ text: p(["You check it before it goes out.", "这类消息要你先过目再发。"]), why: p(["Bad news and decisions to your boss", "给老板的坏消息和决策"]), tag: "approval" as const }] : []),
@@ -71,7 +74,8 @@ export function guide(lang: Lang, id: string, about: string): GuideLine[] {
     { text: p(["On Lark: conclusion first, details under “Details”, signed “Sent by an agent”.", "用飞书时：结论在前，细节放进「展开详情」，右下角写「由 agent 代发」。"]), why: p(["Lark message format", "飞书的消息格式"]) },
   ]
   if (boss) lines.splice(3, 0, { text: p(["Written in your name: sound like you (about 22 characters a line, no emoji, “Dana” first).", "以你的名义写：像你平时那样（一句 22 字左右，不用表情，开头叫「张总」）。"]), why: p(["You turned on writing in your name for them", "你给这个人开了代笔"]) })
-  return lines.slice(0, 8)
+  // Rules turned off for this person are not part of what to keep in mind.
+  return lines.filter((line) => !line.off).slice(0, 8)
 }
 
 export const sampleDrafts = {
