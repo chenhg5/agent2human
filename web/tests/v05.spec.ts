@@ -1,6 +1,7 @@
 // The v0.5 workbench end to end on the real API (docs/api.md): people, rules,
 // what to keep in mind, trying a message, the judge, messages and the to-do list.
 import { spawn, execFileSync, type ChildProcess } from "node:child_process"
+import { createServer, type Server } from "node:http"
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -12,6 +13,8 @@ const binary = join(root, "bin", "a2h")
 let home: string
 let server: ChildProcess
 let startupURL: string
+// A stand-in TypeSafe key for the fake service below; a2h reads keys from the environment by name.
+process.env.A2H_FAKE_TYPESAFE_KEY = "fake-key"
 
 test.beforeEach(async ({ locale }) => {
   home = mkdtempSync(join(tmpdir(), "a2h-v05-"))
@@ -924,3 +927,86 @@ test.describe("packs and platforms en dark", () => {
     await noAxeViolations(page)
   })
 })
+
+// A fake TypeSafe service: Jev is sure about every rule but the second (p 0.3: left for a subagent).
+async function fakeTypeSafe(): Promise<{ url: string; server: Server; bodies: string[] }> {
+  const bodies: string[] = []
+  const server = createServer((req, res) => {
+    let body = ""
+    req.on("data", (d) => { body += d })
+    req.on("end", () => {
+      bodies.push(body)
+      const { questions } = JSON.parse(body) as { questions: Record<string, unknown> }
+      const answers = Object.fromEntries(Object.keys(questions).map((k) => [k, k.endsWith("_quote") ? { type: "choice", choice: "none" } : { type: "noul", noul: k === "r2" ? 0.3 : 0.92 }]))
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ answers }))
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const address = server.address() as { port: number }
+  return { url: `http://127.0.0.1:${address.port}`, server, bodies }
+}
+
+const typesafeCopy = {
+  zh: { panel: "检查模型", kind: "决策模型", provider: "TypeSafe（Jev）", model: "模型", address: "接口地址", key: "key 所在的环境变量", notKept: "只填变量名，不保存 key 本身。",
+    passes: /^多有把握才算通过/, fails: /^多有把握才判不行/, save: "保存并试一次", works: "能用", tryIt: "试一下", person: "c_li", tryPanel: "试写一条", message: "要发的话",
+    text: "好的，接口文档我今晚更新，明早发你。", verdict: "硬规则没问题，有几条语气等复核", waiting: "等 subagent 复核", breakdown: "逐条看", review: "等复核", passes2: "通过", unsure: "Jev 倾向不行（p=0.300）" },
+  en: { panel: "Checking model", kind: "Decision model", provider: "TypeSafe (Jev)", model: "Model", address: "Address", key: "Key in variable", notKept: "Only the variable's name is stored, not the key itself.",
+    passes: /^How sure before it passes/, fails: /^How sure before it says no/, save: "Save and try once", works: "Works", tryIt: "Try it", person: "c_alex", tryPanel: "Try a message", message: "Your message",
+    text: "I'll update the API doc tonight and send it over tomorrow morning.", verdict: "Hard rules are fine; some tone items wait for review", waiting: "waiting for a subagent to review", breakdown: "Item by item", review: "To review", passes2: "Passes", unsure: "Jev leans towards no (p=0.300)" },
+}
+
+for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280], ["en", "en-US", "dark", 1440]] as const) {
+  test.describe(`typesafe judge ${lang} ${colorScheme} ${width}`, () => {
+    test.use({ locale, colorScheme, viewport: { width, height: 900 } })
+    const c = typesafeCopy[lang]
+
+    test("sets up TypeSafe with its defaults and thresholds, tries it, and shows what Jev left for review", async ({ page }) => {
+      const fake = await fakeTypeSafe()
+      try {
+        await open(page, "settings")
+        const settings = page.getByRole("region", { name: c.panel })
+        await settings.getByRole("button", { name: c.kind }).click()
+        await settings.getByRole("button", { name: c.provider }).click()
+        await expect(settings.getByRole("button", { name: c.provider })).toHaveAttribute("aria-pressed", "true")
+        await expect(settings.getByRole("textbox", { name: new RegExp(`^${c.model}`) })).toHaveValue("jev-1.14.0")
+        await expect(settings.getByRole("textbox", { name: new RegExp(`^${c.address}`) })).toHaveValue("https://api.typesafe.ai")
+        await expect(settings.getByRole("textbox", { name: new RegExp(`^${c.key}`) })).toHaveValue("TYPESAFE_API_KEY")
+        await expect(settings.getByText(c.notKept)).toBeVisible()
+        const passes = settings.getByRole("slider", { name: c.passes }), fails = settings.getByRole("slider", { name: c.fails })
+        await expect(passes).toHaveValue("0.65")
+        await expect(fails).toHaveValue("0.05")
+        await fails.focus()
+        await page.keyboard.press("ArrowRight")
+        await expect(fails).toHaveValue("0.06")
+        await settings.getByRole("textbox", { name: new RegExp(`^${c.address}`) }).fill(fake.url)
+        await settings.getByRole("textbox", { name: new RegExp(`^${c.key}`) }).fill("A2H_FAKE_TYPESAFE_KEY")
+        await noAxeViolations(page)
+        await settings.getByRole("button", { name: c.save }).click()
+        await expect(settings.getByRole("status")).toContainText(c.works)
+        expect(a2h("judge", "show")).toMatchObject({ type: "decision", provider: "typesafe", model: "jev-1.14.0", pass_above: 0.65, fail_below: 0.06, key_env: "A2H_FAKE_TYPESAFE_KEY", key_present: true })
+        const calls = fake.bodies.length
+        await settings.getByRole("button", { name: c.tryIt }).click()
+        await expect.poll(() => fake.bodies.length).toBe(calls + 1)
+        await expect(settings.getByRole("status")).toContainText(c.works)
+        expect(fake.bodies.join("")).not.toContain("fake-key")
+
+        await page.goto(page.url().replace(/#.*$/, "") + `#people/${c.person}`)
+        const panel = page.getByRole("region", { name: c.tryPanel })
+        await panel.getByRole("textbox", { name: c.message }).fill(c.text)
+        await expect(panel.getByRole("status")).toHaveText(c.verdict, { timeout: 10_000 })
+        await expect(panel.locator(".checked-what")).toContainText(c.waiting)
+        await expect(panel.locator(".checked-what .judged-by")).toHaveText("Jev · jev-1.14.0")
+        const breakdown = panel.locator(".judge-breakdown")
+        await expect(breakdown).toHaveAttribute("open", "")
+        await expect(breakdown.locator("summary")).toContainText(c.breakdown)
+        await expect(breakdown.locator("li.review")).toHaveCount(1)
+        await expect(breakdown.locator("li.review")).toContainText(c.review)
+        await expect(breakdown.locator("li.review")).toContainText(c.unsure)
+        await expect(breakdown.locator("li.pass").first()).toContainText(c.passes2)
+        await noAxeViolations(page)
+      } finally {
+        fake.server.close()
+      }
+    })
+  })
+}

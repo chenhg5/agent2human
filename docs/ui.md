@@ -91,10 +91,12 @@ Without a checking model the result stays "Hard rules are fine; tone not checked
 **Checking model** is what reads each message for tone and judgment, separate from whatever wrote it. Choose one of three kinds; each shows only its own fields:
 
 - **Language model**: Anthropic or any OpenAI-compatible API, a model name and the environment variable that holds the key.
-- **Decision model**: a decision service's address, model and key variable.
+- **Decision model**: choose the provider. *Generic protocol* takes a decision service's address, model and key variable. *TypeSafe (Jev)* fills in model `jev-1.14.0` and address `https://api.typesafe.ai`; you give only the name of the variable that holds the key. Two sliders set when Jev decides by itself: *How sure before it passes* (0.65) and *How sure before it says no* (0.05); a scale shows the three zones, and what falls in between goes to a subagent to review. Back to the defaults resets them.
 - **Your own command**: any program that reads the questions as JSON and writes the answers as JSON (see the [judge guide](judge.md)).
 
-Save and try once stores the settings and asks the model one round of questions; the result says whether it works and how long it took. Turn off goes back to letting the agent's subagent judge. Only the name of the key's environment variable is stored, never the key.
+Save and try once stores the settings and asks the model one round of questions; the result says whether it works and how long it took. Try it asks again without saving.
+
+When a judge answers only some items (TypeSafe leaves what it is not sure of open), Try a message says how many it judged and how many wait for a subagent to review, and Item by item lists each rule as passes, not right or to review, with the judge's reason (for Jev, its p). Who judged reads like `Jev · jev-1.14.0`, and `Jev · jev-1.14.0 + reviewed by a subagent` once a subagent has answered the rest. Turn off goes back to letting the agent's subagent judge. Only the name of the key's environment variable is stored, never the key.
 
 **Language** follows the browser by default, or choose Simplified Chinese or English. **Appearance** is System, Light or Dark. The browser remembers both. Rules, guide lines and check suggestions keep the language of your policy.
 

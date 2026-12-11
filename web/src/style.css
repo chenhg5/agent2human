@@ -1026,3 +1026,39 @@ button.dash-step:hover { background: var(--surface-2); }
 .dash-grid > .panel:first-child { grid-column: span 2; }
 .dash-grid.one > .panel:first-child { grid-column: 1 / -1; }
 @media (max-width: 900px) { .dash-grid > .panel:first-child { grid-column: auto; } }
+
+/* Judge settings: TypeSafe thresholds */
+.thresholds .field-stack { gap: 8px; }
+.threshold-scale { position: relative; height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; margin-top: 4px; }
+.threshold-scale .zone { position: absolute; top: 0; bottom: 0; }
+.threshold-scale .zone.fail { left: 0; background: var(--block); }
+.threshold-scale .zone.review { background: var(--revise); opacity: .55; }
+.threshold-scale .zone.pass { background: var(--pass); }
+.threshold-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--secondary); }
+.threshold-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.threshold-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.threshold-legend i.fail { background: var(--block); }
+.threshold-legend i.review { background: var(--revise); opacity: .55; }
+.threshold-legend i.pass { background: var(--pass); }
+.threshold-row { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 3em; align-items: center; gap: 10px; font-size: 13px; }
+html[lang^="en"] .threshold-row { grid-template-columns: minmax(0, 15em) minmax(0, 1fr) 3em; }
+.threshold-row input[type="range"] { width: 100%; accent-color: var(--accent); }
+.threshold-row .threshold-value { font-variant-numeric: tabular-nums; text-align: right; font-weight: 500; }
+.thresholds .link-button { color: var(--accent); }
+
+/* Check result: item by item, who judged what */
+.judge-breakdown { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius-control); }
+.judge-breakdown > summary { cursor: pointer; padding: 8px 12px; font-size: 12.5px; color: var(--secondary); }
+.judge-breakdown ul { display: grid; border-top: 1px solid var(--line); }
+.judge-breakdown li { display: flex; gap: 10px; padding: 8px 12px; align-items: flex-start; }
+.judge-breakdown li + li { border-top: 1px solid var(--line); }
+.judge-breakdown li b { display: block; font-weight: 500; font-size: 13px; }
+.judge-breakdown li small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.judge-tag { flex: none; min-width: 4.5em; text-align: center; padding: 1px 6px; border-radius: 999px; font-size: 11.5px; margin-top: 1px; }
+.judge-tag.pass { background: var(--pass-soft); color: var(--pass); }
+.judge-tag.fail { background: var(--block-soft); color: var(--block); }
+.judge-tag.review { background: var(--revise-soft); color: var(--revise); }
+.contact-row:hover small, .layer-list .contact-row:hover small { color: var(--secondary); }
+.thresholds .threshold-scale, .thresholds .threshold-row, .thresholds .threshold-legend { justify-self: stretch; }
+.judge-tag { min-width: 3.6em; }
+html[lang^="en"] .judge-tag { min-width: 5.8em; }
