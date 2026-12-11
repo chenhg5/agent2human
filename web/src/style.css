@@ -731,3 +731,4 @@ a.rule-open:hover .rule-text, button.rule-open:hover .rule-text { text-decoratio
 .list-header.list-top { padding-bottom: 8px; }
 .settings-dialog .kv { grid-template-columns: 105px minmax(0, 1fr); }
 .settings-dialog .kv > :nth-child(2), .proto-dialog .edit-field > .segments { justify-self: start; }
+.warning-note { display: block; background: var(--revise-soft); color: var(--revise); border-radius: var(--radius-control); padding: 9px 12px; font-size: 13px; }

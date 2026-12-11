@@ -24,7 +24,7 @@ export function SearchDialog({ open, onOpenChange, go }: { open: boolean; onOpen
       ...(tags.data ?? []).filter((t) => match(t.name)).map((t) => ({ id: `t:${t.name}`, kind: "tag" as const, label: t.name,
         detail: phrasing(`${t.members} people`, `${t.members} 人`), hash: `rules/tag:${t.name}` })),
       ...(q ? (rules.data ?? []).filter((r) => match(r.text, r.why)) : []).map((r) => ({ id: `r:${r.id}`, kind: "rule" as const, label: r.text,
-        detail: r.source.name, hash: `rules/${r.builtin ? "global" : r.scope}` })),
+        detail: r.source.name, hash: `rules/${r.scope}` })),
     ].slice(0, 40)
   }, [query, contacts.data, groups.data, tags.data, rules.data, phrasing])
   useEffect(() => { setActive(0) }, [query])

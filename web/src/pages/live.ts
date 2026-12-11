@@ -2,12 +2,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, RequestError, type Contact, type Group, type Role, type SetupView } from "../api"
 
-export type Layer = "global" | "locale" | "role" | "familiarity" | "attr" | "tag" | "group" | "contact" | "a2h" | "scenario" | "channel"
+export type Layer = "global" | "locale" | "role" | "familiarity" | "attr" | "tag" | "group" | "contact" | "scenario" | "channel"
 export type Source = { layer: Layer; id: string; scope: string; name: string }
 export type Kind = "must" | "should" | "avoid" | "no_topic" | "approve"
 export type RuleView = {
   id: string; scope: string; source: Source; text: string; kind: Kind; why?: string
-  auto_check: boolean; can_turn_off: boolean; builtin: boolean; affects: number
+  auto_check: boolean; can_turn_off: boolean; affects: number
 }
 export type PersonRef = { id: string; name: string; has_avatar: boolean }
 export type PersonRules = {

@@ -90,8 +90,9 @@ test.describe("people zh light", () => {
     await expect(rules.locator(".rule-source-head").filter({ hasText: "所有人" })).toBeVisible()
     await expect(rules.locator(".rule-source-head").filter({ hasText: "老板" })).toBeVisible()
     await expect(rules.locator(".rule-source-head").filter({ hasText: "只对 TA" })).toBeVisible()
-    const builtin = rules.locator(".rule-row").filter({ hasText: "不否认自己是 agent" })
-    await expect(builtin.getByRole("button")).toHaveCount(0)
+    await expect(rules.getByText("a2h 内置")).toHaveCount(0)
+    const formerlyBuiltin = rules.locator(".rule-source-group").filter({ hasText: "所有人" }).locator(".rule-row").filter({ hasText: "不否认自己是 agent" })
+    await expect(formerlyBuiltin.getByRole("link")).toHaveAttribute("href", /#rules\/global\/no_denying_agent$/)
     const row = rules.locator(".rule-row").filter({ hasText: "先说结论或请求" })
     await row.hover()
     await row.getByRole("button", { name: "对 TA 关掉" }).click()
@@ -101,6 +102,31 @@ test.describe("people zh light", () => {
     await row.getByRole("button", { name: "恢复" }).click()
     await expect(row).not.toHaveClass(/\boff\b/)
     await noAxeViolations(page)
+  })
+
+  test("asks before turning off a rule that must hold, then turns it off for one person", async ({ page }) => {
+    await open(page, "people/c_zhang")
+    const rules = page.getByRole("region", { name: "张总的规矩" })
+    const row = rules.locator(".rule-row").filter({ hasText: "不骂人、不贬低人" })
+    await row.hover()
+    await row.getByRole("button", { name: "对 TA 关掉" }).click()
+    const dialog = page.getByRole("dialog", { name: "对张总关掉这条？" })
+    await expect(dialog.getByRole("note")).toHaveText("这条是一定要遵守的，关掉后 agent 给 TA 写的东西不会再检查这一点")
+    await noAxeViolations(page)
+    await dialog.getByRole("button", { name: "不关了" }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(row).not.toHaveClass(/\boff\b/)
+    expect(a2h("contact", "get", "--id", "c_zhang").disable_rules ?? []).not.toContain("no_insults")
+
+    await row.hover()
+    await row.getByRole("button", { name: "对 TA 关掉" }).click()
+    await dialog.getByRole("button", { name: "关掉" }).click()
+    await expect(row).toHaveClass(/\boff\b/)
+    expect(a2h("contact", "get", "--id", "c_zhang").disable_rules).toContain("no_insults")
+    expect(draftCheck("c_zhang", "张总，这事怪李工那个蠢货").verdict).not.toBe("blocked")
+    await row.getByRole("button", { name: "恢复" }).click()
+    await expect(row).not.toHaveClass(/\boff\b/)
+    expect(draftCheck("c_zhang", "张总，这事怪李工那个蠢货").verdict).toBe("blocked")
   })
 
   test("adds a rule to a tag after showing who it affects", async ({ page }) => {
@@ -196,6 +222,26 @@ test.describe("rules en dark", () => {
     await confirm.getByRole("button", { name: "Delete" }).click()
     await expect(row).toHaveCount(0)
     await noAxeViolations(page)
+  })
+
+  test("deletes the no-insults rule after saying what that means, and adds it back", async ({ page }) => {
+    await open(page, "rules/global")
+    const rules = page.locator(".scope-rules")
+    const text = "No insults or belittling; address the issue, not the person"
+    await rules.getByRole("button", { name: `Delete: ${text}` }).click()
+    const dialog = page.getByRole("dialog", { name: "Delete this rule?" })
+    await expect(dialog.getByRole("note")).toContainText("This rule is one to always follow. Once it is deleted, the messages the agent writes to 7 people: they are no longer checked for this.")
+    await noAxeViolations(page)
+    await dialog.getByRole("button", { name: "Delete" }).click()
+    await expect(rules.getByText(text)).toHaveCount(0)
+    expect((a2h("rule", "list") as { id: string }[]).map((r) => r.id)).not.toContain("no_insults")
+
+    await rules.getByRole("button", { name: "Add a rule" }).click()
+    const form = page.getByRole("dialog", { name: "Add a rule" })
+    await form.getByRole("textbox", { name: "In one sentence" }).fill(text)
+    await form.getByRole("button", { name: "Must", exact: true }).click()
+    await form.getByRole("button", { name: "Add", exact: true }).click()
+    await expect(rules.locator(".rule-row").filter({ hasText: text })).toContainText("Must")
   })
 
   test("creates, renames and deletes a tag, showing what deleting takes with it", async ({ page }) => {

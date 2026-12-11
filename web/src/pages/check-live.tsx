@@ -25,7 +25,7 @@ export type JudgeSettings = { configured: boolean; type: string; provider?: stri
 
 const layerNames: Record<string, [string, string]> = {
   global: ["Everyone", "所有人"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
-  a2h: ["Built in", "a2h 内置"], locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], group_kind: ["Kind of chat", "群的类型"], merged: ["Combined", "合并"], scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
+  locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], group_kind: ["Kind of chat", "群的类型"], merged: ["Combined", "合并"], scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
 }
 
 /** Who judged tone, from judged_by: model:<id>, decision:<id>, command:<name>, subagent, agent_self or none. */

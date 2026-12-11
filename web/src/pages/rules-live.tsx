@@ -15,10 +15,10 @@ export const kindNames: Record<Kind, [string, string]> = {
 const kindClass: Record<Kind, string> = { must: "must", should: "better", avoid: "avoid", no_topic: "no_topic", approve: "approve" }
 const layerNames: Record<string, [string, string]> = {
   global: ["Everyone", "所有人"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
-  a2h: ["Built in", "a2h 内置"], locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], attr: ["Attribute", "属性"],
+  locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], attr: ["Attribute", "属性"],
   scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
 }
-const mainLayers = ["a2h", "global", "role", "tag", "group", "contact"]
+const mainLayers = ["global", "role", "tag", "group", "contact"]
 
 export function KindTag({ kind }: { kind: Kind }) {
   const { phrasing } = useStrings()
@@ -28,7 +28,7 @@ export function KindTag({ kind }: { kind: Kind }) {
 function SourceLabel({ source }: { source: Source }) {
   const { phrasing } = useStrings()
   const [en, zh] = layerNames[source.layer] ?? [source.layer, source.layer]
-  const named = source.layer !== "global" && source.layer !== "contact" && source.layer !== "a2h"
+  const named = source.layer !== "global" && source.layer !== "contact"
   return <><span className={`source-kind ${source.layer === "contact" ? "person" : source.layer}`}>{phrasing(en, zh)}</span>{named && <b>{source.name}</b>}</>
 }
 
@@ -42,6 +42,7 @@ export function AllRulesLive({ id, name }: { id: string; name: string }) {
   const refresh = useRefresh()
   const [adding, setAdding] = useState<string>()
   const [editing, setEditing] = useState<RuleView>()
+  const [confirming, setConfirming] = useState<{ rule: RuleView; warning: string }>()
   const [error, setError] = useState<unknown>()
   if (data.error) return <ErrorNotice error={data.error} />
   if (!data.data) return null
@@ -52,32 +53,43 @@ export function AllRulesLive({ id, name }: { id: string; name: string }) {
     .filter((s) => mainLayers.includes(s.layer) || rules.some((r) => groupOf(r) === s.scope))
     .sort((a, b) => layerOrder.indexOf(a.layer) - layerOrder.indexOf(b.layer))
   if (!scopes.some((s) => s.layer === "contact")) scopes.push({ layer: "contact", id, scope: `contact:${id}`, name })
-  const toggle = (rule: RuleView, on: boolean) => {
+  const offPath = (rule: RuleView) => `people/${encodeURIComponent(id)}/rules/${encodeURIComponent(rule.id)}/off`
+  const toggle = async (rule: RuleView, on: boolean) => {
     setError(undefined)
-    write(`people/${encodeURIComponent(id)}/rules/${encodeURIComponent(rule.id)}/off`, on ? "DELETE" : "POST").then(() => refresh(), setError)
+    try {
+      if (!on && strict.includes(rule.kind)) {
+        // A must, no_topic or approve rule: say what turning it off means, and only then do it.
+        const preview = await write<{ warning?: string }>(offPath(rule), "POST", undefined, true)
+        setConfirming({ rule, warning: preview.warning ?? "" })
+        return
+      }
+      await write(offPath(rule), on ? "DELETE" : "POST")
+      await refresh()
+    } catch (e) { setError(e) }
+  }
+  const turnOffConfirmed = async () => {
+    if (!confirming) return
+    try { await write(`${offPath(confirming.rule)}?confirm=1`, "POST"); await refresh(); setConfirming(undefined) } catch (e) { setError(e); setConfirming(undefined) }
   }
   const block = (source: Source) => {
     const list = rules.filter((r) => groupOf(r) === source.scope)
     const own = source.layer === "contact"
-    const fixed = source.layer === "a2h"
     return <div className="rule-source-group" key={source.scope}>
       <div className="rule-source-head">
-        {fixed || own ? <span className="source-link static"><SourceLabel source={source} /></span>
+        {own ? <span className="source-link static"><SourceLabel source={source} /></span>
           : <a className="source-link" href={`#rules/${encodeURIComponent(source.scope)}`} title={phrasing("Open where these rules are kept", "去这一层看和改")}><SourceLabel source={source} /><ArrowUpRight size={12} /></a>}
         {list[0]?.only_in && <small className="muted">{phrasing("only when writing in this chat", "只在这个群里说话时适用")}</small>}
         {derived.includes(source.layer) && <small className="muted">{phrasing("follows from their facts; change those with Edit", "跟着 TA 的资料带出来；改资料点「编辑」")}</small>}
-        {fixed && <small className="muted">{phrasing("always on", "一直生效")}</small>}
-        {!fixed && <Button className="subtle ml-auto" onClick={() => setAdding(source.scope)}><Plus size={13} />{phrasing("Add", "加一条")}</Button>}</div>
+        <Button className="subtle ml-auto" onClick={() => setAdding(source.scope)}><Plus size={13} />{phrasing("Add", "加一条")}</Button></div>
       {list.map(({ rule, status, by }) => {
         const text = <><KindTag kind={rule.kind} /><span className="rule-text">{rule.text}{rule.why && <small className="rule-why"> · {rule.why}</small>}</span></>
         return <div className={`rule-row ${status}`} key={rule.id}>
-          {fixed ? <span className="rule-open static">{text}</span>
-            : own ? <button type="button" className="rule-open" onClick={() => setEditing(rule)} aria-label={phrasing(`Edit: ${rule.text}`, `改：${rule.text}`)}>{text}<Pencil size={12} className="rule-open-icon" /></button>
+          {own ? <button type="button" className="rule-open" onClick={() => setEditing(rule)} aria-label={phrasing(`Edit: ${rule.text}`, `改：${rule.text}`)}>{text}<Pencil size={12} className="rule-open-icon" /></button>
             : <a className="rule-open" href={`#rules/${encodeURIComponent(source.scope)}/${encodeURIComponent(rule.id)}`} title={phrasing("Open where this rule is kept", "去改这条规矩")}>{text}<ArrowUpRight size={12} className="rule-open-icon" /></a>}
           {status === "overridden" && <small>{by ? phrasing(`Turned off by ${by.name}`, `被「${by.name}」关掉了`) : phrasing("Overridden", "被覆盖")}</small>}
           {status === "off" && <><small className="off-mark">{phrasing("Turned off for them", "对 TA 关掉了")}</small>
-            <Button className="subtle" onClick={() => toggle(rule, true)}><RotateCcw size={12} />{phrasing("Turn back on", "恢复")}</Button></>}
-          {status === "active" && rule.can_turn_off && !own && <Button className="subtle rule-off" onClick={() => toggle(rule, false)}>{phrasing("Turn off for them", "对 TA 关掉")}</Button>}
+            <Button className="subtle" onClick={() => void toggle(rule, true)}><RotateCcw size={12} />{phrasing("Turn back on", "恢复")}</Button></>}
+          {status === "active" && rule.can_turn_off && !own && <Button className="subtle rule-off" onClick={() => void toggle(rule, false)}>{phrasing("Turn off for them", "对 TA 关掉")}</Button>}
         </div>
       })}
       {!list.length && <p className="rule-row muted">{phrasing("Nothing here yet.", "还没有。")}</p>}
@@ -92,11 +104,28 @@ export function AllRulesLive({ id, name }: { id: string; name: string }) {
     <HowToWrite id={id} name={name} knobs={data.data.knobs} />
     {adding && <RuleDialog scope={adding} onClose={() => setAdding(undefined)} />}
     {editing && <RuleDialog scope={editing.scope} rule={editing} onClose={() => setEditing(undefined)} />}
+    {confirming && <Modal open onOpenChange={(o) => !o && setConfirming(undefined)} title={phrasing(`Turn this off for ${name}?`, `对${name}关掉这条？`)} footer={<>
+      <Button onClick={() => setConfirming(undefined)}>{phrasing("Keep it on", "不关了")}</Button>
+      <Button className="danger" onClick={() => void turnOffConfirmed()}>{phrasing("Turn off", "关掉")}</Button></>}>
+      <p><KindTag kind={confirming.rule.kind} /> {confirming.rule.text}</p>
+      <p className="notice warning-note" role="note">{confirming.warning || strictWarning(phrasing, confirming.rule.kind, false)}</p>
+    </Modal>}
   </>
+}
+
+// Kinds that must hold: turning one off or deleting it is confirmed first.
+const strict: Kind[] = ["must", "no_topic", "approve"]
+function strictWarning(phrasing: (en: string, zh: string) => string, kind: Kind, removing: boolean, affects = 0) {
+  const what = kind === "approve" ? phrasing("they no longer come to you first", "不会再先给你过目")
+    : phrasing("they are no longer checked for this", "不会再检查这一点")
+  const kindName = kind === "must" ? phrasing("one to always follow", "一定要遵守的") : kind === "no_topic" ? phrasing("a topic never to bring up", "一定不能谈的") : phrasing("one you check first", "要你先过目的")
+  return removing
+    ? phrasing(`This rule is ${kindName}. Once it is deleted, the messages the agent writes to ${affects} ${affects === 1 ? "person" : "people"}: ${what}.`, `这条是${kindName}，删掉后，agent 给这 ${affects} 个人写的消息${what}。`)
+    : phrasing(`This rule is ${kindName}. Once it is off, the messages the agent writes to them: ${what}.`, `这条是${kindName}，关掉后，agent 给 TA 写的消息${what}。`)
 }
 // Rules that come with a person's facts (language, familiarity, attributes) rather than a layer you pick.
 const derived = ["locale", "familiarity", "attr"]
-const layerOrder = ["a2h", "global", "locale", "familiarity", "attr", "role", "tag", "group", "contact"]
+const layerOrder = ["global", "locale", "familiarity", "attr", "role", "tag", "group", "contact"]
 
 /** How to write to them: each setting in effect, where it comes from, and a way to change it. */
 function HowToWrite({ id, name, knobs }: { id: string; name: string; knobs: PersonRulesKnob[] }) {
@@ -158,7 +187,7 @@ function SettingDialog({ contact, name, setting, onClose }: { contact: string; n
   const refresh = useRefresh()
   const own = `contact:${contact}`
   const layers = [setting.source, ...(setting.overridden ?? []).map((o) => o.source)]
-    .filter((s, i, all) => all.findIndex((x) => x.scope === s.scope) === i && !["a2h", "familiarity", "attr"].includes(s.layer))
+    .filter((s, i, all) => all.findIndex((x) => x.scope === s.scope) === i && !["familiarity", "attr"].includes(s.layer))
   const targets = [{ scope: own, label: phrasing(`Only for ${name}`, `只对${name}`) },
     ...layers.filter((s) => s.scope !== own).map((s) => ({ scope: s.scope, label: sourceName(s) }))]
   const [scope, setScope] = useState(own)
@@ -230,7 +259,7 @@ export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: Rul
   </Modal>
 }
 
-/** One scope's rules with add, edit and delete (built-in rules are read only). */
+/** One scope's rules with add, edit and delete. */
 export function ScopeRules({ scope, title, action, focus }: { scope: string; title: ReactNode; action?: ReactNode; focus?: string }) {
   const { phrasing } = useStrings()
   const rules = useAllRules()
@@ -243,7 +272,7 @@ export function ScopeRules({ scope, title, action, focus }: { scope: string; tit
   return <section className="panel scope-rules">
     <h3>{title}{action}<Button className="subtle ml-auto" onClick={() => setEditing("new")}><Plus size={13} />{phrasing("Add a rule", "加一条")}</Button></h3>
     {list.map((r) => <div className={`rule-row ${r.id === focus ? "focused" : ""}`} key={r.id} ref={r.id === focus ? focused : undefined} aria-current={r.id === focus ? "true" : undefined}><KindTag kind={r.kind} /><span>{r.text}{r.why && <small className="rule-why"> · {r.why}</small>}</span>
-      {r.builtin ? <small>{phrasing("Built in", "内置")}</small> : <span className="flex gap-1">
+      {<span className="flex gap-1">
         <Button className="icon-button" aria-label={phrasing(`Edit: ${r.text}`, `改：${r.text}`)} onClick={() => setEditing(r)}><Pencil size={13} /></Button>
         <Button className="icon-button" aria-label={phrasing(`Delete: ${r.text}`, `删除：${r.text}`)} onClick={() => setRemoving(r)}><Trash2 size={13} /></Button></span>}
     </div>)}
@@ -263,6 +292,7 @@ function RemoveRule({ rule, onClose, onDone }: { rule: RuleView; onClose: () => 
     <Button onClick={onClose}>{phrasing("Keep", "不删了")}</Button>
     <Button className="danger" disabled={!preview} onClick={() => void write(path, "DELETE").then(async () => { await onDone(); onClose() }, setError)}><Trash2 size={14} />{phrasing("Delete", "删除")}</Button></>}>
     <p><KindTag kind={rule.kind} /> {rule.text}</p>
+    {strict.includes(rule.kind) && <p className="notice warning-note" role="note">{strictWarning(phrasing, rule.kind, true, rule.affects)}</p>}
     <p className="muted">{phrasing(`It applies to ${rule.affects} ${rule.affects === 1 ? "person" : "people"}.`, `它现在对 ${rule.affects} 个人生效。`)}
       {!!preview?.turned_off_for.length && phrasing(` It is also cleared from ${preview.turned_off_for.length} people's “turned off” list.`, `也会从 ${preview.turned_off_for.length} 个人的「关掉」列表里去掉。`)}</p>
     {error != null && <ErrorNotice error={error} />}
