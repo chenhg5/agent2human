@@ -9,6 +9,7 @@ import { familiarityName, useStrings } from "../strings"
 import { Avatar, avatarURL, Button, ContextSelect, GuessMark, Panel, SearchField } from "../components/ui"
 import { SplitView } from "../components/split"
 import { VoiceCorrections } from "../components/voice"
+import { AvatarButton, AvatarHint, useAvatarEdit } from "../components/avatar-edit"
 import { ErrorNotice, type Catalog } from "../components/common"
 import { ContactEditor } from "../components/contact-edit"
 import { fieldLabel } from "../components/accounts"
@@ -181,13 +182,13 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
     aria-label={phrasing(`${label}: ${value || "—"}. Edit`, `${label}：${value || "—"}，点击修改`)}><span>{label}</span><b>{value || "—"}</b>
     {field && guessed[field] && <GuessMark evidence={contact.evidence} />}<Pencil size={11} className="fact-edit" aria-hidden="true" /></button>
   return <article className="contact-detail person-page">
-    <header className="contact-header">
+    {editing ? <EditingHeader contact={contact} /> : <header className="contact-header">
       <Avatar name={contact.name} large src={avatarURL(contact.id, contact.has_avatar)} />
       <div><h2>{contact.name}</h2><p>{[contact.title, contact.org].filter(Boolean).join(" · ")}</p>
         <div className="contact-tags">{contact.tags.map((tag) => <span className="chip" key={tag}><TagIcon size={11} />{tag}</span>)}</div></div>
       {!editing && <div className="contact-edit-button flex gap-2"><Button onClick={() => setEditing(true)}><Pencil size={14} />{phrasing("Edit", "编辑")}</Button>
         <Button aria-label={phrasing(`Delete ${contact.name}`, `删除${contact.name}`)} onClick={() => setDeleting(true)}><Trash2 size={14} />{phrasing("Delete", "删除")}</Button></div>}
-    </header>
+    </header>}
     {editing ? <ContactEditor contact={contact} data={catalog} onDone={() => setEditing(false)} /> : <>
       <div className="person-facts">
         {fact(phrasing("Relationship", "关系"), roleName(contact.primary_role), "role")}
@@ -210,6 +211,15 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
     {deleting && <DeleteLive contact={contact} onClose={(gone) => { setDeleting(false); if (gone) onGone() }} />}
     {signing && <SigningDialog kind="contacts" id={contact.id} name={contact.name} mode={mode} onClose={() => setSigning(false)} />}
   </article>
+}
+
+/** The header while editing: the photo is a button, and a picture can be dropped or pasted onto it. */
+function EditingHeader({ contact }: { contact: Contact }) {
+  const edit = useAvatarEdit(contact)
+  return <header className={`contact-header editing ${edit.dragging ? "dragging" : ""}`} {...edit.drop}>
+    <AvatarButton contact={contact} edit={edit} />
+    <div><h2>{contact.name}</h2><AvatarHint contact={contact} edit={edit} /></div>
+  </header>
 }
 
 /** Accounts per platform: several each, one primary, add and remove. */

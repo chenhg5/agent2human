@@ -60,7 +60,7 @@ From top to bottom:
 5. **Try a message.** Type or paste a message to see whether it can go out (below). Choose what it is about to check it against that kind of message's rules too. When messages to them are sent as you, it also says whether the message reads like you and flags agent-style writing (lists, bold, stock phrases).
 6. **Accounts and chats.** Their accounts per platform, with the main one marked; identifiers are masked. The chats they are in, and whether they are a key member.
 
-Edit changes their name, title, role, familiarity, what they may know, notes and photo. Familiarity, what they may know and the 1-to-5 settings are picked on a scale: click a step, or use the arrow keys. Delete shows what goes with the contact before anything is removed; logged messages are kept.
+Edit changes their name, title, role, familiarity, what they may know, notes and photo. While editing, the photo is a button: click it to pick a picture, or drop or paste one onto the header. A crop dialog follows (drag or arrow keys to move, a slider, + and − to zoom, with round previews at both sizes); the picture is saved as a 256 px square, so any size works, and the original is not kept. Remove photo takes it away. Edit also shows how messages to them are signed, with the same three choices as Signed on their page; a change there applies right away, and sending as you is confirmed with its risks first. Familiarity, what they may know and the 1-to-5 settings are picked on a scale: click a step, or use the arrow keys. Delete shows what goes with the contact before anything is removed; logged messages are kept.
 
 A chat's page has the chat's own rules, trying a message to it, and its members.
 

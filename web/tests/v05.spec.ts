@@ -368,7 +368,11 @@ test.describe("workbench zh light", () => {
     await expect(familiarity.getByRole("radio", { name: "熟悉" })).toHaveAttribute("aria-checked", "true")
     await familiarity.getByRole("radio", { name: "熟悉" }).press("ArrowRight")
     await expect(familiarity.getByRole("radio", { name: "亲近" })).toHaveAttribute("aria-checked", "true")
-    await form.getByLabel("选择头像").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: avatarPNG })
+    await detail.getByLabel("选择头像").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: avatarPNG })
+    const crop = page.getByRole("dialog", { name: "王经理的头像" })
+    await expect(crop.getByRole("slider", { name: "缩放" })).toBeVisible()
+    await crop.getByRole("button", { name: "用这张" }).click()
+    await expect(crop).toHaveCount(0)
     await expect(detail.locator(".contact-header .avatar img")).toBeVisible()
     await form.getByRole("button", { name: "保存" }).click()
     await expect(form).toHaveCount(0)
@@ -377,6 +381,54 @@ test.describe("workbench zh light", () => {
     expect(saved.title).toBe("研发总监")
     expect(saved.has_avatar).toBe(true)
     await expect(page.locator(".contact-list").getByRole("button", { name: /王经理/ }).locator(".avatar img")).toBeVisible()
+  })
+
+  test("takes a large photo dropped on the header, crops and shrinks it, and removes it again", async ({ page }) => {
+    await open(page, "people/c_li")
+    const detail = page.locator(".person-page")
+    await detail.getByRole("button", { name: "编辑" }).click()
+    // A noisy 1600×1200 PNG, far over the server's 256 KB, dropped onto the header.
+    const drop = await page.evaluateHandle(async () => {
+      const canvas = document.createElement("canvas"); canvas.width = 1600; canvas.height = 1200
+      const ctx = canvas.getContext("2d")!, data = ctx.createImageData(1600, 1200)
+      for (let i = 0; i < data.data.length; i++) data.data[i] = (i * 2654435761) % 251
+      ctx.putImageData(data, 0, 0)
+      const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), "image/png"))
+      const dt = new DataTransfer(); dt.items.add(new File([blob], "big.png", { type: "image/png" }))
+      return { dt, size: blob.size }
+    })
+    expect(await drop.evaluate((d) => d.size)).toBeGreaterThan(256 * 1024)
+    const header = detail.locator(".contact-header")
+    await header.dispatchEvent("dragover", { dataTransfer: await drop.evaluateHandle((d) => d.dt) })
+    await expect(header).toHaveClass(/dragging/)
+    await header.dispatchEvent("drop", { dataTransfer: await drop.evaluateHandle((d) => d.dt) })
+    const crop = page.getByRole("dialog", { name: "李工的头像" })
+    await crop.getByRole("button", { name: "放大" }).click()
+    await crop.getByRole("img", { name: /裁剪区域/ }).press("ArrowLeft")
+    await noAxeViolations(page)
+    await crop.getByRole("button", { name: "用这张" }).click()
+    await expect(crop).toHaveCount(0)
+    await expect(header.locator(".avatar img")).toBeVisible()
+    expect(a2h("contact", "get", "--id", "c_li").has_avatar).toBe(true)
+    await header.getByRole("button", { name: "移除头像" }).click()
+    await expect(header.locator(".avatar img")).toHaveCount(0)
+    expect(a2h("contact", "get", "--id", "c_li").has_avatar).toBeFalsy()
+  })
+
+  test("sets how messages are signed from the edit form", async ({ page }) => {
+    await open(page, "people/c_li")
+    const detail = page.locator(".person-page")
+    await detail.getByRole("button", { name: "编辑" }).click()
+    const signing = page.getByRole("form", { name: "编辑李工" }).getByRole("radiogroup", { name: "署名" })
+    await expect(signing.getByRole("radio", { name: /署名 agent/ })).toBeChecked()
+    await signing.getByRole("radio", { name: /代你发，不用审核/ }).click()
+    const dialog = page.getByRole("dialog", { name: "给李工的消息怎么署名" })
+    await expect(dialog.getByRole("radio", { name: /代你发，不用审核/ })).toBeChecked()
+    await expect(dialog.getByRole("note")).toBeVisible()
+    await dialog.getByRole("button", { name: "确定，代我发" }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(signing.getByRole("radio", { name: /代你发，不用审核/ })).toBeChecked()
+    expect(a2h("contact", "get", "--id", "c_li").knobs.identity.mode).toBe("as_user_direct")
   })
 
   test("shows settings in effect, with the layers they override folded away", async ({ page }) => {

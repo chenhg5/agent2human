@@ -1,10 +1,11 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { ImageUp, Trash2, X } from "lucide-react"
+import { X } from "lucide-react"
 import { api, type Clearance, type Contact, type Familiarity } from "../api"
 import { familiarityName, useStrings } from "../strings"
 import { type Catalog, ErrorNotice } from "./common"
-import { bumpAvatar, Button, ContextSelect, LevelPicker } from "./ui"
+import { Button, ContextSelect, LevelPicker } from "./ui"
+import { identityMode, modeHelp, modeNames, SigningDialog, type IdentityMode } from "../pages/signing"
 
 type Edit = {
   name: string; title: string; org: string; locale: string; notes: string
@@ -66,7 +67,6 @@ export function ContactEditor({ contact, data, onDone }: { contact: Contact; dat
   const people = data.contacts.filter((other) => other.id !== contact.id).map(({ id, name }) => ({ id, name }))
   return <form className="contact-editor" aria-label={phrasing(`Edit ${contact.name}`, `编辑${contact.name}`)} onKeyDown={onKeyDown}
     onSubmit={(event) => { event.preventDefault(); void save() }}>
-    <AvatarField contact={contact} />
     <section className="panel edit-group" role="group" aria-labelledby="edit-basics">
       <h3 id="edit-basics">{phrasing("Basics", "基本信息")}</h3>
       <Field label={phrasing("Name", "名字")}><input required value={form.name} onChange={(e) => set("name", e.target.value)} autoFocus /></Field>
@@ -95,6 +95,7 @@ export function ContactEditor({ contact, data, onDone }: { contact: Contact; dat
       {form.clearance && clearances.indexOf(form.clearance as Clearance) > clearances.indexOf((initial.clearance || contact.clearance) as Clearance) &&
         <p className="notice field-note" role="note">{phrasing("Raising clearance lets the agent share more with this person. Make sure that is right.", "调高知悉级别后，agent 能对这个人说得更多。请确认这是对的。")}</p>}
     </section>
+    <SigningField contact={contact} />
     <section className="panel edit-group" role="group" aria-labelledby="edit-names">
       <h3 id="edit-names">{phrasing("How people refer to them", "称呼与职责")}</h3>
       <Field label={t("aliases")}><TagInput label={t("aliases")} values={form.aliases} onChange={(values) => set("aliases", values)} /></Field>
@@ -136,40 +137,19 @@ function TagInput({ label, values, onChange }: { label: string; values: string[]
   </div>
 }
 
-function AvatarField({ contact }: { contact: Contact }) {
+/** How messages to them are signed. It takes effect on its own (sending as the user is confirmed with its risks first), not with Save. */
+function SigningField({ contact }: { contact: Contact }) {
   const { phrasing } = useStrings()
-  const queryClient = useQueryClient()
-  const input = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<unknown>()
-  async function send(file?: File) {
-    setBusy(true)
-    setError(undefined)
-    try {
-      const path = `/api/contacts/${encodeURIComponent(contact.id)}/avatar`
-      const response = await fetch(path, file ? { method: "PUT", body: file, credentials: "same-origin", headers: { "Content-Type": file.type || "application/octet-stream" } }
-        : { method: "DELETE", credentials: "same-origin" })
-      const result = await response.json()
-      if (!response.ok) throw Object.assign(new Error(result.message), { code: result.error, suggestion: result.suggestion })
-      bumpAvatar(contact.id)
-      await queryClient.invalidateQueries({ queryKey: ["contacts"] })
-    } catch (error) {
-      setError(error)
-    } finally {
-      setBusy(false)
-      if (input.current) input.current.value = ""
-    }
-  }
-  return <div className="avatar-field">
-    <div>
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => input.current?.click()} disabled={busy}><ImageUp size={14} />{contact.has_avatar ? phrasing("Change photo", "换头像") : phrasing("Add photo", "上传头像")}</Button>
-        {contact.has_avatar && <Button className="subtle" onClick={() => void send()} disabled={busy}><Trash2 size={14} />{phrasing("Remove", "移除")}</Button>}
-      </div>
-      <p className="muted field-hint">{phrasing("PNG, JPEG or WebP, up to 256 KB. Kept on this computer only; saved right away.", "PNG、JPEG 或 WebP，不超过 256 KB。只存在本机，选好就保存。")}</p>
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden aria-label={phrasing("Choose a photo", "选择头像")}
-        onChange={(event) => { const file = event.target.files?.[0]; if (file) void send(file) }} />
-      {error != null && <ErrorNotice error={error} />}
+  const mode = identityMode(contact.knobs)
+  const [start, setStart] = useState<IdentityMode>()
+  return <section className="panel edit-group" role="group" aria-labelledby="edit-signing">
+    <h3 id="edit-signing">{phrasing("How messages to them are signed", "消息怎么署名")}</h3>
+    <div className="signing-choices in-editor" role="radiogroup" aria-label={phrasing("Signing", "署名")}>
+      {(Object.keys(modeNames) as IdentityMode[]).map((m) => <label key={m} className={`signing-choice ${mode === m ? "chosen" : ""}`}>
+        <input type="radio" name="edit-signing" value={m} checked={mode === m} onChange={() => setStart(m)} />
+        <span><b>{phrasing(...modeNames[m])}</b><small>{phrasing(...modeHelp[m])}</small></span></label>)}
     </div>
-  </div>
+    <p className="muted field-hint">{phrasing("Changes here apply right away; sending as you is confirmed first. Also on their page under Signed.", "这里改了立即生效，改成代你发会先确认；人页上的「署名」也能改。")}</p>
+    {start && <SigningDialog kind="contacts" id={contact.id} name={contact.name} mode={mode} start={start} onClose={() => setStart(undefined)} />}
+  </section>
 }

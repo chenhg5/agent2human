@@ -18,7 +18,7 @@ export const modeNames: Record<IdentityMode, [string, string]> = {
   as_user: ["As you; important ones come to you first", "代你发，重要的先给你看"],
   as_user_direct: ["As you, without review", "代你发，不用审核"],
 }
-const modeHelp: Record<IdentityMode, [string, string]> = {
+export const modeHelp: Record<IdentityMode, [string, string]> = {
   agent: ["Messages say they come from your agent where the platform allows a footer.", "平台允许时，消息带上「由 agent 代发」之类的署名。"],
   as_user: ["Written the way you write to them, with no footer. Bad news, push-back, apologies, decisions and anything about promises, money, people or sensitive topics wait for you.",
     "用你平时跟 TA 说话的样子写，不带署名。坏消息、推回、道歉、请对方拍板，以及涉及承诺、钱、人事或敏感内容的，先给你过目。"],
@@ -37,10 +37,10 @@ type DryRun = { warnings?: string[]; still_approve?: ApproveRule[]; details?: { 
 // Warnings come as "code: text"; the user sees the text.
 const plain = (w: string) => w.replace(/^[a-z_]+: /, "")
 
-export function SigningDialog({ kind, id, name, mode, onClose }: { kind: "contacts" | "groups"; id: string; name: string; mode: IdentityMode; onClose: () => void }) {
+export function SigningDialog({ kind, id, name, mode, start, onClose }: { kind: "contacts" | "groups"; id: string; name: string; mode: IdentityMode; start?: IdentityMode; onClose: () => void }) {
   const { phrasing } = useStrings()
   const refresh = useRefresh()
-  const [choice, setChoice] = useState<IdentityMode>(mode)
+  const [choice, setChoice] = useState<IdentityMode>(start ?? mode)
   const [preview, setPreview] = useState<{ warnings: string[]; approve: ApproveRule[] }>()
   const [alsoOff, setAlsoOff] = useState<string[]>([])
   const [error, setError] = useState<unknown>()

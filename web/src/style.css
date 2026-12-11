@@ -1295,3 +1295,33 @@ input[aria-invalid="true"] { border-color: var(--block); }
 @media (max-width: 720px) { .voice-field { grid-template-columns: 1fr; gap: 4px; } .voice-field > span { padding-top: 0; } }
 .voice-corrections h3 .nav-count { margin-left: 0; }
 .notice.voice-learned .text-link { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+
+/* Editing a person's photo: the photo is the button; drop or paste a picture; crop it in a dialog */
+.contact-header.editing { padding: 6px; margin: -6px -6px 6px; border: 1.5px dashed transparent; border-radius: var(--radius); transition: border-color .15s, background .15s; }
+.contact-header.editing.dragging { border-color: var(--accent); background: var(--accent-soft); }
+.avatar-button { position: relative; flex-shrink: 0; width: 56px; height: 56px; margin-top: 2px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.avatar-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.avatar-button .avatar.big { margin: 0; }
+.avatar-button-overlay { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / .45); color: #fff; opacity: 0; transition: opacity .15s; }
+.avatar-button:hover .avatar-button-overlay, .avatar-button:focus-visible .avatar-button-overlay, .avatar-button.dragging .avatar-button-overlay { opacity: 1; }
+.avatar-button-badge { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--surface); border-radius: 50%; background: var(--text); color: var(--surface); }
+.avatar-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; font-size: 12.5px; }
+.avatar-hint .btn.subtle { min-height: 26px; padding: 0 8px; font-size: 12px; }
+.avatar-crop-dialog { width: min(440px, calc(100% - 32px)); }
+.crop-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 18px; align-items: start; }
+.crop-view { position: relative; overflow: hidden; border-radius: var(--radius-control); background: var(--surface-2); cursor: grab; touch-action: none; user-select: none; }
+.crop-view:active { cursor: grabbing; }
+.crop-view:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.crop-view img, .crop-preview img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.crop-mask { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgb(0 0 0 / .45); outline: 1.5px solid rgb(255 255 255 / .85); pointer-events: none; }
+.crop-side { display: grid; gap: 8px; justify-items: start; }
+.crop-preview-label { font-size: 12px; }
+.crop-previews { display: flex; align-items: flex-end; gap: 12px; }
+.crop-preview { position: relative; overflow: hidden; border-radius: 50%; background: var(--surface-2); box-shadow: 0 0 0 1px var(--line); }
+.crop-zoom { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; width: 240px; }
+.crop-zoom input { flex: 1; accent-color: var(--accent); }
+.crop-note { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+@media (max-width: 520px) { .crop-body { grid-template-columns: 1fr; } }
+.signing-choices.in-editor { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px 0; }
+@media (max-width: 900px) { .signing-choices.in-editor { grid-template-columns: 1fr; } }
+.avatar-hint .btn.subtle { margin-left: -8px; }
