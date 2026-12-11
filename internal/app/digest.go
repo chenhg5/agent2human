@@ -228,7 +228,7 @@ func digestChange(p *domain.Policy, v domain.PolicyVersion, lang string) DigestC
 	case v.RuleText != "" && i18n.Has(lang, key):
 		c.Summary = i18n.T(lang, key, v.RuleText, c.ScopeName)
 	case v.PackID != "" && i18n.Has(lang, key):
-		c.Summary = i18n.T(lang, key, c.PackName, c.ScopeName)
+		c.Summary = i18n.T(lang, key, c.PackName, spaced(lang, c.ScopeName))
 	default:
 		c.Summary = i18n.T(lang, "decision.agreed", firstLine(v.Consent))
 	}

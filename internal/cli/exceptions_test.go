@@ -267,7 +267,7 @@ func TestMaybeConflictsOnlyWhenReal(t *testing.T) {
 	}
 	// A stricter limit on another dimension: only there does it not apply.
 	c = add("--scope", "contact:c_li", "--kind", "should", "--text", "最多 550 字")
-	if len(c) != 1 || c[0].Reason != "looser_limit:max_chars" || !strings.Contains(c[0].Note, "在") || !strings.Contains(strings.ToLower(c[0].Note), "mastodon") ||
+	if len(c) != 1 || c[0].Reason != "looser_limit:max_chars" || !strings.Contains(c[0].Note, "在") || !strings.Contains(strings.ToLower(c[0].Note), "在 mastodon 上") ||
 		strings.HasPrefix(c[0].Note, "这条不会生效") || !strings.Contains(c[0].Note, "别处照常生效") {
 		t.Errorf("another dimension: %+v", c)
 	}

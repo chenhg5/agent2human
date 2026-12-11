@@ -347,7 +347,7 @@ func looserLimit(p *domain.Policy, w, r *domain.Rule, lang string) MaybeConflict
 	if where, all := covers(p, w, r, lang); all {
 		c.Note = i18n.T(lang, "conflict.looser_limit", w.Statement, vw)
 	} else {
-		c.Note = i18n.T(lang, "conflict.looser_limit_in", where, w.Statement, vw)
+		c.Note = i18n.T(lang, "conflict.looser_limit_in", spaced(lang, where), w.Statement, vw)
 	}
 	return c
 }
@@ -390,4 +390,22 @@ func sameLayer(p *domain.Policy, w, r *domain.Rule) bool {
 		}
 	}
 	return false
+}
+
+// spaced pads a name set inside Chinese text with spaces where it begins
+// or ends with a Latin letter or digit ("在 mastodon 上", not
+// "在mastodon上"). Other languages get the name as is.
+func spaced(lang, name string) string {
+	if i18n.Lang(lang) != i18n.ZH || name == "" {
+		return name
+	}
+	latin := func(r rune) bool { return r < unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r)) }
+	rs := []rune(name)
+	if latin(rs[0]) {
+		name = " " + name
+	}
+	if latin(rs[len(rs)-1]) {
+		name += " "
+	}
+	return name
 }
