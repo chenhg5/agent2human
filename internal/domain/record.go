@@ -31,6 +31,16 @@ type CheckRecord struct {
 	// IdentityOverride is the signature given for this message only, or
 	// nil when the configured one applied.
 	IdentityOverride *IdentityOverride `json:"identity_override,omitempty"`
+	// GateReasons are why the draft needs the user's look, as the check
+	// found them (nil for checks recorded before v0.11).
+	GateReasons []GateReason `json:"gate_reasons,omitempty"`
+}
+
+// GateReason is one reason a draft needs the user's look.
+type GateReason struct {
+	RuleID string `json:"rule_id"`
+	Text   string `json:"text"`
+	From   string `json:"from"`
 }
 
 // IdentityOverride is a signature the user asked for, for one message:

@@ -18,11 +18,12 @@ func TestIdentityOverrideRoutes(t *testing.T) {
 	if strings.Contains(plain, "identity_from") || strings.Contains(plain, "identity_configured") {
 		t.Fatalf("plain brief changed: %s", plain)
 	}
-	_, e := do(t, client, "GET", brief+"&identity=as_user", "", "", "", 400)
-	if !strings.Contains(e, "said_required") {
-		t.Fatalf("no said: %s", e)
+	// The signed-in user chose it on the page: no words needed.
+	_, nb := do(t, client, "GET", brief+"&identity=as_user", "", "", "", 200)
+	if !strings.Contains(nb, `"identity_from":"request"`) {
+		t.Fatalf("web choice without words: %s", nb)
 	}
-	_, e = do(t, client, "GET", brief+"&identity=as_user_direct", "", "", "", 400)
+	_, e := do(t, client, "GET", brief+"&identity=as_user_direct", "", "", "", 400)
 	if !strings.Contains(e, "identity_override_limit") {
 		t.Fatalf("direct: %s", e)
 	}
@@ -35,8 +36,8 @@ func TestIdentityOverrideRoutes(t *testing.T) {
 	if strings.Contains(ck, "identity_override") {
 		t.Fatalf("plain check changed: %s", ck)
 	}
-	_, ck = do(t, client, "POST", base+"/api/draft/check", base, "", `{"to":["c_zhang"],"scenario":"ask_info","draft":{"text":"张总，好的"},"judge":false,"identity":"as_user","said":"这条用我的口吻发"}`, 200)
-	if !strings.Contains(ck, `"identity_override":{"mode":"as_user","configured":"agent"`) || !strings.Contains(ck, `"via":"web"`) {
+	_, ck = do(t, client, "POST", base+"/api/draft/check", base, "", `{"to":["c_zhang"],"draft":{"text":"张总，好的"},"judge":false,"identity":"as_user"}`, 200)
+	if !strings.Contains(ck, `"identity_override":{"mode":"as_user","configured":"agent"`) || !strings.Contains(ck, `"via":"web"`) || strings.Contains(ck, `"said"`) {
 		t.Fatalf("as_user check: %s", ck)
 	}
 }

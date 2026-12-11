@@ -170,9 +170,9 @@ CLI: `a2h brief get --to c_zhang --plain`.
 
 ## Checking a draft
 
-`GET /api/brief` takes `identity` (agent or as_user) and `said` too, for a signature asked for one message (docs/policy.md, "Ghostwriting"; recorded via `web`).
+`GET /api/brief` takes `identity` (agent or as_user) too, for a signature asked for one message (docs/policy.md, "Ghostwriting"). On the page the signed-in user chooses it themselves, so no words are needed: it is recorded via `web` with `said` empty (a `said` sent along is ignored).
 
-`POST /api/draft/check` with `{to, channel?, draft, record?, brief?, judge?, identity?, said?}` (a `scenario` from older clients is ignored, with the warning `scenario_ignored`; `GET /api/brief` treats its `scenario` parameter the same way, and `GET /api/scenarios` is always `[]`); `identity` and `said` as on the brief, recorded via `web`, and the answer then carries `identity_override`. Without them nothing changes. `"judge": false` answers at once with the hard rules only (`judge_error.code` `judge_deferred`); the workbench sends it first, shows that answer, and asks again with the judge. The answer is the CLI's `draft check` output (docs/cli.md):
+`POST /api/draft/check` with `{to, channel?, draft, record?, brief?, judge?, identity?, said?}` (a `scenario` from older clients is ignored, with the warning `scenario_ignored`; `GET /api/brief` treats its `scenario` parameter the same way, and `GET /api/scenarios` is always `[]`); `identity` as on the brief (recorded via `web`, no words needed), and the answer then carries `identity_override`. Without them nothing changes. `"judge": false` answers at once with the hard rules only (`judge_error.code` `judge_deferred`); the workbench sends it first, shows that answer, and asks again with the judge. The answer is the CLI's `draft check` output (docs/cli.md):
 
 ```json
 {
@@ -223,7 +223,7 @@ The queue of drafts the user looks at before they are sent (the To do page). The
 ```json
 {"id": "ap_0003", "check_id": "ck_0012", "status": "pending", "created_at": "...", "note": "Dana asked for a date today",
  "text": "Dana, the payment API slips by two days...", "to": [PersonRef], "scenario": null, "channel": "",
- "reasons": [{"rule_id": "boss_approval", "text": "Messages to the boss need your look first", "from": "role:boss"}],
+ "reasons": [{"rule_id": "boss_approval", "text": "Messages to the boss need your look first", "from": "role:boss"}, {"rule_id": "as_user_high_risk", "text": "Bad news sent as you: you see it first", "from": "global"}],
  "decided_by": "", "decided_at": "", "reason": "", "edited": false, "final_text": "", "final_check_id": "",
  "send_text": "Dana, the payment API slips...", "send_check_id": "ck_0012"}
 ```

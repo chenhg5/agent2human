@@ -294,8 +294,11 @@ func digestOverride(p *domain.Policy, m domain.MessageRecord, lang string) Diges
 	}
 	sum := i18n.T(lang, "digest.identity_override", at, i18n.List(lang, names),
 		i18n.T(lang, "identity.name."+o.Mode), i18n.T(lang, "identity.name."+o.Configured))
-	if o.Said != "" {
+	switch {
+	case o.Said != "":
 		sum += i18n.T(lang, "digest.said", o.Said)
+	case o.Via == domain.ViaWeb:
+		sum += i18n.T(lang, "digest.chosen_web")
 	}
 	return DigestOverride{ID: m.ID, At: m.CreatedAt, To: m.To, Mode: o.Mode, Configured: o.Configured, Said: o.Said, Via: o.Via, Summary: sum}
 }

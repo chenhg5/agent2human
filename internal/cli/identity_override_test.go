@@ -215,3 +215,42 @@ func TestIdentityOverrideExternalAndMixed(t *testing.T) {
 		t.Fatalf("mixed agent: %+v %v", b.Format, b.Warnings)
 	}
 }
+
+// The approval page shows why: the reasons the check found in the text
+// (money here), not only those of the brief; also for a message switched to
+// as_user for itself. --via web is the page's own and not for agents.
+func TestApprovalShowsTheCheckReasons(t *testing.T) {
+	home := ghostHome(t)
+	enableAsUser(t, home, "c_wang")
+	reasons := func(checkID string) string {
+		var a struct{ ID string }
+		ok(t, home, &a, "approval", "request", "--check-id", checkID)
+		var v struct {
+			Reasons []struct {
+				RuleID string `json:"rule_id"`
+				Text   string
+			}
+		}
+		ok(t, home, &v, "approval", "get", "--id", a.ID)
+		var out []string
+		for _, r := range v.Reasons {
+			out = append(out, r.RuleID+":"+r.Text)
+		}
+		return strings.Join(out, "\n")
+	}
+	d, r := overrideCheckRun(t, home, "王总，报价我晚点发您", "--to", "c_wang")
+	if d.Gate.Approval != "required" {
+		t.Fatalf("not gated: %s", r.stdout)
+	}
+	if got := reasons(d.CheckID); !strings.Contains(got, "as_user_high_risk:") || !strings.Contains(got, "钱") {
+		t.Fatalf("configured as_user: %s", got)
+	}
+	d, r = overrideCheckRun(t, home, "李工，上线要延期一周", "--to", "c_li", "--identity", "as_user", "--said", "这条用我的口吻发")
+	if d.Gate.Approval != "required" {
+		t.Fatalf("not gated: %s", r.stdout)
+	}
+	if got := reasons(d.CheckID); !strings.Contains(got, "坏消息") {
+		t.Fatalf("requested as_user: %q", got)
+	}
+	assertError(t, run(t, home, "brief", "get", "--to", "c_li", "--identity", "as_user", "--via", "web"), ExitUsage, "invalid_flag_value")
+}

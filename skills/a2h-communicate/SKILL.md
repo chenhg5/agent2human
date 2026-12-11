@@ -229,7 +229,7 @@ For one message only (`--identity`):
   words as they said them in `--said "..."` (`--via chat` when they said it in the conversation). Never decide it
   yourself.
 - Switching to `as_user` needs their words when the person is not ghostwritten already (`said_required` otherwise);
-  `agent` needs none. You can never skip their look this way: `as_user_direct` is refused
+  `agent` needs none. (On the web page your human picks it themselves; no words are needed there.) You can never skip their look this way: `as_user_direct` is refused
   (`identity_override_limit`), and risky ghostwritten messages still wait for their approval.
 - The brief shows it (`format.identity_from: "request"`, `format.identity_configured`); the check keeps it, and
   render, approvals and the log follow it.

@@ -55,8 +55,22 @@ func (s *Service) approvalView(a *domain.Approval) *ApprovalView {
 		}
 	}
 	v.Channel = ck.Channel
+	// The reasons the check found (from the text too: money, bad news,
+	// ...), then any the brief adds now; older checks have only the brief's.
+	seen := map[string]bool{}
+	add := func(g resolve.GateReason) {
+		if k := g.RuleID + "\x00" + g.Text; !seen[k] {
+			seen[k] = true
+			v.Reasons = append(v.Reasons, g)
+		}
+	}
+	for _, g := range ck.GateReasons {
+		add(resolve.GateReason{RuleID: g.RuleID, Text: g.Text, From: g.From})
+	}
 	if b, err := s.BriefFor(ck.To, "", ck.Channel, identityOf(ck)); err == nil {
-		v.Reasons = append(v.Reasons, b.Gate.Reasons...)
+		for _, g := range b.Gate.Reasons {
+			add(g)
+		}
 	}
 	if ck.Scenario != "" {
 		// A check from before v0.11 names its scenario: shown as it was.
@@ -294,5 +308,8 @@ func identityOf(ck *domain.CheckRecord) *IdentityRequest {
 		return nil
 	}
 	o := ck.IdentityOverride
+	if o.Via == domain.ViaWeb {
+		return &IdentityRequest{Mode: o.Mode, Web: true}
+	}
 	return &IdentityRequest{Mode: o.Mode, Said: o.Said, Via: o.Via}
 }

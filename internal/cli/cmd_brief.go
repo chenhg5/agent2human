@@ -70,7 +70,7 @@ func identityFlags() []Flag {
 	return []Flag{
 		{Name: "identity", Type: FlagString, Description: "Sign this message only as agent or as_user (ghostwritten, important ones shown to the user first), when the user said so; never as_user_direct"},
 		{Name: "said", Type: FlagString, Sensitive: true, Description: "The user's words asking for it; required to switch to as_user when the settings do not ghostwrite"},
-		{Name: "via", Type: FlagString, Default: "cli", Enum: []string{"cli", "web", "chat"}, Description: "Where the user said it"},
+		{Name: "via", Type: FlagString, Default: "cli", Enum: []string{"cli", "chat"}, Description: "Where the user said it (a choice on the web page is the page's own)"},
 	}
 }
 

@@ -96,7 +96,7 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		}
 		var idr *app.IdentityRequest
 		if q.Get("identity") != "" {
-			idr = &app.IdentityRequest{Mode: q.Get("identity"), Said: q.Get("said"), Via: domain.ViaWeb}
+			idr = &app.IdentityRequest{Mode: q.Get("identity"), Web: true}
 		}
 		v, err := svc.BriefFor(to, q.Get("scenario"), q.Get("channel"), idr)
 		if v != nil {
@@ -365,7 +365,8 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 		Brief    string          `json:"brief"`  // brief_etag the draft was written from
 		Judge    *bool           `json:"judge"`  // false: hard rules only, at once (judge_deferred)
 		// Identity is a signature for this message only (agent or
-		// as_user), with what the user said; recorded via web.
+		// as_user), chosen by the signed-in user on the page: recorded via
+		// web, with no words needed. said is accepted and ignored.
 		Identity string `json:"identity"`
 		Said     string `json:"said"`
 	}
@@ -380,7 +381,7 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 	}
 	var idr *app.IdentityRequest
 	if in.Identity != "" {
-		idr = &app.IdentityRequest{Mode: in.Identity, Said: in.Said, Via: domain.ViaWeb}
+		idr = &app.IdentityRequest{Mode: in.Identity, Web: true}
 	}
 	report, err := svc.DraftCheck(app.DraftCheckInput{To: in.To, Scenario: in.Scenario, Channel: in.Channel, Draft: in.Draft, File: "draft.json", Brief: in.Brief, Record: in.Record,
 		SkipJudge: in.Judge != nil && !*in.Judge, Identity: idr})

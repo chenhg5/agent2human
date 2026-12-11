@@ -394,7 +394,10 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	if in.Record {
 		rec := &domain.CheckRecord{To: in.To, Channel: in.Channel, TextSHA256: domain.TextHash(text),
 			Verdict: r.Verdict, HardVerdict: hard, Approval: r.Gate.Approval, PolicyVersion: b.PolicyVersion,
-			JudgedBy: r.JudgedBy, Judge: records(req.Questions, answers), IdentityOverride: override}
+			JudgedBy: r.JudgedBy, Judge: records(req.Questions, answers), IdentityOverride: override, GateReasons: []domain.GateReason{}}
+		for _, g := range r.Gate.Reasons {
+			rec.GateReasons = append(rec.GateReasons, domain.GateReason{RuleID: g.RuleID, Text: g.Text, From: g.From})
+		}
 		// A failed check retains audit metadata without retaining draft text.
 		rec.Render = &domain.RenderPlan{Layout: plan.Layout, Identity: plan.Identity}
 		if hard == check.OK {

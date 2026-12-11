@@ -21,8 +21,8 @@ func (s *Store) SaveCheck(ctx context.Context, c *domain.CheckRecord) error {
 	if judgedBy == "" {
 		judgedBy = "none"
 	}
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO checks(created_at, to_json, scenario, channel, text_sha256, verdict, outcome, judged_by, judge_json, approval, policy_version, render_json, identity_override)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.CreatedAt, jsonList(c.To), c.Scenario, c.Channel, c.TextSHA256, hardColumn(c.HardVerdict), c.Verdict, judgedBy, judgeJSON(c.Judge), c.Approval, c.PolicyVersion, jsonStr(c.Render), overrideColumn(c.IdentityOverride))
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO checks(created_at, to_json, scenario, channel, text_sha256, verdict, outcome, judged_by, judge_json, approval, policy_version, render_json, identity_override, gate_reasons_json)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.CreatedAt, jsonList(c.To), c.Scenario, c.Channel, c.TextSHA256, hardColumn(c.HardVerdict), c.Verdict, judgedBy, judgeJSON(c.Judge), c.Approval, c.PolicyVersion, jsonStr(c.Render), overrideColumn(c.IdentityOverride), reasonsColumn(c.GateReasons))
 	if err != nil {
 		return err
 	}
@@ -38,9 +38,9 @@ func (s *Store) GetCheck(ctx context.Context, id string) (*domain.CheckRecord, e
 		return nil, nil
 	}
 	var c domain.CheckRecord
-	var to, render, hard, judge, override string
-	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, to_json, scenario, channel, text_sha256, verdict, outcome, judged_by, judge_json, approval, policy_version, render_json, identity_override FROM checks WHERE id = ?`, seq).
-		Scan(&c.Seq, &c.CreatedAt, &to, &c.Scenario, &c.Channel, &c.TextSHA256, &hard, &c.Verdict, &c.JudgedBy, &judge, &c.Approval, &c.PolicyVersion, &render, &override)
+	var to, render, hard, judge, override, reasons string
+	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, to_json, scenario, channel, text_sha256, verdict, outcome, judged_by, judge_json, approval, policy_version, render_json, identity_override, gate_reasons_json FROM checks WHERE id = ?`, seq).
+		Scan(&c.Seq, &c.CreatedAt, &to, &c.Scenario, &c.Channel, &c.TextSHA256, &hard, &c.Verdict, &c.JudgedBy, &judge, &c.Approval, &c.PolicyVersion, &render, &override, &reasons)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -54,6 +54,9 @@ func (s *Store) GetCheck(ctx context.Context, id string) (*domain.CheckRecord, e
 		return nil, err
 	}
 	c.IdentityOverride = parseOverride(override)
+	if reasons != "" {
+		json.Unmarshal([]byte(reasons), &c.GateReasons)
+	}
 	c.HardVerdict = hard
 	if hard == "pass" {
 		c.HardVerdict = "ok"
@@ -337,4 +340,13 @@ func parseOverride(s string) *domain.IdentityOverride {
 		return nil
 	}
 	return &o
+}
+
+// reasonsColumn is a check's gate reasons as stored: JSON, or "" when the
+// check recorded none (nil).
+func reasonsColumn(r []domain.GateReason) string {
+	if r == nil {
+		return ""
+	}
+	return jsonStr(r)
 }

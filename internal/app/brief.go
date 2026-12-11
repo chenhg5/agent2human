@@ -29,7 +29,10 @@ func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, 
 type IdentityRequest struct {
 	Mode string // agent | as_user
 	Said string // what the user said
-	Via  string // cli | web | chat; cli when empty
+	Via  string // cli | chat; cli when empty (web is set through Web)
+	// Web is set by the HTTP adapter only: the signed-in user chose it on
+	// the page themselves, so no words are needed (said is left empty).
+	Web bool
 }
 
 // checkIdentityRequest refuses what a request may never ask for.
@@ -44,8 +47,9 @@ func checkIdentityRequest(id *IdentityRequest) error {
 	if !domain.Contains(domain.IdentityOverrideModes, id.Mode) {
 		return Invalid("invalid_identity", "use --identity agent or --identity as_user", "--identity %q is not agent or as_user", id.Mode)
 	}
-	if id.Via != "" && !domain.Contains(domain.DecisionVias, id.Via) {
-		return Invalid("invalid_via", "use --via cli, web or chat", "--via %q is not cli, web or chat", id.Via)
+	if id.Via != "" && id.Via != domain.ViaCLI && id.Via != domain.ViaChat {
+		// web is only what the signed-in user chooses on the page.
+		return Invalid("invalid_via", "use --via cli or chat", "--via %q is not cli or chat", id.Via)
 	}
 	return nil
 }
@@ -58,6 +62,9 @@ func (id *IdentityRequest) override(b *resolve.Brief) (*domain.IdentityOverride,
 		return nil, nil
 	}
 	c := b.Format.IdentityConfigured
+	if id.Web {
+		return &domain.IdentityOverride{Mode: id.Mode, Configured: c.Mode, ConfiguredFrom: c.From, Via: domain.ViaWeb}, nil
+	}
 	if domain.IsGhostwrite(id.Mode) && !domain.IsGhostwrite(c.Mode) && strings.TrimSpace(id.Said) == "" {
 		return nil, Invalid("said_required", "put the user's own words asking for this, as they said them, in --said (for example --said \"这条用我的口吻发\")",
 			"switching this message to as_user needs the user's words: it is set to %s (from %s)", c.Mode, c.From)
