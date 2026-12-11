@@ -1486,6 +1486,8 @@ input[aria-invalid="true"] { border-color: var(--block); }
 .rules-detail .layer-head .layer-actions { align-self: center; }
 .format-preview > *, .preview-json { min-width: 0; }
 .preview-json pre { max-width: 100%; overflow: auto; white-space: pre; }
-.stars { display: inline-flex; align-items: center; gap: 1px; color: var(--revise); letter-spacing: 0; }
-.stars svg.off { color: var(--line-strong); }
+/* stars in the ink of the text, quiet empty ones: a scale, not a decoration */
+.stars { display: inline-flex; align-items: center; gap: 2px; color: var(--text); letter-spacing: 0; vertical-align: -1px; }
+.stars svg.off { color: var(--line-strong); opacity: .7; }
+s .stars, .overridden-list .stars { color: var(--muted); }
 .stars + .stars-num { margin-left: 6px; font-weight: 400; color: var(--muted); font-size: 12px; }

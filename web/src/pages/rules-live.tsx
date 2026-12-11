@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "../api"
-import { ArrowUpRight, BadgeCheck, ChevronRight, Star, Globe, Hash, HeartHandshake, Languages, History, LayoutTemplate, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
+import { ArrowUpRight, BadgeCheck, ChevronRight, Globe, Hash, HeartHandshake, Languages, History, LayoutTemplate, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
 import { familiarityName, useStrings } from "../strings"
 import { SplitView } from "../components/split"
 import { onPlatform, PlatformInput, platformProblem, usedPlatforms, usePlatformLabel } from "./platforms"
 import { NewPackDialog, PackDetail, useAudienceCount } from "./packs"
 import { ChangeLog } from "./changes"
+import { IconStar } from "../components/icons"
 import { FormatDetail, isBuiltin, NewFormatDialog, useFormats, useScopeName } from "./formats"
 import { Button, ContextSelect, Fold, LevelPicker, Panel, SearchField } from "../components/ui"
 import { ErrorNotice } from "../components/common"
@@ -197,7 +198,7 @@ function useSettingValue(path: string) {
 function Stars({ value }: { value: number }) {
   const { phrasing } = useStrings()
   return <span className="stars" role="img" aria-label={phrasing(`${value} out of 5`, `${value} / 5`)}>
-    {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={13} className={n <= value ? "on" : "off"} fill={n <= value ? "currentColor" : "none"} aria-hidden="true" />)}</span>
+    {[1, 2, 3, 4, 5].map((n) => <IconStar key={n} size={13} filled className={n <= value ? "on" : "off"} />)}</span>
 }
 function SettingShown({ path, value }: { path: string; value: unknown }) {
   const text = useSettingValue(path)

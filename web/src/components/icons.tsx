@@ -72,3 +72,8 @@ export const IconSun = (p: Props) => <Icon {...p}>
 export const IconMoon = (p: Props) => <Icon {...p}>
   <path d="M13.2 9.7A5.4 5.4 0 0 1 6.3 2.8a5.4 5.4 0 1 0 6.9 6.9Z" />
 </Icon>
+
+/** A rating star with softened points; filled for a set step, outlined for an empty one. */
+export const IconStar = ({ filled = false, ...p }: Props & { filled?: boolean }) => <Icon {...p}>
+  <path d="M8 2.3 9.62 6.28l4.28.3-3.28 2.77 1.02 4.17L8 11.25l-3.64 2.27 1.02-4.17L2.1 6.58l4.28-.3Z" fill={filled ? "currentColor" : "none"} />
+</Icon>
