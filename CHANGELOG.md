@@ -2,21 +2,81 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
-## Unreleased
+## v0.9.0
 
-- **Learning the user's voice.** a2h keeps pairs of "what the agent wrote" and "what the user would say" (voice corrections, `vc_0001`, migration 0020, schema 20), on this machine only: never in policy packs or exports, never sent to a judge or anywhere else, at most 200 per person. They come from edits the user makes while approving a ghostwritten draft (recorded on their own), from `a2h voice correct --message ml_...` after sending, and from `a2h voice correct --to <c> --original ... --text ...` in the conversation; each has a reason (too formal, too long, the form of address, wording, content, ...) and is a `voice` or a `content` correction. `a2h voice list|update|remove` manage them; HTTP `/api/voice`. The user's own sent messages can become example sentences with `a2h style example add --file`, only with their consent.
-- **Using it.** A ghostwriting brief for one person (or chat) adds `voice.corrections`: that recipient's latest five voice corrections, within about 1500 characters, never someone else's, never content ones. Habits seen twice or more become `voice_match` hints: a form of address the user changed ("you changed A to B before"), an opening or closing they removed (also right after a form of address they kept, as in "Hi Dana, hope you're well. …", or before a sign-off), and drafts much longer than their own versions. `a2h voice suggest` proposes rules from habits seen three times or more; the agent asks the user before adding one. The skill tells agents to record "that's not how I'd say it" with `--via chat --said`, to tell voice from content, and to ask before importing anything.
-- **Merged repeats.** Recording the same rewrite again for the same person (after sending, in the conversation, or by editing an approval) updates the existing correction (reason, note, where, the user's words, time) instead of adding a second one; the result says `merged: true`.
-- **Consent in words.** `policy history`, `GET /api/policy/versions` and the digest show the warning the user agreed to without its code prefix; the code is in `consent_code`. Turning on ghostwriting reads "switched messages to Zhang to your own voice" (", sent without your review" for `as_user_direct`), recorded as `action: identity_as_user|identity_as_user_direct` with the layer as `scope`.
-- Top-level help no longer lists `help` (the `--help` line says `a2h help <command>`).
+Released 2026-12-11. a2h learns how you say things. Whenever you reword what an agent wrote in your voice ("that's not how I'd say it"), a2h keeps the pair, what the agent wrote and how you would say it, on this machine only. The next brief for that person shows your latest rewrites, the draft check points out habits you keep correcting (a form of address, a greeting you always delete, length), and a2h proposes turning a habit into a rule once it shows three times, for you to accept.
+
+**Upgrading.** The database migrates in place to **schema 20** the first time the new a2h opens it (migration 0020); the policy format is unchanged (**format 6**). From v0.8.0, run `a2h self-update`; from v0.7.0 or older, install once more as in INSTALL step 2.
+
+### Collecting how you say things
+
+- **Voice corrections** (`vc_0001`): what the agent wrote (`original`), your version (`text`), a reason (`too_formal`, `too_long`, `too_short`, `not_me`, `address`, `wording`, `content`, `other`), a note, and whether it is about the voice or the facts (`kind: voice|content`), with where you said it (`via`, `said`). They stay in the local database: never in policy packs or exports, never in a request to a judge or anywhere else; at most 200 per person or chat, oldest first out.
+- **Four sources:** editing a draft written in your voice before approving it (recorded on its own; drafts signed by the agent are not); `a2h voice correct --message ml_...` after sending; `a2h voice correct --to <c> --original ... --text ...` from the conversation; and your own sent messages as example sentences with `a2h style example add --file`, only with your consent.
+- **Repeats merge:** the same rewrite recorded again for the same person updates the existing correction (reason, note, where, your words, time); the result says `merged: true`.
+- `a2h voice list|update|remove`; HTTP `/api/voice` (records `via: web`).
+
+### Using it
+
+- **Briefs:** a brief in your voice for one person or chat carries `voice.corrections`, that recipient's latest five voice corrections within about 1500 characters; never someone else's, never content corrections.
+- **Hints:** `voice_match` points out, once a habit shows in two corrections: a form of address you changed ("you changed A to B before"), a greeting or sign-off you removed (also right after a form of address you kept, as in "Hi Dana, hope you're well. ..."), and drafts much longer than your own versions. Hints never change the verdict.
+- **`a2h voice suggest`** proposes a rule for a habit seen three times or more (for example "Address Li as \"Lao Li\", not \"Li Gong\""); a2h only proposes, and the agent adds it with `rule add --via chat --said` after you agree.
+
+### Decisions and the weekly look back
+
+- What you agreed to reads in words: `policy history`, `GET /api/policy/versions` and the digest drop the warning code prefix and keep it in `consent_code`.
+- Turning on writing in your voice is recorded as `action: identity_as_user|identity_as_user_direct` on its layer and reads "switched messages to Zhang to your own voice" (", sent without your review" for direct sending).
+
+### Workbench
+
+- **"How I'd say it"** on messages sent as you to one person: your text, what was off, an optional why; "got the facts wrong" is not used to learn your voice. Messages signed as the agent have none.
+- **A person's page** lists "How you reworded things" as a diff (by character in Chinese, by word otherwise) with reason, source and time; delete one, or all after confirming.
+- **To do:** after you edit a draft written in your voice, a note says the edit is kept and links to that person's corrections.
+- **Photos:** while editing a person, click, drop or paste a picture and crop it; any size works.
+- **Signing in the edit form:** "How messages to them are signed" with the three choices, confirmed like on the person page.
+- The change log shows consent without warning codes.
+
+### Skills and help
+
+- The skill tells agents to read `voice.corrections` before writing in your voice, to record "that's not how I'd say it" with `--via chat --said`, to tell a voice problem from a factual one, to run `voice suggest` now and then and ask you about each proposal, and never to import chat history without asking.
+- Top-level `a2h --help` no longer lists `help` (the `--help` line says `a2h help <command>`).
 
 **中文**
 
-- **学习用户的口吻。** a2h 记下「agent 写的 → 用户会怎么说」的对照（改写，`vc_0001`，迁移 0020，schema 20），只存在本机：不进策略包和导出，不发给判断器或任何外部服务，每人最多 200 条。来源有三：用户过目代笔草稿时改了再通过（自动记下）；发出后 `a2h voice correct --message ml_...`；对话里 `a2h voice correct --to <c> --original ... --text ...`。每条带原因（太正式、太长、称呼、措辞、内容……），分为 `voice`（口吻）和 `content`（内容）。`a2h voice list|update|remove` 管理，HTTP 是 `/api/voice`。用户真发过的消息可以用 `a2h style example add --file` 导入成例句，前提是用户同意。
-- **用起来。** 写给一个人（或一个群）的代笔 brief 多了 `voice.corrections`：这个对象最近 5 条口吻改写，总长约 1500 字以内，不放别人的，也不放内容类的。出现两次以上的习惯会变成 `voice_match` 提示：用户改过的称呼（「你以前把『A』改成『B』」）、删掉的开头或结尾（称呼后面的开头也算，比如「张总，您好，…」里的「您好」；署名前的结尾同理），以及比用户自己的版本长很多的草稿。`a2h voice suggest` 对出现三次以上的习惯提议规矩，agent 问过用户再加。skill 让 agent 在用户说「这句不像我」时用 `--via chat --said` 记下，分清口吻和内容，导入任何东西之前先问。
-- **重复的改写会合并。** 同一个人下 original 和 text 都相同的改写再记一次（事后纠正、对话里、过目时改），只更新原有那条的原因、备注、在哪儿说的、原话和时间，不新建；返回结果带 `merged: true`。
-- **同意内容用人话。** `policy history`、`GET /api/policy/versions` 和 digest 里用户同意的提示不再带代码前缀，代码放在 `consent_code`。开启代发写成「把发给张总的消息改成用你的口吻代发」（`as_user_direct` 加上「，不先给你看」），记为 `action: identity_as_user|identity_as_user_direct`，`scope` 是那一层。
-- 顶层帮助不再列出 `help`（`--help` 那行写着 `a2h help <command>`）。
+2026-12-11 发布。a2h 开始学你的说话方式。每当你把 agent 用你口吻写的话改成自己的说法（「这句不像我」），a2h 就把这一对（agent 写的、你会怎么说）记在本机。下次给这个人写的 brief 会带上你最近的改写，检查会指出你反复改的习惯（称呼、总被你删掉的客套话、长度），同一个习惯出现三次，a2h 会提议把它定成规矩，由你决定。
+
+**升级说明。** 新版 a2h 第一次打开数据库时会原地迁移到 **schema 20**（迁移 0020）；策略格式不变（**格式 6**）。从 v0.8.0 升级直接运行 `a2h self-update`；从 v0.7.0 及更早升级，先按 INSTALL 第 2 步重装一次。
+
+### 收集你的说法
+
+- **改写**（`vc_0001`）：agent 写的（`original`）、你的版本（`text`）、原因（`too_formal`、`too_long`、`too_short`、`not_me`、`address`、`wording`、`content`、`other`）、备注，以及是口吻还是内容（`kind: voice|content`），并记下在哪儿说的（`via`、`said`）。只存在本地数据库：不进策略包和导出，不发给判断器或任何外部服务；每个人或群最多 200 条，旧的先删。
+- **四个来源：** 过目时把用你口吻写的草稿改了再通过（自动记下；agent 署名的不记）；发出后 `a2h voice correct --message ml_...`；对话里 `a2h voice correct --to <c> --original ... --text ...`；以及用 `a2h style example add --file` 把你真发过的消息导入成例句，前提是你同意。
+- **重复的会合并：** 同一个人下同样的改写再记一次，只更新原来那条（原因、备注、在哪儿说的、原话、时间），结果带 `merged: true`。
+- `a2h voice list|update|remove`；HTTP `/api/voice`（记为 `via: web`）。
+
+### 用起来
+
+- **Brief：** 用你的口吻写给一个人或一个群时，brief 带 `voice.corrections`：这个对象最近 5 条口吻改写，总长约 1500 字以内；不放别人的，也不放内容类的。
+- **提示：** 一个习惯在两条改写里出现后，`voice_match` 会提示：你改过的称呼（「你以前把『A』改成『B』」）、你删掉的开头或结尾（称呼后面的也算，比如「张总，您好，…」里的「您好」），以及比你自己的版本长很多的草稿。提示不改变结论。
+- **`a2h voice suggest`** 对出现三次以上的习惯提议规矩（比如「对李工称呼用「老李」，不用「李工」」）；a2h 只提议，agent 征得你同意后用 `rule add --via chat --said` 加上。
+
+### 决定留痕和每周回看
+
+- 你同意的内容用人话显示：`policy history`、`GET /api/policy/versions` 和 digest 去掉了提示的代码前缀，代码放在 `consent_code`。
+- 开启用你的口吻代发会记为 `action: identity_as_user|identity_as_user_direct`，写成「把发给张总的消息改成用你的口吻代发」（直接发送的加上「，不先给你看」）。
+
+### 工作台
+
+- **「我会这么说」：** 用你的口吻发给一个人的消息可以写下你的说法、哪里不对、可选的原因；选「说错了事实」的不用来学口吻。agent 署名的消息没有这个入口。
+- **人页**列出「你改过的说法」，按差异显示（中文按字，其他按词），带原因、来源和时间；可以删一条，或确认后全部删掉。
+- **待处理：** 你改过用你口吻写的草稿后，会提示这次改动已记下，并链接到这个人的改写。
+- **头像：** 编辑联系人时点击、拖入或粘贴图片并裁剪，任何尺寸都行。
+- **编辑表单里改署名方式：** 「发给 TA 的消息怎么署名」三选一，和人页一样需要确认。
+- 改动记录里的同意内容不再显示代码。
+
+### Skill 和帮助
+
+- skill 让 agent 用你的口吻写之前先看 `voice.corrections`；你说「这句不像我」时用 `--via chat --said` 记下；分清是口吻问题还是事实问题；不时跑 `voice suggest`，每条提议都先问你；没有你的同意不导入聊天记录。
+- 顶层 `a2h --help` 不再列出 `help`（`--help` 那行写着 `a2h help <command>`）。
 
 ## v0.8.0
 
