@@ -2,6 +2,28 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## v0.10.1
+
+Released 2026-12-11. Small fixes to the workbench; the command line and your data are unchanged.
+
+**Upgrading.** Nothing migrates: the database stays at **schema 21** and the policy format at **format 7**. From v0.8.0 or later, run `a2h self-update`; from v0.7.0 or older, install once more as in INSTALL step 2.
+
+- "Rules for <name>" on a person's page: the title sits centred with its chevron and note.
+- The 1–5 settings (formality, directness, warmth) show as five stars, drawn in the app's own icon style and in the text's colour; screen readers still read the number ("n / 5").
+- Format preview: the JSON view scrolls inside its box instead of widening the page.
+- Rules page: each layer's head has its title first with its kind beside it, level with the icon; the actions are centred.
+
+**中文**
+
+2026-12-11 发布。网页的小修正；命令行和你的数据都没变。
+
+**升级说明。** 不做迁移：数据库仍是 **schema 21**，策略格式仍是 **格式 7**。从 v0.8.0 及以后版本升级直接运行 `a2h self-update`；从 v0.7.0 及更早升级，先按 INSTALL 第 2 步重装一次。
+
+- 人页的「某某的规矩」：标题连同折叠箭头和说明居中。
+- 1–5 的设置（正式程度、直接程度、温度）显示成五颗星，画法和应用自己的图标一致，颜色跟正文相同；读屏仍读出数字（「n / 5」）。
+- 格式预览：JSON 视图在框内滚动，不再把页面撑宽。
+- 规矩页：每一层的标题在前，类型紧随其后，和图标对齐；操作按钮居中。
+
 ## v0.10.0
 
 Released 2026-12-11. Message formats. Define the messages you send often (a weekly report, an announcement, an incident update) as named slots. An agent writes its draft slot by slot, a2h checks it, and renders it as a Lark (Feishu) card, a Slack message or plain text. a2h still sends nothing itself: the agent sends what was rendered.
