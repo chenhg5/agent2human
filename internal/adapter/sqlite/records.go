@@ -21,8 +21,8 @@ func (s *Store) SaveCheck(ctx context.Context, c *domain.CheckRecord) error {
 	if judgedBy == "" {
 		judgedBy = "none"
 	}
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO checks(created_at, to_json, scenario, channel, text_sha256, verdict, outcome, judged_by, judge_json, approval, policy_version, render_json)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.CreatedAt, jsonList(c.To), c.Scenario, c.Channel, c.TextSHA256, hardColumn(c.HardVerdict), c.Verdict, judgedBy, judgeJSON(c.Judge), c.Approval, c.PolicyVersion, jsonStr(c.Render))
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO checks(created_at, to_json, scenario, channel, text_sha256, verdict, outcome, judged_by, judge_json, approval, policy_version, render_json, identity_override)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.CreatedAt, jsonList(c.To), c.Scenario, c.Channel, c.TextSHA256, hardColumn(c.HardVerdict), c.Verdict, judgedBy, judgeJSON(c.Judge), c.Approval, c.PolicyVersion, jsonStr(c.Render), overrideColumn(c.IdentityOverride))
 	if err != nil {
 		return err
 	}
@@ -38,9 +38,9 @@ func (s *Store) GetCheck(ctx context.Context, id string) (*domain.CheckRecord, e
 		return nil, nil
 	}
 	var c domain.CheckRecord
-	var to, render, hard, judge string
-	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, to_json, scenario, channel, text_sha256, verdict, outcome, judged_by, judge_json, approval, policy_version, render_json FROM checks WHERE id = ?`, seq).
-		Scan(&c.Seq, &c.CreatedAt, &to, &c.Scenario, &c.Channel, &c.TextSHA256, &hard, &c.Verdict, &c.JudgedBy, &judge, &c.Approval, &c.PolicyVersion, &render)
+	var to, render, hard, judge, override string
+	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, to_json, scenario, channel, text_sha256, verdict, outcome, judged_by, judge_json, approval, policy_version, render_json, identity_override FROM checks WHERE id = ?`, seq).
+		Scan(&c.Seq, &c.CreatedAt, &to, &c.Scenario, &c.Channel, &c.TextSHA256, &hard, &c.Verdict, &c.JudgedBy, &judge, &c.Approval, &c.PolicyVersion, &render, &override)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -53,6 +53,7 @@ func (s *Store) GetCheck(ctx context.Context, id string) (*domain.CheckRecord, e
 	if err := json.Unmarshal([]byte(judge), &c.Judge); err != nil {
 		return nil, err
 	}
+	c.IdentityOverride = parseOverride(override)
 	c.HardVerdict = hard
 	if hard == "pass" {
 		c.HardVerdict = "ok"
@@ -142,10 +143,10 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO message_log(created_at, actor, to_json, platform, account_json, scenario, channel, text, text_sha256,
 		check_id, verdict, policy_version, approval, approved_by, approved_at, method, status, error, external_ref, in_reply_to, notes,
-		text_changed_after_check, unchecked, approval_missing, layout, identity, approval_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		text_changed_after_check, unchecked, approval_missing, layout, identity, approval_id, identity_override) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.CreatedAt, m.Actor, jsonList(m.To), m.Platform, account, m.Scenario, m.Channel, text, m.TextSHA256,
 		check, m.Verdict, m.PolicyVersion, m.Approval, m.ApprovedBy, m.ApprovedAt, m.Method, m.Status, m.Error, m.ExternalRef, m.InReplyTo, m.Notes,
-		m.TextChangedAfterCheck, m.Unchecked, m.ApprovalMissing, m.Layout, m.Identity, approval)
+		m.TextChangedAfterCheck, m.Unchecked, m.ApprovalMissing, m.Layout, m.Identity, approval, overrideColumn(m.IdentityOverride))
 	if err != nil {
 		return err
 	}
@@ -161,19 +162,20 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 
 const messageColumns = `m.id, m.created_at, m.actor, m.to_json, m.platform, COALESCE(m.account_json, ''), m.scenario, m.channel, m.text, m.text_sha256,
 	COALESCE(m.check_id, 0), m.verdict, m.policy_version, m.approval, m.approved_by, m.approved_at, m.method, m.status, m.error, m.external_ref,
-	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing, m.layout, m.identity, COALESCE(m.approval_id, 0)`
+	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing, m.layout, m.identity, COALESCE(m.approval_id, 0), m.identity_override`
 
 func scanMessage(rows interface{ Scan(...any) error }) (domain.MessageRecord, error) {
 	var m domain.MessageRecord
-	var to, account string
+	var to, account, override string
 	var text sql.NullString
 	var check, approval int64
 	err := rows.Scan(&m.Seq, &m.CreatedAt, &m.Actor, &to, &m.Platform, &account, &m.Scenario, &m.Channel, &text, &m.TextSHA256,
 		&check, &m.Verdict, &m.PolicyVersion, &m.Approval, &m.ApprovedBy, &m.ApprovedAt, &m.Method, &m.Status, &m.Error, &m.ExternalRef,
-		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing, &m.Layout, &m.Identity, &approval)
+		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing, &m.Layout, &m.Identity, &approval, &override)
 	if err != nil {
 		return m, err
 	}
+	m.IdentityOverride = parseOverride(override)
 	m.ID, m.To = domain.MessageID(m.Seq), strList(to)
 	if m.To == nil {
 		m.To = []string{}
@@ -316,4 +318,23 @@ func (s *Store) BriefSnapshot(ctx context.Context, etag string) ([]byte, error) 
 		return nil, err
 	}
 	return []byte(raw), nil
+}
+
+// overrideColumn is an identity override as stored: JSON, or "".
+func overrideColumn(o *domain.IdentityOverride) string {
+	if o == nil {
+		return ""
+	}
+	return jsonStr(o)
+}
+
+func parseOverride(s string) *domain.IdentityOverride {
+	if s == "" {
+		return nil
+	}
+	var o domain.IdentityOverride
+	if json.Unmarshal([]byte(s), &o) != nil {
+		return nil
+	}
+	return &o
 }

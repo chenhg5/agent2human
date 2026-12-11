@@ -11,8 +11,11 @@ export type Platform = Named & {
 export type Account = { platform: string; label?: string; primary: boolean; fields: Record<string, string>; masked?: string[] }
 export type MessageIdentity = "agent" | "as_user"
 export type MessageFlag = "text_changed_after_check" | "unchecked" | "approval_missing"
+// A signature the user asked for one message (draft check identity/said).
+export type IdentityOverride = { mode: MessageIdentity; configured: MessageIdentity | "as_user_direct"; configured_from: string; said?: string; via: "cli" | "web" | "chat" }
 export type MessageSummary = {
   id: string; created_at: string; to: string[]; platform: string; scenario: string; method: string; status: string; flags: MessageFlag[]; identity?: MessageIdentity
+  identity_override?: IdentityOverride
 }
 export type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; policy_version?: string }
 export type Identity = { kind: string; value: string; masked: boolean }
@@ -84,6 +87,8 @@ export type Capabilities = { card: boolean; collapsible: boolean; footer: boolea
 export type MessageFormat = {
   layout: "plain" | "layered"; max_lines?: number; max_chars?: number; details_max_lines?: number
   identity: MessageIdentity; footer: string; capabilities: Capabilities; advice: string
+  // Set when the brief was asked for with identity (GET /api/brief?identity=...&said=...).
+  identity_from?: "request"; identity_configured?: { mode: MessageIdentity | "as_user_direct"; from: string }
 }
 export type DraftPreview = { visible_text: string; details_text: string; footer: string; capabilities: Capabilities }
 export type Brief = {
@@ -103,7 +108,10 @@ export type Report = {
   preview?: DraftPreview
   verdict: "blocked" | "revise" | "pass"; text: string; checks: Check[]; judge: RuleItem[]
   gate: Gate; policy_version: string
+  identity_override?: IdentityOverride
 }
+// Optional body fields of POST /api/draft/check for a signature asked for this message only.
+export type DraftIdentity = { identity?: "agent" | "as_user"; said?: string }
 export type Policy = { policy_version: string; database: string; app_version?: string }
 
 export class RequestError extends Error {

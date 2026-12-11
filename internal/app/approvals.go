@@ -55,7 +55,7 @@ func (s *Service) approvalView(a *domain.Approval) *ApprovalView {
 		}
 	}
 	v.Channel = ck.Channel
-	if b, err := s.Brief(ck.To, ck.Scenario, ck.Channel); err == nil {
+	if b, err := s.BriefFor(ck.To, ck.Scenario, ck.Channel, identityOf(ck)); err == nil {
 		v.Reasons = append(v.Reasons, b.Gate.Reasons...)
 		if ck.Scenario != "" {
 			sc := b.Scenario
@@ -226,7 +226,9 @@ func (s *Service) Approve(id string, text *string, by string) (*ApproveResult, e
 			return nil, Internal(err, "")
 		}
 		draft, _ := json.Marshal(map[string]string{"text": *text})
-		r, err := s.DraftCheck(DraftCheckInput{To: ck.To, Scenario: ck.Scenario, Channel: ck.Channel, Draft: draft, File: "approval", Record: true})
+		// The edited text is checked as the original was: with the
+		// signature asked for that message, if any.
+		r, err := s.DraftCheck(DraftCheckInput{To: ck.To, Scenario: ck.Scenario, Channel: ck.Channel, Draft: draft, File: "approval", Record: true, Identity: identityOf(ck)})
 		if err != nil {
 			return nil, err
 		}
@@ -280,4 +282,13 @@ func decider(by string) string {
 		return by
 	}
 	return "user"
+}
+
+// identityOf is the signature request a check was made with, or nil.
+func identityOf(ck *domain.CheckRecord) *IdentityRequest {
+	if ck == nil || ck.IdentityOverride == nil {
+		return nil
+	}
+	o := ck.IdentityOverride
+	return &IdentityRequest{Mode: o.Mode, Said: o.Said, Via: o.Via}
 }

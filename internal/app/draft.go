@@ -36,7 +36,10 @@ type DraftReport struct {
 	Text          string       `json:"text"` // what was checked (the rendered draft), secrets masked; evidence offsets refer to it
 	PolicyVersion string       `json:"policy_version"`
 	CheckID       string       `json:"check_id,omitempty"` // cite it in message log add; set when the check was recorded
-	Scenario      *resolve.Ref `json:"scenario"`           // null when checked without a scenario
+	// IdentityOverride is the signature asked for this message only, with
+	// what the settings give; absent when the settings applied.
+	IdentityOverride *domain.IdentityOverride `json:"identity_override,omitempty"`
+	Scenario         *resolve.Ref             `json:"scenario"` // null when checked without a scenario
 	// AckOnly is a hint that the text is a bare acknowledgement ("好的张总",
 	// "Thanks!"): no new information, date, number or promise. It does not
 	// change the verdict.
@@ -165,6 +168,9 @@ type DraftCheckInput struct {
 	File     string // for messages and the next command
 	Record   bool   // keep a check record (text hash, verdict, gate) and return its check_id
 	Brief    string // etag of the brief the agent wrote from (optional)
+	// Identity is a signature asked for this message only (optional); the
+	// check keeps it, and render, the log and approvals follow it.
+	Identity *IdentityRequest
 	// SkipJudge answers at once with the hard rules only (judge_deferred):
 	// the workbench asks again with the judge and shows the first answer meanwhile.
 	SkipJudge bool
@@ -193,7 +199,11 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 		e.Details = map[string]any{"problems": maskProblems(ps)}
 		return nil, e
 	}
-	b, err := s.Brief(in.To, in.Scenario, in.Channel)
+	b, err := s.BriefFor(in.To, in.Scenario, in.Channel, in.Identity)
+	if err != nil {
+		return nil, err
+	}
+	override, err := in.Identity.override(b)
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +288,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 		}
 	}
 	hard := check.Verdict(results)
-	r := &DraftReport{Audience: b.Audience, Verdict: hard, Checks: results, Gate: b.Gate, Text: mask(text), PolicyVersion: b.PolicyVersion, JudgedBy: "none"}
+	r := &DraftReport{Audience: b.Audience, Verdict: hard, Checks: results, Gate: b.Gate, Text: mask(text), PolicyVersion: b.PolicyVersion, JudgedBy: "none", IdentityOverride: override}
 	r.Gate.Reasons = append([]resolve.GateReason{}, b.Gate.Reasons...)
 	for _, res := range results {
 		if res.Type != "ghostwrite_risk" || res.Pass {
@@ -381,7 +391,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	if in.Record {
 		rec := &domain.CheckRecord{To: in.To, Scenario: in.Scenario, Channel: in.Channel, TextSHA256: domain.TextHash(text),
 			Verdict: r.Verdict, HardVerdict: hard, Approval: r.Gate.Approval, PolicyVersion: b.PolicyVersion,
-			JudgedBy: r.JudgedBy, Judge: records(req.Questions, answers)}
+			JudgedBy: r.JudgedBy, Judge: records(req.Questions, answers), IdentityOverride: override}
 		// A failed check retains audit metadata without retaining draft text.
 		rec.Render = &domain.RenderPlan{Layout: plan.Layout, Identity: plan.Identity}
 		if hard == check.OK {

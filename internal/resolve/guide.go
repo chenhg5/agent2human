@@ -50,6 +50,12 @@ func Guide(p *domain.Policy, b *Brief) []GuideLine {
 		return nil
 	}
 
+	// 0. A signature asked for this message only.
+	if c := b.Format.IdentityConfigured; c != nil {
+		add(i18n.T(lang, "guide.identity_override", i18n.T(lang, "identity.name."+b.Format.Identity), i18n.T(lang, "identity.name."+c.Mode)),
+			GuideWhy{From: "request", Knob: "identity.mode"})
+	}
+
 	// 1. Address.
 	var names []string
 	var nameWhy []GuideWhy

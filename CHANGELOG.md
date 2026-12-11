@@ -2,6 +2,14 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## Unreleased
+
+- **A signature for one message.** When the user says so for a message ("send this one in my voice", "send this one as yourself"), `brief get` and `draft check` take `--identity agent|as_user` with `--said "<their words>"` and `--via cli|web|chat`. Switching to ghostwriting where the settings do not needs their words (`said_required`); switching to the agent needs none. A request goes up to `as_user` at most, so important messages still wait for the user: `as_user_direct` is refused (`identity_override_limit`). External people can be ghostwritten this way, with the `as_user_external` warning; with several recipients the whole message follows the request instead of falling back to the agent. The brief says it was asked for (`format.identity_from: "request"`, `format.identity_configured`), and `--plain` starts with "This time as you asked". The check records `identity_override`; `draft render`, the re-check of a text edited while approving and `message log add` follow it (a different `--identity` on the log warns `identity_differs_from_check`), and `a2h digest` lists such messages. HTTP: `GET /api/brief` takes `identity` and `said`, `POST /api/draft/check` takes `identity` and `said` in its body (recorded via web); without them nothing changes. The database migrates to schema 22 (migration 0022).
+
+**中文**
+
+- **这一条临时指定署名。** 用户明确说「这条用我的口吻发」或「这条用你自己的名义发」时，`brief get` 和 `draft check` 可以带 `--identity agent|as_user`，加上 `--said "<用户原话>"` 和 `--via cli|web|chat`。原本不是代笔、这次改成代笔，必须带原话（否则 `said_required`）；改成 agent 署名不需要。最多改到 `as_user`，重要的仍然先给用户过目：`as_user_direct` 会被拒（`identity_override_limit`）。外部联系人也能这样代笔，但保留 `as_user_external` 警告；多个收件人时整条按指定，不再降级成 agent。brief 里写明是临时指定（`format.identity_from: "request"`、`format.identity_configured`），`--plain` 第一句说明「这次按你指定的方式」。检查记下 `identity_override`；`draft render`、过目时改字后的重新检查、`message log add` 都沿用它（log 的 `--identity` 不一致时警告 `identity_differs_from_check`），`a2h digest` 列出这些消息。HTTP：`GET /api/brief` 加 `identity`、`said` 参数，`POST /api/draft/check` 的 body 加 `identity`、`said`（记为 via web）；不传时行为不变。数据库迁移到 schema 22（迁移 0022）。
+
 ## v0.10.1
 
 Released 2026-12-11. Small fixes to the workbench; the command line and your data are unchanged.

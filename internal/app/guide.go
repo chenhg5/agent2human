@@ -31,7 +31,12 @@ type GuideWhyView struct {
 // what the message is about (a scenario id). Deterministic: templates in
 // the brief's language, no model.
 func (s *Service) Guide(id, about string) (*GuideView, error) {
-	b, err := s.Brief([]string{id}, about, "")
+	return s.GuideFor(id, about, nil)
+}
+
+// GuideFor is Guide for a message signed as asked (idr may be nil).
+func (s *Service) GuideFor(id, about string, idr *IdentityRequest) (*GuideView, error) {
+	b, err := s.BriefFor([]string{id}, about, "", idr)
 	if err != nil {
 		return nil, err
 	}

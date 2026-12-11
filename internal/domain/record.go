@@ -28,7 +28,26 @@ type CheckRecord struct {
 	// approved a text they edited) or none.
 	JudgedBy string        `json:"judged_by"`
 	Judge    []JudgeRecord `json:"judge"`
+	// IdentityOverride is the signature given for this message only, or
+	// nil when the configured one applied.
+	IdentityOverride *IdentityOverride `json:"identity_override,omitempty"`
 }
+
+// IdentityOverride is a signature the user asked for, for one message:
+// agent, or as_user (ghostwritten, important ones shown to the user
+// first). Configured is what the contact's settings would have given.
+type IdentityOverride struct {
+	Mode           string `json:"mode"`
+	Configured     string `json:"configured"`
+	ConfiguredFrom string `json:"configured_from"`
+	Said           string `json:"said,omitempty"` // the user's words, required when it turns ghostwriting on
+	Via            string `json:"via"`            // cli | web | chat
+}
+
+// IdentityOverrideModes are the signatures a request may ask for; never
+// as_user_direct, which skips the user's look and needs the contact's own
+// setting.
+var IdentityOverrideModes = []string{"agent", "as_user"}
 
 // JudgedByValues are the fixed values of CheckRecord.JudgedBy (besides
 // model:<id>, decision:<id> and command:<name>).
@@ -72,32 +91,35 @@ var (
 // on which platform account, how, and how it relates to the check before
 // it. a2h records it; the agent sent it by its own means.
 type MessageRecord struct {
-	Layout        string      `json:"layout,omitempty"`
-	Identity      string      `json:"identity,omitempty"`
-	Seq           int64       `json:"-"`
-	ID            string      `json:"id"` // ml_0001
-	CreatedAt     string      `json:"created_at"`
-	Actor         string      `json:"actor,omitempty"`
-	To            []string    `json:"to"`
-	Platform      string      `json:"platform,omitempty"`
-	Account       *AccountRef `json:"account,omitempty"`
-	Scenario      string      `json:"scenario,omitempty"`
-	Channel       string      `json:"channel,omitempty"`
-	Text          *string     `json:"text"` // nil when recorded with --no-text
-	TextSHA256    string      `json:"text_sha256"`
-	CheckID       string      `json:"check_id,omitempty"`
-	Verdict       string      `json:"verdict,omitempty"`
-	PolicyVersion string      `json:"policy_version,omitempty"`
-	Approval      string      `json:"approval"` // required | none
-	ApprovedBy    string      `json:"approved_by,omitempty"`
-	ApprovedAt    string      `json:"approved_at,omitempty"`
-	ApprovalID    string      `json:"approval_id,omitempty"` // the approval the user decided (ap_0001)
-	Method        string      `json:"method"`
-	Status        string      `json:"status"`
-	Error         string      `json:"error,omitempty"`
-	ExternalRef   string      `json:"external_ref,omitempty"`
-	InReplyTo     string      `json:"in_reply_to,omitempty"`
-	Notes         string      `json:"notes,omitempty"`
+	Layout   string `json:"layout,omitempty"`
+	Identity string `json:"identity,omitempty"`
+	// IdentityOverride comes from the check: the signature was given for
+	// this message.
+	IdentityOverride *IdentityOverride `json:"identity_override,omitempty"`
+	Seq              int64             `json:"-"`
+	ID               string            `json:"id"` // ml_0001
+	CreatedAt        string            `json:"created_at"`
+	Actor            string            `json:"actor,omitempty"`
+	To               []string          `json:"to"`
+	Platform         string            `json:"platform,omitempty"`
+	Account          *AccountRef       `json:"account,omitempty"`
+	Scenario         string            `json:"scenario,omitempty"`
+	Channel          string            `json:"channel,omitempty"`
+	Text             *string           `json:"text"` // nil when recorded with --no-text
+	TextSHA256       string            `json:"text_sha256"`
+	CheckID          string            `json:"check_id,omitempty"`
+	Verdict          string            `json:"verdict,omitempty"`
+	PolicyVersion    string            `json:"policy_version,omitempty"`
+	Approval         string            `json:"approval"` // required | none
+	ApprovedBy       string            `json:"approved_by,omitempty"`
+	ApprovedAt       string            `json:"approved_at,omitempty"`
+	ApprovalID       string            `json:"approval_id,omitempty"` // the approval the user decided (ap_0001)
+	Method           string            `json:"method"`
+	Status           string            `json:"status"`
+	Error            string            `json:"error,omitempty"`
+	ExternalRef      string            `json:"external_ref,omitempty"`
+	InReplyTo        string            `json:"in_reply_to,omitempty"`
+	Notes            string            `json:"notes,omitempty"`
 
 	TextChangedAfterCheck bool `json:"text_changed_after_check"`
 	Unchecked             bool `json:"unchecked"`

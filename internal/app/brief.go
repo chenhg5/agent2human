@@ -14,6 +14,62 @@ import (
 // Brief resolves the communication brief for writing to contacts `to` in a
 // scenario (and optionally on a channel), from the stored policy.
 func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, error) {
+	return s.BriefFor(to, scenario, channel, nil)
+}
+
+// IdentityRequest is a signature the user asked for, for one message:
+// agent at any time; as_user (ghostwritten, important ones shown to the
+// user first) with the user's words when the settings do not ghostwrite
+// already. Never as_user_direct.
+type IdentityRequest struct {
+	Mode string // agent | as_user
+	Said string // what the user said
+	Via  string // cli | web | chat; cli when empty
+}
+
+// checkIdentityRequest refuses what a request may never ask for.
+func checkIdentityRequest(id *IdentityRequest) error {
+	if id == nil || id.Mode == "" {
+		return nil
+	}
+	if id.Mode == "as_user_direct" {
+		return Invalid("identity_override_limit", "ask for --identity as_user (the user still sees important messages first); to send without their look, set identity.mode=as_user_direct on the contact and confirm it",
+			"a message can be switched to as_user at most, never to as_user_direct")
+	}
+	if !domain.Contains(domain.IdentityOverrideModes, id.Mode) {
+		return Invalid("invalid_identity", "use --identity agent or --identity as_user", "--identity %q is not agent or as_user", id.Mode)
+	}
+	if id.Via != "" && !domain.Contains(domain.DecisionVias, id.Via) {
+		return Invalid("invalid_via", "use --via cli, web or chat", "--via %q is not cli, web or chat", id.Via)
+	}
+	return nil
+}
+
+// Override is the record of an identity request against the brief it
+// changed, or nil without one. It fails with said_required when the
+// request turns ghostwriting on without the user's words.
+func (id *IdentityRequest) override(b *resolve.Brief) (*domain.IdentityOverride, error) {
+	if id == nil || id.Mode == "" || b.Format.IdentityConfigured == nil {
+		return nil, nil
+	}
+	c := b.Format.IdentityConfigured
+	if domain.IsGhostwrite(id.Mode) && !domain.IsGhostwrite(c.Mode) && strings.TrimSpace(id.Said) == "" {
+		return nil, Invalid("said_required", "put the user's own words asking for this, as they said them, in --said (for example --said \"这条用我的口吻发\")",
+			"switching this message to as_user needs the user's words: it is set to %s (from %s)", c.Mode, c.From)
+	}
+	via := id.Via
+	if via == "" {
+		via = domain.ViaCLI
+	}
+	return &domain.IdentityOverride{Mode: id.Mode, Configured: c.Mode, ConfiguredFrom: c.From, Said: strings.TrimSpace(id.Said), Via: via}, nil
+}
+
+// BriefFor is Brief with a signature asked for this message (id may be
+// nil).
+func (s *Service) BriefFor(to []string, scenario, channel string, id *IdentityRequest) (*resolve.Brief, error) {
+	if err := checkIdentityRequest(id); err != nil {
+		return nil, err
+	}
 	st, err := s.open()
 	if err != nil {
 		return nil, err
@@ -42,8 +98,14 @@ func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, 
 	if pv != nil {
 		in.PolicyVersion = pv.ID
 	}
+	if id != nil {
+		in.Identity = id.Mode
+	}
 	b, err := resolve.Resolve(p, in)
 	if err == nil {
+		if _, err := id.override(b); err != nil {
+			return nil, err
+		}
 		// Keep what the brief said under its etag, for draft check --brief.
 		raw, _ := json.Marshal(resolve.Snapshot(b))
 		if err := st.SaveBriefSnapshot(ctx, b.BriefEtag, raw); err != nil {
@@ -84,8 +146,8 @@ type NotModified struct {
 
 // BriefIfNoneMatch returns NotModified when the brief's etag is etag,
 // otherwise the full brief.
-func (s *Service) BriefIfNoneMatch(to []string, scenario, channel, etag string) (any, error) {
-	b, err := s.Brief(to, scenario, channel)
+func (s *Service) BriefIfNoneMatch(to []string, scenario, channel, etag string, id *IdentityRequest) (any, error) {
+	b, err := s.BriefFor(to, scenario, channel, id)
 	if err != nil {
 		return nil, err
 	}

@@ -179,6 +179,13 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 		}
 	}
 	m.SetFlags(ck)
+	if ck != nil {
+		// A signature asked for that message goes with it into the log.
+		m.IdentityOverride = ck.IdentityOverride
+		if ck.Render != nil && ck.Render.Identity != "" && m.Identity != "" && m.Identity != ck.Render.Identity {
+			warnings = append(warnings, "identity_differs_from_check: the message is logged as "+m.Identity+" but "+ck.ID+" was checked as "+ck.Render.Identity+"; check the draft again with the signature it is sent with")
+		}
+	}
 	if ck != nil && ck.Render != nil {
 		if m.Layout == "" {
 			m.Layout = ck.Render.Layout

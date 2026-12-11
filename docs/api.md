@@ -170,7 +170,9 @@ CLI: `a2h brief get --to c_zhang --scenario bad_news --plain`.
 
 ## Checking a draft
 
-`POST /api/draft/check` with `{to, scenario?, channel?, draft, record?, brief?, judge?}`. `"judge": false` answers at once with the hard rules only (`judge_error.code` `judge_deferred`); the workbench sends it first, shows that answer, and asks again with the judge. The answer is the CLI's `draft check` output (docs/cli.md):
+`GET /api/brief` takes `identity` (agent or as_user) and `said` too, for a signature asked for one message (docs/policy.md, "Ghostwriting"; recorded via `web`).
+
+`POST /api/draft/check` with `{to, scenario?, channel?, draft, record?, brief?, judge?, identity?, said?}`; `identity` and `said` as on the brief, recorded via `web`, and the answer then carries `identity_override`. Without them nothing changes. `"judge": false` answers at once with the hard rules only (`judge_error.code` `judge_deferred`); the workbench sends it first, shows that answer, and asks again with the judge. The answer is the CLI's `draft check` output (docs/cli.md):
 
 ```json
 {

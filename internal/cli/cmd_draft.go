@@ -22,16 +22,17 @@ func draftCommands() []*Command {
 			{"a2h draft check --to c_zhang --scenario bad_news --file draft.json", "exit 0 ok, 20 revise, 21 unjudged (tone still to judge), 22 blocked"},
 			{"a2h draft check --to c_zhang,c_li --scenario status_update --file -", "draft on stdin"},
 			{"a2h draft check --to c_zhang --file reply.json", "a short reply: no scenario, only general and personal rules; see ack_only"},
+			{`a2h draft check --to c_li --scenario ask_info --file draft.json --identity as_user --said "这条用我的口吻发"`, "signed as the user asked, for this message only"},
 		},
-		Flags: []Flag{
+		Flags: append([]Flag{
 			{Name: "to", Type: FlagString, Required: true, Description: "Contact id(s), comma-separated"},
 			{Name: "scenario", Type: FlagString, Description: "Scenario id; leave it out for a short reply (general and personal rules only)"},
 			{Name: "channel", Type: FlagString, Description: "Platform it goes out on, any name (adds the platform:<name> layer)"},
 			{Name: "brief", Type: FlagString, Description: "brief_etag you wrote from; if the brief changed since, warns brief_stale and lists brief_changes[] (the checks always use the current policy)"},
 			{Name: "file", Type: FlagString, Required: true, Description: `draft.json: {"summary","points","ask","links","facts"} or {"text"}; - reads stdin`},
-		},
+		}, identityFlags()...),
 		ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitRevise, ExitUnjudged, ExitBlocked},
-		Output:    "{verdict: ok|revise|blocked|unjudged, summary{rules, rules_failed, judgment, judged, judgment_failed, judged_by}, judge[{rule_id, question, strength, status: pass|fail|not_judged, answer}], judged_by, judge_error{code, message}, judge_prompt (when unjudged), scenario, ack_only, warnings[], brief_etag, brief_changes[{field, change, from, to, source, rule_id}], brief, checks[{rule_id, type, strength, from, pass, evidence[{snippet, start, end, in, note}], suggestion}], gate, next, text, policy_version, check_id}; check_id goes into draft judge and message log add",
+		Output:    "{verdict: ok|revise|blocked|unjudged, summary{rules, rules_failed, judgment, judged, judgment_failed, judged_by}, judge[{rule_id, question, strength, status: pass|fail|not_judged, answer}], judged_by, judge_error{code, message}, judge_prompt (when unjudged), scenario, ack_only, warnings[], brief_etag, brief_changes[{field, change, from, to, source, rule_id}], brief, checks[{rule_id, type, strength, from, pass, evidence[{snippet, start, end, in, note}], suggestion}], gate, next, text, policy_version, check_id, identity_override{mode, configured, configured_from, said, via}}; check_id goes into draft judge and message log add",
 		Run: func(ctx *Context) (any, error) {
 			var to []string
 			for _, id := range strings.Split(ctx.String("to"), ",") {
@@ -48,7 +49,7 @@ func draftCommands() []*Command {
 			}
 			return withService(ctx, func(s svc) (any, error) {
 				r, err := s.DraftCheck(app.DraftCheckInput{To: to, Scenario: ctx.String("scenario"), Channel: ctx.String("channel"),
-					Draft: data, File: ctx.String("file"), Record: true, Brief: ctx.String("brief")})
+					Draft: data, File: ctx.String("file"), Record: true, Brief: ctx.String("brief"), Identity: identityRequest(ctx)})
 				if err != nil {
 					return nil, err
 				}

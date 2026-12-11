@@ -34,6 +34,9 @@ type Digest struct {
 		Decided []DigestApproval `json:"decided"` // decided in the window
 	} `json:"approvals"`
 	PeopleToConfirm int `json:"people_to_confirm"`
+	// IdentityOverrides are sent messages signed differently from the
+	// settings because the user asked, for that message only.
+	IdentityOverrides []DigestOverride `json:"identity_overrides"`
 	// RiskyChanges are policy versions in the window that needed the
 	// user's confirmation.
 	RiskyChanges []DigestChange `json:"risky_changes"`
@@ -51,6 +54,20 @@ type DigestMessage struct {
 	To      []string `json:"to"`
 	Flags   []string `json:"flags"`
 	Preview string   `json:"preview,omitempty"`
+}
+
+// DigestOverride is a sent message signed as the user asked for it alone.
+type DigestOverride struct {
+	ID         string   `json:"id"`
+	At         string   `json:"created_at"`
+	To         []string `json:"to"`
+	Mode       string   `json:"mode"`
+	Configured string   `json:"configured"`
+	Said       string   `json:"said,omitempty"`
+	Via        string   `json:"via"`
+	// Summary says it in words: "2026-12-11 to 张总: ghostwritten in your
+	// name (normally signed by the agent), you said ...".
+	Summary string `json:"summary"`
 }
 
 // DigestChange is a risky change the user agreed to: the policy version
@@ -88,7 +105,7 @@ func (s *Service) Digest(since string) (*Digest, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &Digest{Since: from, Until: time.Now().UTC().Format(time.RFC3339), Lang: policyLang(p), RiskyChanges: []DigestChange{}}
+	d := &Digest{Since: from, Until: time.Now().UTC().Format(time.RFC3339), Lang: policyLang(p), RiskyChanges: []DigestChange{}, IdentityOverrides: []DigestOverride{}}
 	d.Problems.Messages = []DigestMessage{}
 	d.Approvals.Pending, d.Approvals.Decided = []DigestApproval{}, []DigestApproval{}
 
@@ -117,6 +134,9 @@ func (s *Service) Digest(since string) (*Digest, error) {
 		}
 		if len(m.Flags()) > 0 {
 			d.Problems.Messages = append(d.Problems.Messages, DigestMessage{ID: m.ID, At: m.CreatedAt, To: m.To, Flags: m.Flags(), Preview: m.Preview})
+		}
+		if o := m.IdentityOverride; o != nil {
+			d.IdentityOverrides = append(d.IdentityOverrides, digestOverride(p, m, d.Lang))
 		}
 	}
 
@@ -183,6 +203,9 @@ func (d *Digest) render(link string) string {
 	if n := len(d.Approvals.Pending); n > 0 {
 		lines = append(lines, t("digest.pending", n))
 	}
+	for _, o := range d.IdentityOverrides {
+		lines = append(lines, o.Summary)
+	}
 	if d.PeopleToConfirm > 0 {
 		lines = append(lines, t("digest.people", d.PeopleToConfirm))
 	}
@@ -248,4 +271,31 @@ func viaName(lang, via string) string {
 		via = domain.ViaCLI
 	}
 	return i18n.T(lang, "via."+via)
+}
+
+// digestOverride describes a message signed as asked, in the user's
+// language.
+func digestOverride(p *domain.Policy, m domain.MessageRecord, lang string) DigestOverride {
+	o := m.IdentityOverride
+	var names []string
+	for _, id := range m.To {
+		switch c, g := p.Contact(id), p.Group(id); {
+		case c != nil:
+			names = append(names, c.Name)
+		case g != nil:
+			names = append(names, g.Name)
+		default:
+			names = append(names, id)
+		}
+	}
+	at := m.CreatedAt
+	if len(at) >= 10 {
+		at = at[:10]
+	}
+	sum := i18n.T(lang, "digest.identity_override", at, i18n.List(lang, names),
+		i18n.T(lang, "identity.name."+o.Mode), i18n.T(lang, "identity.name."+o.Configured))
+	if o.Said != "" {
+		sum += i18n.T(lang, "digest.said", o.Said)
+	}
+	return DigestOverride{ID: m.ID, At: m.CreatedAt, To: m.To, Mode: o.Mode, Configured: o.Configured, Said: o.Said, Via: o.Via, Summary: sum}
 }

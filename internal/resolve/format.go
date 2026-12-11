@@ -11,14 +11,18 @@ import (
 const DetailsLimitRule = "format_details_max_lines"
 
 type MessageFormat struct {
-	Layout          string              `json:"layout"`
-	MaxLines        int                 `json:"max_lines,omitempty"`
-	MaxChars        int                 `json:"max_chars,omitempty"`
-	DetailsMaxLines int                 `json:"details_max_lines,omitempty"`
-	Identity        string              `json:"identity"`
-	Footer          string              `json:"footer"`
-	Capabilities    domain.Capabilities `json:"capabilities"`
-	Advice          string              `json:"advice"`
+	Layout          string `json:"layout"`
+	MaxLines        int    `json:"max_lines,omitempty"`
+	MaxChars        int    `json:"max_chars,omitempty"`
+	DetailsMaxLines int    `json:"details_max_lines,omitempty"`
+	Identity        string `json:"identity"`
+	// IdentityFrom is "request" when the signature was asked for this
+	// message only; IdentityConfigured is then what the settings give.
+	IdentityFrom       string              `json:"identity_from,omitempty"`
+	IdentityConfigured *IdentityRef        `json:"identity_configured,omitempty"`
+	Footer             string              `json:"footer"`
+	Capabilities       domain.Capabilities `json:"capabilities"`
+	Advice             string              `json:"advice"`
 	// Template is the message format the layers picked (format.template):
 	// write the draft in its slots. Null when none applies; TemplateNote
 	// says why when one was picked but does not apply (writing in the

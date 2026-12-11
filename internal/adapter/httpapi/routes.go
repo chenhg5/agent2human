@@ -94,7 +94,11 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 			respond(w, r, nil, err)
 			return
 		}
-		v, err := svc.Brief(to, q.Get("scenario"), q.Get("channel"))
+		var idr *app.IdentityRequest
+		if q.Get("identity") != "" {
+			idr = &app.IdentityRequest{Mode: q.Get("identity"), Said: q.Get("said"), Via: domain.ViaWeb}
+		}
+		v, err := svc.BriefFor(to, q.Get("scenario"), q.Get("channel"), idr)
 		if v != nil {
 			for i := range v.To {
 				v.To[i].Reach = nil // only the explicit account reveal returns unmasked identifiers
@@ -372,6 +376,10 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 		Record   bool            `json:"record"` // opt in to saving a check for draft render
 		Brief    string          `json:"brief"`  // brief_etag the draft was written from
 		Judge    *bool           `json:"judge"`  // false: hard rules only, at once (judge_deferred)
+		// Identity is a signature for this message only (agent or
+		// as_user), with what the user said; recorded via web.
+		Identity string `json:"identity"`
+		Said     string `json:"said"`
 	}
 	if !readDraftJSON(w, r, &in) {
 		return
@@ -382,8 +390,12 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 		respond(w, r, nil, err)
 		return
 	}
+	var idr *app.IdentityRequest
+	if in.Identity != "" {
+		idr = &app.IdentityRequest{Mode: in.Identity, Said: in.Said, Via: domain.ViaWeb}
+	}
 	report, err := svc.DraftCheck(app.DraftCheckInput{To: in.To, Scenario: in.Scenario, Channel: in.Channel, Draft: in.Draft, File: "draft.json", Brief: in.Brief, Record: in.Record,
-		SkipJudge: in.Judge != nil && !*in.Judge})
+		SkipJudge: in.Judge != nil && !*in.Judge, Identity: idr})
 	respond(w, r, report, err)
 }
 

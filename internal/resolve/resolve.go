@@ -44,6 +44,10 @@ type Input struct {
 	Guessed map[string]map[string]string
 	// Voice is how the user writes, used when the brief ghostwrites.
 	Voice *VoiceInput
+	// Identity is the signature asked for this message only (agent or
+	// as_user); empty keeps the configured one. The caller checks that it
+	// is allowed and that the user said so.
+	Identity string
 }
 
 // NotFoundError reports an unknown contact, scenario or channel.
@@ -332,6 +336,53 @@ func combineIdentity(b *Brief, per []map[string]Knob) string {
 	return "as_user_mixed: only some recipients are set to as_user; one message cannot be both, so it is written as the agent"
 }
 
+// IdentityRef is a signature and the layer it comes from.
+type IdentityRef struct {
+	Mode string `json:"mode"`
+	From string `json:"from"`
+}
+
+// overrideIdentity signs the whole message as asked (knob from
+// "request"), whatever each recipient is set to, and returns what the
+// settings gave. Warnings the request settles (mixed recipients, external
+// people kept as the agent) give way to one saying it was asked for; an
+// external recipient is still pointed out.
+func overrideIdentity(p *domain.Policy, b *Brief, mode string) *IdentityRef {
+	cfg, ok := b.Knobs["identity.mode"]
+	if !ok {
+		cfg = Knob{Value: "agent", From: "default"}
+	}
+	ref := &IdentityRef{Mode: fmt.Sprint(cfg.Value), From: cfg.From}
+	b.Knobs["identity.mode"] = Knob{Value: mode, From: "request"}
+	var kept []string
+	for _, w := range b.Warnings {
+		if strings.HasPrefix(w, "as_user_mixed:") || strings.HasPrefix(w, "as_user_blocked_external:") ||
+			strings.HasPrefix(w, "as_user_external:") && !domain.IsGhostwrite(mode) {
+			continue
+		}
+		kept = append(kept, w)
+	}
+	if domain.IsGhostwrite(mode) {
+		for _, r := range b.To {
+			c := p.Contact(r.ID)
+			if r.Via != "" || c == nil || !IsExternal(p, c) {
+				continue
+			}
+			w := fmt.Sprintf("as_user_external: %s is external and this message is ghostwritten at the user's request; make sure the user wants that", c.ID)
+			dup := false
+			for _, k := range kept {
+				dup = dup || strings.HasPrefix(k, "as_user_external: "+c.ID+" ")
+			}
+			if !dup {
+				kept = append(kept, w)
+			}
+		}
+	}
+	kept = append(kept, fmt.Sprintf("identity_override: this message is signed %s as the user asked, for this message only; the settings give %s (from %s)", mode, ref.Mode, ref.From))
+	b.Warnings = kept
+	return ref
+}
+
 // guessedContact is a recipient with values setup guessed.
 type guessedContact struct {
 	name   string
@@ -563,6 +614,10 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		warns = append(warns, w)
 	}
 	b.Warnings = append(b.Warnings, warns...)
+	var configured *IdentityRef
+	if in.Identity != "" {
+		configured = overrideIdentity(p, b, in.Identity)
+	}
 
 	rules := make([]*domain.Rule, 0, len(active))
 	for _, r := range active {
@@ -691,6 +746,9 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		b.Disabled = append(b.Disabled, Disabled{RuleID: r.ID, Text: r.Statement, Scope: r.Scope, From: disabledBy[r.ID]})
 	}
 	b.Format = messageFormat(b, ch)
+	if configured != nil {
+		b.Format.IdentityFrom, b.Format.IdentityConfigured = "request", configured
+	}
 	ghostwrite(b, in)
 	messageTemplate(b, p, untightened)
 	if b.Format.Layout == "layered" && b.Format.DetailsMaxLines > 0 {

@@ -223,6 +223,18 @@ Turning it on:
   call (`a2h rule off --id <rule> --for <c> --dry-run`, then `--yes`). Never turn it on for customers or partners
   unless your human asks for that exact person.
 
+For one message only (`--identity`):
+
+- Only when your human says so for this message ("send this one in my voice", "send this one as yourself"), pass
+  `--identity as_user` or `--identity agent` to `brief get` and to `draft check`, the same on both, and put their
+  words as they said them in `--said "..."` (`--via chat` when they said it in the conversation). Never decide it
+  yourself.
+- Switching to `as_user` needs their words when the person is not ghostwritten already (`said_required` otherwise);
+  `agent` needs none. You can never skip their look this way: `as_user_direct` is refused
+  (`identity_override_limit`), and risky ghostwritten messages still wait for their approval.
+- The brief shows it (`format.identity_from: "request"`, `format.identity_configured`); the check keeps it, and
+  render, approvals and the log follow it.
+
 Writing as your human (`brief.format.identity` is `as_user` or `as_user_direct`):
 
 - Plain text, the way they type: no lists, numbering, bold, headings or cards, no stock phrases ("On it!",

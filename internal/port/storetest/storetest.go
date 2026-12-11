@@ -288,7 +288,8 @@ func messageLog(t *testing.T, f port.StoreFactory) {
 		t.Fatalf("empty store has a check: %+v %v", c, err)
 	}
 	ck := &domain.CheckRecord{To: []string{"c_zhang"}, Scenario: "bad_news", TextSHA256: domain.TextHash("x"), Verdict: "unjudged", HardVerdict: "ok", Approval: "required", PolicyVersion: "pv_0001",
-		Judge: []domain.JudgeRecord{{RuleID: "no_insults", Question: "q", Strength: "must"}}}
+		Judge:            []domain.JudgeRecord{{RuleID: "no_insults", Question: "q", Strength: "must"}},
+		IdentityOverride: &domain.IdentityOverride{Mode: "as_user", Configured: "agent", ConfiguredFrom: "default", Said: "这条用我的口吻发", Via: "cli"}}
 	if err := s.SaveCheck(ctx, ck); err != nil || ck.ID != "ck_0001" || ck.CreatedAt == "" {
 		t.Fatalf("SaveCheck: %+v %v", ck, err)
 	}
@@ -298,7 +299,8 @@ func messageLog(t *testing.T, f port.StoreFactory) {
 	}
 	got, err := s.GetCheck(ctx, "ck_0001")
 	if err != nil || got == nil || got.TextSHA256 != ck.TextSHA256 || got.Approval != "required" || got.To[0] != "c_zhang" ||
-		got.Verdict != "unjudged" || got.HardVerdict != "ok" || got.JudgedBy != "none" || len(got.Judge) != 1 || got.Judge[0].OK != nil {
+		got.Verdict != "unjudged" || got.HardVerdict != "ok" || got.JudgedBy != "none" || len(got.Judge) != 1 || got.Judge[0].OK != nil ||
+		got.IdentityOverride == nil || *got.IdentityOverride != *ck.IdentityOverride {
 		t.Fatalf("GetCheck: %+v %v", got, err)
 	}
 	yes := true
