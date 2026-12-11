@@ -51,7 +51,7 @@ code, pre { overflow-wrap: anywhere; }
 .navigation { @apply flex items-center; gap: 10px; min-height: 36px; margin-bottom: 2px; padding: 6px 10px; border-radius: var(--radius-control); color: var(--secondary); transition: background .2s var(--ease); }
 .navigation:hover { background: var(--line); }
 .navigation[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-weight: 500; }
-.sidebar-bottom { @apply flex items-center; gap: 8px; margin-top: auto; border-top: 1px solid var(--line); padding: 8px 0 0 10px; color: var(--muted); min-width: 0; font-size: 12px; }
+.sidebar-bottom { @apply flex items-center; gap: 8px; margin-top: auto; padding: 8px 0 0 10px; color: var(--muted); min-width: 0; font-size: 12px; }
 .app-version { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app-version code { font-size: 11px; }
 .toolbar { @apply flex items-center; gap: 10px; flex-shrink: 0; min-height: 52px; padding: 0 var(--gutter); border-bottom: 1px solid var(--line); }
@@ -690,7 +690,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .sidebar-folded .fold-sidebar { margin: 0; }
 .sidebar-folded .navigation { justify-content: center; padding-inline: 0; width: 40px; position: relative; }
 .sidebar-folded .navigation .nav-count { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
-.sidebar-folded .sidebar-bottom.one-line { flex-direction: column; border-top: 1px solid var(--line); }
+.sidebar-folded .sidebar-bottom.one-line { flex-direction: column; }
 
 /* Filters on one line: a label when empty, the value when set */
 .people-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
