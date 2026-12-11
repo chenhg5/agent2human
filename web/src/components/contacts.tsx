@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
-import { Check, Eye, EyeOff, TriangleAlert } from "lucide-react"
+import { Check, CircleCheck, Eye, EyeOff, Pencil, TriangleAlert } from "lucide-react"
+import { ContactEditor, type SaveResult } from "./contact-edit"
 import { api, type Attribute, type Contact, type Platform } from "../api"
 import { familiarityName, useStrings } from "../strings"
 import { type Catalog, DirectoryLink, Empty, ErrorNotice, matches, nameOf } from "./common"
@@ -108,6 +109,13 @@ function ContactDetails({ contact, data, titles, platforms, attributes, onContac
       setConfirming(false)
     }
   }
+  const [editing, setEditing] = useState(false)
+  const [saved, setSaved] = useState<SaveResult>()
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(undefined), 4000)
+    return () => clearTimeout(timer)
+  }, [saved])
   const guessed = contact.guessed ?? {}
   const ghostwritten = (contact.knobs?.identity as { mode?: string } | undefined)?.mode === "as_user"
   const primary = data.roles.find((role) => role.id === contact.primary_role)
@@ -119,7 +127,13 @@ function ContactDetails({ contact, data, titles, platforms, attributes, onContac
         {ghostwritten && <span className="chip ghost-chip" title={t("ghostwrittenNote")}>{t("ghostwrittenMode")}</span>}
         <span className="chip" title={t("locale")}>{contact.locale ?? phrasing("Default locale", "默认语言地区")}</span>
       </div>
-    </div></header>
+    </div>
+      {!editing && <Button className="contact-edit-button" onClick={() => { setSaved(undefined); setEditing(true) }}><Pencil size={14} />{phrasing("Edit", "编辑")}</Button>}
+    </header>
+    {saved && <p className="saved-note" role="status"><CircleCheck size={15} />{saved.changed
+      ? phrasing(`Saved as ${saved.policy_version?.id ?? "a new policy version"}.`, `已保存，策略版本 ${saved.policy_version?.id ?? ""}。`)
+      : phrasing("Nothing changed.", "没有改动。")}</p>}
+    {editing ? <ContactEditor contact={contact} data={data} onDone={(result) => { setEditing(false); if (result) setSaved(result) }} /> : <>
     <div className="contact-panels">
       {Object.keys(guessed).length > 0 && <div className="guess-banner" role="region" aria-label={t("guessedValues")}>
         <div><b>{t("guessedValues")}</b>
@@ -176,5 +190,6 @@ function ContactDetails({ contact, data, titles, platforms, attributes, onContac
       {contact.rules.length > 0 && <Panel title={t("personalRules")}>{contact.rules.map((id) => <p key={id} className="plain-row" title={id}>{titles.get(id) ?? id}</p>)}</Panel>}
       {contact.notes && <Panel title={t("notes")}><p className="plain-row">{contact.notes}</p></Panel>}
     </div>
+    </>}
   </article>
 }

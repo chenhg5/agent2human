@@ -429,3 +429,29 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .example-form { display: flex; gap: 8px; margin-top: 8px; }
 .example-form input { flex: 1; min-width: 0; height: var(--control); padding: 0 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface); }
 .setup-detail .kv ul { list-style: disc; margin-left: 16px; }
+.contact-header > div:not(.avatar) { min-width: 0; }
+.contact-edit-button { margin-left: auto; align-self: flex-start; }
+.saved-note { @apply flex items-center; gap: 6px; max-width: 660px; margin: -12px 0 14px; color: var(--pass); font-size: 12.5px; }
+.contact-editor { display: grid; gap: 15px; max-width: 660px; }
+.edit-group > :not(h3) { margin-inline: 14px; }
+.edit-group > :last-child { margin-bottom: 8px; }
+.edit-field { display: grid; grid-template-columns: 105px minmax(0, 1fr); align-items: center; gap: 12px; padding: 6px 0; }
+.edit-field > span { color: var(--secondary); font-size: 12.5px; }
+.edit-field input, .edit-field textarea { width: 100%; min-width: 0; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface); line-height: 1.5; }
+.edit-field input { height: var(--control); padding-block: 0; }
+.edit-field textarea { align-self: stretch; }
+.edit-field:has(textarea) { align-items: start; }
+.edit-field:has(textarea) > span { padding-top: 6px; }
+.edit-field .context-select { justify-self: start; }
+.edit-field .context-select > .muted:first-child { display: none; }
+.field-note { margin: 2px 0 4px; }
+.field-hint { font-size: 12px; margin-top: 6px; }
+.tag-input { @apply flex flex-wrap items-center; gap: 5px; min-height: var(--control); padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface); }
+.tag-input:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tag-input .chip button { @apply grid place-items-center; width: 15px; height: 15px; margin-right: -4px; border-radius: 50%; color: var(--muted); }
+.tag-input .chip button:hover { background: var(--line); color: var(--text); }
+.edit-field .tag-input input { flex: 1; min-width: 8em; height: 24px; padding: 0 3px; border: 0; background: transparent; outline: none; }
+.avatar-field { margin: -10px 0 0 71px; }
+.editor-actions { @apply flex flex-wrap items-center; gap: 8px; justify-content: flex-end; position: sticky; bottom: 0; padding: 10px 0 2px; background: linear-gradient(to bottom, transparent, var(--bg) 30%); }
+.editor-actions > .muted { margin-right: auto; font-size: 12px; }
+@media (max-width: 760px) { .edit-field { grid-template-columns: minmax(0, 1fr); gap: 4px; } }

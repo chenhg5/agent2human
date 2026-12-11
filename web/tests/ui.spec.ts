@@ -834,3 +834,61 @@ test("explains how to start when there is no setup session", async ({ page }) =>
   await page.goto(`${startupURL}&page=setup`)
   await expect(page.getByText("还没有要确认的导入")).toBeVisible()
 })
+
+for (const [locale, theme] of [["zh-CN", "light"], ["en-US", "dark"]] as const) {
+  test.describe(`contact editing ${locale} ${theme}`, () => {
+    test.use({ locale, colorScheme: theme, viewport: { width: 1440, height: 900 } })
+    test("edits facts, lists and the photo, and cancels without saving", async ({ page }, info) => {
+      const zh = locale === "zh-CN"
+      const [id, name] = zh ? ["c_li", "李工"] : ["c_alex", "Alex Kim"]
+      await page.goto(startupURL)
+      await page.getByRole("link", { name: zh ? /通讯录/ : /Contacts/ }).click()
+      await page.locator(".contact-list").getByRole("button", { name: new RegExp(name) }).click()
+      const detail = page.locator(".contact-detail")
+      await detail.getByRole("button", { name: zh ? "编辑" : "Edit", exact: true }).click()
+      const form = page.getByRole("form", { name: zh ? `编辑${name}` : `Edit ${name}` })
+      await expect(form.getByRole("textbox", { name: zh ? "名字" : "Name" })).toBeFocused()
+      const save = form.getByRole("button", { name: zh ? "保存" : "Save" })
+      await expect(save).toBeDisabled()
+
+      await form.getByRole("textbox", { name: zh ? "职位" : "Title" }).fill(zh ? "资深后端工程师" : "Staff Engineer")
+      await form.getByRole("textbox", { name: zh ? "备注" : "Notes" }).fill(zh ? "周三下午不开会" : "No meetings on Wednesday afternoons")
+      await form.getByRole("combobox", { name: zh ? /^熟悉程度/ : /^Familiarity/ }).click()
+      await page.getByRole("option", { name: zh ? "认识" : "Acquaintance", exact: true }).click()
+      const aliases = form.getByRole("textbox", { name: zh ? "添加别名" : "Add to Aliases" })
+      await aliases.fill(zh ? "阿李" : "AK")
+      await aliases.press("Enter")
+      await expect(form.locator(".tag-input .chip").filter({ hasText: zh ? "阿李" : "AK" })).toBeVisible()
+      await page.screenshot({ path: info.outputPath(`contact-edit-${locale}-${theme}.png`) })
+      await save.click()
+
+      await expect(page.getByRole("status").filter({ hasText: zh ? /已保存，策略版本 pv_/ : /Saved as pv_/ })).toBeVisible()
+      await expect(form).toHaveCount(0)
+      await expect(detail.locator(".contact-header")).toContainText(zh ? "资深后端工程师" : "Staff Engineer")
+      await expect(detail.getByText(zh ? "阿李" : "AK", { exact: false }).first()).toBeVisible()
+      const saved = JSON.parse(a2h("contact", "get", "--id", id, "--format", "json"))
+      expect(saved.title).toBe(zh ? "资深后端工程师" : "Staff Engineer")
+      expect(saved.familiarity).toBe("acquaintance")
+      expect(saved.aliases).toContain(zh ? "阿李" : "AK")
+
+      await detail.getByRole("button", { name: zh ? "编辑" : "Edit", exact: true }).click()
+      await form.getByRole("button", { name: zh ? "删除阿李" : "Remove AK" }).click()
+      await form.getByRole("textbox", { name: zh ? "名字" : "Name" }).fill("")
+      await expect(save).toBeDisabled()
+      await form.getByRole("textbox", { name: zh ? "名字" : "Name" }).press("Escape")
+      await expect(form).toHaveCount(0)
+      expect(JSON.parse(a2h("contact", "get", "--id", id, "--format", "json")).aliases).toContain(zh ? "阿李" : "AK")
+
+      await detail.getByRole("button", { name: zh ? "编辑" : "Edit", exact: true }).click()
+      await form.getByLabel(zh ? "选择头像" : "Choose a photo").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: avatarPNG })
+      await expect(detail.locator(".contact-header .avatar img")).toBeVisible()
+      expect(JSON.parse(a2h("contact", "get", "--id", id, "--format", "json")).has_avatar).toBe(true)
+      await form.getByLabel(zh ? "选择头像" : "Choose a photo").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") })
+      await expect(form.getByRole("alert")).toBeVisible()
+      await form.getByRole("button", { name: zh ? "移除" : "Remove", exact: true }).click()
+      await expect(detail.locator(".contact-header .avatar img")).toHaveCount(0)
+      const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()
+      expect(accessibility.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) }))).toEqual([])
+    })
+  })
+}

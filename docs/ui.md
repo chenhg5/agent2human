@@ -31,7 +31,9 @@ Treat the URL printed at startup as a temporary credential. The first visit exch
 - **Guesses, avatars and ghostwriting.** A dashed Guessed tag marks values setup guessed; hover it for the evidence. Confirm on a contact makes the guesses yours. Contacts show their avatar when a2h has one, and a Ghostwritten tag when messages to them are written in your voice, with a warning for external people. A ghostwriting brief adds Your voice: the habits, address, openings, closings, catchphrases and examples the agent should follow, each with its source. Voice hints in draft checks use a lighter style than suggestions, and approvals that ghostwriting requires are labelled Ghostwritten.
 - **Search and appearance.** Command+K or Ctrl+K opens search, and Escape closes it. The appearance switch at the top right chooses System, Light, or Dark; it defaults to System. The language menu at the bottom of the sidebar, next to the a2h version, switches between the browser default, Simplified Chinese, and English; the command palette's Change interface language opens it too. The browser remembers your choice, and policy text and draft check explanations keep their configured language.
 
-The UI checks drafts locally and displays approval guidance. It has no send action, policy editing, or model scoring.
+- **Edit a contact.** Edit on a contact changes the name, title, organization, locale and notes; the primary role, familiarity, reporting line and clearance; and aliases and responsibilities. Save checks the values like `a2h contact update` and writes one new policy version; Command+Enter or Ctrl+Enter saves and Escape cancels. A changed guess becomes the user's. Photos are saved as soon as they are chosen and stay on this computer. Ghostwriting, platform accounts and identities, and adding or deleting contacts are still done with the CLI.
+
+The UI checks drafts locally and displays approval guidance. It has no send action or model scoring, and edits only contacts.
 
 ## Build and verify
 

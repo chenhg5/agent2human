@@ -2,6 +2,14 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## Unreleased
+
+- **Edit contacts in the workbench.** Edit on a contact changes its facts, relationship, aliases, responsibilities and photo; each save is one policy version with the same checks as `a2h contact update`. New HTTP endpoints `PATCH /api/contacts/{id}`, `PUT` and `DELETE /api/contacts/{id}/avatar`.
+
+**中文**
+
+- **网页可以编辑联系人。** 在联系人上点「编辑」，可以修改基本信息、关系、别名、职责和头像；每次保存生成一个策略版本，校验和 `a2h contact update` 相同。新增 HTTP 接口 `PATCH /api/contacts/{id}`，以及 `PUT`、`DELETE /api/contacts/{id}/avatar`。
+
 ## v0.4.0
 
 Released 2026-12-11. a2h now sets itself up from the chats the user already has: an agent finds the user's Lark/Feishu, Slack and email connections, a2h merges who they talk to across platforms and guesses roles and familiarity with evidence, the agent asks only what cannot be guessed, and the user confirms the result in the browser. Messages get a shape: a conclusion first, details that expand, and a footer saying an agent sent it, rendered as Feishu cards, Slack threads or plain text. And the agent can ghostwrite in the user's own voice, behind guardrails that keep it honest and ask the user before anything risky.

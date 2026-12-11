@@ -129,6 +129,27 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		v, err := svc.UpdateSetupCandidate(r.PathValue("id"), a)
 		respond(w, r, v, err)
 	})
+	mux.HandleFunc("PATCH /api/contacts/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var e app.ContactEdit
+		if !readJSON(w, r, &e, "Send a JSON object with the fields to change: name, title, org, locale, notes, primary_role, familiarity, reports_to, clearance, aliases or responsibilities.") {
+			return
+		}
+		v, err := svc.EditContact(r.PathValue("id"), e)
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("PUT /api/contacts/{id}/avatar", func(w http.ResponseWriter, r *http.Request) {
+		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, domain.MaxAvatarBytes+1))
+		if err != nil || len(data) == 0 {
+			problem(w, r, http.StatusBadRequest, "invalid_avatar", "Could not read the image.", "Send a PNG, JPEG or WebP image of at most 256 KB as the request body.")
+			return
+		}
+		v, err := svc.SetContactAvatar(r.PathValue("id"), data)
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("DELETE /api/contacts/{id}/avatar", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.SetContactAvatar(r.PathValue("id"), nil)
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("POST /api/contacts/{id}/confirm", func(w http.ResponseWriter, r *http.Request) {
 		v, err := svc.ConfirmContactGuesses(r.PathValue("id"))
 		respond(w, r, v, err)

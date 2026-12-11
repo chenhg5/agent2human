@@ -92,6 +92,11 @@ const errorCopy: Record<string, string> = {
   too_many_examples: "例句已经到上限了。先删掉一条再添加。",
   example_not_found: "这条例句已经不在了。请刷新页面。",
   candidate_not_found: "找不到这个人。请刷新页面。",
+  invalid_avatar: "头像要是 PNG、JPEG 或 WebP 图片，不超过 256 KB。",
+  missing_name: "名字不能为空。",
+  invalid_familiarity: "熟悉程度的值不对。请从列表里选。",
+  invalid_clearance: "知悉级别的值不对。请从列表里选。",
+  role_not_found: "找不到这个角色。请刷新页面后重选。",
   invalid_answer: "这个值不能用。请换一个。",
 }
 

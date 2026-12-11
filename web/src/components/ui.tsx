@@ -38,7 +38,11 @@ export function Avatar({ name, large = false, src }: { name: string; large?: boo
   </span>
 }
 
-export const avatarURL = (id: string, has?: boolean) => has ? `/api/contacts/${encodeURIComponent(id)}/avatar` : undefined
+// Bumped after an upload so the same address loads the new picture.
+const avatarVersions = new Map<string, number>()
+export const bumpAvatar = (id: string) => avatarVersions.set(id, (avatarVersions.get(id) ?? 0) + 1)
+export const avatarURL = (id: string, has?: boolean) =>
+  has ? `/api/contacts/${encodeURIComponent(id)}/avatar${avatarVersions.has(id) ? `?v=${avatarVersions.get(id)}` : ""}` : undefined
 
 /** Marks a value setup guessed and the user has not confirmed; the evidence is in the tooltip. */
 export function GuessMark({ evidence }: { evidence?: string[] }) {

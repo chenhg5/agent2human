@@ -475,6 +475,7 @@ func parseIdentity(raw string) (domain.Identity, error) {
 type ContactUpdate struct {
 	ID                                          string
 	AvatarFile                                  string  // an image to use as the avatar
+	AvatarData                                  []byte  // the image itself (the web UI); not with AvatarFile
 	IdentityMode                                *string // agent | as_user | "" (back to the layers above)
 	AvatarClear                                 bool
 	Name, Org, Title, Notes                     *string
@@ -493,7 +494,7 @@ type ContactUpdate struct {
 
 // Empty reports whether the update changes nothing.
 func (in ContactUpdate) Empty() bool {
-	return in.AvatarFile == "" && !in.AvatarClear && in.IdentityMode == nil && in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil && in.Clearance == nil &&
+	return in.AvatarFile == "" && in.AvatarData == nil && !in.AvatarClear && in.IdentityMode == nil && in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil && in.Clearance == nil &&
 		len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags)+len(in.Accounts)+len(in.AddAliases)+len(in.RemoveAliases)+
 			len(in.AddResponsibilities)+len(in.RemoveResponsibilities)+len(in.Attrs)+len(in.RemoveAttrs) == 0
 }
@@ -534,8 +535,14 @@ func setFacts(p *domain.Policy, c *domain.Contact, familiarity, reportsTo *strin
 func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, error) {
 	var warnings []string
 	var avatar []byte
-	if in.AvatarFile != "" && in.AvatarClear {
+	if (in.AvatarFile != "" || in.AvatarData != nil) && in.AvatarClear {
 		return nil, Invalid("conflicting_flags", "pass --avatar or --avatar-clear, not both", "both an avatar and clearing it were requested")
+	}
+	if in.AvatarData != nil {
+		if err := checkAvatar(in.AvatarData); err != nil {
+			return nil, Invalid("invalid_avatar", fmt.Sprintf("use a PNG, JPEG or WebP image of at most %d KB", domain.MaxAvatarBytes>>10), "avatar: %v", err)
+		}
+		avatar = in.AvatarData
 	}
 	if in.AvatarFile != "" {
 		data, err := readAvatar(in.AvatarFile)
