@@ -37,7 +37,8 @@ func policyCommands() []*Command {
 				{"a2h policy apply --file full.yaml --prune", "also delete objects the pack omits"},
 			},
 			Flags: []Flag{fileFlag,
-				{Name: "prune", Type: FlagBool, Default: false, Description: "Delete objects that are not in the pack (default: keep them)"}},
+				{Name: "prune", Type: FlagBool, Default: false, Description: "Delete objects that are not in the pack (default: keep them)"},
+				{Name: "yes", Type: FlagBool, Default: false, Description: "Confirm turning on ghostwriting the pack sets (after the user agreed)"}},
 			Mutates:   true,
 			ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict, ExitDryRun},
 			Output:    "{changed, changes[], summary{create,update,delete}, policy_version}",
@@ -46,7 +47,7 @@ func policyCommands() []*Command {
 				if err != nil {
 					return nil, err
 				}
-				res, err := svc.ApplyPack(data, ctx.String("file"), app.ApplyOptions{Prune: ctx.Bool("prune"), DryRun: ctx.DryRun})
+				res, err := svc.ApplyPack(data, ctx.String("file"), app.ApplyOptions{Prune: ctx.Bool("prune"), DryRun: ctx.DryRun, Confirm: ctx.Bool("yes")})
 				if err != nil || !ctx.DryRun {
 					return res, err
 				}

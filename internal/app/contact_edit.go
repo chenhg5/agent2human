@@ -25,11 +25,14 @@ type ContactEdit struct {
 	Honorific        *string  `json:"honorific,omitempty"` // "" clears
 	Tags             []string `json:"tags,omitempty"`      // replaces the list
 	Roles            []string `json:"roles,omitempty"`     // replaces the list; primary_role (or the old primary) stays primary
+	// IdentityMode: agent, as_user, as_user_direct or "" (turning on
+	// ghostwriting needs confirm; a dry run returns warnings first).
+	IdentityMode *string `json:"identity_mode,omitempty"`
 }
 
 // EditContact saves a form edit of contact id as one contact update (one
 // policy version), with the same checks as a2h contact update.
-func (s *Service) EditContact(id string, e ContactEdit) (*ContactResult, error) {
+func (s *Service) EditContact(id string, e ContactEdit, dryRun, confirm bool) (*ContactResult, error) {
 	p, err := s.load()
 	if err != nil {
 		return nil, err
@@ -39,7 +42,7 @@ func (s *Service) EditContact(id string, e ContactEdit) (*ContactResult, error) 
 		return nil, contactNotFound(id)
 	}
 	in := ContactUpdate{ID: id, Name: e.Name, Title: e.Title, Org: e.Org, Locale: e.Locale, Notes: e.Notes,
-		Familiarity: e.Familiarity, ReportsTo: e.ReportsTo, Clearance: e.Clearance, Honorific: e.Honorific}
+		Familiarity: e.Familiarity, ReportsTo: e.ReportsTo, Clearance: e.Clearance, Honorific: e.Honorific, IdentityMode: e.IdentityMode, Confirm: confirm}
 	if e.Tags != nil {
 		in.AddTags, in.RemoveTags = listChange(c.Tags, e.Tags)
 	}
@@ -69,7 +72,7 @@ func (s *Service) EditContact(id string, e ContactEdit) (*ContactResult, error) 
 	if in.Empty() {
 		return s.contactResult(&MutationResult{Changes: []Change{}}, p, id), nil
 	}
-	return s.UpdateContact(in, false)
+	return s.UpdateContact(in, dryRun)
 }
 
 // roleChange returns the role changes that give c exactly roles, with

@@ -1,53 +1,82 @@
 package app
 
 import (
-	"os"
-	"path/filepath"
-	"strconv"
+	"sort"
 	"strings"
-	"time"
 
 	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/i18n"
+	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
-// AsUserDryRunWindow is how long a dry run that turns ghostwriting on
-// stays valid for the real change.
-const AsUserDryRunWindow = time.Hour
+// asUserGuard is what turning on ghostwriting means: a warning per layer
+// and, for people set to as_user_direct, the approve rules still on them.
+type asUserGuard struct {
+	warnings     []string
+	stillApprove []ApproveRule
+}
 
-func (s *Service) asUserMarker() string { return filepath.Join(s.Home, "as_user_dry_run") }
-
-// guardAsUser lets a change turn ghostwriting (identity.mode as_user) on
-// for a layer only after the same change ran with --dry-run within the
-// hour: the agent has to show the user what changes and get consent
-// first. Turning it off needs nothing.
-func (s *Service) guardAsUser(cur, next *domain.Policy, dryRun bool) error {
-	before := cur.AsUserLayers()
-	var added []string
-	for _, l := range next.AsUserLayers() {
-		if !domain.Contains(before, l) {
-			added = append(added, l)
+// guardAsUser lets a change turn ghostwriting on for a layer (agent →
+// as_user or as_user_direct, or as_user → as_user_direct) only with the
+// user's confirmation: a dry run returns what will happen, the real change
+// needs confirm (CLI --yes, HTTP ?confirm=1). Turning it down needs nothing.
+func guardAsUser(cur, next *domain.Policy, dryRun, confirm bool) (asUserGuard, error) {
+	var g asUserGuard
+	before, after := cur.AsUserModes(), next.AsUserModes()
+	var raised []string
+	for layer, mode := range after {
+		if was := before[layer]; was == "" || was == "as_user" && mode == "as_user_direct" {
+			raised = append(raised, layer)
 		}
 	}
-	if len(added) == 0 {
-		return nil
+	if len(raised) == 0 {
+		return g, nil
 	}
-	key := strings.Join(added, ",")
-	if dryRun {
-		_ = os.WriteFile(s.asUserMarker(), []byte(key+"\n"+strconv.FormatInt(time.Now().Unix(), 10)), 0o600)
-		return nil
-	}
-	data, err := os.ReadFile(s.asUserMarker())
-	if err == nil {
-		k, at, _ := strings.Cut(string(data), "\n")
-		sec, _ := strconv.ParseInt(at, 10, 64)
-		if k == key && time.Since(time.Unix(sec, 0)) < AsUserDryRunWindow {
-			os.Remove(s.asUserMarker())
-			return nil
+	sort.Strings(raised)
+	lang := policyLang(next)
+	for _, layer := range raised {
+		src := sourceOf(next, layer, lang)
+		g.warnings = append(g.warnings, "identity_"+after[layer]+": "+i18n.T(lang, "identity.warn_"+after[layer], src.Name))
+		if after[layer] != "as_user_direct" {
+			continue
+		}
+		for _, id := range peopleOf(next, layer) {
+			e, err := resolve.Explain(next, id)
+			if err != nil {
+				continue
+			}
+			for _, st := range e.Rules {
+				r := st.Rule
+				if st.Status != "active" || r.Kind() != "approve" || r.Check != nil && r.Check["type"] == "ghostwrite_risk" {
+					continue
+				}
+				g.stillApprove = append(g.stillApprove, ApproveRule{Person: id, RuleID: r.ID, Text: r.Statement, Source: sourceOf(next, r.Scope, lang)})
+			}
 		}
 	}
-	e := Invalid("dry_run_required",
-		"run the same command with --dry-run first, show the user what changes and get their consent to ghostwriting, then run it without --dry-run within the hour",
-		"turning on ghostwriting (identity.mode as_user) for %s needs a dry run first", key)
-	e.Details = map[string]any{"layers": added}
-	return e
+	if len(g.stillApprove) > 0 {
+		var names []string
+		for _, a := range g.stillApprove {
+			names = append(names, a.RuleID+" ("+a.Text+")")
+		}
+		g.warnings = append(g.warnings, "still_approve: "+i18n.T(lang, "identity.still_approve", strings.Join(names, "; ")))
+	}
+	if dryRun || confirm {
+		return g, nil
+	}
+	e := Invalid("confirmation_required",
+		"show the user what changes (run with --dry-run: warnings) and get their consent to ghostwriting, then repeat with confirm (CLI --yes, HTTP ?confirm=1)",
+		"turning on ghostwriting for %s needs the user's confirmation", strings.Join(raised, ", "))
+	e.Details = map[string]any{"layers": raised, "warnings": g.warnings}
+	return g, e
+}
+
+// peopleOf is the contacts a ghostwriting layer reaches directly: the
+// contact itself; for other layers, none (their approve rules are listed
+// per person when that person is set).
+func peopleOf(p *domain.Policy, layer string) []string {
+	if id, ok := strings.CutPrefix(layer, "contact:"); ok && p.Contact(id) != nil {
+		return []string{id}
+	}
+	return nil
 }

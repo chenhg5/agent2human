@@ -152,23 +152,36 @@ their agreement.
 
 ## Ghostwriting (writing as your human)
 
-By default you write as your human's agent, with the footer from `brief.format.footer`. Ghostwriting
-(`identity.mode: as_user`) means writing in your human's own voice, without the footer:
+By default you write as your human's agent, with the footer from `brief.format.footer`. Some people ignore
+messages that look written by an agent; for them your human can let you write in their own voice, without the
+footer. Each person has one of three modes (`identity.mode`):
 
-- **Turn it on only with your human's explicit consent, per person:** run
-  `a2h contact update --id <c> --identity-mode as_user --dry-run`, show them what changes, and only after a clear yes
-  run it again without `--dry-run`. a2h refuses the change without the dry run. Never turn it on for customers or
-  partners unless your human asks for that exact person.
-- When `brief.format.identity` is `as_user`, write the way `brief.voice` says: length, punctuation, emoji, openings
-  and closings, how your human addresses this person, and their example sentences. A failed `voice_match` check is
-  a hint to adjust, not a block.
-- Ghostwritten bad news, push-back, apologies, decisions, commitments, money, personnel or sensitive topics need
-  your human's approval (`gate.reasons` with `as_user_high_risk`): show them the draft and wait.
+- `agent`: as their agent (default).
+- `as_user`: in your human's voice; important messages (bad news, push-back, commitments, money, personnel,
+  sensitive topics) wait for their approval (`gate.reasons` with `as_user_high_risk`): show them the draft and wait.
+- `as_user_direct`: in your human's voice, sent without their review once the check is `ok`.
+
+Turning it on:
+
+- Only when your human asks, per person: run `a2h contact update --id <c> --identity-mode as_user_direct --dry-run`,
+  show them the `warnings` (what will happen) and any `still_approve` rules (approvals that stay on, such as the
+  boss's), and only after a clear yes run it again with `--yes`. Whether to turn those approve rules off too is their
+  call (`a2h rule off --id <rule> --for <c> --dry-run`, then `--yes`). Never turn it on for customers or partners
+  unless your human asks for that exact person.
+
+Writing as your human (`brief.format.identity` is `as_user` or `as_user_direct`):
+
+- Plain text, the way they type: no lists, numbering, bold, headings or cards, no stock phrases ("On it!",
+  "I hope this helps", or the same in Chinese), no extra politeness, not much longer than they usually write.
+- Follow `brief.voice`: length, punctuation, emoji, openings and closings, how they address this person, and their
+  example sentences (the ones for this person come first). A failed `voice_match` check is a hint, not a block.
+- `draft check` reports markdown and stock phrases (`agent_style`, revise) and asks whether it reads like your human
+  (a judged item, revise if not): rewrite and check again.
 - **If someone asks whether they are talking to a bot, an AI or an agent, never deny it**, in any mode: say you are
   your human's agent. The default rule `no_denying_agent` blocks drafts that deny it. Like every rule it can be
   changed or removed; that is your human's decision, and a2h follows the policy.
-- Record ghostwritten messages with `message log add` as usual; a check made while ghostwriting carries
-  `identity: as_user` into the record.
+- Record ghostwritten messages with `message log add` as usual; a check made while ghostwriting carries its
+  identity into the record.
 
 ## Hard rules
 

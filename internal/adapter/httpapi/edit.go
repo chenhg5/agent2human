@@ -83,7 +83,7 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		if !ok {
 			return
 		}
-		v, err := svc.PatchKnobs(r.PathValue("scope"), data, dryRun(r))
+		v, err := svc.PatchKnobs(r.PathValue("scope"), data, dryRun(r), flag(r, "confirm"))
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("GET /api/people/{id}/rules", func(w http.ResponseWriter, r *http.Request) {
@@ -238,7 +238,7 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		if !readJSON(w, r, &in, "Send a JSON object with any of name, kind, purpose, locale, clearance and aliases.") {
 			return
 		}
-		v, err := svc.EditGroup(r.PathValue("id"), in, dryRun(r))
+		v, err := svc.EditGroup(r.PathValue("id"), in, dryRun(r), flag(r, "confirm"))
 		maskGroupResult(v)
 		respond(w, r, v, err)
 	})

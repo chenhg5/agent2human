@@ -142,6 +142,17 @@ func TestRulesTagsAndPersonRules(t *testing.T) {
 	}
 	post("POST", "/api/people/c_zhang/rules/boss_approval/off?confirm=1", "", 200)
 	post("DELETE", "/api/people/c_zhang/rules/boss_approval/off", "", 200)
+
+	// Ghostwriting without review: the dry run says what happens and lists
+	// the approve rules still on the person; the real change needs confirm.
+	if b := post("PATCH", "/api/contacts/c_zhang", `{"identity_mode":"as_user_direct"}`, 400); !strings.Contains(b, "confirmation_required") {
+		t.Fatalf("as_user_direct without confirm: %s", b)
+	}
+	if b := post("PATCH", "/api/contacts/c_zhang?dry_run=1", `{"identity_mode":"as_user_direct"}`, 200); !strings.Contains(b, "不经你过目") || !strings.Contains(b, `"still_approve"`) || !strings.Contains(b, "boss_approval") {
+		t.Fatalf("as_user_direct dry run: %s", b)
+	}
+	post("PATCH", "/api/contacts/c_zhang?confirm=1", `{"identity_mode":"as_user_direct"}`, 200)
+	post("PATCH", "/api/contacts/c_zhang", `{"identity_mode":"agent"}`, 200)
 	post("POST", "/api/people/c_wang/rules/"+tagRule+"/off", "", 400)
 
 	var pr struct {

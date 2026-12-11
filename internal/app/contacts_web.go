@@ -229,11 +229,14 @@ type GroupEdit struct {
 	Locale    *string  `json:"locale,omitempty"`
 	Clearance *string  `json:"clearance,omitempty"`
 	Aliases   []string `json:"aliases,omitempty"` // replaces the list
+	// IdentityMode: agent, as_user, as_user_direct or "" (turning on
+	// ghostwriting needs confirm).
+	IdentityMode *string `json:"identity_mode,omitempty"`
 }
 
 // EditGroup saves a web form edit of a group.
-func (s *Service) EditGroup(id string, e GroupEdit, dryRun bool) (*GroupResult, error) {
-	gi := GroupInput{ID: id, Name: e.Name, Kind: e.Kind, Purpose: e.Purpose, Locale: e.Locale, Clearance: e.Clearance}
+func (s *Service) EditGroup(id string, e GroupEdit, dryRun, confirm bool) (*GroupResult, error) {
+	gi := GroupInput{ID: id, Name: e.Name, Kind: e.Kind, Purpose: e.Purpose, Locale: e.Locale, Clearance: e.Clearance, IdentityMode: e.IdentityMode, Confirm: confirm}
 	if e.Aliases != nil {
 		p, err := s.load()
 		if err != nil {

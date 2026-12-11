@@ -217,12 +217,12 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 		return nil, err
 	}
 	err = each(ctx, q, `SELECT id, scope_type, scope_id, category, statement, strength, enforcement_json,
-		COALESCE(check_spec_json, ''), COALESCE(rubric_json, ''), overridable, COALESCE(examples_json, ''), enabled, version, why
+		COALESCE(check_spec_json, ''), COALESCE(rubric_json, ''), overridable, COALESCE(examples_json, ''), enabled, version, why, when_identity
 		FROM rules ORDER BY id`, func(rows *sql.Rows) error {
 		var r domain.Rule
 		var st, sid, enf, chk, rub, ex string
 		var over, enabled bool
-		if err := rows.Scan(&r.ID, &st, &sid, &r.Category, &r.Statement, &r.Strength, &enf, &chk, &rub, &over, &ex, &enabled, &r.Version, &r.Why); err != nil {
+		if err := rows.Scan(&r.ID, &st, &sid, &r.Category, &r.Statement, &r.Strength, &enf, &chk, &rub, &over, &ex, &enabled, &r.Version, &r.Why, &r.When); err != nil {
 			return err
 		}
 		r.Scope = st
@@ -423,9 +423,9 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 			version = 1
 		}
 		if err := exec(`INSERT INTO rules(id, scope_type, scope_id, category, statement, strength, enforcement_json,
-			check_spec_json, rubric_json, overridable, examples_json, enabled, version, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			check_spec_json, rubric_json, overridable, examples_json, enabled, version, why, when_identity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.ID, r.ScopeType(), r.ScopeID(), r.Category, r.Statement, r.Strength, jsonList(r.Enforcement),
-			chk, rub, r.IsOverridable(), ex, r.IsEnabled(), version, r.Why); err != nil {
+			chk, rub, r.IsOverridable(), ex, r.IsEnabled(), version, r.Why, r.When); err != nil {
 			return fmt.Errorf("rule %s: %w", r.ID, err)
 		}
 	}

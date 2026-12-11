@@ -29,7 +29,7 @@ func messageFormat(b *Brief, channel *domain.Channel) MessageFormat {
 	if mode == "" {
 		mode = "agent"
 	}
-	if mode == "as_user" {
+	if domain.IsGhostwrite(mode) {
 		footer = ""
 	}
 	f := MessageFormat{Layout: layout, Identity: mode, Footer: footer,
@@ -43,6 +43,13 @@ func messageFormat(b *Brief, channel *domain.Channel) MessageFormat {
 		if channel.Capabilities != nil {
 			f.Capabilities = *channel.Capabilities
 		}
+	}
+	if domain.IsGhostwrite(mode) {
+		// Written as the user types: plain text, no lists, bold, cards or
+		// folded details, whatever the channel can do.
+		f.Layout, f.DetailsMaxLines = "plain", 0
+		f.Capabilities.Card, f.Capabilities.Collapsible, f.Capabilities.Markdown, f.Capabilities.Footer = false, false, false, false
+		f.Advice = i18n.T(lang, "format.as_user")
 	}
 	for _, c := range b.Checks {
 		limit := int(num(c.Params["value"]))

@@ -40,16 +40,14 @@ type VoiceExample struct {
 // VoiceRuleID is the hint check of ghostwriting briefs.
 const VoiceRuleID = "voice_match"
 
-// GhostwriteRuleID marks approvals ghostwriting requires.
+// GhostwriteRuleID is the default packs' rule asking for approval of risky
+// ghostwritten messages (a rule like any other).
 const GhostwriteRuleID = "as_user_high_risk"
-
-// HighRiskScenarios need the user's approval when ghostwritten.
-var HighRiskScenarios = []string{"bad_news", "push_back", "apologize", "request_decision"}
 
 // ghostwrite adds the voice section, its hint check and the approvals
 // ghostwriting needs, when the brief's identity is as_user.
 func ghostwrite(b *Brief, in Input) {
-	if b.Format.Identity != "as_user" {
+	if !domain.IsGhostwrite(b.Format.Identity) {
 		return
 	}
 	lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
@@ -79,12 +77,16 @@ func ghostwrite(b *Brief, in Input) {
 			}
 			v.Sources[f] = s
 		}
+		// What the user wrote to this person first, then their examples
+		// for everyone.
 		for _, e := range in.Voice.Examples {
-			switch {
-			case e.Contact == "":
-				v.Examples = append(v.Examples, VoiceExample{Text: e.Text, Source: "overall"})
-			case e.Contact == person:
+			if person != "" && e.Contact == person {
 				v.Examples = append(v.Examples, VoiceExample{Text: e.Text, Source: "contact:" + person})
+			}
+		}
+		for _, e := range in.Voice.Examples {
+			if e.Contact == "" {
+				v.Examples = append(v.Examples, VoiceExample{Text: e.Text, Source: "overall"})
 			}
 		}
 	}
@@ -104,9 +106,5 @@ func ghostwrite(b *Brief, in Input) {
 	}
 	if len(params) > 0 {
 		b.Checks = append(b.Checks, Check{RuleID: VoiceRuleID, Type: "voice_match", Params: params, Strength: "hint", From: "a2h"})
-	}
-	if domain.Contains(HighRiskScenarios, b.Scenario.ID) {
-		b.Gate.Approval = "required"
-		b.Gate.Reasons = append(b.Gate.Reasons, GateReason{RuleID: GhostwriteRuleID, Text: i18n.T(lang, "ghostwrite.scenario", b.Scenario.ID), From: "identity:as_user"})
 	}
 }

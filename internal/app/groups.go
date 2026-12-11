@@ -210,6 +210,8 @@ type GroupInput struct {
 	Attrs                     []string // name=value
 	RemoveAttrs               []string
 	Clearance                 *string // the group's own; "" clears
+	IdentityMode              *string // agent | as_user | as_user_direct | "" clears
+	Confirm                   bool    // the user confirmed turning on ghostwriting
 }
 
 // AddGroup creates a group.
@@ -236,7 +238,7 @@ func (s *Service) AddGroup(in GroupInput, dryRun bool) (*GroupResult, error) {
 
 // UpdateGroup edits a group's profile, aliases, links and attributes.
 func (s *Service) UpdateGroup(in GroupInput, dryRun bool) (*GroupResult, error) {
-	res, p, err := s.mutate("group update", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+	res, p, err := s.mutateConfirmed("group update", dryRun, in.Confirm, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		g := p.Group(in.ID)
 		if g == nil {
 			return nil, groupNotFound(in.ID)
@@ -288,6 +290,9 @@ func applyGroupInput(p *domain.Policy, g *domain.Group, in GroupInput) error {
 		if g.Knobs.IsZero() {
 			g.Knobs = nil
 		}
+	}
+	if in.IdentityMode != nil {
+		return setIdentityMode(&g.Knobs, *in.IdentityMode)
 	}
 	return nil
 }

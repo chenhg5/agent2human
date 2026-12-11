@@ -79,13 +79,15 @@ func groupCommands() []*Command {
 				{Name: "remove-link", Type: FlagString, Repeatable: true, Description: "Group id to unlink"},
 				{Name: "attr", Type: FlagString, Repeatable: true, Description: "name=value of a defined attribute"},
 				{Name: "remove-attr", Type: FlagString, Repeatable: true, Description: "Attribute name to clear"},
+				{Name: "identity-mode", Type: FlagString, Description: "agent, as_user (in the user's voice; important ones wait for them) or as_user_direct (in their voice, sent without review); \"\" clears. Turning ghostwriting on: --dry-run, show the user the warnings, then --yes"},
+				{Name: "yes", Type: FlagBool, Default: false, Description: "Confirm turning on ghostwriting (after the user agreed)"},
 			}, profile...),
 			Mutates: true, ExitCodes: write, Output: "{changed, changes[], policy_version, group}",
 			Run: func(ctx *Context) (any, error) {
 				in := app.GroupInput{ID: ctx.String("id"), Name: ctx.Optional("name"), Kind: ctx.Optional("kind"), Purpose: ctx.Optional("purpose"), Locale: ctx.Optional("locale"),
 					AddAliases: ctx.Strings("add-alias"), RemoveAliases: ctx.Strings("remove-alias"), AddLinks: ctx.Strings("add-link"), RemoveLinks: ctx.Strings("remove-link"),
-					Attrs: ctx.Strings("attr"), RemoveAttrs: ctx.Strings("remove-attr"), Clearance: ctx.Optional("clearance")}
-				if in.Name == nil && in.Kind == nil && in.Purpose == nil && in.Locale == nil && in.Clearance == nil &&
+					Attrs: ctx.Strings("attr"), RemoveAttrs: ctx.Strings("remove-attr"), Clearance: ctx.Optional("clearance"), IdentityMode: ctx.Optional("identity-mode"), Confirm: ctx.Bool("yes")}
+				if in.Name == nil && in.Kind == nil && in.Purpose == nil && in.Locale == nil && in.Clearance == nil && in.IdentityMode == nil &&
 					len(in.AddAliases)+len(in.RemoveAliases)+len(in.AddLinks)+len(in.RemoveLinks)+len(in.Attrs)+len(in.RemoveAttrs) == 0 {
 					return nil, usageError("nothing_to_update", "pass at least one of --name, --kind, --purpose, --locale, --add-alias, --remove-alias, --add-link, --remove-link, --attr, --remove-attr", "no change requested")
 				}

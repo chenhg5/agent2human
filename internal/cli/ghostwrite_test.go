@@ -83,15 +83,24 @@ func ghostDraftCheck(t *testing.T, home, text string, args ...string) (ghostDraf
 	return d, r.code
 }
 
-// Turning ghostwriting on needs a dry run first, and never applies globally.
-func TestAsUserNeedsDryRunAndNoGlobal(t *testing.T) {
+// Turning ghostwriting on needs the user's confirmation (--yes; the dry run
+// says what will happen), and never applies globally.
+func TestAsUserNeedsConfirmationAndNoGlobal(t *testing.T) {
 	home := ghostHome(t)
-	assertError(t, run(t, home, "contact", "update", "--id", "c_wang", "--identity-mode", "as_user"), ExitUsage, "dry_run_required")
-	if r := run(t, home, "contact", "update", "--id", "c_wang", "--identity-mode", "as_user", "--dry-run"); r.code != ExitDryRun {
-		t.Fatalf("dry run: %d %s", r.code, r.stderr)
+	assertError(t, run(t, home, "contact", "update", "--id", "c_wang", "--identity-mode", "as_user"), ExitUsage, "confirmation_required")
+	if r := run(t, home, "contact", "update", "--id", "c_wang", "--identity-mode", "as_user", "--dry-run"); r.code != ExitDryRun ||
+		!strings.Contains(r.stdout, "以后发给「王建国」的消息会用你的口吻、不带 agent 署名发出") {
+		t.Fatalf("dry run: %d %s", r.code, r.stdout)
 	}
-	// A dry run for another change does not count.
-	assertError(t, run(t, home, "contact", "update", "--id", "c_li", "--identity-mode", "as_user"), ExitUsage, "dry_run_required")
+	ok(t, home, nil, "contact", "update", "--id", "c_wang", "--identity-mode", "as_user", "--yes")
+	// as_user → as_user_direct asks again.
+	assertError(t, run(t, home, "contact", "update", "--id", "c_wang", "--identity-mode", "as_user_direct"), ExitUsage, "confirmation_required")
+	if r := run(t, home, "contact", "update", "--id", "c_wang", "--identity-mode", "as_user_direct", "--dry-run"); r.code != ExitDryRun ||
+		!strings.Contains(r.stdout, "不带 agent 署名直接发出，不经你过目") {
+		t.Fatalf("direct dry run: %d %s", r.code, r.stdout)
+	}
+	ok(t, home, nil, "contact", "update", "--id", "c_wang", "--identity-mode", "as_user_direct", "--yes")
+	// Going back down needs nothing.
 	ok(t, home, nil, "contact", "update", "--id", "c_wang", "--identity-mode", "as_user")
 	// Turning it off needs nothing.
 	ok(t, home, nil, "contact", "update", "--id", "c_wang", "--identity-mode", "agent")
@@ -110,10 +119,15 @@ func TestAsUserNeedsDryRunAndNoGlobal(t *testing.T) {
 
 func enableAsUser(t *testing.T, home, id string) {
 	t.Helper()
-	if r := run(t, home, "contact", "update", "--id", id, "--identity-mode", "as_user", "--dry-run"); r.code != ExitDryRun {
+	setIdentity(t, home, id, "as_user")
+}
+
+func setIdentity(t *testing.T, home, id, mode string) {
+	t.Helper()
+	if r := run(t, home, "contact", "update", "--id", id, "--identity-mode", mode, "--dry-run"); r.code != ExitDryRun {
 		t.Fatalf("dry run: %d %s", r.code, r.stderr)
 	}
-	ok(t, home, nil, "contact", "update", "--id", id, "--identity-mode", "as_user")
+	ok(t, home, nil, "contact", "update", "--id", id, "--identity-mode", mode, "--yes")
 }
 
 // The ghostwriting brief: no footer, a voice section with its sources, a
@@ -225,7 +239,8 @@ func TestGhostwriteExternalAndMixed(t *testing.T) {
 	if r := run(t, home, "policy", "apply", "--file", f, "--dry-run"); r.code != ExitDryRun {
 		t.Fatalf("pack dry run: %d %s", r.code, r.stderr)
 	}
-	ok(t, home, nil, "policy", "apply", "--file", f)
+	assertError(t, run(t, home, "policy", "apply", "--file", f), ExitUsage, "confirmation_required")
+	ok(t, home, nil, "policy", "apply", "--file", f, "--yes")
 	b := ghostBriefGet(t, home, "--to", "c_cust", "--scenario", "ask_info")
 	if b.Format.Identity != "agent" || !strings.Contains(strings.Join(b.Warnings, "\n"), "as_user_blocked_external") {
 		t.Fatalf("external via role: %+v %v", b.Format, b.Warnings)
@@ -297,5 +312,83 @@ func TestStyleCommands(t *testing.T) {
 	// Style stays on this machine.
 	if out := run(t, home, "policy", "export").stdout; strings.Contains(out, "王总，好的") || strings.Contains(out, "avg_chars") {
 		t.Error("style in the export")
+	}
+}
+
+// The three modes and what each means for approval: as_user sends bad news
+// to the user first, as_user_direct does not (the risk rule is off for that
+// person), and other approve rules (the boss's) stay on.
+func TestGhostwriteDirect(t *testing.T) {
+	home := ghostHome(t)
+	ok(t, home, nil, "contact", "add", "--id", "c_boss", "--name", "张总", "--role", "boss")
+	const bad = "王总，接口周四才能上，回调签名有问题，今天修完"
+
+	d, _ := ghostDraftCheck(t, home, bad, "--to", "c_wang", "--scenario", "bad_news")
+	if hasReason(d.Gate.Reasons, "as_user_high_risk") {
+		t.Fatalf("agent: %+v", d.Gate)
+	}
+	setIdentity(t, home, "c_wang", "as_user")
+	d, _ = ghostDraftCheck(t, home, bad, "--to", "c_wang", "--scenario", "bad_news")
+	if d.Gate.Approval != "required" || !hasReason(d.Gate.Reasons, "as_user_high_risk") {
+		t.Fatalf("as_user: %+v", d.Gate)
+	}
+	setIdentity(t, home, "c_wang", "as_user_direct")
+	b := ghostBriefGet(t, home, "--to", "c_wang", "--scenario", "bad_news")
+	if b.Format.Identity != "as_user_direct" || b.Format.Footer != "" {
+		t.Fatalf("direct brief: %+v", b.Format)
+	}
+	d, code := ghostDraftCheck(t, home, bad, "--to", "c_wang", "--scenario", "bad_news")
+	if d.Gate.Approval == "required" || code != ExitOK {
+		t.Fatalf("as_user_direct: %d %+v", code, d)
+	}
+
+	// The boss's own approve rule stays on, and the dry run lists it.
+	r := run(t, home, "contact", "update", "--id", "c_boss", "--identity-mode", "as_user_direct", "--dry-run")
+	if r.code != ExitDryRun || !strings.Contains(r.stdout, "boss_approval") || !strings.Contains(r.stdout, "still_approve") {
+		t.Fatalf("direct dry run for the boss: %d %s", r.code, r.stdout)
+	}
+	ok(t, home, nil, "contact", "update", "--id", "c_boss", "--identity-mode", "as_user_direct", "--yes")
+	b = ghostBriefGet(t, home, "--to", "c_boss", "--scenario", "status_update")
+	if b.Gate.Approval != "required" || !hasReason(b.Gate.Reasons, "boss_approval") || hasReason(b.Gate.Reasons, "as_user_high_risk") {
+		t.Fatalf("boss gate: %+v", b.Gate)
+	}
+}
+
+// Ghostwritten briefs are plain text, render as text, and check for
+// markdown and stock agent phrases.
+func TestGhostwritePlainText(t *testing.T) {
+	home := ghostHome(t)
+	ok(t, home, nil, "knob", "set", "--scope", "contact:c_wang", "--set", "format.layout=layered")
+	setIdentity(t, home, "c_wang", "as_user_direct")
+	var b struct {
+		Format struct {
+			Layout       string
+			Capabilities struct{ Markdown, Card bool }
+		}
+		Voice struct{ Examples []struct{ Source string } }
+	}
+	ok(t, home, &b, "brief", "get", "--to", "c_wang", "--scenario", "ask_info", "--channel", "lark")
+	if b.Format.Layout != "plain" || b.Format.Capabilities.Markdown || b.Format.Capabilities.Card {
+		t.Fatalf("format: %+v", b.Format)
+	}
+	if len(b.Voice.Examples) != 2 || b.Voice.Examples[0].Source != "contact:c_wang" || b.Voice.Examples[1].Source != "overall" {
+		t.Fatalf("examples, the person's first: %+v", b.Voice.Examples)
+	}
+	d, code := ghostDraftCheck(t, home, "王总：\\n- 接口延期\\n- **今天**修完\\n希望对你有帮助", "--to", "c_wang", "--scenario", "ask_info", "--channel", "lark")
+	failed := false
+	for _, c := range d.Checks {
+		failed = failed || (c.Type == "agent_style" && !c.Pass)
+	}
+	if !failed || code != ExitRevise {
+		t.Fatalf("agent style: %d %+v", code, d)
+	}
+	d, code = ghostDraftCheck(t, home, "王总，好的，今天给您", "--to", "c_wang", "--scenario", "ask_info", "--channel", "lark")
+	if code != ExitOK {
+		t.Fatalf("plain draft: %d %+v", code, d)
+	}
+	var out struct{ Channel, Layout string }
+	ok(t, home, &out, "draft", "render", "--check-id", d.CheckID, "--channel", "lark")
+	if out.Channel != "text" {
+		t.Fatalf("render: %+v", out)
 	}
 }

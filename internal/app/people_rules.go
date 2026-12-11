@@ -222,6 +222,8 @@ type KnobsResult struct {
 	Changes       []Change              `json:"changes"`
 	PolicyVersion *domain.PolicyVersion `json:"policy_version"`
 	DryRun        bool                  `json:"dry_run,omitempty"`
+	Warnings      []string              `json:"warnings,omitempty"`
+	StillApprove  []ApproveRule         `json:"still_approve,omitempty"`
 }
 
 // layerKnobs returns the knobs field of a scope's layer, creating a tag
@@ -281,12 +283,12 @@ func layerKnobs(p *domain.Policy, scope string) (**domain.Knobs, error) {
 
 // PatchKnobs applies a JSON merge patch (RFC 7386) to a layer's settings:
 // a value sets a setting, null clears it.
-func (s *Service) PatchKnobs(scope string, patch []byte, dryRun bool) (*KnobsResult, error) {
+func (s *Service) PatchKnobs(scope string, patch []byte, dryRun, confirm bool) (*KnobsResult, error) {
 	var patchMap map[string]any
 	if err := json.Unmarshal(patch, &patchMap); err != nil || patchMap == nil {
 		return nil, Invalid("invalid_patch", "send a JSON object such as {\"formality\": 4, \"emoji\": null}", "the settings change is not a JSON object")
 	}
-	res, p, err := s.mutate("knob set", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+	res, p, err := s.mutateConfirmed("knob set", dryRun, confirm, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		k, err := layerKnobs(p, scope)
 		if err != nil {
 			return nil, err
@@ -318,7 +320,8 @@ func (s *Service) PatchKnobs(scope string, patch []byte, dryRun bool) (*KnobsRes
 	if err != nil {
 		return nil, err
 	}
-	out := &KnobsResult{Scope: scope, Source: sourceOf(p, scope, policyLang(p)), Changes: res.Changes, PolicyVersion: res.PolicyVersion, DryRun: res.DryRun}
+	out := &KnobsResult{Scope: scope, Source: sourceOf(p, scope, policyLang(p)), Changes: res.Changes, PolicyVersion: res.PolicyVersion, DryRun: res.DryRun,
+		Warnings: res.Warnings, StillApprove: res.StillApprove}
 	if k, err := layerKnobs(p, scope); err == nil {
 		out.Knobs = *k
 	}

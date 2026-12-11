@@ -231,7 +231,7 @@ func IsExternal(p *domain.Policy, c *domain.Contact) bool {
 // warning, or "".
 func externalIdentity(p *domain.Policy, c *domain.Contact, knobs map[string]Knob) string {
 	k, ok := knobs["identity.mode"]
-	if !ok || k.Value != "as_user" || !IsExternal(p, c) {
+	if !ok || !domain.IsGhostwrite(k.Value) || !IsExternal(p, c) {
 		return ""
 	}
 	if k.From == "contact:"+c.ID {
@@ -256,10 +256,13 @@ func combineIdentity(b *Brief, per []map[string]Knob) string {
 		}
 		modes = append(modes, k)
 	}
-	asUser, agent := 0, -1
+	asUser, agent, review := 0, -1, -1
 	for i, k := range modes {
-		if k.Value == "as_user" {
+		if domain.IsGhostwrite(k.Value) {
 			asUser++
+			if k.Value == "as_user" && review < 0 {
+				review = i
+			}
 		} else if agent < 0 {
 			agent = i
 		}
@@ -271,7 +274,11 @@ func combineIdentity(b *Brief, per []map[string]Knob) string {
 		}
 		return ""
 	case asUser == len(modes):
+		// as_user (the user sees important ones) wins over as_user_direct.
 		b.Knobs["identity.mode"] = modes[0]
+		if review >= 0 {
+			b.Knobs["identity.mode"] = modes[review]
+		}
 		return ""
 	}
 	b.Knobs["identity.mode"] = Knob{Value: "agent", From: "a2h:mixed"}
@@ -480,8 +487,21 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		rules = append(rules, r)
 	}
 	sortRules(rules, order)
-	var disclosureRules []*domain.Rule
+	var disclosureRules, riskRules []*domain.Rule
+	mode := b.Knobs["identity.mode"].Value
 	for _, r := range rules {
+		if r.When == "as_user" && !domain.IsGhostwrite(mode) {
+			continue // only for ghostwritten messages
+		}
+		if r.Has("check") && r.Check != nil && r.Check["type"] == "ghostwrite_risk" {
+			// Approval when risky, below; as_user_direct turns it off.
+			if mode == "as_user_direct" {
+				b.Disabled = append(b.Disabled, Disabled{RuleID: r.ID, Text: r.Statement, Scope: r.Scope, From: "identity:as_user_direct"})
+			} else {
+				riskRules = append(riskRules, r)
+			}
+			continue
+		}
 		if r.Has("check") && r.Check != nil && r.Check["type"] == "disclosure" {
 			// Its parameters come from the recipients' clearance, below.
 			disclosureRules = append(disclosureRules, r)
@@ -537,6 +557,18 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	}
 	if len(p.Sensitivity) == 0 {
 		b.Warnings = append(b.Warnings, "no_sensitivity_categories: the policy has no sensitivity categories, so nothing is withheld and the disclosure check finds nothing; add the defaults with a2h sensitivity add --defaults --dry-run")
+	}
+	// A rule with a ghostwrite_risk check asks for the user's approval of a
+	// ghostwritten message in one of its scenarios, and of one whose text is
+	// risky (draft check turns the failing hint into gate reasons).
+	for _, r := range riskRules {
+		lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
+		if b.Scenario.ID != "" && domain.Contains(stringList(r.Check["scenarios"]), b.Scenario.ID) {
+			b.Gate.Approval = "required"
+			b.Gate.Reasons = append(b.Gate.Reasons, GateReason{RuleID: r.ID, Text: i18n.T(lang, "ghostwrite.scenario", b.Scenario.Name), From: r.Scope})
+		}
+		params := map[string]any{"categories": categoriesOf(p)}
+		b.Checks = append(b.Checks, Check{RuleID: r.ID, Type: "ghostwrite_risk", Params: params, Strength: "hint", From: r.Scope})
 	}
 	// A rule with a disclosure check stands for the recipients' clearance:
 	// it checks the categories withheld from them (and asks about them), and
@@ -1139,4 +1171,34 @@ func idsOf(rs []*domain.Rule) []string {
 		out[i] = r.ID
 	}
 	return out
+}
+
+// categoriesOf is every sensitivity category as check params.
+func categoriesOf(p *domain.Policy) []any {
+	var cats []any
+	for _, s := range p.Sensitivity {
+		terms := make([]any, len(s.Terms))
+		for i, t := range s.Terms {
+			terms[i] = t
+		}
+		cats = append(cats, map[string]any{"id": s.ID, "name": s.Name, "level": s.Level, "terms": terms})
+	}
+	return cats
+}
+
+// stringList reads a check param that is a list of strings.
+func stringList(v any) []string {
+	switch l := v.(type) {
+	case []string:
+		return l
+	case []any:
+		out := make([]string, 0, len(l))
+		for _, x := range l {
+			if s, ok := x.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
 }

@@ -476,7 +476,8 @@ type ContactUpdate struct {
 	ID                                          string
 	AvatarFile                                  string  // an image to use as the avatar
 	AvatarData                                  []byte  // the image itself (the web UI); not with AvatarFile
-	IdentityMode                                *string // agent | as_user | "" (back to the layers above)
+	IdentityMode                                *string // agent | as_user | as_user_direct | "" (back to the layers above)
+	Confirm                                     bool    // the user confirmed turning on ghostwriting (--yes)
 	Honorific                                   *string // how to address them; "" clears
 	AvatarClear                                 bool
 	Name, Org, Title, Notes                     *string
@@ -552,7 +553,7 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 		}
 		avatar = data
 	}
-	res, p, err := s.mutate("contact update", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+	res, p, err := s.mutateConfirmed("contact update", dryRun, in.Confirm, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		c := p.Contact(in.ID)
 		if c == nil {
 			return nil, contactNotFound(in.ID)
@@ -642,31 +643,14 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 			}
 		}
 		if in.IdentityMode != nil {
-			m := strings.TrimSpace(*in.IdentityMode)
-			if m != "" && !domain.Contains(domain.IdentityModes, m) {
-				return nil, Invalid("invalid_identity", "use agent, as_user (ghostwriting in the user's voice) or \"\" to clear", "unknown identity mode %q", m)
+			if err := setIdentityMode(&c.Knobs, *in.IdentityMode); err != nil {
+				return nil, err
 			}
-			if c.Knobs == nil {
-				c.Knobs = &domain.Knobs{}
-			}
-			if m == "" {
-				if c.Knobs.Identity != nil {
-					c.Knobs.Identity.Mode = nil
-					if c.Knobs.Identity.Footer == nil {
-						c.Knobs.Identity = nil
-					}
-				}
-			} else {
-				if c.Knobs.Identity == nil {
-					c.Knobs.Identity = &domain.IdentityFormat{}
-				}
-				c.Knobs.Identity.Mode = &m
-				if m == "as_user" && resolve.IsExternal(p, c) {
-					warnings = append(warnings, fmt.Sprintf("as_user_external: %s is external (customer or partner); ghostwriting to them needs the user's explicit wish for this person", c.ID))
-				}
+			if m := strings.TrimSpace(*in.IdentityMode); domain.IsGhostwrite(m) && resolve.IsExternal(p, c) {
+				warnings = append(warnings, fmt.Sprintf("as_user_external: %s is external (customer or partner); ghostwriting to them needs the user's explicit wish for this person", c.ID))
 			}
 		}
-		if c.Knobs.IsZero() {
+		if c.Knobs != nil && c.Knobs.IsZero() {
 			c.Knobs = nil
 		}
 		warnings = append(warnings, raisedWarning(c.ID, before, clearanceOf(p, c))...)
@@ -691,7 +675,7 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 		}
 	}
 	out := s.contactResult(res, p, in.ID)
-	out.Warnings = warnings
+	out.Warnings = append(append([]string{}, res.Warnings...), warnings...)
 	return out, nil
 }
 

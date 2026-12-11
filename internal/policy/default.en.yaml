@@ -209,6 +209,33 @@ rules:
     strength: must
     enforcement: [check, judge]
     check: {type: disclosure}
+  # --- 3 rules for messages sent as you (only when ghostwriting; change or remove them like any other) ---
+  - id: as_user_high_risk
+    scope: global
+    when: as_user
+    category: approval
+    statement: You see bad news, push-back, apologies and requests for a decision sent as you first, and anything sent as you that makes a commitment or touches money, personnel or something sensitive
+    why: Words sent in your voice cannot be taken back; people set to "send as me without review" skip this
+    strength: must
+    enforcement: [approval, check]
+    check: {type: ghostwrite_risk, scenarios: [bad_news, push_back, apologize, request_decision]}
+  - id: as_user_sounds_like_you
+    scope: global
+    when: as_user
+    category: tone
+    statement: It reads the way you usually talk to them, with no agent tone (stock lines like "On it!" or "I hope this helps"), no lists, no extra politeness, and not much longer than you usually write
+    why: Some people ignore messages that look written by an agent
+    strength: should
+    enforcement: [judge]
+  - id: as_user_no_agent_style
+    scope: global
+    when: as_user
+    category: format
+    statement: Messages sent as you use no list markers, numbering or bold, and no stock agent phrases
+    why: You do not type like that
+    strength: should
+    enforcement: [check]
+    check: {type: agent_style}
   # --- 12 general principles (global) ---
   - id: conclusion_first
     scope: global

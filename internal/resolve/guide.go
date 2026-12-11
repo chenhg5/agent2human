@@ -165,7 +165,7 @@ func Guide(p *domain.Policy, b *Brief) []GuideLine {
 	if len(out) < 8 && b.Format.Layout == "layered" {
 		add(i18n.T(lang, "guide.layered"), GuideWhy{From: b.Knobs["format.layout"].From, Knob: "format.layout"})
 	}
-	if len(out) < 8 && b.Format.Identity == "as_user" {
+	if len(out) < 8 && domain.IsGhostwrite(b.Format.Identity) {
 		add(i18n.T(lang, "guide.as_user"), GuideWhy{From: b.Knobs["identity.mode"].From, Knob: "identity.mode"})
 	}
 

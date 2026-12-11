@@ -16,6 +16,20 @@ type MutationResult struct {
 	Changes       []Change              `json:"changes"`
 	PolicyVersion *domain.PolicyVersion `json:"policy_version"`
 	DryRun        bool                  `json:"dry_run,omitempty"`
+	// Warnings say what a change means before it is confirmed (e.g.
+	// turning on ghostwriting).
+	Warnings []string `json:"warnings,omitempty"`
+	// StillApprove lists, when someone is set to as_user_direct, the approve
+	// rules that still apply to them; turning them off is a separate choice.
+	StillApprove []ApproveRule `json:"still_approve,omitempty"`
+}
+
+// ApproveRule is an approve rule that applies to someone.
+type ApproveRule struct {
+	Person string `json:"person"`
+	RuleID string `json:"rule_id"`
+	Text   string `json:"text"`
+	Source Source `json:"source"`
 }
 
 // edit is a change to the policy: it mutates p in place and may return an
@@ -26,12 +40,22 @@ type edit func(p *domain.Policy) (*domain.MergeEvent, error)
 // validate the result as a whole, diff, and save atomically with a policy
 // version whose source is "cli:<command>".
 func (s *Service) mutate(command string, dryRun bool, fn edit) (*MutationResult, *domain.Policy, error) {
-	return s.mutateFrom("cli:"+command, dryRun, fn)
+	return s.mutateWith("cli:"+command, dryRun, false, fn)
+}
+
+// mutateConfirmed is mutate for a command that can carry the user's
+// confirmation (--yes), which turning on ghostwriting needs.
+func (s *Service) mutateConfirmed(command string, dryRun, confirm bool, fn edit) (*MutationResult, *domain.Policy, error) {
+	return s.mutateWith("cli:"+command, dryRun, confirm, fn)
 }
 
 // mutateFrom is mutate with the policy version's source given in full
 // (e.g. "setup").
 func (s *Service) mutateFrom(source string, dryRun bool, fn edit) (*MutationResult, *domain.Policy, error) {
+	return s.mutateWith(source, dryRun, false, fn)
+}
+
+func (s *Service) mutateWith(source string, dryRun, confirm bool, fn edit) (*MutationResult, *domain.Policy, error) {
 	st, err := s.open()
 	if err != nil {
 		return nil, nil, err
@@ -60,9 +84,11 @@ func (s *Service) mutateFrom(source string, dryRun bool, fn edit) (*MutationResu
 	merged := policy.Merge(cur, next, true) // carries rule versions over
 	changes := policy.Diff(cur, merged)
 	res := &MutationResult{Changed: len(changes) > 0, Changes: toChanges(changes), DryRun: dryRun}
-	if err := s.guardAsUser(cur, merged, dryRun); err != nil {
+	g, err := guardAsUser(cur, merged, dryRun, confirm)
+	if err != nil {
 		return nil, nil, err
 	}
+	res.Warnings, res.StillApprove = g.warnings, g.stillApprove
 	if dryRun {
 		return res, merged, nil
 	}

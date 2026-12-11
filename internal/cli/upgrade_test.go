@@ -144,8 +144,8 @@ func TestUpgradeFromV010(t *testing.T) {
 	}
 
 	// Re-applying the upgraded export changes nothing, and the history is
-	// kept: the added rules were the sixth policy version (source
-	// "migration"), so the next change is the seventh.
+	// kept: the added rules were the sixth and seventh policy versions
+	// (source "migration"), so the next change is the eighth.
 	pack := writeFile(t, "export.yaml", exported)
 	var a applyOut
 	ok(t, home, &a, "policy", "apply", "--file", pack, "--prune")
@@ -154,8 +154,8 @@ func TestUpgradeFromV010(t *testing.T) {
 	}
 	var w writeOut
 	ok(t, home, &w, "contact", "update", "--id", "c_zhao", "--org", "示例科技")
-	if w.PolicyVersion.ID != "pv_0007" {
-		t.Errorf("policy history after upgrade: next version %s, want pv_0007", w.PolicyVersion.ID)
+	if w.PolicyVersion.ID != "pv_0008" {
+		t.Errorf("policy history after upgrade: next version %s, want pv_0008", w.PolicyVersion.ID)
 	}
 
 	// Lookups by the old identity kinds still find the contact.
@@ -169,7 +169,7 @@ func TestUpgradeFromV010(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 14 || v.PolicyFormat != 4 {
+	if v.SchemaVersion != 15 || v.PolicyFormat != 4 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 }
@@ -258,8 +258,8 @@ func TestUpgradeFromV020(t *testing.T) {
 	// v0.3 features work on the upgraded store, and history continues.
 	var w writeOut
 	ok(t, home, &w, "contact", "update", "--id", "c_li", "--responsibility", "支付接口", "--familiarity", "familiar")
-	if w.PolicyVersion.ID != "pv_0007" { // pv_0006 added the default rules
-		t.Errorf("next policy version %s, want pv_0007", w.PolicyVersion.ID)
+	if w.PolicyVersion.ID != "pv_0008" { // pv_0006 and pv_0007 added the default rules
+		t.Errorf("next policy version %s, want pv_0008", w.PolicyVersion.ID)
 	}
 	ok(t, home, nil, "group", "add", "--id", "g_pay", "--name", "支付项目", "--kind", "project")
 	ok(t, home, nil, "group", "member", "add", "--id", "g_pay", "--contact", "c_li", "--role", "后端负责人")
@@ -273,7 +273,7 @@ func TestUpgradeFromV020(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 14 || v.PolicyFormat != 4 {
+	if v.SchemaVersion != 15 || v.PolicyFormat != 4 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 
@@ -316,7 +316,7 @@ func TestUpgradeFromV030(t *testing.T) {
 		SchemaVersion int `json:"schema_version"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 14 {
+	if v.SchemaVersion != 15 {
 		t.Fatalf("schema after upgrade: %d", v.SchemaVersion)
 	}
 	// Setup runs on the upgraded store: the existing contacts are matched
@@ -346,6 +346,9 @@ func TestUpgradeFromV030(t *testing.T) {
 	}
 }
 
+var addedRuleIDs = map[string]bool{"no_insults": true, "no_denying_agent": true, "no_disclosure_above_clearance": true,
+	"as_user_high_risk": true, "as_user_sounds_like_you": true, "as_user_no_agent_style": true}
+
 // withoutAddedRules removes from an export the rules that opening an old
 // database adds once (no_insults, no_denying_agent,
 // no_disclosure_above_clearance), failing when one is missing.
@@ -359,15 +362,15 @@ func withoutAddedRules(t *testing.T, export string) string {
 		if strings.HasPrefix(l, "  - id: ") || !strings.HasPrefix(l, "    ") {
 			skip = false
 		}
-		if id, ok := strings.CutPrefix(l, "  - id: "); ok && (id == "no_insults" || id == "no_denying_agent" || id == "no_disclosure_above_clearance") {
+		if id, ok := strings.CutPrefix(l, "  - id: "); ok && addedRuleIDs[id] {
 			found[id], skip = true, true
 		}
 		if !skip {
 			out = append(out, l)
 		}
 	}
-	if len(found) != 3 {
-		t.Fatalf("the upgrade should add the three default rules once; found %v", found)
+	if len(found) != len(addedRuleIDs) {
+		t.Fatalf("the upgrade should add the default rules once; found %v", found)
 	}
 	return strings.Join(out, "\n")
 }

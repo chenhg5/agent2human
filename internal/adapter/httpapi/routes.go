@@ -131,7 +131,7 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		if !readJSON(w, r, &e, "Send a JSON object with the fields to change: name, title, org, locale, notes, primary_role, familiarity, reports_to, clearance, aliases or responsibilities.") {
 			return
 		}
-		v, err := svc.EditContact(r.PathValue("id"), e)
+		v, err := svc.EditContact(r.PathValue("id"), e, dryRun(r), flag(r, "confirm"))
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("PUT /api/contacts/{id}/avatar", func(w http.ResponseWriter, r *http.Request) {

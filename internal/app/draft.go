@@ -221,9 +221,12 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	if err != nil {
 		return nil, err
 	}
-	if b.Format.Identity == "as_user" {
-		// Ghostwriting: commitments, sensitive topics, money and personnel
-		// need the user's own approval.
+	for _, res := range results {
+		if res.Type != "ghostwrite_risk" || res.Pass {
+			continue
+		}
+		// A ghostwriting risk rule: commitments, sensitive topics, money and
+		// personnel need the user's own approval.
 		for _, risk := range check.GhostwriteRisks(text, b.Locale, pol.Sensitivity) {
 			what := i18n.T(lang, "ghostwrite."+risk)
 			if id, ok := strings.CutPrefix(risk, "sensitive:"); ok {
@@ -234,7 +237,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 				what = i18n.T(lang, "ghostwrite.sensitive", name)
 			}
 			r.Gate.Approval = "required"
-			r.Gate.Reasons = append(r.Gate.Reasons, resolve.GateReason{RuleID: resolve.GhostwriteRuleID, Text: i18n.T(lang, "ghostwrite.risk", what), From: "identity:as_user"})
+			r.Gate.Reasons = append(r.Gate.Reasons, resolve.GateReason{RuleID: res.RuleID, Text: i18n.T(lang, "ghostwrite.risk", what), From: res.From})
 		}
 	}
 	safePlan := plan

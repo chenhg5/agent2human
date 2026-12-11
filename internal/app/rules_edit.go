@@ -35,6 +35,7 @@ type RuleView struct {
 	Why        string `json:"why,omitempty"`
 	AutoCheck  bool   `json:"auto_check"`
 	CanTurnOff bool   `json:"can_turn_off"`
+	When       string `json:"when,omitempty"` // as_user: only messages sent in the user's voice
 	Affects    int    `json:"affects"`
 }
 
@@ -123,7 +124,7 @@ func (s *Service) personRef(g *viewCtx, c *domain.Contact) PersonRef {
 }
 
 func ruleView(p *domain.Policy, r *domain.Rule, lang string) RuleView {
-	return RuleView{ID: r.ID, Scope: r.Scope, Source: sourceOf(p, r.Scope, lang), Text: r.Statement, Kind: r.Kind(), Why: r.Why,
+	return RuleView{ID: r.ID, Scope: r.Scope, Source: sourceOf(p, r.Scope, lang), Text: r.Statement, Kind: r.Kind(), Why: r.Why, When: r.When,
 		AutoCheck: r.Has("check"), CanTurnOff: r.CanTurnOff(), Affects: len(membersOf(p, r.Scope))}
 }
 

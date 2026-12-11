@@ -8,13 +8,16 @@ import (
 	"github.com/chenhg5/agent2human/internal/port"
 )
 
-// defaultRulesMeta marks a database whose policy has been given the rules
-// that were once built into a2h.
-const defaultRulesMeta = "default_rules_added"
-
-// formerlyBuiltIn are the rules a2h used to add to every brief by itself.
-// They are now ordinary rules in the default packs.
-var formerlyBuiltIn = []string{"no_insults", "no_denying_agent", "no_disclosure_above_clearance"}
+// defaultRuleSets are rules a2h used to apply by itself, now ordinary rules
+// in the default packs, each set under the meta key that marks a database
+// as given them.
+var defaultRuleSets = []struct {
+	meta string
+	ids  []string
+}{
+	{"default_rules_added", []string{"no_insults", "no_denying_agent", "no_disclosure_above_clearance"}},
+	{"ghostwrite_rules_added", []string{"as_user_high_risk", "as_user_sounds_like_you", "as_user_no_agent_style"}},
+}
 
 // addDefaultRules runs once per database: a policy that already has rules
 // (it was created before these rules were in the default packs) gets each
@@ -23,7 +26,16 @@ var formerlyBuiltIn = []string{"no_insults", "no_denying_agent", "no_disclosure_
 // left alone. A database without rules (before init applies its pack) is
 // only marked.
 func addDefaultRules(ctx context.Context, st port.Store) error {
-	if _, done, err := st.Meta(ctx, defaultRulesMeta); err != nil || done {
+	for _, set := range defaultRuleSets {
+		if err := addRuleSet(ctx, st, set.meta, set.ids); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func addRuleSet(ctx context.Context, st port.Store, meta string, ids []string) error {
+	if _, done, err := st.Meta(ctx, meta); err != nil || done {
 		return err
 	}
 	cur, err := st.LoadPolicy(ctx)
@@ -36,7 +48,7 @@ func addDefaultRules(ctx context.Context, st port.Store) error {
 			return err
 		}
 		next := policy.Clone(cur)
-		for _, id := range formerlyBuiltIn {
+		for _, id := range ids {
 			if next.Rule(id) == nil {
 				if r := pack.Policy.Rule(id); r != nil {
 					next.Rules = append(next.Rules, cloneRule(*r))
@@ -52,7 +64,7 @@ func addDefaultRules(ctx context.Context, st port.Store) error {
 			}
 		}
 	}
-	return st.SetMeta(ctx, defaultRulesMeta, "1")
+	return st.SetMeta(ctx, meta, "1")
 }
 
 func cloneRule(r domain.Rule) domain.Rule {

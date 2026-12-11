@@ -129,6 +129,7 @@ func ruleEditCommands() []*Command {
 				{Name: "scope", Type: FlagString, Required: true, Description: "global, role:<id>, tag:<name>, group:<id>, contact:<id>, locale:<tag>, scenario:<id> or channel:<id>"},
 				{Name: "set", Type: FlagString, Repeatable: true, Description: "path=value, e.g. formality=4 or length.max_lines=3 (see docs/policy.md)"},
 				{Name: "unset", Type: FlagString, Repeatable: true, Description: "Setting path to clear"},
+				{Name: "yes", Type: FlagBool, Default: false, Description: "Confirm turning on ghostwriting (identity.mode) after the user agreed"},
 			},
 			Mutates: true, ExitCodes: write, Output: "{scope, source, knobs, changes[], policy_version}",
 			Run: func(ctx *Context) (any, error) {
@@ -137,7 +138,7 @@ func ruleEditCommands() []*Command {
 					return nil, err
 				}
 				return withService(ctx, func(s svc) (any, error) {
-					res, err := s.PatchKnobs(ctx.String("scope"), patch, ctx.DryRun)
+					res, err := s.PatchKnobs(ctx.String("scope"), patch, ctx.DryRun, ctx.Bool("yes"))
 					return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
 				})
 			},

@@ -127,7 +127,7 @@ A tag name is free text without `:`, `,` or line breaks, at most 40 characters. 
 | Method and path | Body | Answer |
 |---|---|---|
 | `POST /api/contacts` | `{name, id?, honorific?, title?, org?, roles?: [id], primary_role?, tags?, familiarity?, clearance?, locale?, notes?, aliases?, responsibilities?, accounts?: [{platform, label?, fields, primary?}]}` | `ContactResult` |
-| `PATCH /api/contacts/{id}` | as before, plus `honorific` (`""` clears), `tags`, `roles` (replace the lists) | `ContactResult` |
+| `PATCH /api/contacts/{id}` | as before, plus `honorific` (`""` clears), `tags`, `roles` (replace the lists), `identity_mode` (`agent`, `as_user`, `as_user_direct`, `""`). Turning ghostwriting on: call with `?dry_run=1` first (answer carries `warnings` and `still_approve`: `[{person, rule_id, text, source}]`, the approve rules that stay on), then with `?confirm=1`; without it `400 confirmation_required`. `?dry_run=1` works for any edit | `ContactResult` |
 | `DELETE /api/contacts/{id}` | | `{removed, rules_removed: ["r_0009"], messages_kept: 14, dry_run?}` |
 | `PUT /api/contacts/{id}/accounts/{platform}` | `{label?, fields: {...}, primary?}` | `ContactResult` |
 | `DELETE /api/contacts/{id}/accounts/{platform}?label=` | | `ContactResult` |

@@ -96,7 +96,7 @@ func (s *Service) Init(force bool, lang string) (*InitResult, error) {
 		return nil, err
 	}
 	defer st.Close()
-	if _, err := s.applyPack(ctx, st, pack, info.Name, false, false, "init:"+info.Name); err != nil {
+	if _, err := s.applyPack(ctx, st, pack, info.Name, false, false, false, "init:"+info.Name); err != nil {
 		return nil, err
 	}
 	for k, v := range map[string]string{

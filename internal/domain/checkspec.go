@@ -31,6 +31,14 @@ var CheckTypes = map[string]map[string]string{
 	// no_insults: no insults, belittling or swearing; reported speech and
 	// technical terms pass (the default packs' no_insults rule).
 	"no_insults": {},
+	// agent_style: markdown, numbered lists or stock agent phrases (the
+	// default packs' as_user_no_agent_style rule, for ghostwriting).
+	"agent_style": {},
+	// ghostwrite_risk: a rule with it asks for approval (never blocks) when
+	// a ghostwritten draft is in one of scenarios, or makes a commitment or
+	// touches money, personnel or a sensitivity category (the default packs'
+	// as_user_high_risk rule). categories is filled in by the brief.
+	"ghostwrite_risk": {"scenarios": "strings?", "categories": "categories?"},
 	// voice_match is added by a2h to ghostwriting (as_user) briefs as a
 	// hint that never changes the verdict.
 	"voice_match": {"avg_chars": "int?", "emoji": "text?", "address": "text?"},

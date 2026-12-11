@@ -55,11 +55,16 @@ var quietHoursRE = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):
 // IdentityModes: agent writes as the user's agent (with a footer); as_user
 // ghostwrites in the user's voice. as_user may be set on a role, contact,
 // group or channel, never globally.
-var IdentityModes = []string{"agent", "as_user"}
+var IdentityModes = []string{"agent", "as_user", "as_user_direct"}
+
+// IsGhostwrite reports whether an identity mode writes in the user's
+// voice: as_user (important messages wait for the user) or as_user_direct
+// (sent without the user's review).
+func IsGhostwrite(mode any) bool { return mode == "as_user" || mode == "as_user_direct" }
 
 // IsAsUser reports whether k sets identity.mode as_user.
 func (k *Knobs) IsAsUser() bool {
-	return k != nil && k.Identity != nil && k.Identity.Mode != nil && *k.Identity.Mode == "as_user"
+	return k != nil && k.Identity != nil && k.Identity.Mode != nil && IsGhostwrite(*k.Identity.Mode)
 }
 
 // IsZero reports whether no knob is set.

@@ -42,6 +42,8 @@ type ApplyResult struct {
 	Changes       []Change              `json:"changes"`
 	Summary       map[string]int        `json:"summary"`
 	PolicyVersion *domain.PolicyVersion `json:"policy_version"`
+	Warnings      []string              `json:"warnings,omitempty"`
+	StillApprove  []ApproveRule         `json:"still_approve,omitempty"`
 }
 
 // ValidatePack checks a pack (data read from file). When the home is
@@ -75,8 +77,9 @@ func (s *Service) ValidatePack(data []byte, file string) (*ValidateResult, error
 
 // ApplyOptions controls ApplyPack.
 type ApplyOptions struct {
-	Prune  bool // delete objects the pack omits
-	DryRun bool // compute the diff, write nothing
+	Prune   bool // delete objects the pack omits
+	DryRun  bool // compute the diff, write nothing
+	Confirm bool // the user confirmed turning on ghostwriting (--yes)
 }
 
 // ApplyPack loads a pack declaratively. With DryRun it only reports the changes.
@@ -90,10 +93,10 @@ func (s *Service) ApplyPack(data []byte, file string, opts ApplyOptions) (*Apply
 		return nil, err
 	}
 	defer st.Close()
-	return s.applyPack(context.Background(), st, pack, file, opts.Prune, opts.DryRun, "apply:"+file)
+	return s.applyPack(context.Background(), st, pack, file, opts.Prune, opts.DryRun, opts.Confirm, "apply:"+file)
 }
 
-func (s *Service) applyPack(ctx context.Context, st port.Store, pack *policy.Pack, file string, prune, dryRun bool, source string) (*ApplyResult, error) {
+func (s *Service) applyPack(ctx context.Context, st port.Store, pack *policy.Pack, file string, prune, dryRun, confirm bool, source string) (*ApplyResult, error) {
 	cur, err := st.LoadPolicy(ctx)
 	if err != nil {
 		return nil, Internal(err, "")
@@ -106,9 +109,11 @@ func (s *Service) applyPack(ctx context.Context, st port.Store, pack *policy.Pac
 	for _, c := range changes {
 		res.Summary[c.Op]++
 	}
-	if err := s.guardAsUser(cur, merged, dryRun); err != nil {
+	g, err := guardAsUser(cur, merged, dryRun, confirm)
+	if err != nil {
 		return nil, err
 	}
+	res.Warnings, res.StillApprove = g.warnings, g.stillApprove
 	if dryRun {
 		return res, nil
 	}

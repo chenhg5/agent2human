@@ -144,6 +144,9 @@ type Rule struct {
 	Version     int            `yaml:"-" json:"version,omitempty"` // bumped by apply on every change
 	// Why is the reason the user gave for the rule (optional).
 	Why string `yaml:"why,omitempty" json:"why,omitempty"`
+	// When limits the rule to some messages: "as_user" applies it only to
+	// ghostwritten ones (identity.mode as_user or as_user_direct); "" always.
+	When string `yaml:"when,omitempty" json:"when,omitempty"`
 }
 
 // Examples are good and bad sample sentences (synthetic or anonymized).
@@ -356,6 +359,30 @@ func asUserAllowed(path string) bool {
 
 // AsUserLayers lists the layers that turn ghostwriting on, as
 // role:<id>, contact:<id>, group:<id> and channel:<id>, sorted.
+// AsUserModes maps each layer that ghostwrites to its mode (as_user or
+// as_user_direct).
+func (p *Policy) AsUserModes() map[string]string {
+	out := map[string]string{}
+	set := func(layer string, k *Knobs) {
+		if k.IsAsUser() {
+			out[layer] = *k.Identity.Mode
+		}
+	}
+	for _, r := range p.Roles {
+		set("role:"+r.ID, r.Knobs)
+	}
+	for _, c := range p.Contacts {
+		set("contact:"+c.ID, c.Knobs)
+	}
+	for _, g := range p.Groups {
+		set("group:"+g.ID, g.Knobs)
+	}
+	for _, c := range p.Channels {
+		set("channel:"+c.ID, c.Knobs)
+	}
+	return out
+}
+
 func (p *Policy) AsUserLayers() []string {
 	var out []string
 	for _, r := range p.Roles {
@@ -661,6 +688,9 @@ func (p *Policy) Validate() []Problem {
 			add(path+".enforcement", "has a check spec but enforcement does not include check")
 		case r.Check != nil:
 			ps = append(ps, ValidateCheckSpec(path+".check", r.Check)...)
+		}
+		if r.When != "" && r.When != "as_user" {
+			add(path+".when", "must be as_user (only ghostwritten messages) or empty, got %q", r.When)
 		}
 		if r.ScopeType() == "tag" && r.ScopeID() != "" {
 			if err := CheckTag(r.ScopeID()); err != nil {

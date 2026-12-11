@@ -382,19 +382,34 @@ The default layout is `plain`. With `layered`, the summary and ask form the conc
 
 The default identity mode is `agent`: the agent writes as itself, with the footer. An omitted footer uses the recipient locale's default; an explicit empty string omits it.
 
-### Ghostwriting (`identity.mode: as_user`)
+### Ghostwriting (`identity.mode: as_user`, `as_user_direct`)
 
-With `as_user` the agent writes in the user's own voice, without a footer. Guardrails:
+Some people skip messages that look written by an agent. For them the agent can write in the user's own voice. Each contact (or chat) has one of three modes:
+
+| `identity.mode` | What happens |
+|---|---|
+| `agent` (default) | the agent writes as itself, with the footer |
+| `as_user` | written in the user's voice, no footer; important messages wait for the user (rule `as_user_high_risk`) |
+| `as_user_direct` | written in the user's voice, no footer, sent without the user's review |
+
+`a2h contact update --id <c> --identity-mode agent|as_user|as_user_direct` (or `a2h group update --identity-mode ...`; over HTTP, `PATCH /api/contacts/{id}` or `PATCH /api/groups/{id}` with `identity_mode`). Guardrails:
 
 - **Where.** Only on a role, contact, group or channel; at the top level, a locale, scenario or attribute it is an error.
-- **Consent.** A change that turns it on for a layer is refused (exit 2 `dry_run_required`) unless the same change ran with `--dry-run` within the hour. The agent shows the user the dry run and asks first. `a2h contact update --id <c> --identity-mode as_user` is the usual way; turning it off needs nothing.
+- **Consent.** Turning ghostwriting on for a layer (agent to `as_user` or `as_user_direct`, or `as_user` to `as_user_direct`) needs the user's confirmation, like other risky changes: `--dry-run` returns `warnings` that say what will happen ("From now on, messages to … go out in your voice without the agent's signature, directly, without your review"); the real change needs `--yes` (HTTP `?confirm=1`), else exit 2 `confirmation_required`. `knob set` and `policy apply` take `--yes` the same way. Turning it down needs nothing.
+- **Other approvals stay.** `as_user_direct` turns off `as_user_high_risk` for that person only. Other approve rules that reach them (such as the boss role's `boss_approval`) stay on: the dry run lists them in `still_approve` (`[{person, rule_id, text, source}]`) so the user can decide whether to turn them off too (`a2h rule off --id <rule> --for <c> --yes`).
 - **External people.** For contacts whose role is, or extends, `customer` or `partner`, ghostwriting set on a role, group or channel does not apply (warning `as_user_blocked_external`); only their own contact entry can turn it on, and the brief then warns `as_user_external`.
-- **One voice per message.** With several recipients, the message is ghostwritten only if every one of them is set to `as_user` (otherwise warning `as_user_mixed`). A chat counts as itself, not as its key members.
-- **Never deny being an agent.** The default packs' rule `no_denying_agent` blocks drafts such as "I'm not a bot" (exit 22) in every mode. It is a rule like any other: removing it is the user's decision, and a2h follows the policy.
-- **Approval.** A ghostwritten `bad_news`, `push_back`, `apologize` or `request_decision` message needs the user's approval, and so does any ghostwritten draft that makes a commitment, touches a sensitivity category, money or personnel matters (gate reason `as_user_high_risk`).
-- **Records.** `message log add --identity as_user` (or a check made while ghostwriting) records it; `message log list --identity as_user` lists them.
+- **One voice per message.** With several recipients, the message is ghostwritten only if every one of them is set to `as_user` or `as_user_direct` (otherwise warning `as_user_mixed`); if any is `as_user`, the message is `as_user`. A chat counts as itself, not as its key members.
+- **Plain text.** A ghostwritten brief's format is always `plain`, with markdown, cards, folded details and the footer off whatever the channel can do; `draft render` gives text.
+- **Never deny being an agent.** The default packs' rule `no_denying_agent` blocks drafts such as "I'm not a bot" (exit 22) in every mode, so a direct question "are you a bot?" is still answered honestly. It is a rule like any other: the user can change or remove it, and a2h follows the policy.
+- **Records.** `message log add --identity as_user|as_user_direct` (or a check made while ghostwriting) records it; `message log list --identity ...` lists them.
 
-A ghostwriting brief has a `voice` section: average and 90th-percentile length, punctuation, emoji, openings, closings, phrases, how the user addresses this person, and the user's example sentences, each with its source (`overall` or `contact:<id>`). The statistics come from setup (`style_observed`), the examples from `a2h style example add`; neither is in policy packs. The draft check adds a `voice_match` hint (strength `hint`): more than twice the user's average length, emoji from someone who never uses them, or another form of address. A hint never changes the verdict.
+**Rules only for ghostwriting.** A rule with `when: as_user` applies only to ghostwritten messages (`as_user` or `as_user_direct`). The default packs have three, all global and editable like any other rule:
+
+- `as_user_high_risk` (approve): bad news, push-back, apologies and requests for a decision, and drafts that make a commitment or touch money, personnel or a sensitivity category, wait for the user. Its check `{type: ghostwrite_risk, scenarios: [...]}` never blocks: the scenarios gate the brief, and a risky text adds gate reasons in `draft check`. Off for people set to `as_user_direct`.
+- `as_user_sounds_like_you` (should, judged): does it read the way the user usually talks to this person, without agent tone (stock lines, lists, extra politeness, much longer than usual)? A "no" makes the draft `revise`, with the judge's reason as the fix.
+- `as_user_no_agent_style` (should, check `agent_style`): markdown symbols (`-`, `*`, `#`, `**`), numbered lists or stock agent phrases (a Chinese and an English list) make the draft `revise`.
+
+A ghostwriting brief has a `voice` section: average and 90th-percentile length, punctuation, emoji, openings, closings, phrases, how the user addresses this person, and the user's example sentences, the ones for this person first, then the overall ones, each with its source (`contact:<id>` or `overall`). The statistics come from setup (`style_observed`), the examples from `a2h style example add [--contact <c>]`; neither is in policy packs. The draft check adds a `voice_match` hint (strength `hint`): more than twice the user's average length, emoji from someone who never uses them, or another form of address. A hint never changes the verdict.
 
 Feishu supports cards, collapsible sections, Markdown and footers. Slack supports Markdown and footers and places layered details in a thread. Email is Markdown-capable. WeChat and SMS use plain text. Omit `capabilities` to use the built-in defaults for that channel. In an explicit mapping, omitted flags are false.
 

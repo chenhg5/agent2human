@@ -57,7 +57,8 @@ func (s *Service) RenderDraft(id, channel string) (*RenderedDraft, error) {
 	if channel != domain.CanonicalPlatform(ck.Channel) {
 		caps = domain.ChannelCapabilities(channel)
 	}
-	if channel != "lark" && channel != "slack" {
+	if channel != "lark" && channel != "slack" || domain.IsGhostwrite(ck.Render.Identity) {
+		// Ghostwritten messages are plain text, as the user would type them.
 		channel = "text"
 	}
 	return renderDraft(*ck.Render, channel, caps)
