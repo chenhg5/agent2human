@@ -100,7 +100,7 @@ export function ChangeLog() {
         <time dateTime={v.created_at}>{time.format(new Date(v.created_at))}</time>
         <div className="min-w-0">
           <p className="change-what">{describe(v)}<ViaChip via={v.via} /></p>
-          {v.consent && <p className="change-consent"><ShieldCheck size={13} aria-hidden="true" />{phrasing("Agreed to: ", "同意了：")}{v.consent}</p>}
+          {v.consent && <p className="change-consent"><ShieldCheck size={13} aria-hidden="true" />{phrasing("Agreed to: ", "同意了：")}{v.consent.replace(/^[a-z_]+: /gm, "")}</p>}
           <SaidQuote said={v.said} />
         </div>
       </li>)}</ol>

@@ -3,12 +3,13 @@
 // back with a reason; and what you already decided.
 import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Check, CircleX, Eye, PencilLine, Undo2 } from "lucide-react"
+import { ArrowRight, Check, CircleX, Eye, MessageSquareQuote, PencilLine, Undo2, X } from "lucide-react"
 import { api, RequestError } from "../api"
 import { useStrings } from "../strings"
 import { Button } from "../components/ui"
 import { ErrorNotice } from "../components/common"
-import { useRefresh, write } from "./live"
+import { useContacts, useGroups, useRefresh, write } from "./live"
+import { identityMode } from "./signing"
 import { Findings, type CheckItem, type JudgeItem } from "./check-live"
 import { SaidQuote, ViaChip } from "../components/trail"
 
@@ -35,6 +36,14 @@ const names = (a: Approval, sep: string) => a.to.map((p) => p.name).join(sep)
 /** The pending approvals, then the ones already decided. A deep link (#todo/ap_0003) opens and marks one. */
 export function ApprovalsLive({ focus = "" }: { focus?: string }) {
   const { phrasing } = useStrings()
+  const contacts = useContacts(), groups = useGroups()
+  // Edits to a draft written in the user's voice become voice corrections (recorded by the server).
+  const [learned, setLearned] = useState<{ id: string; name: string }>()
+  const inVoice = (a: Approval) => {
+    if (a.to.length !== 1) return false
+    const id = a.to[0].id
+    return identityMode((contacts.data?.find((c) => c.id === id) ?? groups.data?.find((g) => g.id === id))?.knobs) !== "agent"
+  }
   const pending = usePendingApprovals()
   const all = useQuery({ queryKey: ["approvals"], queryFn: ({ signal }) => api<Approval[]>("approvals", signal) })
   const decided = (all.data ?? []).filter((a) => a.status !== "pending")
@@ -49,10 +58,15 @@ export function ApprovalsLive({ focus = "" }: { focus?: string }) {
     {missing && <div className="notice deep-link-missing" role="status"><b>{phrasing(`There is no draft ${focus} to look at.`, `找不到 ${focus} 这条要你过目的草稿。`)}</b>
       <span>{phrasing("It may have been withdrawn, or the link is from another a2h. Ask your agent for a fresh link if you need it.", "它可能已经被撤回，或者这个链接来自另一份 a2h。需要的话，在对话里让 agent 再给你一个链接。")}</span>
       <a href="#todo" className="directory-link">{phrasing("See everything in To do", "看看待处理里的全部")}</a></div>}
+    {learned && <div className="notice voice-learned" role="status"><MessageSquareQuote size={15} aria-hidden="true" />
+      <span>{phrasing(`Your edit is noted: the agent writes to ${learned.name} this way next time.`, `这次的改动会记下来，agent 下次给${learned.name}写会照着来。`)}</span>
+      <a className="text-link" href={`#people/${learned.id}`}>{phrasing("How you reworded things", "你改过的说法")}<ArrowRight size={12} /></a>
+      <Button className="icon-button ml-auto" aria-label={phrasing("Close", "关闭")} onClick={() => setLearned(undefined)}><X size={13} /></Button></div>}
     {pending.error != null && <ErrorNotice error={pending.error} />}
     {!!pending.data?.length && <section className="approvals" aria-labelledby="inbox-approve">
       <h2 id="inbox-approve" className="section-title"><Eye size={16} />{phrasing("You check it first", "要你先过目")}<span className="nav-count">{pending.data.length}</span></h2>
-      {pending.data.map((a) => <PendingApproval key={a.id} approval={a} focused={a.id === focus} />)}
+      {pending.data.map((a) => <PendingApproval key={a.id} approval={a} focused={a.id === focus}
+        onEdited={() => { if (inVoice(a)) setLearned(a.to[0]) }} />)}
     </section>}
     {decided.length > 0 && <details className="panel approvals-done" open={focused && focused.status !== "pending" ? true : undefined}>
       <summary><h3 id="inbox-decided"><span>{phrasing("Decided", "已处理")}</span><span className="nav-count">{decided.length}</span></h3></summary>
@@ -61,7 +75,7 @@ export function ApprovalsLive({ focus = "" }: { focus?: string }) {
   </>
 }
 
-function PendingApproval({ approval: a, focused = false }: { approval: Approval; focused?: boolean }) {
+function PendingApproval({ approval: a, focused = false, onEdited }: { approval: Approval; focused?: boolean; onEdited?: () => void }) {
   const { phrasing } = useStrings()
   const when = useWhen()
   const refresh = useRefresh()
@@ -76,6 +90,7 @@ function PendingApproval({ approval: a, focused = false }: { approval: Approval;
     setBusy(true); setError(undefined); setFailed(undefined)
     try {
       await write(`approvals/${a.id}/${path}`, "POST", body)
+      if (path === "approve" && body) onEdited?.()
       await refresh()
     } catch (e) {
       const details = e instanceof RequestError && e.code === "edited_text_fails" ? e.details as { checks: CheckItem[]; judge?: JudgeItem[] } : undefined

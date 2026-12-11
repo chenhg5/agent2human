@@ -11,6 +11,7 @@ import { ErrorNotice } from "../components/common"
 import { useContacts, useGroups } from "./live"
 import { flagNames, JudgedBy, type MessageDetail, type MessageSummary } from "./check-live"
 import { DecisionTrail } from "../components/trail"
+import { MessageVoice } from "../components/voice"
 
 type Summary = MessageSummary & { preview?: string }
 const flagOrder: MessageFlag[] = ["approval_missing", "unchecked", "text_changed_after_check"]
@@ -170,5 +171,6 @@ function MessageView({ id, name, preview }: { id: string; name: (id: string) => 
       <div><dt>{phrasing("Sent", "发送")}</dt><dd>{phrasing(...(methods[d.method] ?? [d.method, d.method]))}</dd></div>
       {d.policy_version && <div><dt>{phrasing("Rules version", "规矩版本")}</dt><dd><code>{d.policy_version}</code></dd></div>}
     </dl>
+    {asYou(d.identity) && d.text != null && d.to.length === 1 && <MessageVoice key={d.id} messageId={d.id} original={d.text} to={d.to[0]} name={name(d.to[0])} />}
   </section>
 }

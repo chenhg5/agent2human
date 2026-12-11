@@ -8,6 +8,7 @@ import { api, type Account, type Contact, type Group, type Platform, type SetupV
 import { familiarityName, useStrings } from "../strings"
 import { Avatar, avatarURL, Button, ContextSelect, GuessMark, Panel, SearchField } from "../components/ui"
 import { SplitView } from "../components/split"
+import { VoiceCorrections } from "../components/voice"
 import { ErrorNotice, type Catalog } from "../components/common"
 import { ContactEditor } from "../components/contact-edit"
 import { fieldLabel } from "../components/accounts"
@@ -198,6 +199,7 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
         <ul>{contact.evidence?.map((e) => <li key={e}>{e}</li>)}</ul></div><Button onClick={() => void confirm()}><Check size={14} />{phrasing("Looks right", "没问题")}</Button></div>}
       <AllRulesLive id={contact.id} name={contact.name} />
       <VoiceExamples id={contact.id} name={contact.name} ghost={mode !== "agent"} />
+      <VoiceCorrections id={contact.id} name={contact.name} ghost={mode !== "agent"} />
       <TryMessageLive to={contact.id} name={contact.name} judge={judge.data} ghost={mode} />
       <div className="person-more">
         <AccountsLive owner={contact} platforms={platforms} />

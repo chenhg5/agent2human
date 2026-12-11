@@ -1182,3 +1182,124 @@ for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280]
     })
   })
 }
+
+// "How I'd say it": voice corrections on a sent message, on the person's page, and after an edited approval.
+const voiceCopy = {
+  zh: { person: "c_wang", name: "王经理", original: "王经理您好，关于下周的评审安排，烦请您抽空确认一下时间，谢谢。", mine: "王经理，下周评审你看哪天方便？",
+    agentText: "王经理，评审材料已经放到共享盘了。", sayIt: "我会这么说", formal: "太正式", facts: "说错了事", save: "记下来", saved: "你会这么说：",
+    factsNote: "这是内容问题，不会用来学口吻", region: "你改过的说法", empty: "用你口吻发的消息，点「我会这么说」，agent 下次就照着写。", local: "只存在你电脑上",
+    edited: "过目时改的", after: "事后纠正", deleteAll: "全部删除", confirmTitle: "删除王经理的全部 2 条？", other: "王经理，周五前给我个回复就行。", otherOrig: "王经理您好，烦请于周五前回复，谢谢。",
+    boss: "c_zhang", bossName: "张总", ok: approvalCopy.zh.ok, editedText: approvalCopy.zh.edited, edit: "改了再通过", approveEdited: "改好了，通过", textbox: "改后的正文", learned: "这次的改动会记下来" },
+  en: { person: "c_alex", name: "Alex Kim", original: "Dear Alex, I hope this finds you well. Could you kindly confirm a time for next week's review?", mine: "Alex, which day works for the review next week?",
+    agentText: "Alex, the review deck is in the shared drive.", sayIt: "How I'd say it", formal: "Too formal", facts: "Got the facts wrong", save: "Save", saved: "You'd say:",
+    factsNote: "That's about the facts, not how you sound", region: "How you reworded things", empty: "On a message sent as you, click “How I'd say it”, and the agent writes it your way next time.",
+    local: "stay on your computer only", edited: "Edited while checking it", after: "Corrected after sending", deleteAll: "Delete all", confirmTitle: "Delete all 2 for Alex Kim?",
+    other: "Alex, just get back to me by Friday.", otherOrig: "Dear Alex, please kindly reply by Friday. Many thanks.",
+    boss: "c_dana", bossName: "Dana Chen", ok: approvalCopy.en.ok, editedText: approvalCopy.en.edited, edit: "Edit, then approve", approveEdited: "Approve the edited message", textbox: "Edited message", learned: "Your edit is noted" },
+}
+
+function logMessage(to: string, text: string, identity?: string) {
+  const args = ["message", "log", "add", "--to", to, "--method", "api", "--status", "sent", "--text", text, "--platform", "lark"]
+  return (a2h(...args, ...(identity ? ["--identity", identity] : [])).message as { id: string }).id
+}
+
+for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280], ["en", "en-US", "dark", 1440]] as const) {
+  test.describe(`voice ${lang} ${colorScheme} ${width}`, () => {
+    test.use({ locale, colorScheme, viewport: { width, height: 900 } })
+    const c = voiceCopy[lang]
+
+    test("corrects a message sent as the user, and the person's page lists it", async ({ page }) => {
+      a2h("contact", "update", "--id", c.person, "--identity-mode", "as_user", "--yes")
+      const id = logMessage(c.person, c.original, "as_user")
+      await open(page, `people/${c.person}`)
+      const region = page.getByRole("region", { name: c.region })
+      await expect(region).toContainText(c.empty)
+      await expect(region).toContainText(c.local)
+
+      await page.goto(page.url().replace(/#.*$/, "") + `#messages/${id}`)
+      await page.getByRole("button", { name: c.sayIt }).click()
+      const form = page.getByRole("form", { name: c.sayIt })
+      await expect(form.getByRole("textbox").first()).toHaveValue(c.original)
+      await form.getByRole("textbox").first().fill(c.mine)
+      await form.getByRole("button", { name: c.formal }).click()
+      await expect(form.getByRole("button", { name: c.formal })).toHaveAttribute("aria-pressed", "true")
+      await noAxeViolations(page)
+      await form.getByRole("button", { name: c.save }).click()
+      await expect(page.locator(".voice-saved")).toContainText(c.saved)
+      await expect(page.locator(".voice-saved q")).toHaveText(c.mine)
+      const saved = a2h("voice", "list", "--contact", c.person) as { message_id: string; reason: string; source: string; text: string }[]
+      expect(saved).toMatchObject([{ message_id: id, reason: "too_formal", source: "after_send", text: c.mine }])
+
+      await page.goto(page.url().replace(/#.*$/, "") + `#people/${c.person}`)
+      const item = region.locator(".voice-item")
+      await expect(item).toHaveCount(1)
+      await expect(item.locator("ins").first()).toBeVisible()
+      await expect(item.locator("del").first()).toBeVisible()
+      await expect(item).toContainText(c.formal)
+      await expect(item).toContainText(c.after)
+      await noAxeViolations(page)
+    })
+
+    test("explains that a wrong fact is not about voice, and can change it afterwards", async ({ page }) => {
+      a2h("contact", "update", "--id", c.person, "--identity-mode", "as_user_direct", "--yes")
+      const id = logMessage(c.person, c.original, "as_user_direct")
+      await open(page, `messages/${id}`)
+      await page.getByRole("button", { name: c.sayIt }).click()
+      const form = page.getByRole("form", { name: c.sayIt })
+      await expect(form.getByRole("note")).toHaveCount(0)
+      await form.getByRole("button", { name: c.facts }).click()
+      await expect(form.getByRole("note")).toContainText(c.factsNote)
+      await form.getByRole("textbox").first().fill(c.mine)
+      await form.getByRole("button", { name: c.save }).click()
+      const saved = page.locator(".message-voice.saved")
+      await expect(saved.getByRole("note")).toContainText(c.factsNote)
+      expect((a2h("voice", "list", "--contact", c.person) as { kind: string }[])[0].kind).toBe("content")
+      await saved.getByRole("button", { name: c.formal }).click()
+      await expect(saved.getByRole("note")).toHaveCount(0)
+      await expect.poll(() => (a2h("voice", "list", "--contact", c.person) as { kind: string; reason: string }[])[0]).toMatchObject({ kind: "voice", reason: "too_formal" })
+    })
+
+    test("has no such button on a message signed by the agent", async ({ page }) => {
+      const id = logMessage(c.person, c.agentText)
+      await open(page, `messages/${id}`)
+      await expect(page.locator(".log-detail .record-check")).toBeVisible()
+      await expect(page.getByRole("button", { name: c.sayIt })).toHaveCount(0)
+    })
+
+    test("deletes one, and all of them only after confirming", async ({ page }) => {
+      a2h("contact", "update", "--id", c.person, "--identity-mode", "as_user", "--yes")
+      a2h("voice", "correct", "--to", c.person, "--original", c.original, "--text", c.mine, "--reason", "too_formal")
+      a2h("voice", "correct", "--to", c.person, "--original", c.otherOrig, "--text", c.other, "--reason", "too_long")
+      a2h("voice", "correct", "--to", c.person, "--original", c.original, "--text", c.other)
+      await open(page, `people/${c.person}`)
+      const region = page.getByRole("region", { name: c.region })
+      await expect(region.locator(".voice-item")).toHaveCount(3)
+      await region.locator(".voice-item").first().getByRole("button").click()
+      await expect(region.locator(".voice-item")).toHaveCount(2)
+      await region.getByRole("button", { name: c.deleteAll }).click()
+      const dialog = page.getByRole("dialog", { name: c.confirmTitle })
+      await expect(dialog).toBeVisible()
+      await noAxeViolations(page)
+      await dialog.getByRole("button", { name: c.deleteAll }).click()
+      await expect(region).toContainText(c.empty)
+      expect(a2h("voice", "list", "--contact", c.person)).toEqual([])
+    })
+
+    test("says an edit to a draft in the user's voice is learned from", async ({ page }) => {
+      a2h("contact", "update", "--id", c.boss, "--identity-mode", "as_user", "--yes")
+      requestApproval(c.boss, c.ok, approvalCopy[lang].note)
+      await open(page, "inbox")
+      const card = page.getByRole("article", { name: new RegExp(c.bossName) })
+      await card.getByRole("button", { name: c.edit }).click()
+      await card.getByRole("textbox", { name: c.textbox }).fill(c.editedText)
+      await card.getByRole("button", { name: c.approveEdited }).click()
+      const note = page.getByRole("status").filter({ hasText: c.learned })
+      await expect(note).toBeVisible()
+      await noAxeViolations(page)
+      await note.getByRole("link").click()
+      const item = page.getByRole("region", { name: c.region }).locator(".voice-item")
+      await expect(item).toHaveCount(1)
+      await expect(item).toContainText(c.edited)
+    })
+  })
+}

@@ -1259,3 +1259,39 @@ input[aria-invalid="true"] { border-color: var(--block); }
 .update-notes:hover { text-decoration: underline; }
 .update-close { margin-left: -4px; }
 @media (max-width: 720px) { .update-banner { padding-inline: var(--page-x); } }
+
+/* "How I'd say it": voice corrections on a message, a person, and after an edited approval */
+.message-voice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12.5px; }
+.message-voice.editing, .message-voice.saved { display: grid; gap: 10px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-control); }
+.voice-field { display: grid; grid-template-columns: 105px minmax(0, 1fr); align-items: start; gap: 12px; }
+.voice-field > span { padding-top: 6px; color: var(--secondary); font-size: 12.5px; }
+.voice-field textarea, .voice-field input { width: 100%; min-width: 0; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface); line-height: 1.6; font-size: 14px; }
+.voice-field input { height: var(--control); padding-block: 0; font-size: 13px; }
+.reason-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.reason-chips .btn { min-height: 26px; padding: 0 10px; font-size: 12px; }
+.voice-content-note { margin: 0; padding: 7px 10px; border-radius: var(--radius-control); background: var(--revise-soft); color: var(--revise); font-size: 12.5px; }
+.voice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.voice-actions small { margin-left: auto; }
+.voice-saved { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 14px; line-height: 1.6; color: var(--text); }
+.voice-saved svg { flex-shrink: 0; align-self: center; color: var(--accent); }
+.voice-saved b { flex-shrink: 0; font-weight: 500; color: var(--secondary); font-size: 12.5px; }
+.voice-saved-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.voice-saved-actions .btn.subtle { margin-left: auto; }
+.voice-corrections { margin-top: 16px; }
+.voice-corrections h3 { display: flex; align-items: center; gap: 8px; }
+.voice-empty { color: var(--secondary); }
+.voice-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.voice-item { display: grid; gap: 6px; padding: 12px 14px; border-top: 1px solid var(--line); }
+.voice-diff { margin: 0; font-size: 14px; line-height: 1.7; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.voice-diff del { color: var(--muted); text-decoration-color: var(--muted); }
+.voice-diff ins { text-decoration: none; background: var(--accent-soft); color: var(--accent); border-radius: 3px; padding: 0 1px; }
+.voice-diff-split { font-size: 13.5px; }
+.voice-diff-split p { grid-template-columns: 64px minmax(0, 1fr); }
+.voice-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--muted); font-size: 12px; }
+.voice-meta .chip.content-kind { color: var(--revise); background: var(--revise-soft); }
+.voice-note { margin: 0; color: var(--secondary); font-size: 12.5px; }
+.notice.voice-learned { align-items: center; margin-bottom: 12px; background: var(--accent-soft); color: var(--text); }
+.notice.voice-learned svg { margin-top: 0; color: var(--accent); }
+@media (max-width: 720px) { .voice-field { grid-template-columns: 1fr; gap: 4px; } .voice-field > span { padding-top: 0; } }
+.voice-corrections h3 .nav-count { margin-left: 0; }
+.notice.voice-learned .text-link { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
