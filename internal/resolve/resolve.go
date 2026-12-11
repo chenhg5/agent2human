@@ -165,12 +165,14 @@ type Check struct {
 
 // JudgeItem is a rule for model review; M0 lists them without evaluating.
 type JudgeItem struct {
-	RuleID   string         `json:"rule_id"`
-	Text     string         `json:"text"`
+	RuleID string `json:"rule_id"`
+	Text   string `json:"text"`
+	// Question is what a judge (the check model or the agent) answers:
+	// yes (ok) means the draft meets the rule.
+	Question string         `json:"question"`
 	Strength string         `json:"strength"`
 	From     string         `json:"from"`
 	Rubric   map[string]any `json:"rubric,omitempty"`
-	Status   string         `json:"status"` // not_evaluated
 }
 
 // Gate says whether a human must approve before sending.
@@ -502,7 +504,9 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 			b.Checks = append(b.Checks, Check{RuleID: r.ID, Type: typ, Params: params, Strength: r.Strength, From: r.Scope})
 		}
 		if r.Has("judge") {
-			b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: r.ID, Text: r.Statement, Strength: r.Strength, From: r.Scope, Rubric: r.Rubric, Status: "not_evaluated"})
+			lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
+			b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: r.ID, Text: r.Statement, Question: i18n.T(lang, "judge.q."+r.Kind(), r.Statement),
+				Strength: r.Strength, From: r.Scope, Rubric: r.Rubric})
 		}
 		if r.Has("approval") {
 			b.Gate.Approval = "required"
@@ -534,13 +538,17 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		text := i18n.T(lang, "disclosure.rule", i18n.T(lang, "clearance."+b.Disclosure.Clearance))
 		b.Must = append(b.Must, Item{RuleID: DisclosureRuleID, RuleVersion: 1, Text: text, From: "clearance", Enforcement: []string{"check", "judge"}})
 		b.Checks = append(b.Checks, disclosureCheck(p, b))
-		b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: DisclosureRuleID, Text: i18n.T(lang, "disclosure.judge"), Strength: "must", From: "clearance", Status: "not_evaluated"})
+		b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: DisclosureRuleID, Text: i18n.T(lang, "disclosure.judge"), Question: i18n.T(lang, "judge.q.disclosure", i18n.List(lang, withheldNames(b.Disclosure.Withheld))), Strength: "must", From: "clearance"})
 	}
 	// In every identity mode a draft never denies being an agent.
 	{
 		lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
 		b.Must = append(b.Must, Item{RuleID: AgentDenialRuleID, RuleVersion: 1, Text: i18n.T(lang, "agent_denial.rule"), From: "a2h", Enforcement: []string{"check"}})
 		b.Checks = append(b.Checks, Check{RuleID: AgentDenialRuleID, Type: "no_agent_denial", Params: map[string]any{}, Strength: "must", From: "a2h"})
+		// Nor does it insult or belittle anyone: words by program, tone by a judge.
+		b.Must = append(b.Must, Item{RuleID: InsultsRuleID, RuleVersion: 1, Text: i18n.T(lang, "insults.rule"), From: "a2h", Enforcement: []string{"check", "judge"}})
+		b.Checks = append(b.Checks, Check{RuleID: InsultsRuleID, Type: "no_insults", Params: map[string]any{}, Strength: "must", From: "a2h"})
+		b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: InsultsRuleID, Text: i18n.T(lang, "insults.rule"), Question: i18n.T(lang, "judge.q.insults"), Strength: "must", From: "a2h"})
 	}
 	b.Checks = append(b.Checks, knobChecks(b.Knobs)...)
 	b.Checks = tightenChecks(b.Checks)
@@ -993,6 +1001,10 @@ func groupAccountsOn(g *domain.Group, platform string) []domain.Account {
 // never deny being an agent or claim to be the user in person.
 const AgentDenialRuleID = "no_denying_agent"
 
+// InsultsRuleID is the built-in rule against insults and belittling, in
+// every brief.
+const InsultsRuleID = "no_insults"
+
 // DisclosureRuleID is the must item and check every brief with withheld
 // sensitivity categories carries.
 const DisclosureRuleID = "no_disclosure_above_clearance"
@@ -1105,4 +1117,12 @@ func ClearanceFor(p *domain.Policy, ids []string) (string, *LimitedBy, error) {
 		}
 	}
 	return level, lowest, nil
+}
+
+func withheldNames(ws []Withheld) []string {
+	out := make([]string, 0, len(ws))
+	for _, w := range ws {
+		out = append(out, w.Name)
+	}
+	return out
 }

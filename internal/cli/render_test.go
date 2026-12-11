@@ -30,6 +30,7 @@ func saveRenderCheck(t *testing.T, home, contents string, want int) string {
 // https://docs.slack.dev/reference/methods/chat.postMessage/
 func TestDraftRenderGolden(t *testing.T) {
 	home := draftHome(t)
+	useFakeJudge(t, home, "ok")
 	apply(t, home, "--file", writeFile(t, "format.yaml", "version: 3\nknobs:\n  format: {layout: layered, details_max_lines: 3}\n  identity: {mode: agent, footer: Reply By Agent}\n"))
 	id := saveRenderCheck(t, home, `{"summary":"验收已完成。","points":["回归覆盖了两种配置。"],"ask":{"question":"请确认是否归档。"}}`, ExitOK)
 	apply(t, home, "--file", writeFile(t, "changed.yaml", "version: 3\nknobs:\n  identity: {footer: Changed after check}\n"))
@@ -68,6 +69,7 @@ func TestDraftRenderGolden(t *testing.T) {
 
 func TestLayeredLengthsAndLog(t *testing.T) {
 	home := draftHome(t)
+	useFakeJudge(t, home, "ok")
 	apply(t, home, "--file", writeFile(t, "limits.yaml", "version: 3\nknobs:\n  length: {max_lines: 2, max_chars: 30}\n  format: {layout: layered, details_max_lines: 2}\n  identity: {footer: ''}\n"))
 	id := saveRenderCheck(t, home, `{"summary":"已完成验收。","points":["回归验证覆盖了所有配置和多个独立的测试环境，合计完成了十轮检查。","可以归档。"]}`, ExitOK)
 	var rendered struct {

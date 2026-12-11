@@ -10,17 +10,38 @@ import (
 // CheckRecord is what a2h keeps of one draft check, so a later message log
 // entry can show whether the text sent is the text checked.
 type CheckRecord struct {
-	Render        *RenderPlan `json:"-"`
-	Seq           int64       `json:"-"`
-	ID            string      `json:"id"` // ck_0001
-	CreatedAt     string      `json:"created_at"`
-	To            []string    `json:"to"`
-	Scenario      string      `json:"scenario"`
-	Channel       string      `json:"channel,omitempty"`
-	TextSHA256    string      `json:"text_sha256"`
-	Verdict       string      `json:"verdict"`  // pass | revise | blocked
-	Approval      string      `json:"approval"` // required | none
-	PolicyVersion string      `json:"policy_version,omitempty"`
+	Render     *RenderPlan `json:"-"`
+	Seq        int64       `json:"-"`
+	ID         string      `json:"id"` // ck_0001
+	CreatedAt  string      `json:"created_at"`
+	To         []string    `json:"to"`
+	Scenario   string      `json:"scenario"`
+	Channel    string      `json:"channel,omitempty"`
+	TextSHA256 string      `json:"text_sha256"`
+	Verdict    string      `json:"verdict"` // ok | revise | blocked | unjudged
+	// HardVerdict is the programmatic checks' verdict: ok | revise | blocked.
+	HardVerdict   string `json:"hard_verdict"`
+	Approval      string `json:"approval"` // required | none
+	PolicyVersion string `json:"policy_version,omitempty"`
+	// JudgedBy says who judged the semantic items: model:<id>,
+	// decision:<id>, command:<name>, subagent, agent_self or none.
+	JudgedBy string        `json:"judged_by"`
+	Judge    []JudgeRecord `json:"judge"`
+}
+
+// JudgedByValues are the fixed values of CheckRecord.JudgedBy (besides
+// model:<id>, decision:<id> and command:<name>).
+var JudgedByValues = []string{"subagent", "agent_self", "none"}
+
+// JudgeRecord is one semantic item of a check and its answer (OK nil: not
+// judged, or the judge could not tell).
+type JudgeRecord struct {
+	RuleID   string `json:"rule_id"`
+	Question string `json:"question"`
+	Strength string `json:"strength"`
+	OK       *bool  `json:"ok"`
+	Quote    string `json:"quote,omitempty"`
+	Reason   string `json:"reason,omitempty"`
 }
 
 // CheckID formats a check sequence number as ck_0001.

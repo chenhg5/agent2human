@@ -285,17 +285,39 @@ func messageLog(t *testing.T, f port.StoreFactory) {
 	if c, err := s.GetCheck(ctx, "ck_0001"); err != nil || c != nil {
 		t.Fatalf("empty store has a check: %+v %v", c, err)
 	}
-	ck := &domain.CheckRecord{To: []string{"c_zhang"}, Scenario: "bad_news", TextSHA256: domain.TextHash("x"), Verdict: "pass", Approval: "required", PolicyVersion: "pv_0001"}
+	ck := &domain.CheckRecord{To: []string{"c_zhang"}, Scenario: "bad_news", TextSHA256: domain.TextHash("x"), Verdict: "unjudged", HardVerdict: "ok", Approval: "required", PolicyVersion: "pv_0001",
+		Judge: []domain.JudgeRecord{{RuleID: "no_insults", Question: "q", Strength: "must"}}}
 	if err := s.SaveCheck(ctx, ck); err != nil || ck.ID != "ck_0001" || ck.CreatedAt == "" {
 		t.Fatalf("SaveCheck: %+v %v", ck, err)
 	}
-	old := &domain.CheckRecord{CreatedAt: "2020-01-01T00:00:00Z", To: []string{"c_li"}, Scenario: "ask_info", TextSHA256: "h", Verdict: "revise", Approval: "none"}
+	old := &domain.CheckRecord{CreatedAt: "2020-01-01T00:00:00Z", To: []string{"c_li"}, Scenario: "ask_info", TextSHA256: "h", Verdict: "revise", HardVerdict: "revise", Approval: "none"}
 	if err := s.SaveCheck(ctx, old); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.GetCheck(ctx, "ck_0001")
-	if err != nil || got == nil || got.TextSHA256 != ck.TextSHA256 || got.Approval != "required" || got.To[0] != "c_zhang" {
+	if err != nil || got == nil || got.TextSHA256 != ck.TextSHA256 || got.Approval != "required" || got.To[0] != "c_zhang" ||
+		got.Verdict != "unjudged" || got.HardVerdict != "ok" || got.JudgedBy != "none" || len(got.Judge) != 1 || got.Judge[0].OK != nil {
 		t.Fatalf("GetCheck: %+v %v", got, err)
+	}
+	yes := true
+	answered := []domain.JudgeRecord{{RuleID: "no_insults", Question: "q", Strength: "must", OK: &yes, Reason: "r"}}
+	if err := s.SaveJudgment(ctx, "ck_0001", "ok", "subagent", answered); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetCheck(ctx, "ck_0001"); got.Verdict != "ok" || got.HardVerdict != "ok" || got.JudgedBy != "subagent" || got.Judge[0].OK == nil || !*got.Judge[0].OK {
+		t.Fatalf("after SaveJudgment: %+v", got)
+	}
+	if err := s.SaveJudgment(ctx, "ck_0099", "ok", "subagent", nil); err == nil {
+		t.Fatal("SaveJudgment of a missing check")
+	}
+	if by, items, err := s.JudgeCache(ctx, "k1"); err != nil || by != "" || items != nil {
+		t.Fatalf("empty cache: %q %v %v", by, items, err)
+	}
+	if err := s.SaveJudgeCache(ctx, "k1", "model:m", answered); err != nil {
+		t.Fatal(err)
+	}
+	if by, items, err := s.JudgeCache(ctx, "k1"); err != nil || by != "model:m" || len(items) != 1 {
+		t.Fatalf("cache: %q %v %v", by, items, err)
 	}
 	for _, id := range []string{"ck_9", "ml_0001", "", "ck_0099"} {
 		if c, err := s.GetCheck(ctx, id); err != nil || c != nil {
@@ -307,7 +329,7 @@ func messageLog(t *testing.T, f port.StoreFactory) {
 	entries := []*domain.MessageRecord{
 		{CreatedAt: "2020-01-02T00:00:00Z", To: []string{"c_li"}, Platform: "lark", TextSHA256: "h1", Approval: "none", Method: "api", Status: "failed", Error: "boom", Unchecked: true},
 		{To: []string{"c_zhang", "c_li"}, Platform: "wechat", Account: &domain.AccountRef{Platform: "wechat", Field: "wxid", Value: "wxid_zhang"},
-			Text: &text, TextSHA256: domain.TextHash(text), CheckID: "ck_0001", Verdict: "pass", Approval: "required", Method: "computer_use", Status: "sent",
+			Text: &text, TextSHA256: domain.TextHash(text), CheckID: "ck_0001", Verdict: "ok", Approval: "required", Method: "computer_use", Status: "sent",
 			TextChangedAfterCheck: true, ApprovalMissing: true},
 	}
 	for _, m := range entries {

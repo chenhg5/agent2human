@@ -25,7 +25,7 @@ func (a *App) service() (*app.Service, error) {
 		return nil, err
 	}
 	version, _, _ := buildVersion()
-	return &app.Service{Home: home, Stores: a.Stores, Version: version, Fetch: a.Fetch}, nil
+	return &app.Service{Home: home, Stores: a.Stores, Version: version, Fetch: a.Fetch, Getenv: a.Getenv}, nil
 }
 
 func initCommand() *Command {

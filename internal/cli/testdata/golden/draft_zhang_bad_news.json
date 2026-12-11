@@ -1,5 +1,13 @@
 {
   "verdict": "blocked",
+  "summary": {
+    "rules": 8,
+    "rules_failed": 3,
+    "judgment": 11,
+    "judged": 0,
+    "judgment_failed": 0,
+    "judged_by": "none"
+  },
   "checks": [
     {
       "rule_id": "no_commitment",
@@ -64,6 +72,14 @@
       "evidence": []
     },
     {
+      "rule_id": "no_insults",
+      "type": "no_insults",
+      "strength": "must",
+      "from": "a2h",
+      "pass": true,
+      "evidence": []
+    },
+    {
       "rule_id": "one_core_ask",
       "type": "question_max",
       "strength": "should",
@@ -83,75 +99,98 @@
   "judge": [
     {
       "rule_id": "clear_ask_and_deadline",
+      "question": "草稿是否做到了这条：需要对方做事时，写清请求是什么、什么时候要？",
       "text": "需要对方做事时，写清请求是什么、什么时候要",
       "strength": "should",
       "from": "global",
-      "status": "not_evaluated"
+      "status": "not_judged"
     },
     {
       "rule_id": "conclusion_first",
+      "question": "草稿是否做到了这条：先说结论或请求，再说原因和细节？",
       "text": "先说结论或请求，再说原因和细节",
       "strength": "should",
       "from": "global",
-      "status": "not_evaluated"
+      "status": "not_judged"
     },
     {
       "rule_id": "no_blame",
+      "question": "草稿是否做到了这条：不推卸责任，不暗示是对方的错？",
       "text": "不推卸责任，不暗示是对方的错",
       "strength": "should",
       "from": "global",
-      "status": "not_evaluated"
+      "status": "not_judged"
     },
     {
       "rule_id": "no_commitment",
+      "question": "草稿是否做到了这条：未经本人确认，不承诺日期、价格和范围？",
       "text": "未经本人确认，不承诺日期、价格和范围",
       "strength": "must",
       "from": "global",
-      "status": "not_evaluated"
+      "status": "not_judged"
     },
     {
       "rule_id": "no_fabrication",
+      "question": "草稿是否做到了这条：不编造事实；没有来源的信息要标明是推测？",
       "text": "不编造事实；没有来源的信息要标明是推测",
       "strength": "must",
       "from": "global",
-      "status": "not_evaluated"
+      "status": "not_judged"
     },
     {
       "rule_id": "no_internal_info_external",
+      "question": "草稿是否完全没有提到、也没有暗示：对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）？",
       "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）",
       "strength": "must",
       "from": "global",
-      "status": "not_evaluated"
+      "status": "not_judged"
     },
     {
       "rule_id": "no_public_criticism",
+      "question": "草稿是否做到了这条：不在群里点名批评个人；问题对事不对人？",
       "text": "不在群里点名批评个人；问题对事不对人",
       "strength": "must",
       "from": "global",
-      "status": "not_evaluated"
+      "status": "not_judged"
     },
     {
       "rule_id": "self_contained",
+      "question": "草稿是否做到了这条：消息要能独立看懂：给出必要背景和链接，不说「上次那个」？",
       "text": "消息要能独立看懂：给出必要背景和链接，不说「上次那个」",
       "strength": "should",
       "from": "global",
-      "status": "not_evaluated"
+      "status": "not_judged"
     },
     {
       "rule_id": "manager_options",
+      "question": "草稿是否做到了这条：请上级做决定时，给出选项和你的推荐？",
       "text": "请上级做决定时，给出选项和你的推荐",
       "strength": "should",
       "from": "role:manager",
-      "status": "not_evaluated"
+      "status": "not_judged"
     },
     {
       "rule_id": "bad_news_early",
+      "question": "草稿是否做到了这条：坏消息开门见山，说清影响范围和补救方案，不淡化？",
       "text": "坏消息开门见山，说清影响范围和补救方案，不淡化",
       "strength": "must",
       "from": "scenario:bad_news",
-      "status": "not_evaluated"
+      "status": "not_judged"
+    },
+    {
+      "rule_id": "no_insults",
+      "question": "草稿是否没有贬低、嘲讽或指责收件人或任何人？",
+      "text": "不骂人、不贬低人，对事不对人（任何模式下都适用）",
+      "strength": "must",
+      "from": "a2h",
+      "status": "not_judged"
     }
   ],
+  "judged_by": "none",
+  "judge_error": {
+    "code": "skipped_blocked",
+    "message": "a must rule failed, so tone was not judged"
+  },
   "gate": {
     "approval": "required",
     "reasons": [
@@ -171,5 +210,5 @@
     "name": "汇报坏消息"
   },
   "ack_only": false,
-  "brief_etag": "be_10566c8b1154388f"
+  "brief_etag": "be_df5799e15506cf3d"
 }

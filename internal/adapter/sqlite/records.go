@@ -17,8 +17,12 @@ func (s *Store) SaveCheck(ctx context.Context, c *domain.CheckRecord) error {
 	if c.CreatedAt == "" {
 		c.CreatedAt = now()
 	}
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO checks(created_at, to_json, scenario, channel, text_sha256, verdict, approval, policy_version, render_json)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.CreatedAt, jsonList(c.To), c.Scenario, c.Channel, c.TextSHA256, c.Verdict, c.Approval, c.PolicyVersion, jsonStr(c.Render))
+	judgedBy := c.JudgedBy
+	if judgedBy == "" {
+		judgedBy = "none"
+	}
+	res, err := s.DB.ExecContext(ctx, `INSERT INTO checks(created_at, to_json, scenario, channel, text_sha256, verdict, outcome, judged_by, judge_json, approval, policy_version, render_json)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, c.CreatedAt, jsonList(c.To), c.Scenario, c.Channel, c.TextSHA256, hardColumn(c.HardVerdict), c.Verdict, judgedBy, judgeJSON(c.Judge), c.Approval, c.PolicyVersion, jsonStr(c.Render))
 	if err != nil {
 		return err
 	}
@@ -34,9 +38,9 @@ func (s *Store) GetCheck(ctx context.Context, id string) (*domain.CheckRecord, e
 		return nil, nil
 	}
 	var c domain.CheckRecord
-	var to, render string
-	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, to_json, scenario, channel, text_sha256, verdict, approval, policy_version, render_json FROM checks WHERE id = ?`, seq).
-		Scan(&c.Seq, &c.CreatedAt, &to, &c.Scenario, &c.Channel, &c.TextSHA256, &c.Verdict, &c.Approval, &c.PolicyVersion, &render)
+	var to, render, hard, judge string
+	err := s.DB.QueryRowContext(ctx, `SELECT id, created_at, to_json, scenario, channel, text_sha256, verdict, outcome, judged_by, judge_json, approval, policy_version, render_json FROM checks WHERE id = ?`, seq).
+		Scan(&c.Seq, &c.CreatedAt, &to, &c.Scenario, &c.Channel, &c.TextSHA256, &hard, &c.Verdict, &c.JudgedBy, &judge, &c.Approval, &c.PolicyVersion, &render)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -46,8 +50,71 @@ func (s *Store) GetCheck(ctx context.Context, id string) (*domain.CheckRecord, e
 	if err := json.Unmarshal([]byte(render), &c.Render); err != nil {
 		return nil, err
 	}
+	if err := json.Unmarshal([]byte(judge), &c.Judge); err != nil {
+		return nil, err
+	}
+	c.HardVerdict = hard
+	if hard == "pass" {
+		c.HardVerdict = "ok"
+	}
 	c.ID, c.To = domain.CheckID(c.Seq), strList(to)
 	return &c, nil
+}
+
+// SaveJudgment stores the judgment of a check: its verdict, who judged
+// and the answers.
+func (s *Store) SaveJudgment(ctx context.Context, id, verdict, judgedBy string, items []domain.JudgeRecord) error {
+	seq, ok := domain.ParseSeq("ck", id)
+	if !ok {
+		return sql.ErrNoRows
+	}
+	res, err := s.DB.ExecContext(ctx, `UPDATE checks SET outcome = ?, judged_by = ?, judge_json = ? WHERE id = ?`, verdict, judgedBy, judgeJSON(items), seq)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// JudgeCache returns the answers saved under key, or nil.
+func (s *Store) JudgeCache(ctx context.Context, key string) (string, []domain.JudgeRecord, error) {
+	var by, answers string
+	err := s.DB.QueryRowContext(ctx, `SELECT judged_by, answers FROM judge_cache WHERE key = ?`, key).Scan(&by, &answers)
+	if err == sql.ErrNoRows {
+		return "", nil, nil
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	var out []domain.JudgeRecord
+	if err := json.Unmarshal([]byte(answers), &out); err != nil {
+		return "", nil, err
+	}
+	return by, out, nil
+}
+
+// SaveJudgeCache keeps a judge's answers under key.
+func (s *Store) SaveJudgeCache(ctx context.Context, key, judgedBy string, items []domain.JudgeRecord) error {
+	_, err := s.DB.ExecContext(ctx, `INSERT OR REPLACE INTO judge_cache(key, created_at, judged_by, answers) VALUES (?, ?, ?, ?)`, key, now(), judgedBy, judgeJSON(items))
+	return err
+}
+
+// hardColumn stores the programmatic verdict in the checks.verdict column,
+// which predates ok and says pass.
+func hardColumn(v string) string {
+	if v == "" || v == "ok" {
+		return "pass"
+	}
+	return v
+}
+
+func judgeJSON(items []domain.JudgeRecord) string {
+	if items == nil {
+		return "[]"
+	}
+	return jsonStr(items)
 }
 
 // AddMessage records a message log entry and fills in its ID and CreatedAt.

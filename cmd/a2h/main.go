@@ -15,6 +15,9 @@ import (
 
 	"github.com/chenhg5/agent2human/internal/adapter/fetch/httpsfetch"
 	"github.com/chenhg5/agent2human/internal/adapter/httpapi"
+	_ "github.com/chenhg5/agent2human/internal/adapter/judge/command"  // judge type command
+	_ "github.com/chenhg5/agent2human/internal/adapter/judge/decision" // judge type decision
+	_ "github.com/chenhg5/agent2human/internal/adapter/judge/llm"      // judge type llm
 	"github.com/chenhg5/agent2human/internal/adapter/sqlite"
 	"github.com/chenhg5/agent2human/internal/app"
 	"github.com/chenhg5/agent2human/internal/cli"

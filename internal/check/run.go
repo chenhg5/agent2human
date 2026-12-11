@@ -37,7 +37,7 @@ type Evidence struct {
 
 // Verdicts.
 const (
-	Pass    = "pass"
+	OK      = "ok"
 	Revise  = "revise"  // a should or avoid check failed
 	Blocked = "blocked" // a must check failed
 )
@@ -68,9 +68,9 @@ func Run(specs []Spec, text string, facts []string, lang, locale string) ([]Resu
 }
 
 // Verdict summarizes results: blocked if a must check failed, revise if a
-// should or avoid check failed, otherwise pass.
+// should or avoid check failed, otherwise ok.
 func Verdict(results []Result) string {
-	v := Pass
+	v := OK
 	for _, r := range results {
 		if r.Pass || r.Strength == "hint" { // hints never change the verdict
 			continue

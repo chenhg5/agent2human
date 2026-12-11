@@ -43,6 +43,7 @@ func messageHome(t *testing.T) string {
 	home := initHome(t)
 	ok(t, home, nil, "contact", "add", "--id", "c_zhang", "--name", "张总", "--role", "boss", "--account", "wechat:wxid=wxid_zhang,remark=张总")
 	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工", "--role", "peer")
+	useFakeJudge(t, home, "ok")
 	return home
 }
 
@@ -50,7 +51,7 @@ func draftCheck(t *testing.T, home, to string) checkOut {
 	t.Helper()
 	var c checkOut
 	ok(t, home, &c, "draft", "check", "--to", to, "--scenario", "status_update", "--file", writeFile(t, "d.json", `{"text": "`+finalText+`"}`))
-	if c.Verdict != "pass" || !strings.HasPrefix(c.CheckID, "ck_") {
+	if c.Verdict != "ok" || !strings.HasPrefix(c.CheckID, "ck_") {
 		t.Fatalf("draft check: %+v", c)
 	}
 	return c
@@ -73,7 +74,7 @@ func TestMessageLogCheckedAndUnchanged(t *testing.T) {
 	text := writeFile(t, "final.txt", "\r\n"+finalText+"  \r\n")
 	out := logAdd(t, home, "--check-id", c.CheckID, "--to", "c_li", "--platform", "feishu", "--method", "computer_use", "--status", "sent", "--text-file", text)
 	m := out.Message
-	if m.ID != "ml_0001" || m.CheckID != "ck_0001" || m.Verdict != "pass" || m.Scenario != "status_update" || m.Platform != "lark" || m.Approval != "none" {
+	if m.ID != "ml_0001" || m.CheckID != "ck_0001" || m.Verdict != "ok" || m.Scenario != "status_update" || m.Platform != "lark" || m.Approval != "none" {
 		t.Fatalf("entry: %+v", m)
 	}
 	if m.TextChanged || m.Unchecked || m.ApprovalMissing || len(out.Flags) != 0 || len(out.Warnings) != 0 {

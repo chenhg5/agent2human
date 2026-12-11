@@ -37,7 +37,11 @@ func (s *Service) RenderDraft(id, channel string) (*RenderedDraft, error) {
 	if ck == nil {
 		return nil, NotFound("check_not_found", "use the check_id printed by draft check", "no check %q", id)
 	}
-	if ck.Verdict != check.Pass {
+	switch ck.Verdict {
+	case check.OK:
+	case "unjudged":
+		return nil, Conflict("check_not_judged", "have a subagent judge it with judge_prompt, then a2h draft judge --check-id "+id+" --file answers.json", "check %s still has items of tone to judge", id)
+	default:
 		return nil, Conflict("check_not_passed", "revise the draft and run draft check again", "check %s did not pass", id)
 	}
 	if ck.Render == nil {

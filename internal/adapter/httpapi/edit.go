@@ -100,6 +100,26 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		respond(w, r, v, err)
 	})
 
+	mux.HandleFunc("GET /api/judge", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.JudgeShow()
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("PUT /api/judge", func(w http.ResponseWriter, r *http.Request) {
+		var in app.JudgeSettings
+		if !readJSON(w, r, &in, "Send a JSON object with type (llm, decision or command) and provider, model, base_url, key_env, command or timeout_seconds.") {
+			return
+		}
+		v, err := svc.JudgeSet(in, dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("DELETE /api/judge", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.JudgeClear(dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/judge/test", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.JudgeTest(r.URL.Query().Get("lang"))
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("GET /api/tags", func(w http.ResponseWriter, r *http.Request) {
 		v, err := svc.ListTags()
 		respond(w, r, v, err)

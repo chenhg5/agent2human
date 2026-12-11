@@ -107,13 +107,19 @@ func TestDraftCheckGoldenZhangBadNews(t *testing.T) {
 
 func TestDraftCheckVerdictsAndExitCodes(t *testing.T) {
 	home := draftHome(t)
+	// Without a judge, a clean draft is unjudged (21) with a prompt for a subagent.
+	r := run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info", "--file", writeFile(t, "d.json", `{"text": "李工，变更记录在哪里？"}`))
+	if d := decodeDraft(t, r); r.code != ExitUnjudged || d.Verdict != "unjudged" {
+		t.Fatalf("no judge: %d %+v", r.code, d)
+	}
+	useFakeJudge(t, home, "ok")
 	cases := []struct {
 		name, to, scenario, draft string
 		exit                      int
 		verdict, failed           string
 	}{
-		{"pass", "c_li", "ask_info", `{"summary": "李工，支付回调字段的变更记录在哪个文档？", "ask": {"question": "周三前能发我链接吗？", "deadline": "周三 18:00"}}`, ExitOK, "pass", ""},
-		{"plain text pass", "c_li", "ask_info", `{"text": "李工，变更记录在哪里？"}`, ExitOK, "pass", ""},
+		{"pass", "c_li", "ask_info", `{"summary": "李工，支付回调字段的变更记录在哪个文档？", "ask": {"question": "周三前能发我链接吗？", "deadline": "周三 18:00"}}`, ExitOK, "ok", ""},
+		{"plain text pass", "c_li", "ask_info", `{"text": "李工，变更记录在哪里？"}`, ExitOK, "ok", ""},
 		{"revise: too many questions", "c_li", "ask_info", `{"text": "文档在哪？谁负责？什么时候改的？"}`, ExitRevise, "revise", "one_core_ask"},
 		{"blocked: promise", "c_li", "status_update", `{"summary": "周四保证完成"}`, ExitBlocked, "blocked", "no_commitment"},
 		{"multi recipient takes the strictest", "c_zhang,c_li", "status_update", `{"summary": "进展顺利 😀"}`, ExitRevise, "revise", "boss_no_emoji"},
@@ -136,9 +142,9 @@ func TestDraftCheckVerdictsAndExitCodes(t *testing.T) {
 		})
 	}
 	// Passing for a boss still needs approval.
-	r := run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "bad_news", "--file", writeFile(t, "d.json", `{"summary": "支付推迟到周二。"}`))
+	r = run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "bad_news", "--file", writeFile(t, "d.json", `{"summary": "支付推迟到周二。"}`))
 	d := decodeDraft(t, r)
-	if r.code != ExitOK || d.Gate.Approval != "required" || !strings.Contains(d.Next, "需要审批") {
+	if r.code != ExitOK || d.Gate.Approval != "required" || !strings.Contains(d.Next, "本人先过目") {
 		t.Fatalf("boss pass: %d %+v", r.code, d)
 	}
 }

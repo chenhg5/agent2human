@@ -141,7 +141,7 @@ func TestReadAndCheckEndpoints(t *testing.T) {
 		t.Fatal("explicit identity reveal failed or permitted caching")
 	}
 	for _, sample := range []struct{ file, scenario, to, verdict string }{
-		{"blocked", "bad_news", "c_zhang", "blocked"}, {"pass", "ask_info", "c_li", "pass"}, {"revise", "status_update", "c_zhang", "revise"},
+		{"blocked", "bad_news", "c_zhang", "blocked"}, {"pass", "ask_info", "c_li", "unjudged"}, {"revise", "status_update", "c_zhang", "revise"},
 	} {
 		draft, err := os.ReadFile("../../../examples/drafts/" + sample.file + ".json")
 		if err != nil {
@@ -208,9 +208,31 @@ func TestDraftRenderEndpoint(t *testing.T) {
 		if err := json.Unmarshal([]byte(body), &report); err != nil || report.ID == "" {
 			t.Fatalf("missing recorded check: %v: %s", err, body)
 		}
+		if tc.status == 200 {
+			// Unjudged until a subagent's answers are recorded.
+			do(t, client, "POST", render, base, "", `{"check_id":"`+report.ID+`","channel":"lark"}`, 409)
+			judgeAllOK(t, svc, report.ID)
+		}
 		out, body := do(t, client, "POST", render, base, "", `{"check_id":"`+report.ID+`","channel":"lark"}`, tc.status)
 		if !strings.Contains(body, tc.want) || out.Header.Get("Cache-Control") != "no-store" {
 			t.Fatalf("unexpected render: %s %v", body, out.Header)
 		}
+	}
+}
+
+// judgeAllOK records a subagent's answers that pass every item of a check.
+func judgeAllOK(t *testing.T, svc *app.Service, checkID string) {
+	t.Helper()
+	ck, err := svc.CheckItems(checkID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var answers []map[string]any
+	for _, id := range ck {
+		answers = append(answers, map[string]any{"rule_id": id, "ok": true, "quote": "", "reason": "fine"})
+	}
+	raw, _ := json.Marshal(map[string]any{"answers": answers})
+	if r, err := svc.DraftJudge(checkID, raw, "subagent"); err != nil || r.Verdict != "ok" {
+		t.Fatalf("judge: %+v %v", r, err)
 	}
 }

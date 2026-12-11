@@ -27,6 +27,9 @@ var CheckTypes = map[string]map[string]string{
 	// no_agent_denial is added to every brief by a2h: a draft never denies
 	// being an agent or claims to be the user in person.
 	"no_agent_denial": {},
+	// no_insults is added to every brief by a2h: no insults, belittling or
+	// swearing; reported speech and technical terms pass.
+	"no_insults": {},
 	// voice_match is added by a2h to ghostwriting (as_user) briefs as a
 	// hint that never changes the verdict.
 	"voice_match": {"avg_chars": "int?", "emoji": "text?", "address": "text?"},

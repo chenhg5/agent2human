@@ -19,7 +19,7 @@ func draftCommands() []*Command {
 		Name:    "draft check",
 		Summary: "Check a draft against the brief's checks: verdict, evidence, suggestions",
 		Examples: []Example{
-			{"a2h draft check --to c_zhang --scenario bad_news --file draft.json", "exit 0 pass, 20 revise, 22 blocked"},
+			{"a2h draft check --to c_zhang --scenario bad_news --file draft.json", "exit 0 ok, 20 revise, 21 unjudged (tone still to judge), 22 blocked"},
 			{"a2h draft check --to c_zhang,c_li --scenario status_update --file -", "draft on stdin"},
 			{"a2h draft check --to c_zhang --file reply.json", "a short reply: no scenario, only general and personal rules; see ack_only"},
 		},
@@ -30,8 +30,8 @@ func draftCommands() []*Command {
 			{Name: "brief", Type: FlagString, Description: "brief_etag you wrote from; if the brief changed since, warns brief_stale and lists brief_changes[] (the checks always use the current policy)"},
 			{Name: "file", Type: FlagString, Required: true, Description: `draft.json: {"summary","points","ask","links","facts"} or {"text"}; - reads stdin`},
 		},
-		ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitRevise, ExitBlocked},
-		Output:    "{verdict, scenario, ack_only, warnings[], brief_etag, brief_changes[{field, change, from, to, source, rule_id}], brief, checks[{rule_id, type, strength, from, pass, evidence[{snippet, start, end, in, note}], suggestion}], judge[], gate, next, text, policy_version, check_id}; check_id goes into message log add",
+		ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitRevise, ExitUnjudged, ExitBlocked},
+		Output:    "{verdict: ok|revise|blocked|unjudged, summary{rules, rules_failed, judgment, judged, judgment_failed, judged_by}, judge[{rule_id, question, strength, status: pass|fail|not_judged, answer}], judged_by, judge_error{code, message}, judge_prompt (when unjudged), scenario, ack_only, warnings[], brief_etag, brief_changes[{field, change, from, to, source, rule_id}], brief, checks[{rule_id, type, strength, from, pass, evidence[{snippet, start, end, in, note}], suggestion}], gate, next, text, policy_version, check_id}; check_id goes into draft judge and message log add",
 		Run: func(ctx *Context) (any, error) {
 			var to []string
 			for _, id := range strings.Split(ctx.String("to"), ",") {
@@ -52,16 +52,50 @@ func draftCommands() []*Command {
 				if err != nil {
 					return nil, err
 				}
-				switch r.Verdict {
-				case check.Blocked:
-					return exitWith{r, ExitBlocked}, nil
-				case check.Revise:
-					return exitWith{r, ExitRevise}, nil
+				return verdictExit(r.Verdict, r), nil
+			})
+		},
+	}, {
+		Name:    "draft judge",
+		Summary: "Record a subagent's answers to a check's tone and judgment items",
+		Examples: []Example{
+			{"a2h draft judge --check-id ck_0012 --file answers.json", "answers from a subagent given judge_prompt"},
+			{"a2h draft judge --check-id ck_0012 --file - --by agent_self", "only when no subagent could be started"},
+		},
+		Flags: []Flag{
+			{Name: "check-id", Type: FlagString, Required: true, Description: "The check_id of an unjudged draft check"},
+			{Name: "file", Type: FlagString, Required: true, Description: `{"answers":[{"rule_id","ok","quote","reason"}]}; - reads stdin`},
+			{Name: "by", Type: FlagString, Default: "subagent", Enum: []string{"subagent", "agent_self"}, Description: "Who judged: a subagent, or the agent itself when it could not start one"},
+		},
+		ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict, ExitRevise, ExitBlocked},
+		Output:    "{check_id, verdict: ok|revise|blocked, judged_by, judge[{rule_id, question, strength, status, answer}], next}",
+		Run: func(ctx *Context) (any, error) {
+			data, err := readInput(ctx.String("file"))
+			if err != nil {
+				return nil, err
+			}
+			return withService(ctx, func(s svc) (any, error) {
+				r, err := s.DraftJudge(ctx.String("check-id"), data, ctx.String("by"))
+				if err != nil {
+					return nil, err
 				}
-				return r, nil
+				return verdictExit(r.Verdict, r), nil
 			})
 		},
 	}}
+}
+
+// verdictExit pairs a draft verdict with its exit code.
+func verdictExit(verdict string, r any) any {
+	switch verdict {
+	case check.Blocked:
+		return exitWith{r, ExitBlocked}
+	case check.Revise:
+		return exitWith{r, ExitRevise}
+	case "unjudged":
+		return exitWith{r, ExitUnjudged}
+	}
+	return r
 }
 
 func draftRenderCommand() *Command {

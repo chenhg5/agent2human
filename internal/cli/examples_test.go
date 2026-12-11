@@ -34,6 +34,7 @@ func TestExamples(t *testing.T) {
 	if len(found) != 1 || found[0].ID != "c_zhang" {
 		t.Fatalf("find by lark union_id: %+v", found)
 	}
+	useFakeJudge(t, home, "ok")
 	cases := []struct {
 		draft, to, scenario string
 		exit                int
@@ -104,6 +105,7 @@ func TestExamplesEnglish(t *testing.T) {
 	if len(reach.To) != 2 || reach.To[1].Accounts[0]["wechat_id"] != "jordan_example" {
 		t.Fatalf("examples on wechat: %+v", reach)
 	}
+	useFakeJudge(t, home, "ok")
 	cases := []struct {
 		draft, to, scenario string
 		exit                int

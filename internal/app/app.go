@@ -22,6 +22,8 @@ type Service struct {
 	Stores  port.StoreFactory
 	Version string       // a2h build version, recorded at init
 	Fetch   port.Fetcher // downloads avatars when asked; nil: none
+	// Getenv reads the environment (a judge's key); nil: nothing is set.
+	Getenv func(string) string
 }
 
 // DBPath is the database file of this home.

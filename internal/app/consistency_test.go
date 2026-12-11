@@ -50,7 +50,7 @@ func templatesPassForEveryRole(t *testing.T, lang string) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if v := check.Verdict(results); v != check.Pass {
+			if v := check.Verdict(results); v != check.OK {
 				var failed []string
 				for _, res := range results {
 					if !res.Pass {

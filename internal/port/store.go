@@ -58,6 +58,14 @@ type Store interface {
 	SaveCheck(ctx context.Context, c *domain.CheckRecord) error
 	// GetCheck returns the check with this id (ck_0001), or nil.
 	GetCheck(ctx context.Context, id string) (*domain.CheckRecord, error)
+	// SaveJudgment records how a check's semantic items were judged and
+	// the verdict that follows.
+	SaveJudgment(ctx context.Context, id, verdict, judgedBy string, items []domain.JudgeRecord) error
+	// JudgeCache returns who judged and the answers saved under key (a
+	// hash of judge, draft, questions and policy version), or nil.
+	JudgeCache(ctx context.Context, key string) (string, []domain.JudgeRecord, error)
+	// SaveJudgeCache keeps a judge's answers under key.
+	SaveJudgeCache(ctx context.Context, key, judgedBy string, items []domain.JudgeRecord) error
 	// AddMessage records a message log entry, filling in ID and CreatedAt.
 	AddMessage(ctx context.Context, m *domain.MessageRecord) error
 	// GetMessage returns the entry with this id (ml_0001), or nil.

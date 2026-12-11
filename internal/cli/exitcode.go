@@ -10,6 +10,7 @@ const (
 	ExitConflict = 5  // conflict, e.g. already initialized or identity owned by another contact
 	ExitDryRun   = 10 // --dry-run succeeded; nothing was written
 	ExitRevise   = 20 // draft check: a should-level rule failed
+	ExitUnjudged = 21 // draft check: the rules pass, tone is still to judge
 	ExitBlocked  = 22 // draft check: a must-level rule failed
 )
 
@@ -22,12 +23,13 @@ type ExitCode struct {
 
 // ExitCodes lists every exit code a2h uses, in ascending order.
 var ExitCodes = []ExitCode{
-	{ExitOK, "ok", "success; for draft check: passed"},
+	{ExitOK, "ok", "success; for draft check: good to send (rules and tone checked)"},
 	{ExitError, "error", "general error; read the JSON error on stderr"},
 	{ExitUsage, "usage", "invalid arguments or flags; fix the call"},
 	{ExitNotFound, "not_found", "object not found; list or find it first"},
 	{ExitConflict, "conflict", "conflicts with existing state; see the error for the existing object"},
 	{ExitDryRun, "dry_run", "dry run succeeded; nothing was written"},
 	{ExitRevise, "revise", "draft check: a should-level rule failed; revise and check again"},
+	{ExitUnjudged, "unjudged", "draft check: rules pass, tone still to judge; have a subagent run judge_prompt"},
 	{ExitBlocked, "blocked", "draft check: a must-level rule failed; stop and tell the human"},
 }

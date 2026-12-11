@@ -153,7 +153,7 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 		if strings.Join(sortedCopy(ck.To), ",") != strings.Join(sortedCopy(in.To), ",") {
 			warnings = append(warnings, "the check was for "+strings.Join(ck.To, ",")+", the message went to "+strings.Join(in.To, ","))
 		}
-		if ck.Verdict != "pass" && m.Status == "sent" {
+		if ck.Verdict != "ok" && m.Status == "sent" {
 			warnings = append(warnings, "the check's verdict was "+ck.Verdict+", but the message was sent")
 		}
 	}
@@ -165,7 +165,7 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 		if m.Identity == "" {
 			m.Identity = ck.Render.Identity
 		}
-		if ck.Verdict == "pass" && m.TextSHA256 == domain.TextHash(renderText(*ck.Render)) {
+		if ck.HardVerdict == "ok" && m.TextSHA256 == domain.TextHash(renderText(*ck.Render)) {
 			m.TextChangedAfterCheck = false
 		}
 	}

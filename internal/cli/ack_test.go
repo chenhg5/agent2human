@@ -27,7 +27,7 @@ func TestDraftCheckWithoutScenario(t *testing.T) {
 		return o, r.code
 	}
 	o, code := check("c_zhang", "好的张总")
-	if code != ExitOK || o.Scenario != nil || !o.AckOnly || o.CheckID == "" || len(o.Warnings) != 1 || !strings.HasPrefix(o.Warnings[0], "no_scenario") {
+	if code != ExitUnjudged || o.Scenario != nil || !o.AckOnly || o.CheckID == "" || len(o.Warnings) != 1 || !strings.HasPrefix(o.Warnings[0], "no_scenario") {
 		t.Fatalf("ack without scenario: %d %+v", code, o)
 	}
 	if strings.Contains(o.Next, "--scenario") {

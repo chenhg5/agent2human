@@ -45,7 +45,7 @@ func ruleIDs(b *Brief) string {
 	var ids []string
 	for _, list := range [][]Item{b.Must, b.Should, b.Avoid} {
 		for _, it := range list {
-			if it.RuleID != AgentDenialRuleID { // in every brief
+			if it.RuleID != AgentDenialRuleID && it.RuleID != InsultsRuleID { // in every brief
 				ids = append(ids, it.RuleID)
 			}
 		}

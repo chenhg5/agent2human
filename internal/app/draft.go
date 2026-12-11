@@ -7,6 +7,8 @@ import (
 	"github.com/chenhg5/agent2human/internal/check"
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/i18n"
+	"github.com/chenhg5/agent2human/internal/judge"
+	"github.com/chenhg5/agent2human/internal/port"
 	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
@@ -14,15 +16,24 @@ import (
 type DraftReport struct {
 	Preview *DraftPreview `json:"preview,omitempty"`
 
-	Verdict       string              `json:"verdict"` // pass | revise | blocked
-	Checks        []check.Result      `json:"checks"`
-	Judge         []resolve.JudgeItem `json:"judge"`
-	Gate          resolve.Gate        `json:"gate"`
-	Next          string              `json:"next"`
-	Text          string              `json:"text"` // what was checked (the rendered draft), secrets masked; evidence offsets refer to it
-	PolicyVersion string              `json:"policy_version"`
-	CheckID       string              `json:"check_id,omitempty"` // cite it in message log add; set when the check was recorded
-	Scenario      *resolve.Ref        `json:"scenario"`           // null when checked without a scenario
+	// Verdict: ok (good to send), revise, blocked, or unjudged (the rules
+	// pass but the semantic items are still to judge).
+	Verdict string         `json:"verdict"`
+	Summary DraftSummary   `json:"summary"`
+	Checks  []check.Result `json:"checks"`
+	Judge   []JudgeResult  `json:"judge"`
+	// JudgedBy: model:<id>, decision:<id>, command:<name>, or none.
+	JudgedBy   string      `json:"judged_by"`
+	JudgeError *JudgeError `json:"judge_error,omitempty"`
+	// JudgePrompt is a complete prompt to hand a subagent when the verdict
+	// is unjudged.
+	JudgePrompt   string       `json:"judge_prompt,omitempty"`
+	Gate          resolve.Gate `json:"gate"`
+	Next          string       `json:"next"`
+	Text          string       `json:"text"` // what was checked (the rendered draft), secrets masked; evidence offsets refer to it
+	PolicyVersion string       `json:"policy_version"`
+	CheckID       string       `json:"check_id,omitempty"` // cite it in message log add; set when the check was recorded
+	Scenario      *resolve.Ref `json:"scenario"`           // null when checked without a scenario
 	// AckOnly is a hint that the text is a bare acknowledgement ("好的张总",
 	// "Thanks!"): no new information, date, number or promise. It does not
 	// change the verdict.
@@ -35,6 +46,103 @@ type DraftReport struct {
 	BriefEtag    string                `json:"brief_etag"`
 	BriefChanges []resolve.BriefChange `json:"brief_changes,omitempty"`
 	Brief        *resolve.CompactBrief `json:"brief,omitempty"`
+}
+
+// DraftSummary says what was checked: rules by program, items of tone and
+// judgment, and by whom.
+type DraftSummary struct {
+	Rules          int    `json:"rules"`
+	RulesFailed    int    `json:"rules_failed"`
+	Judgment       int    `json:"judgment"`
+	Judged         int    `json:"judged"`
+	JudgmentFailed int    `json:"judgment_failed"`
+	JudgedBy       string `json:"judged_by"`
+}
+
+// JudgeResult is one item of tone and judgment and how it was judged.
+type JudgeResult struct {
+	RuleID   string  `json:"rule_id"`
+	Question string  `json:"question"`
+	Text     string  `json:"text"`
+	Strength string  `json:"strength"`
+	From     string  `json:"from"`
+	Status   string  `json:"status"` // pass | fail | not_judged
+	Answer   *Answer `json:"answer,omitempty"`
+}
+
+// Answer is a judge's answer to one item.
+type Answer struct {
+	OK     *bool  `json:"ok"`
+	Quote  string `json:"quote"`
+	Reason string `json:"reason"`
+}
+
+func judgeResults(items []resolve.JudgeItem, answers []port.JudgeAnswer) []JudgeResult {
+	byID := map[string]port.JudgeAnswer{}
+	for _, a := range answers {
+		byID[a.ID] = a
+	}
+	out := make([]JudgeResult, 0, len(items))
+	for _, it := range items {
+		r := JudgeResult{RuleID: it.RuleID, Question: it.Question, Text: it.Text, Strength: it.Strength, From: it.From, Status: "not_judged"}
+		if a, ok := byID[it.RuleID]; ok {
+			r.Answer = &Answer{OK: a.OK, Quote: a.Quote, Reason: a.Reason}
+			switch {
+			case a.OK != nil && *a.OK:
+				r.Status = "pass"
+			case a.OK != nil:
+				r.Status = "fail"
+			}
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+func summarize(r *DraftReport) DraftSummary {
+	sum := DraftSummary{Judgment: len(r.Judge), JudgedBy: r.JudgedBy}
+	for _, c := range r.Checks {
+		if c.Strength == "hint" {
+			continue
+		}
+		sum.Rules++
+		if !c.Pass {
+			sum.RulesFailed++
+		}
+	}
+	for _, j := range r.Judge {
+		switch j.Status {
+		case "pass":
+			sum.Judged++
+		case "fail":
+			sum.Judged++
+			sum.JudgmentFailed++
+		}
+	}
+	return sum
+}
+
+// judgeRequest is what a judge gets: the draft and, per recipient, how it
+// addresses them and their relation (role names); nothing else.
+func judgeRequest(p *domain.Policy, b *resolve.Brief, text, lang string) port.JudgeRequest {
+	req := port.JudgeRequest{Lang: lang, Draft: text, Recipients: []port.JudgeRecipient{}, Questions: []port.JudgeQuestion{}}
+	for _, to := range b.To {
+		if to.Mention {
+			continue
+		}
+		rc := port.JudgeRecipient{Address: to.Honorific, Relation: to.PrimaryRole}
+		if rc.Address == "" {
+			rc.Address = to.Name
+		}
+		if r := p.Role(to.PrimaryRole); r != nil {
+			rc.Relation = r.Name
+		}
+		req.Recipients = append(req.Recipients, rc)
+	}
+	for _, it := range b.JudgeItems {
+		req.Questions = append(req.Questions, port.JudgeQuestion{ID: it.RuleID, Question: it.Question, Strength: it.Strength})
+	}
+	return req
 }
 
 // DraftPreview carries the checked layers for the workbench, including failed checks.
@@ -103,8 +211,8 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 			results[i].Evidence[j].Snippet = mask(results[i].Evidence[j].Snippet)
 		}
 	}
-	r := &DraftReport{Verdict: check.Verdict(results), Checks: results, Judge: b.JudgeItems, Gate: b.Gate,
-		Text: mask(text), PolicyVersion: b.PolicyVersion}
+	hard := check.Verdict(results)
+	r := &DraftReport{Verdict: hard, Checks: results, Gate: b.Gate, Text: mask(text), PolicyVersion: b.PolicyVersion, JudgedBy: "none"}
 	r.Gate.Reasons = append([]resolve.GateReason{}, b.Gate.Reasons...)
 	pol, err := s.load()
 	if err != nil {
@@ -166,12 +274,41 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 		ack.Words = l.Acknowledgements
 	}
 	r.AckOnly = ack.Text != "" && check.AckOnly(ack)
+
+	// Tone and judgment: the configured judge, once and within its
+	// timeout; otherwise (none, failure, timeout) the verdict is unjudged
+	// and the agent has a subagent judge with judge_prompt.
+	req := judgeRequest(pol, b, r.Text, lang)
+	var answers []port.JudgeAnswer
+	if len(req.Questions) > 0 {
+		if hard == check.Blocked {
+			r.JudgeError = &JudgeError{"skipped_blocked", "a must rule failed, so tone was not judged"}
+		} else {
+			j, err := s.judgeSettings()
+			if err != nil {
+				return nil, err
+			}
+			st, err := s.open()
+			if err != nil {
+				return nil, err
+			}
+			answers, r.JudgedBy, r.JudgeError = s.askJudge(st, j, req, b.PolicyVersion)
+			st.Close()
+		}
+	}
+	r.Verdict = judge.Verdict(hard, req.Questions, answers)
+	r.Judge = judgeResults(b.JudgeItems, answers)
+	r.Summary = summarize(r)
+	if r.Verdict == judge.Unjudged {
+		r.JudgePrompt = judge.Prompt(req)
+	}
 	if in.Record {
 		rec := &domain.CheckRecord{To: in.To, Scenario: in.Scenario, Channel: in.Channel, TextSHA256: domain.TextHash(text),
-			Verdict: r.Verdict, Approval: r.Gate.Approval, PolicyVersion: b.PolicyVersion}
+			Verdict: r.Verdict, HardVerdict: hard, Approval: r.Gate.Approval, PolicyVersion: b.PolicyVersion,
+			JudgedBy: r.JudgedBy, Judge: records(req.Questions, answers)}
 		// A failed check retains audit metadata without retaining draft text.
 		rec.Render = &domain.RenderPlan{Layout: plan.Layout, Identity: plan.Identity}
-		if r.Verdict == check.Pass {
+		if hard == check.OK {
 			rec.Render = &safePlan
 		}
 		if err := s.saveCheck(rec); err != nil {
@@ -259,13 +396,29 @@ func nextStep(r *DraftReport, in DraftCheckInput, lang string) string {
 				ids = append(ids, c.RuleID)
 			}
 		}
+		for _, j := range r.Judge {
+			if j.Status == "fail" && j.Strength == "must" {
+				ids = append(ids, j.RuleID)
+			}
+		}
 		return i18n.T(lang, "next.blocked", strings.Join(ids, ", "), cmd)
 	case check.Revise:
 		return i18n.T(lang, "next.revise", cmd)
 	}
-	judge := ""
-	if len(r.Judge) > 0 {
-		judge = i18n.T(lang, "next.judge_pending", len(r.Judge))
+	why := ""
+	if r.JudgeError != nil {
+		why = i18n.T(lang, "judge.why_not", r.JudgeError.Message)
+	}
+	if r.Verdict == judge.Unjudged {
+		n := len(r.Judge) - r.Summary.Judged
+		if r.CheckID == "" {
+			return i18n.T(lang, "next.unjudged_norecord", n, why)
+		}
+		return i18n.T(lang, "next.unjudged", n, why, r.CheckID)
+	}
+	by := ""
+	if r.JudgedBy != "none" && r.JudgedBy != "" {
+		by = i18n.T(lang, "judged_by.suffix", r.JudgedBy)
 	}
 	logCmd := "a2h message log add --to " + strings.Join(in.To, ",")
 	if r.CheckID != "" {
@@ -280,7 +433,7 @@ func nextStep(r *DraftReport, in DraftCheckInput, lang string) string {
 	}
 	logCmd += " --platform " + platform + " --method <method> --status sent --text-file <final text>"
 	if r.Gate.Approval == "required" {
-		return i18n.T(lang, "next.pass_approval", judge, logCmd+" --approved-by <who>")
+		return i18n.T(lang, "next.pass_approval", by, logCmd+" --approved-by <who>")
 	}
-	return i18n.T(lang, "next.pass", judge, logCmd)
+	return i18n.T(lang, "next.pass", by, logCmd)
 }

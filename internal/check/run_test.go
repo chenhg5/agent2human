@@ -13,7 +13,7 @@ func TestRunAndVerdict(t *testing.T) {
 	cases := []struct {
 		text, verdict string
 	}{
-		{"一行", Pass},
+		{"一行", OK},
 		{"两行\n两行", Revise},
 		{"一定", Blocked},
 		{"一定\n两行", Blocked},

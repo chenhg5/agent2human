@@ -62,6 +62,7 @@ func ghostHome(t *testing.T) string {
 	ok(t, home, nil, "setup", "apply")
 	ok(t, home, nil, "style", "example", "add", "--text", "收到，我看下哈")
 	ok(t, home, nil, "style", "example", "add", "--text", "王总，好的，今天给您", "--contact", "c_wang")
+	useFakeJudge(t, home, "ok")
 	return home
 }
 
@@ -141,7 +142,7 @@ func TestGhostwriteBrief(t *testing.T) {
 	}
 	// Like the user: pass. Long, emoji, another address: still pass, with
 	// a failed hint. A denial: blocked, in both modes.
-	if d, code := ghostDraftCheck(t, home, "王总，好的，今天给您", "--to", "c_wang", "--scenario", "ask_info"); code != ExitOK || d.Verdict != "pass" {
+	if d, code := ghostDraftCheck(t, home, "王总，好的，今天给您", "--to", "c_wang", "--scenario", "ask_info"); code != ExitOK || d.Verdict != "ok" {
 		t.Fatalf("like the user: %d %+v", code, d)
 	}
 	d, code := ghostDraftCheck(t, home, "张哥好的👍，我今天下班之前会把完整的方案整理好发给您过目，有问题随时找我", "--to", "c_wang", "--scenario", "ask_info")

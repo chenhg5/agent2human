@@ -155,7 +155,7 @@ func TestDisabledRuleIsAllowed(t *testing.T) {
 func userRules(items []Item) []Item {
 	var out []Item
 	for _, it := range items {
-		if it.RuleID != AgentDenialRuleID {
+		if it.RuleID != AgentDenialRuleID && it.RuleID != InsultsRuleID {
 			out = append(out, it)
 		}
 	}
@@ -164,11 +164,12 @@ func userRules(items []Item) []Item {
 
 func TestAgentDenialInEveryBrief(t *testing.T) {
 	b := mustResolve(t, base(), Input{To: []string{"c_peer"}})
-	found := false
+	found, insults := false, false
 	for _, c := range b.Checks {
 		found = found || (c.RuleID == AgentDenialRuleID && c.Type == "no_agent_denial" && c.Strength == "must")
+		insults = insults || (c.RuleID == InsultsRuleID && c.Type == "no_insults" && c.Strength == "must")
 	}
-	if !found || len(b.Must) == 0 || b.Must[len(b.Must)-1].RuleID != AgentDenialRuleID {
+	if !found || !insults || len(b.Must) < 2 || b.Must[len(b.Must)-2].RuleID != AgentDenialRuleID || b.Must[len(b.Must)-1].RuleID != InsultsRuleID {
 		t.Fatalf("no_denying_agent missing: must %+v checks %+v", b.Must, b.Checks)
 	}
 }
@@ -234,7 +235,8 @@ func TestChecksJudgeGate(t *testing.T) {
 	c.Check = map[string]any{"type": "commitment_terms", "terms": []any{"保证"}}
 	p.Rules = []domain.Rule{c, rule("needs_ok", "role:boss", "must", "approval")}
 	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
-	if len(b.JudgeItems) != 1 || b.JudgeItems[0].Status != "not_evaluated" {
+	// The rule's item, then the built-in no_insults item.
+	if len(b.JudgeItems) != 2 || b.JudgeItems[0].RuleID != "no_promise" || !strings.Contains(b.JudgeItems[0].Question, "规则 no_promise") || b.JudgeItems[1].RuleID != InsultsRuleID {
 		t.Fatalf("judge %+v", b.JudgeItems)
 	}
 	found := false

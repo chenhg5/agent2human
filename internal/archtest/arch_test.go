@@ -123,7 +123,7 @@ func layer(p string) string {
 		return "port"
 	case strings.HasPrefix(p, "internal/port/") && strings.HasSuffix(p, "test"):
 		return "contract"
-	case p == "internal/policy", p == "internal/resolve", p == "internal/check", p == "internal/registry", p == "internal/i18n", p == "internal/setup":
+	case p == "internal/policy", p == "internal/resolve", p == "internal/check", p == "internal/registry", p == "internal/i18n", p == "internal/setup", p == "internal/judge":
 		return "core"
 	case under(p, "internal/adapter"):
 		return "adapter"
@@ -158,7 +158,7 @@ var allowed = map[string][]string{
 }
 
 // pure packages do no I/O: they may not import these directly.
-var pure = map[string]bool{"internal/resolve": true, "internal/check": true, "internal/domain": true, "internal/i18n": true, "internal/setup": true}
+var pure = map[string]bool{"internal/resolve": true, "internal/check": true, "internal/domain": true, "internal/i18n": true, "internal/setup": true, "internal/judge": true}
 var ioPackages = []string{"os", "os/exec", "net", "net/http", "database/sql", "io/ioutil", "syscall"}
 
 func TestDependencyDirection(t *testing.T) {

@@ -6,6 +6,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	_ "github.com/chenhg5/agent2human/internal/adapter/judge/command"
+	_ "github.com/chenhg5/agent2human/internal/adapter/judge/llm"
 )
 
 // Every v0.5 write needs the session cookie and the UI's Origin.
@@ -33,6 +36,9 @@ func TestEditRoutesNeedSessionAndOrigin(t *testing.T) {
 		{"DELETE", "/api/groups/g_pay/members/c_li", ""},
 		{"PUT", "/api/groups/g_pay_chat/accounts/lark", `{"fields":{"name":"x"}}`},
 		{"DELETE", "/api/groups/g_pay_chat/accounts/lark", ""},
+		{"PUT", "/api/judge", `{"type":"command","command":["/bin/true"]}`},
+		{"DELETE", "/api/judge", ""},
+		{"POST", "/api/judge/test", ""},
 	}
 	anon := testClient(t)
 	for _, w := range writes {
@@ -44,7 +50,7 @@ func TestEditRoutesNeedSessionAndOrigin(t *testing.T) {
 		do(t, client, w.method, base+pathEscape(w.path), "", "", w.body, http.StatusForbidden)
 		do(t, client, w.method, base+pathEscape(w.path), "https://elsewhere.example", "", w.body, http.StatusForbidden)
 	}
-	for _, path := range []string{"/api/people/c_li/rules", "/api/scopes/role:boss/members", "/api/tags", "/api/rules"} {
+	for _, path := range []string{"/api/people/c_li/rules", "/api/scopes/role:boss/members", "/api/tags", "/api/rules", "/api/judge"} {
 		do(t, anon, "GET", base+path, "", "", "", http.StatusUnauthorized)
 	}
 }
@@ -358,4 +364,29 @@ func TestImplicitTagSurvivesBatchAndDelete(t *testing.T) {
 		}
 	}
 	t.Fatalf("tag 后端 disappeared: %+v", tags)
+}
+
+func TestJudgeSettingsEndpoints(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	do(t, c, "GET", entry, "", "", "", http.StatusFound)
+	_, body := do(t, c, "GET", base+"/api/judge", "", "", "", 200)
+	if !strings.Contains(body, `"configured":false`) || !strings.Contains(body, `"command"`) {
+		t.Fatalf("empty judge: %s", body)
+	}
+	do(t, c, "PUT", base+"/api/judge", base, "", `{"type":"llm","provider":"openai","model":"m","key_env":"sk-live-123"}`, 400)
+	do(t, c, "PUT", base+"/api/judge", base, "", `{"type":"oracle"}`, 400)
+	_, body = do(t, c, "PUT", base+"/api/judge", base, "", `{"type":"llm","provider":"anthropic","model":"claude-opus-5-5","key_env":"A2H_TEST_UNSET_KEY"}`, 200)
+	if !strings.Contains(body, `"key_present":false`) || !strings.Contains(body, `"judged_by":"model:claude-opus-5-5"`) || !strings.Contains(body, `"timeout_seconds":8`) {
+		t.Fatalf("set: %s", body)
+	}
+	_, body = do(t, c, "POST", base+"/api/judge/test", base, "", "", 200)
+	if !strings.Contains(body, `"ok":false`) || !strings.Contains(body, "judge_key_missing") {
+		t.Fatalf("test without key: %s", body)
+	}
+	do(t, c, "DELETE", base+"/api/judge", base, "", "", 200)
+	_, body = do(t, c, "GET", base+"/api/judge", "", "", "", 200)
+	if !strings.Contains(body, `"configured":false`) {
+		t.Fatalf("after clear: %s", body)
+	}
 }
