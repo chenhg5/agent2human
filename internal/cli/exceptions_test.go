@@ -271,6 +271,24 @@ func TestMaybeConflictsOnlyWhenReal(t *testing.T) {
 		strings.HasPrefix(c[0].Note, "这条不会生效") || !strings.Contains(c[0].Note, "别处照常生效") {
 		t.Errorf("another dimension: %+v", c)
 	}
+	// Shared function characters or the addressee are not a subject.
+	ok(t, home, nil, "tag", "add", "--name", "决策人")
+	ok(t, home, nil, "contact", "add", "--id", "c_zhang", "--name", "张总", "--role", "boss", "--tag", "决策人")
+	if c := add("--scope", "tag:决策人", "--kind", "should", "--text", "拍板的事给两个选项"); len(c) != 0 {
+		t.Errorf("function characters: %+v", c)
+	}
+	add("--scope", "global", "--kind", "must", "--text", "必须提到预算", "--id", "budget")
+	if c := add("--scope", "tag:周报组", "--kind", "avoid", "--text", "不要提预算"); !containsReason(c, "budget", "opposite_kind:预算") {
+		t.Errorf("预算: %+v", c)
+	}
+	add("--scope", "global", "--kind", "should", "--text", "Always attach the report", "--id", "attach_report")
+	if c := add("--scope", "tag:周报组", "--kind", "avoid", "--text", "Don't attach files"); !containsReason(c, "attach_report", "opposite_kind:attach") {
+		t.Errorf("attach: %+v", c)
+	}
+	add("--scope", "global", "--kind", "avoid", "--text", "No emoji in messages to the boss", "--id", "boss_emoji_en")
+	if c := add("--scope", "tag:周报组", "--kind", "should", "--text", "Give the boss two options"); containsRule(c, "boss_emoji_en") {
+		t.Errorf("the addressee is not a subject: %+v", c)
+	}
 	// Two prohibitions over the same words: no conflict.
 	add("--scope", "global", "--kind", "avoid", "--text", "不要在周末发周报", "--id", "no_weekend_report")
 	if c := add("--scope", "tag:周报组", "--kind", "no_topic", "--text", "周报的数字"); containsRule(c, "no_weekend_report") {
@@ -282,6 +300,15 @@ type conflict struct {
 	RuleID string `json:"rule_id"`
 	Reason string
 	Note   string
+}
+
+func containsReason(cs []conflict, id, reason string) bool {
+	for _, c := range cs {
+		if c.RuleID == id && c.Reason == reason {
+			return true
+		}
+	}
+	return false
 }
 
 func containsRule(cs []conflict, id string) bool {

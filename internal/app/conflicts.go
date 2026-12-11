@@ -270,6 +270,24 @@ func quoted(text string) []string {
 // keywords are the words of a text: Chinese character pairs and Latin
 // words of three letters or more, without the permissive and negative
 // words themselves.
+// stopHan are function characters (的, 了, 给, 事, ...): a character pair
+// with one of them is not a keyword ("板的", "的事", "给老").
+const stopHan = "的了是在给和对把被让这那事个要不有就也都很能说会与及或我你他她它们时吗呢吧啊将从向以之而等其此该各每一两几多少些中里上下后前再还又才只"
+
+// stopPairs are whole Chinese words that say how or to whom, not what:
+// sharing them does not make two rules about the same thing.
+var stopPairs = map[string]bool{"必须": true, "一定": true, "应该": true, "尽量": true, "可以": true, "务必": true, "总是": true,
+	"消息": true, "内容": true, "对方": true, "老板": true, "用户": true, "联系": true, "回复": true, "使用": true, "提到": true}
+
+// stopLatin are English words that say how or to whom, not what.
+var stopLatin = map[string]bool{"the": true, "and": true, "for": true, "with": true, "about": true, "from": true, "into": true, "this": true,
+	"that": true, "these": true, "those": true, "them": true, "they": true, "their": true, "you": true, "your": true, "our": true,
+	"always": true, "must": true, "should": true, "any": true, "all": true, "some": true, "every": true, "each": true, "when": true,
+	"message": true, "messages": true, "reply": true, "replies": true, "boss": true, "user": true, "users": true, "people": true,
+	"person": true, "contact": true, "contacts": true, "recipient": true, "recipients": true, "someone": true, "anyone": true,
+	"don": true, "doesn": true, "isn": true, "aren": true, "won": true, "please": true, "make": true, "sure": true, "use": true,
+	"give": true, "send": true, "write": true, "mention": true, "include": true, "keep": true, "via": true, "than": true}
+
 func keywords(text string) map[string]bool {
 	out := map[string]bool{}
 	low := strings.ToLower(text)
@@ -283,7 +301,10 @@ func keywords(text string) map[string]bool {
 	var han []rune
 	flush := func() {
 		for i := 0; i+1 < len(han); i++ {
-			out[string(han[i:i+2])] = true
+			pair := string(han[i : i+2])
+			if !strings.ContainsAny(pair, stopHan) && !stopPairs[pair] {
+				out[pair] = true
+			}
 		}
 		han = han[:0]
 	}
@@ -301,7 +322,7 @@ func keywords(text string) map[string]bool {
 				return -1
 			}
 			return r
-		}, f); len(latin) >= 3 && !stop[latin] {
+		}, f); len(latin) >= 3 && !stop[latin] && !stopLatin[latin] {
 			out[latin] = true
 		}
 	}
