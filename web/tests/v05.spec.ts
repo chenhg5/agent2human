@@ -465,7 +465,7 @@ test.describe("checking zh light", () => {
     await expect(row).not.toContainText("只对 TA")
   })
 
-  test("folds the sidebar and the list, and resizes the list", async ({ page }) => {
+  test("folds the sidebar from the top bar, keeps the list, and resizes the list", async ({ page }) => {
     await open(page, "people/c_zhang")
     const list = page.locator(".contact-list")
     const before = (await list.boundingBox())!.width
@@ -481,16 +481,16 @@ test.describe("checking zh light", () => {
     await page.mouse.up()
     await expect.poll(async () => (await list.boundingBox())!.width).toBe(before - 20)
 
-    await page.getByRole("button", { name: "收起列表" }).click()
-    await expect(list).toHaveCount(0)
-    await page.getByRole("button", { name: "收起侧栏" }).click()
+    await expect(page.getByRole("button", { name: "收起列表" })).toHaveCount(0)
+    const toggle = page.locator(".toolbar").getByRole("button", { name: "收起侧栏" })
+    await toggle.click()
     await expect(page.locator(".app-shell")).toHaveClass(/sidebar-folded/)
     await expect(page.getByRole("navigation", { name: "页面" }).getByRole("link", { name: "人" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "人", level: 1 })).toBeAttached()
     await noAxeViolations(page)
     await page.reload()
-    await expect(list).toHaveCount(0)
-    await page.getByRole("button", { name: "展开列表" }).click()
-    await page.getByRole("button", { name: "展开侧栏" }).click()
+    await expect(page.locator(".app-shell")).toHaveClass(/sidebar-folded/)
+    await page.locator(".toolbar").getByRole("button", { name: "展开侧栏" }).click()
     await expect.poll(async () => (await list.boundingBox())!.width).toBe(before - 20)
   })
 

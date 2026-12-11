@@ -48,11 +48,10 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
   const catalog: Catalog = { contacts: contacts.data, groups: groups.data, roles: roles.data, scenarios: [], channels: [] }
   const toggle = (id: string) => setSelected((before) => before.includes(id) ? before.filter((x) => x !== id) : [...before, id])
   const unconfirmed = contacts.data.filter((c) => !c.confirmed_by_user).length
-  return <SplitView id="people" list={(fold) => <div className="contact-list">
+  return <SplitView id="people" list={<div className="contact-list">
       <div className="list-header">
         <div className="list-top">
           <SearchField label={phrasing("Search people and chats", "搜索人和群")} value={query} onChange={setQuery} />
-          {fold}
         </div>
         <div className="people-filters" role="group" aria-label={phrasing("Filter", "筛选")}>
           <ContextSelect compact label={phrasing("Role", "角色")} empty={phrasing("Any role", "全部角色")} value={filter.role} choices={roles.data.map(({ id, name }) => ({ id, name }))} onChange={(role) => setFilter({ ...filter, role })} />

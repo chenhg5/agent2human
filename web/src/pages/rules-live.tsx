@@ -438,8 +438,8 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
   ].filter((l) => l.items.length || ["role", "tag", "group", "pack"].includes(l.type))
   const [newPack, setNewPack] = useState(false)
   const active = layers.flatMap((l) => l.items).find((i) => i.scope === current)
-  return <SplitView id="rules" list={(fold) => <div className="contact-list">
-    <div className="list-header list-top"><b className="list-title">{phrasing("Where rules apply", "规矩挂在哪")}</b>{fold}</div>
+  return <SplitView id="rules" list={<div className="contact-list">
+    <div className="list-header list-top"><b className="list-title">{phrasing("Where rules apply", "规矩挂在哪")}</b></div>
     <div className="list-body layer-list">
       {layers.map((layer) => <section key={layer.type}>
         <h2 className="nav-group">{phrasing(...layerNames[layer.type])}{layer.type === "tag" && <button type="button" className="link-button" onClick={() => setManaging(true)}>{phrasing("Manage tags", "管理标签")}</button>}

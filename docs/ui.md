@@ -34,7 +34,7 @@ The sidebar has five pages, and Settings at the bottom; the workbench opens on H
 
 Command+K or Ctrl+K searches people, chats, tags and rules from anywhere; arrow keys move, Enter jumps, Escape closes.
 
-The button next to Settings, at the bottom of the sidebar, folds the sidebar down to its icons. On People and Rules, drag the line between the list and the details to make the list wider or narrower (or focus it and use the arrow keys; double-click resets it), and the button next to the search folds the list away. New contact sits under the people list. The browser remembers all three.
+The page sits on the window as a rounded panel. Its top bar has no title (the sidebar shows where you are): the button at its left folds the sidebar down to its icons, and search and appearance are on the right. Every page uses the full width with the same margins. On People and Rules, drag the line between the list and the details to make the list wider or narrower (or focus it and use the arrow keys; double-click resets it); the list always stays. New contact sits under the people list. The browser remembers the sidebar and the list width.
 
 ## A person's page
 

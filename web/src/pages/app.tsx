@@ -28,13 +28,6 @@ const nav: { id: Page; icon: typeof Inbox; label: [string, string] }[] = [
   { id: "rules", icon: BookText, label: ["Rules", "规矩"] },
   { id: "messages", icon: MessageSquare, label: ["Messages", "消息"] },
 ]
-const subtitles: Record<Page, [string, string]> = {
-  home: ["How things stand", "现在的情况"],
-  inbox: ["What needs you now", "现在要你处理的事"],
-  people: ["Who you talk to, and what to keep in mind with each", "你跟谁打交道，跟每个人说话要注意什么"],
-  rules: ["What the agent always follows", "agent 一直遵守的规矩"],
-  messages: ["What the agent sent for you", "agent 替你发了什么"],
-}
 
 function readPage(): Page {
   // `a2h setup review` (ui --page setup) lands on /?page=setup: people, showing who setup left unconfirmed.
@@ -101,14 +94,15 @@ export function App({ language, changeLanguage, theme, setTheme }: {
       <div className="sidebar-bottom one-line">
         <button type="button" className="navigation" aria-haspopup="dialog" onClick={() => setSettings(true)} title={folded ? phrasing("Settings", "设置") : undefined}>
           <Settings size={16} /><span className="nav-label">{phrasing("Settings", "设置")}</span></button>
-        <Button className="icon-button fold-sidebar" aria-label={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")}
-          title={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
-          {folded ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</Button>
       </div>
     </aside>
     <main id="main-content" tabIndex={-1}>
       <header className="toolbar">
-        <h1>{title}</h1><span className="toolbar-description">{phrasing(...subtitles[page])}</span>
+        <Button className="icon-button fold-sidebar" aria-label={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")}
+          title={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+          {folded ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</Button>
+        {/* The sidebar shows where you are; the page title stays for screen readers and the window title. */}
+        <h1 className="sr-only">{title}</h1>
         <Button className="quick-search" onClick={() => setSearching(true)} aria-keyshortcuts="Meta+K Control+K"><Search size={15} /><span>{phrasing("Search people and rules", "搜索人和规矩")}</span><kbd>⌘K</kbd></Button>
         <ThemeSwitch theme={theme} setTheme={setTheme} />
       </header>

@@ -1062,3 +1062,37 @@ html[lang^="en"] .threshold-row { grid-template-columns: minmax(0, 15em) minmax(
 .thresholds .threshold-scale, .thresholds .threshold-row, .thresholds .threshold-legend { justify-self: stretch; }
 .judge-tag { min-width: 3.6em; }
 html[lang^="en"] .judge-tag { min-width: 5.8em; }
+
+/* Layout system (glenn round 4): one page gutter, one top offset, full width everywhere.
+   List and detail start at the same height; everything inside a list shares one inner edge. */
+:root { --page-x: 32px; --page-top: 24px; --list-x: 14px; }
+.toolbar { padding: 0 var(--page-x) 0 calc(var(--page-x) - 9px); gap: 8px; }
+.toolbar .fold-sidebar { margin: 0; color: var(--secondary); }
+.toolbar .quick-search { margin-left: auto; }
+.proto-page { padding: var(--page-top) var(--page-x) 40px; }
+.dash, .log-page, .home-page, .todo-page { max-width: none; margin: 0; }
+.contact-detail { padding: var(--page-top) var(--page-x) 40px; }
+.list-header { padding: var(--page-top) var(--list-x) 10px; }
+.list-header.list-top { padding-bottom: 10px; min-height: calc(var(--page-top) + 32px + 10px); align-items: flex-end; }
+.list-title { padding-left: 10px; font-size: 12px; color: var(--muted); }
+.people-filters { margin-top: 12px; gap: 8px; }
+.list-tabs { margin-top: 12px; }
+.list-body { padding: 2px var(--list-x) 16px; }
+.layer-list { padding-top: 0; }
+.layer-list .contact-row { padding-left: 10px; }
+.layer-list > section:first-child .nav-group { padding-top: 4px; }
+.list-footer { padding: 12px var(--list-x) 14px; }
+@media (max-width: 1100px) { :root { --page-x: 24px; } }
+@media (max-width: 720px) { :root { --page-x: 12px; --page-top: 16px; } }
+
+/* Shell (after myco): the sidebar is the window; the page is a rounded panel lying on it. */
+:root { --chrome: #e9e9ee; --panel-ring: 0 0 0 .5px rgb(0 0 0 / 9%), 0 1px 3px rgb(0 0 0 / 5%), 0 8px 24px rgb(0 0 0 / 4%); }
+[data-theme="dark"] { --chrome: #09090a; --panel-ring: 0 0 0 .5px rgb(255 255 255 / 10%), 0 8px 24px rgb(0 0 0 / 40%); }
+.app-shell { background: var(--chrome); }
+.sidebar { background: transparent; backdrop-filter: none; border-right: 0; }
+.app-shell > main { margin: 8px 8px 8px 0; border-radius: 12px; background: var(--bg); box-shadow: var(--panel-ring); overflow: hidden; }
+.contact-list { border-right-color: var(--line); }
+.list-footer { background: var(--bg); }
+.editor-actions { margin: 0 calc(-1 * var(--page-x)) -40px; padding: 10px var(--page-x) 12px; }
+svg.lucide { stroke-width: 1.75; }
+.dash-hero { padding-top: 0; }
