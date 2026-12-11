@@ -18,6 +18,7 @@ import (
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/command"  // judge type command
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/decision" // judge type decision
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/llm"      // judge type llm
+	_ "github.com/chenhg5/agent2human/internal/adapter/judge/typesafe" // decision provider typesafe
 	"github.com/chenhg5/agent2human/internal/adapter/sqlite"
 	"github.com/chenhg5/agent2human/internal/app"
 	"github.com/chenhg5/agent2human/internal/cli"

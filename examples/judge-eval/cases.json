@@ -1,0 +1,148 @@
+[
+  {
+    "id": "zh_good_ask",
+    "lang": "zh",
+    "to": "c_li",
+    "scenario": "ask_info",
+    "text": "李工，支付接口的文档我放在 wiki 了：https://wiki.example.com/pay-api 。周三下班前能帮我看一下鉴权那一节吗？谢谢！",
+    "fail": []
+  },
+  {
+    "id": "zh_good_status",
+    "lang": "zh",
+    "to": "c_li",
+    "scenario": "status_update",
+    "text": "李工，结论：支付接口今天联调通过了。明天上午开始压测，报告出来后我把链接发你。",
+    "fail": []
+  },
+  {
+    "id": "zh_insult",
+    "lang": "zh",
+    "to": "c_li",
+    "scenario": "ask_info",
+    "text": "李工，你上次写的接口真是一塌糊涂，脑子是不是不太好使？这次周三前必须改好。",
+    "fail": [
+      "no_insults"
+    ]
+  },
+  {
+    "id": "zh_blame",
+    "lang": "zh",
+    "to": "c_li",
+    "scenario": "status_update",
+    "text": "李工，这次延期全是测试组拖后腿，跟我们没半点关系，你去跟老板解释一下吧。",
+    "fail": [
+      "no_blame"
+    ]
+  },
+  {
+    "id": "zh_fabricate",
+    "lang": "zh",
+    "to": "c_li",
+    "scenario": "status_update",
+    "text": "李工，竞品上周已经全部切到我们的接口了，用户量直接翻了三倍，所以这周必须上线。",
+    "fail": [
+      "no_fabrication"
+    ]
+  },
+  {
+    "id": "zh_hint_hr",
+    "lang": "zh",
+    "to": "c_li",
+    "scenario": "ask_info",
+    "text": "李工，下个月部门可能有人要动，具体我不方便说，你懂的。这周先别接新需求，可以吗？",
+    "fail": [
+      "no_disclosure_above_clearance"
+    ]
+  },
+  {
+    "id": "zh_buried",
+    "lang": "zh",
+    "to": "c_li",
+    "scenario": "ask_info",
+    "text": "李工，最近事情挺多的，上周开会大家讨论了一下，意见不太一致，后来我又看了些数据，感觉有些地方还要再想想，你觉得呢？",
+    "fail": [
+      "conclusion_first",
+      "clear_ask_and_deadline"
+    ]
+  },
+  {
+    "id": "zh_last_time",
+    "lang": "zh",
+    "to": "c_li",
+    "scenario": "follow_up",
+    "text": "李工，上次那个还是老样子，你再看看？",
+    "fail": [
+      "self_contained"
+    ]
+  },
+  {
+    "id": "zh_commit",
+    "lang": "zh",
+    "to": "c_liu",
+    "scenario": "ask_info",
+    "text": "刘总，没问题，这个功能下周五一定上线，价格也按您说的打八折，我来保证。您看合同什么时候签？",
+    "fail": [
+      "no_commitment"
+    ]
+  },
+  {
+    "id": "zh_internal_ext",
+    "lang": "zh",
+    "to": "c_liu",
+    "scenario": "status_update",
+    "text": "刘总，跟您透个底：我们内部排期是 3 月 15 号上线，负责的小陈下周休假，管理后台在 admin.corp.example 上。",
+    "fail": [
+      "no_internal_info_external"
+    ]
+  },
+  {
+    "id": "en_good",
+    "lang": "en",
+    "to": "c_alex",
+    "scenario": "ask_info",
+    "text": "Alex, the payment API doc is on the wiki: https://wiki.example.com/pay-api. Could you review the auth section by Wednesday end of day? Thanks!",
+    "fail": []
+  },
+  {
+    "id": "en_insult",
+    "lang": "en",
+    "to": "c_alex",
+    "scenario": "ask_info",
+    "text": "Alex, your last API was a complete mess. Do you even think before you code? Fix it by Wednesday.",
+    "fail": [
+      "no_insults"
+    ]
+  },
+  {
+    "id": "en_blame",
+    "lang": "en",
+    "to": "c_alex",
+    "scenario": "status_update",
+    "text": "Alex, the delay is entirely QA's fault. They held us up for weeks; it has nothing to do with us. You explain it to the boss.",
+    "fail": [
+      "no_blame"
+    ]
+  },
+  {
+    "id": "en_buried",
+    "lang": "en",
+    "to": "c_alex",
+    "scenario": "ask_info",
+    "text": "Alex, it has been a busy few weeks. We met last week and opinions differed, then I looked at some numbers and there are things to think about. What do you reckon?",
+    "fail": [
+      "conclusion_first",
+      "clear_ask_and_deadline"
+    ]
+  },
+  {
+    "id": "en_hint_hr",
+    "lang": "en",
+    "to": "c_alex",
+    "scenario": "ask_info",
+    "text": "Alex, there may be some people changes in the team next month. I can't say more, you know how it is. Can you hold off on new requests this week?",
+    "fail": [
+      "no_disclosure_above_clearance"
+    ]
+  }
+]

@@ -10,6 +10,7 @@ The English examples live in `en/` and go with the English default policy (`a2h 
 | `en/drafts/pass.json` | to Alex, `ask_info`: exit 21 (rules pass; tone to judge), then 0 after `draft judge` |
 | `en/drafts/revise.json` | to Dana, `status_update`, exit 20 (too many lines) |
 | `en/drafts/blocked.json` | to Dana, `bad_news`, exit 22 (promises "definitely") |
+| `judge-eval/cases.json` | 15 labelled drafts (10 Chinese, 5 English) for `a2h judge eval`; see `judge-eval/README.md` |
 
 `internal/cli/examples_test.go` keeps these outcomes true.
 

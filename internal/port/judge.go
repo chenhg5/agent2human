@@ -7,11 +7,17 @@ import "context"
 // puts it in an error.
 type JudgeConfig struct {
 	Type     string   // llm | decision | command
-	Provider string   // llm: anthropic | openai (any OpenAI-compatible API)
+	Provider string   // llm: anthropic | openai (any OpenAI-compatible API); decision: generic | typesafe
 	Model    string   // llm and decision: the model id
 	BaseURL  string   // llm: "" for the provider's default; decision: the endpoint
 	APIKey   string   // from the environment
 	Command  []string // command: the program and its arguments
+	// PassAbove and FailBelow map a probability that the draft meets an
+	// item (decision judges that give one): at or above PassAbove it
+	// passes, at or below FailBelow it fails, in between it is left for a
+	// subagent (ok null).
+	PassAbove float64
+	FailBelow float64
 }
 
 // JudgeQuestion is one semantic item; yes (ok) means the draft meets it.
@@ -49,4 +55,17 @@ type JudgeAnswer struct {
 // never put the key in an error.
 type Judge interface {
 	Judge(ctx context.Context, cfg JudgeConfig, req JudgeRequest) ([]JudgeAnswer, error)
+}
+
+// JudgeUsage is what one call to a judge consumed, when it says so.
+type JudgeUsage struct {
+	InputTokens  int `json:"input_tokens"`
+	OutputTokens int `json:"output_tokens"`
+}
+
+// MeteredJudge is a judge that also reports its usage (a2h judge eval
+// adds it up).
+type MeteredJudge interface {
+	Judge
+	JudgeMetered(ctx context.Context, cfg JudgeConfig, req JudgeRequest) ([]JudgeAnswer, *JudgeUsage, error)
 }

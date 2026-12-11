@@ -2,6 +2,7 @@ package app
 
 import (
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/chenhg5/agent2human/internal/check"
@@ -167,6 +168,18 @@ type DraftCheckInput struct {
 	// SkipJudge answers at once with the hard rules only (judge_deferred):
 	// the workbench asks again with the judge and shows the first answer meanwhile.
 	SkipJudge bool
+
+	// eval (a2h judge eval): ask the judge even when a must rule failed,
+	// without the cache, and report the call here.
+	eval *evalCall
+}
+
+// evalCall is what one judge call cost, for a2h judge eval.
+type evalCall struct {
+	cached  bool // use the judge cache (a2h judge eval --cached)
+	called  bool
+	latency time.Duration
+	usage   *port.JudgeUsage
 }
 
 // DraftCheck resolves the brief for the recipients and scenario, renders
@@ -296,7 +309,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	req := judgeRequest(pol, b, r.Text, lang)
 	var answers []port.JudgeAnswer
 	if len(req.Questions) > 0 {
-		if hard == check.Blocked {
+		if hard == check.Blocked && in.eval == nil {
 			r.JudgeError = &JudgeError{Code: "skipped_blocked"}
 		} else if in.SkipJudge {
 			r.JudgeError = &JudgeError{Code: "judge_deferred"}
@@ -309,7 +322,13 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 			if err != nil {
 				return nil, err
 			}
-			answers, r.JudgedBy, r.JudgeError = s.askJudge(st, j, req, b.PolicyVersion)
+			if in.eval != nil {
+				start := time.Now()
+				answers, r.JudgedBy, in.eval.usage, r.JudgeError = s.callJudge(st, j, req, b.PolicyVersion, in.eval.cached)
+				in.eval.called, in.eval.latency = true, time.Since(start)
+			} else {
+				answers, r.JudgedBy, r.JudgeError = s.askJudge(st, j, req, b.PolicyVersion)
+			}
 			st.Close()
 		}
 	}
@@ -318,7 +337,9 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	r.Judge = judgeResults(b.JudgeItems, answers)
 	r.Summary = summarize(r)
 	if r.Verdict == judge.Unjudged {
-		r.JudgePrompt = judge.Prompt(req)
+		// Only what is still open: items a judge already answered keep
+		// their answer, and draft judge takes the rest.
+		r.JudgePrompt = judge.Prompt(pending(req, answers))
 	}
 	if in.Record {
 		rec := &domain.CheckRecord{To: in.To, Scenario: in.Scenario, Channel: in.Channel, TextSHA256: domain.TextHash(text),

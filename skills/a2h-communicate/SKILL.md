@@ -58,7 +58,9 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    - `21` unjudged → the rules pass; the items of tone and judgment (`judge[]`) are still to judge. This is not a
      block. Judge them in a **subagent**, not in the context that wrote the draft (Claude Code: the Task/Agent tool;
      Codex: a sub-session): give it `judge_prompt` exactly as printed and nothing else, take the JSON it returns, and
-     run `a2h draft judge --check-id <check_id> --file answers.json`. Only if you cannot start a subagent, judge it
+     run `a2h draft judge --check-id <check_id> --file answers.json`. When the configured judge already answered some
+     items (it was not sure of the rest), `judge_prompt` holds only the open ones: the subagent answers just those,
+     and the judge's answers stay. Only if you cannot start a subagent, judge it
      yourself and add `--by agent_self`. Answer truthfully: never answer so that the draft passes. Every item needs
      `ok` and a `reason`, and a failing one a `quote` copied word for word from the draft; invented quotes are
      refused. The result is `0` ok, `20` revise or `22` blocked, as below.

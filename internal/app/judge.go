@@ -28,13 +28,26 @@ const judgeMetaKey = "judge"
 // Only the name of the environment variable holding the key is stored.
 type JudgeSettings struct {
 	Type           string   `json:"type"`               // llm | decision | command
-	Provider       string   `json:"provider,omitempty"` // llm: anthropic | openai
+	Provider       string   `json:"provider,omitempty"` // llm: anthropic | openai; decision: generic | typesafe
 	Model          string   `json:"model,omitempty"`
 	BaseURL        string   `json:"base_url,omitempty"`
 	KeyEnv         string   `json:"key_env,omitempty"`
 	Command        []string `json:"command,omitempty"`
 	TimeoutSeconds int      `json:"timeout_seconds,omitempty"`
+	// PassAbove and FailBelow (decision provider typesafe): the probability
+	// of "yes" at or above which an item passes and at or below which it
+	// fails; in between it is left for a subagent.
+	PassAbove *float64 `json:"pass_above,omitempty"`
+	FailBelow *float64 `json:"fail_below,omitempty"`
 }
+
+// Defaults of the decision provider typesafe.
+const (
+	TypeSafeBaseURL   = "https://api.typesafe.ai"
+	TypeSafeModel     = "jev-1.14.0"
+	TypeSafePassAbove = 0.65
+	TypeSafeFailBelow = 0.05
+)
 
 // JudgeView is the judge configuration as shown: never the key, only
 // whether its variable is set.
@@ -54,6 +67,9 @@ func (j JudgeSettings) name() string {
 	case "llm":
 		return "model:" + j.Model
 	case "decision":
+		if j.Provider == "typesafe" {
+			return "decision:typesafe/" + j.Model
+		}
 		if j.Model != "" {
 			return "decision:" + j.Model
 		}
@@ -98,6 +114,9 @@ func (j *JudgeSettings) validate() error {
 	if _, err := judge.Types.Lookup(j.Type); err != nil {
 		return bad("unknown judge type %q; use %s", j.Type, strings.Join(judge.Types.Names(), ", "))
 	}
+	if (j.PassAbove != nil || j.FailBelow != nil) && !(j.Type == "decision" && j.Provider == "typesafe") {
+		return bad("--pass-above and --fail-below apply to --type decision --provider typesafe")
+	}
 	if j.KeyEnv != "" && !envNameRE.MatchString(j.KeyEnv) {
 		return bad("--key-env takes the name of an environment variable (e.g. ANTHROPIC_API_KEY), not the key itself")
 	}
@@ -120,10 +139,37 @@ func (j *JudgeSettings) validate() error {
 		}
 		j.Command = nil
 	case "decision":
+		if j.Provider == "" {
+			j.Provider = "generic"
+		}
+		if _, err := judge.DecisionProviders.Lookup(j.Provider); err != nil {
+			return bad("unknown decision provider %q; use %s", j.Provider, strings.Join(judge.DecisionProviders.Names(), ", "))
+		}
+		j.Command = nil
+		if j.Provider == "typesafe" {
+			if j.KeyEnv == "" {
+				return bad("a typesafe judge needs --key-env (e.g. TYPESAFE_API_KEY)")
+			}
+			if j.Model == "" {
+				j.Model = TypeSafeModel
+			}
+			if j.BaseURL == "" {
+				j.BaseURL = TypeSafeBaseURL
+			}
+			if j.PassAbove == nil {
+				j.PassAbove = ptrFloat(TypeSafePassAbove)
+			}
+			if j.FailBelow == nil {
+				j.FailBelow = ptrFloat(TypeSafeFailBelow)
+			}
+			if *j.FailBelow < 0 || *j.PassAbove > 1 || *j.FailBelow >= *j.PassAbove {
+				return bad("thresholds need 0 <= --fail-below < --pass-above <= 1")
+			}
+			break
+		}
 		if j.BaseURL == "" {
 			return bad("a decision judge needs --base-url (its decision endpoint)")
 		}
-		j.Provider, j.Command = "", nil
 	case "command":
 		if len(j.Command) == 0 {
 			return bad("a command judge needs --command")
@@ -131,6 +177,32 @@ func (j *JudgeSettings) validate() error {
 		j.Provider, j.Model, j.BaseURL = "", "", ""
 	}
 	return nil
+}
+
+func ptrFloat(f float64) *float64 { return &f }
+
+// impl is the judge that answers for j: by type, and for decision by
+// provider (generic when none is stored, as before providers).
+func (j JudgeSettings) impl() (port.Judge, error) {
+	if j.Type == "decision" {
+		p := j.Provider
+		if p == "" {
+			p = "generic"
+		}
+		return judge.DecisionProviders.Lookup(p)
+	}
+	return judge.Types.Lookup(j.Type)
+}
+
+func (j JudgeSettings) config(key string) port.JudgeConfig {
+	c := port.JudgeConfig{Type: j.Type, Provider: j.Provider, Model: j.Model, BaseURL: j.BaseURL, APIKey: key, Command: j.Command}
+	if j.PassAbove != nil {
+		c.PassAbove = *j.PassAbove
+	}
+	if j.FailBelow != nil {
+		c.FailBelow = *j.FailBelow
+	}
+	return c
 }
 
 func (s *Service) getenv(name string) string {
@@ -237,41 +309,77 @@ func (e *JudgeError) localize(lang string) *JudgeError {
 // askJudge runs the configured judge once with its timeout and checks
 // the answers. It never blocks longer than the timeout and never retries.
 func (s *Service) askJudge(st port.Store, j *JudgeSettings, req port.JudgeRequest, policyVersion string) ([]port.JudgeAnswer, string, *JudgeError) {
+	answers, by, _, jerr := s.callJudge(st, j, req, policyVersion, true)
+	return answers, by, jerr
+}
+
+// callJudge is askJudge, with or without the cache, also returning the
+// usage the judge reported.
+func (s *Service) callJudge(st port.Store, j *JudgeSettings, req port.JudgeRequest, policyVersion string, useCache bool) ([]port.JudgeAnswer, string, *port.JudgeUsage, *JudgeError) {
 	if j == nil {
-		return nil, "none", &JudgeError{Code: "judge_not_configured"}
+		return nil, "none", nil, &JudgeError{Code: "judge_not_configured"}
 	}
-	impl, err := judge.Types.Lookup(j.Type)
+	impl, err := j.impl()
 	if err != nil {
-		return nil, "none", &JudgeError{Code: "judge_failed", Detail: err.Error()}
+		return nil, "none", nil, &JudgeError{Code: "judge_failed", Detail: err.Error()}
 	}
 	key := s.getenv(j.KeyEnv)
 	if j.KeyEnv != "" && key == "" {
-		return nil, "none", &JudgeError{Code: "judge_key_missing", Detail: j.KeyEnv}
+		return nil, "none", nil, &JudgeError{Code: "judge_key_missing", Detail: j.KeyEnv}
 	}
 	by := j.name()
 	cacheKey := judgeCacheKey(*j, policyVersion, req)
 	ctx := context.Background()
-	if cachedBy, items, err := st.JudgeCache(ctx, cacheKey); err == nil && items != nil {
-		return answersOf(items), cachedBy, nil
+	if useCache {
+		if cachedBy, items, err := st.JudgeCache(ctx, cacheKey); err == nil && items != nil {
+			return answersOf(items), cachedBy, nil, nil
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, j.timeout())
 	defer cancel()
-	answers, err := impl.Judge(ctx, port.JudgeConfig{Type: j.Type, Provider: j.Provider, Model: j.Model, BaseURL: j.BaseURL, APIKey: key, Command: j.Command}, req)
+	var answers []port.JudgeAnswer
+	var usage *port.JudgeUsage
+	if m, ok := impl.(port.MeteredJudge); ok {
+		answers, usage, err = m.JudgeMetered(ctx, j.config(key), req)
+	} else {
+		answers, err = impl.Judge(ctx, j.config(key), req)
+	}
 	if err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, "none", &JudgeError{Code: "judge_timeout", Detail: j.timeout().String()}
+			return nil, "none", nil, &JudgeError{Code: "judge_timeout", Detail: j.timeout().String()}
 		}
 		msg := err.Error()
 		if key != "" {
 			msg = strings.ReplaceAll(msg, key, "***")
 		}
-		return nil, "none", &JudgeError{Code: "judge_failed", Detail: msg}
+		return nil, "none", nil, &JudgeError{Code: "judge_failed", Detail: msg}
 	}
 	if ps := judge.Check(answers, req.Questions, req.Draft, true); len(ps) > 0 {
-		return nil, "none", &JudgeError{Code: "judge_bad_answer", Detail: ps[0].ID + ": " + ps[0].Message}
+		return nil, "none", usage, &JudgeError{Code: "judge_bad_answer", Detail: ps[0].ID + ": " + ps[0].Message}
 	}
-	_ = st.SaveJudgeCache(context.Background(), cacheKey, by, records(req.Questions, answers))
-	return answers, by, nil
+	if useCache {
+		_ = st.SaveJudgeCache(context.Background(), cacheKey, by, records(req.Questions, answers))
+	}
+	return answers, by, usage, nil
+}
+
+// pending is req with only the questions answers leave open (no answer,
+// or ok null): what a subagent still has to judge.
+func pending(req port.JudgeRequest, answers []port.JudgeAnswer) port.JudgeRequest {
+	done := map[string]bool{}
+	for _, a := range answers {
+		if a.OK != nil {
+			done[a.ID] = true
+		}
+	}
+	out := req
+	out.Questions = []port.JudgeQuestion{}
+	for _, q := range req.Questions {
+		if !done[q.ID] {
+			out.Questions = append(out.Questions, q)
+		}
+	}
+	return out
 }
 
 // judgeCacheKey identifies an answer: the whole judge configuration (type,

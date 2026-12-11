@@ -21,10 +21,12 @@ type JudgeReport struct {
 }
 
 // DraftJudge records a subagent's (or, when none could be started, the
-// agent's own) answers to a check's items of tone and judgment. Every
-// item must be answered true or false with a reason; a failing answer
-// quotes the draft, and every quote must be in it. by is subagent or
-// agent_self.
+// agent's own) answers to a check's items of tone and judgment that are
+// still open: all of them, or, when the configured judge answered some,
+// the rest (judged_by then names both, e.g.
+// decision:typesafe/jev-1.14.0+subagent). Every open item must be
+// answered true or false with a reason; a failing answer quotes the
+// draft, and every quote must be in it. by is subagent or agent_self.
 func (s *Service) DraftJudge(checkID string, data []byte, by string) (*JudgeReport, error) {
 	if by == "" {
 		by = "subagent"
@@ -57,11 +59,37 @@ func (s *Service) DraftJudge(checkID string, data []byte, by string) (*JudgeRepo
 	}
 	qs := questionsOf(ck.Judge)
 	text := joinMessage(ck.Render.Visible, ck.Render.Details)
-	if ps := judge.Check(answers, qs, text, false); len(ps) > 0 {
-		e := Invalid("invalid_answers", "answer every item with ok true or false and a reason; quote the draft word for word (a failing answer must quote it); see judge_prompt", "%s: %s", ps[0].ID, ps[0].Message)
+	// Items the configured judge already answered keep their answer; the
+	// subagent answers the rest (the items in judge_prompt).
+	prior := []port.JudgeAnswer{}
+	open := []port.JudgeQuestion{}
+	for _, it := range ck.Judge {
+		if it.OK != nil {
+			prior = append(prior, port.JudgeAnswer{ID: it.RuleID, OK: it.OK, Quote: it.Quote, Reason: it.Reason})
+		} else {
+			open = append(open, port.JudgeQuestion{ID: it.RuleID, Question: it.Question, Strength: it.Strength})
+		}
+	}
+	var ps []judge.Problem
+	for _, a := range answers {
+		for _, p := range prior {
+			if a.ID == p.ID {
+				ps = append(ps, judge.Problem{ID: a.ID, Message: "already judged by " + ck.JudgedBy + "; answer only the items in judge_prompt"})
+			}
+		}
+	}
+	if len(ps) == 0 {
+		ps = judge.Check(answers, open, text, false)
+	}
+	if len(ps) > 0 {
+		e := Invalid("invalid_answers", "answer every item of judge_prompt with ok true or false and a reason; quote the draft word for word (a failing answer must quote it)", "%s: %s", ps[0].ID, ps[0].Message)
 		e.Details = map[string]any{"problems": ps}
 		return nil, e
 	}
+	if len(prior) > 0 && ck.JudgedBy != "" && ck.JudgedBy != "none" {
+		by = ck.JudgedBy + "+" + by
+	}
+	answers = append(prior, answers...)
 	verdict := judge.Verdict(ck.HardVerdict, qs, answers)
 	items := records(qs, answers)
 	if err := st.SaveJudgment(ctx, checkID, verdict, by, items); err != nil {

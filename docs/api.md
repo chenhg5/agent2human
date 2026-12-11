@@ -190,7 +190,7 @@ CLI: `a2h brief get --to c_zhang --scenario bad_news --plain`.
 
 - `verdict`: `ok` (good to send), `revise` (revise first), `blocked` (don't send), `unjudged` (no rule broken; tone and judgment not judged yet). Only `ok` means everything was checked and passed. The workbench shows `unjudged` as "the rules pass, tone not checked yet", never as "good to send".
 - `judge[].status`: `pass`, `fail` or `not_judged`; a judged item adds `answer: {ok, quote, reason}`.
-- `judged_by`: `model:<id>`, `decision:<id>`, `command:<name>` or `none`. `judge_error` explains `none`: `judge_not_configured`, `judge_key_missing`, `judge_timeout`, `judge_failed`, `judge_bad_answer`, `skipped_blocked`, `judge_deferred`.
+- `judged_by`: `model:<id>`, `decision:<id>`, `decision:typesafe/<model>`, `command:<name>` or `none`; after `draft judge` of a partly judged check, both names joined by `+`. `judge_prompt` holds only the items still open. `judge_error` explains `none`: `judge_not_configured`, `judge_key_missing`, `judge_timeout`, `judge_failed`, `judge_bad_answer`, `skipped_blocked`, `judge_deferred`.
 - The check waits for the judge at most its timeout (8 seconds by default) and never retries.
 
 ## Message log
@@ -222,9 +222,9 @@ An edited `text` is checked again against the same people, scenario and channel:
 
 | Method and path | Body | Answer |
 |---|---|---|
-| `GET /api/judge` | | `{configured, type, provider, model, base_url, key_env, command[], timeout_seconds, key_present, judged_by, types[]}` |
-| `PUT /api/judge` | `{type: "llm" or "decision" or "command", provider?, model?, base_url?, key_env?, command?: [...], timeout_seconds?}` | same |
+| `GET /api/judge` | | `{configured, type, provider, model, base_url, key_env, command[], timeout_seconds, pass_above, fail_below, key_present, judged_by, types[]}` |
+| `PUT /api/judge` | `{type: "llm" or "decision" or "command", provider?, model?, base_url?, key_env?, command?: [...], timeout_seconds?, pass_above?, fail_below?}` | same |
 | `DELETE /api/judge` | | `{configured: false, types}` |
 | `POST /api/judge/test?lang=zh` | | `{ok, judged_by, latency_ms, answers[], error?: {code, message}}` |
 
-a2h stores only the name of the environment variable that holds the key (`key_env`), never the key; `key_present` says whether that variable is set for the running a2h. `llm` with `provider: openai` means any OpenAI-compatible API, reached with `base_url`. See docs/judge.md. CLI: `a2h judge set|show|test|clear`.
+a2h stores only the name of the environment variable that holds the key (`key_env`), never the key; `key_present` says whether that variable is set for the running a2h. `llm` with `provider: openai` means any OpenAI-compatible API, reached with `base_url`. `decision` takes `provider: generic` (the default) or `typesafe`; typesafe fills in `model` (`jev-1.14.0`), `base_url`, `pass_above` (0.65) and `fail_below` (0.05) when left out, and the thresholds are refused for other judges or when not `0 <= fail_below < pass_above <= 1` (400 `invalid_judge`). See docs/judge.md. CLI: `a2h judge set|show|test|clear`.

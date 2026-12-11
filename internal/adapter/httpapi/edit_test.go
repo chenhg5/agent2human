@@ -8,7 +8,9 @@ import (
 	"testing"
 
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/command"
+	_ "github.com/chenhg5/agent2human/internal/adapter/judge/decision"
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/llm"
+	_ "github.com/chenhg5/agent2human/internal/adapter/judge/typesafe"
 	"github.com/chenhg5/agent2human/internal/app"
 )
 
@@ -429,6 +431,17 @@ func TestJudgeSettingsEndpoints(t *testing.T) {
 	if !strings.Contains(body, `"ok":false`) || !strings.Contains(body, "judge_key_missing") {
 		t.Fatalf("test without key: %s", body)
 	}
+	// TypeSafe: the defaults filled in, thresholds settable and checked.
+	_, body = do(t, c, "PUT", base+"/api/judge", base, "", `{"type":"decision","provider":"typesafe","key_env":"TYPESAFE_API_KEY"}`, 200)
+	if !strings.Contains(body, `"pass_above":0.65`) || !strings.Contains(body, `"fail_below":0.05`) || !strings.Contains(body, `"judged_by":"decision:typesafe/jev-1.14.0"`) || !strings.Contains(body, `"base_url":"https://api.typesafe.ai"`) {
+		t.Fatalf("typesafe: %s", body)
+	}
+	_, body = do(t, c, "PUT", base+"/api/judge", base, "", `{"type":"decision","provider":"typesafe","key_env":"TYPESAFE_API_KEY","pass_above":0.8,"fail_below":0.02}`, 200)
+	if !strings.Contains(body, `"pass_above":0.8`) || !strings.Contains(body, `"fail_below":0.02`) {
+		t.Fatalf("typesafe thresholds: %s", body)
+	}
+	do(t, c, "PUT", base+"/api/judge", base, "", `{"type":"decision","provider":"typesafe","key_env":"TYPESAFE_API_KEY","pass_above":0.1,"fail_below":0.2}`, 400)
+	do(t, c, "PUT", base+"/api/judge", base, "", `{"type":"decision","base_url":"https://decide.example.com","pass_above":0.7}`, 400)
 	do(t, c, "DELETE", base+"/api/judge", base, "", "", 200)
 	_, body = do(t, c, "GET", base+"/api/judge", "", "", "", 200)
 	if !strings.Contains(body, `"configured":false`) {

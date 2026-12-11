@@ -17,6 +17,10 @@ import (
 // Types holds the judges by type: llm, decision, command.
 var Types = registry.New[port.Judge]("judge type")
 
+// DecisionProviders holds the decision judges by provider: generic (a2h's
+// decision protocol) and services with an adapter of their own (typesafe).
+var DecisionProviders = registry.New[port.Judge]("decision provider")
+
 // System is the instruction every model judge and subagent gets.
 func System(lang string) string {
 	reasonLang := "English"

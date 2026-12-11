@@ -2,6 +2,18 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## Unreleased
+
+- **TypeSafe as the judge.** `a2h judge set --type decision --provider typesafe --key-env TYPESAFE_API_KEY [--model jev-1.14.0] [--pass-above 0.65] [--fail-below 0.05]` (HTTP: `provider`, `pass_above`, `fail_below` in `PUT /api/judge`). One request per check: for each item a yes/no question that counts a rule that does not apply as yes, and a pick of the draft sentence that breaks it, so failures quote the draft. At or above `--pass-above` an item passes, at or below `--fail-below` it fails, in between it is left for a subagent. Rejected keys, rate limits (429), overload (529) and timeouts leave the check unjudged after one attempt, with the reason; the key never appears in output or errors. The generic decision protocol stays the default (`--provider generic`); existing settings are unchanged. See docs/judge.md.
+- **Partly judged checks.** When a judge answers some items and leaves others open, `judge_prompt` holds only the open items and `draft judge` takes answers to those only; the judge's answers stay, and `judged_by` names both (`decision:typesafe/jev-1.14.0+subagent`). Works for every judge type.
+- **`a2h judge eval --file <set.json> [--lang zh|en] [--cached]`** runs the judge over labelled drafts and counts, per rule and in total, what it caught, missed, raised wrongly and left open, with each draft's verdict, the average and largest time per call and the token usage. `examples/judge-eval` has 15 synthetic drafts and how to extend them.
+
+**中文**
+
+- **用 TypeSafe 做判断器。** `a2h judge set --type decision --provider typesafe --key-env TYPESAFE_API_KEY [--model jev-1.14.0] [--pass-above 0.65] [--fail-below 0.05]`（HTTP：`PUT /api/judge` 里的 `provider`、`pass_above`、`fail_below`）。每次检查只发一个请求：每个判断项一道是非题（规矩不适用也算「是」），再从草稿里挑出违反它的那一句，所以不通过时一定引用原文。不低于 `--pass-above` 算通过，不高于 `--fail-below` 算不通过，两者之间交给 subagent 复核。密钥被拒、限流（429）、过载（529）和超时都只试一次，检查返回 unjudged 并写明原因；密钥不会出现在输出和错误信息里。通用的 decision 协议仍是默认（`--provider generic`），已有配置不受影响。详见 docs/judge.zh-CN.md。
+- **只判了一部分的检查。** 判断器回答了一部分项、其余留空时，`judge_prompt` 只包含还没判的项，`draft judge` 也只收这几项的回答；判断器的结果保留，`judged_by` 写明两者（`decision:typesafe/jev-1.14.0+subagent`）。所有判断器类型都适用。
+- **`a2h judge eval --file <标注集.json> [--lang zh|en] [--cached]`** 用判断器把标注好的草稿跑一遍，按规矩和总计统计抓到、漏掉、误报和拿不准的数量，并给出每份草稿的结论、每次调用的平均和最长耗时以及 token 用量。`examples/judge-eval` 里有 15 份合成草稿和扩充方法。
+
 ## v0.7.0
 
 Released 2026-12-11. a2h now knows who you are writing to: one or a few people, a group chat, or a public place such as Twitter/X, WeChat Moments, Xiaohongshu or a WeChat official account. Each audience is its own layer of rules; public posts get fixed guardrails and the platform's limits; rules can be bundled into packs attached where they apply, and your work habits are now the pack `work`. A wider rule can be turned off for one layer, with the exception written down and likely conflicts pointed out. The workbench gains public places, rule packs, platforms, exceptions, a searchable message log and a new Home page.

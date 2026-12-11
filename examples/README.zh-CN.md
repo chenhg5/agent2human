@@ -10,6 +10,7 @@
 | `drafts/pass.json` | 发给李工，`ask_info`：退出码 21（硬规则都过了，语气还要判断），`draft judge` 之后为 0 |
 | `drafts/revise.json` | 发给张总，`status_update`，退出码 20（行数太多） |
 | `drafts/blocked.json` | 发给张总，`bad_news`，退出码 22（写了「一定」） |
+| `judge-eval/cases.json` | 15 份标注好的草稿（中文 10 份、英文 5 份），给 `a2h judge eval` 用；见 `judge-eval/README.zh-CN.md` |
 
 `internal/cli/examples_test.go` 保证这些结果始终成立。
 

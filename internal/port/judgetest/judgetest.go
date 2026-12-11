@@ -47,11 +47,14 @@ func Run(t *testing.T, j port.Judge, setup Setup) {
 		a, err := j.Judge(ctx, cfg, Request)
 		return a, err, time.Since(start)
 	}
+	// A failing answer quotes the draft: the words the fake gave, or the
+	// sentence holding them (judges that pick a sentence).
 	t.Run("answers", func(t *testing.T) {
 		want := []port.JudgeAnswer{{ID: "no_insults", OK: ptr(true), Reason: "没有"}, {ID: "conclusion_first", OK: ptr(false), Quote: "接口延期到周四", Reason: "先说了结论"}}
 		cfg, _ := setup(t, Behaviour{Answers: want})
 		got, err, _ := call(cfg, 5*time.Second)
-		if err != nil || len(got) != 2 || got[0].ID != "no_insults" || got[0].OK == nil || !*got[0].OK || got[1].OK == nil || *got[1].OK || got[1].Quote != "接口延期到周四" {
+		if err != nil || len(got) != 2 || got[0].ID != "no_insults" || got[0].OK == nil || !*got[0].OK || got[1].OK == nil || *got[1].OK ||
+			!strings.Contains(got[1].Quote, "接口延期到周四") || !strings.Contains(Request.Draft, got[1].Quote) {
 			t.Fatalf("got %+v, %v", got, err)
 		}
 	})

@@ -1,8 +1,8 @@
-// Package decision is the judge type decision: a decision model gets each
-// question with its options and picks one, with evidence and a reason. It
-// speaks a2h's generic decision protocol over HTTPS (docs/judge.md); a
-// native adapter for a particular service is added once its API is
-// documented.
+// Package decision is the judge type decision with provider generic: a
+// decision model gets each question with its options and picks one, with
+// evidence and a reason, over a2h's generic decision protocol
+// (docs/judge.md). Services with an API of their own have their own
+// adapter (internal/adapter/judge/typesafe).
 package decision
 
 import (
@@ -19,7 +19,10 @@ import (
 	"github.com/chenhg5/agent2human/internal/port"
 )
 
-func init() { judge.Types.Register("decision", Judge{}) }
+func init() {
+	judge.Types.Register("decision", Judge{})
+	judge.DecisionProviders.Register("generic", Judge{})
+}
 
 // Judge posts one decision request to the configured endpoint.
 type Judge struct{}
