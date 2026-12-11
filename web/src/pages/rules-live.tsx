@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "../api"
-import { ArrowUpRight, Pencil, Plus, RotateCcw, Tag as TagIcon, Trash2 } from "lucide-react"
+import { ArrowUpRight, BadgeCheck, Globe, Hash, HeartHandshake, Languages, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
 import { familiarityName, useStrings } from "../strings"
 import { SplitView } from "../components/split"
 import { onPlatform, PlatformInput, platformProblem, usedPlatforms, usePlatformLabel } from "./platforms"
 import { NewPackDialog, PackDetail, useAudienceCount } from "./packs"
-import { Button, ContextSelect, Fold, LevelPicker, Panel } from "../components/ui"
+import { Button, ContextSelect, Fold, LevelPicker, Panel, SearchField } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { Modal } from "./manage"
 import { scopeRank, useAllRules, usePacks, type Pack, useContacts, useGroups, useMembers, usePersonRules, useRefresh, useRoles, useTags, write, type Kind, type RuleView, type Source } from "./live"
@@ -446,6 +446,20 @@ function RemoveRule({ rule, onClose, onDone }: { rule: RuleView; onClose: () => 
   </Modal>
 }
 
+/** A small glyph per kind of layer, so the list reads at a glance. */
+function layerIcon(type: string, scope: string, name: string): ReactNode {
+  const size = 14
+  if (type === "global") return <Globe size={size} />
+  if (type === "audience") return scope.endsWith(":dm") ? <MessageCircle size={size} /> : scope.endsWith(":group") ? <Users size={size} /> : <Megaphone size={size} />
+  if (type === "pack") return <Package size={size} />
+  if (type === "role") return <BadgeCheck size={size} />
+  if (type === "tag") return <TagIcon size={size} />
+  if (type === "group") return <Hash size={size} />
+  if (type === "familiarity") return <HeartHandshake size={size} />
+  if (type === "locale") return <Languages size={size} />
+  return <span className="layer-initial">{Array.from(name || "#")[0].toUpperCase()}</span>
+}
+
 /** The rules page: where rules hang, widest first, each with who it covers. */
 export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; initial?: string }) {
   const { phrasing, t } = useStrings()
@@ -455,7 +469,8 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
   const [current, setCurrent] = useState(cut > 0 ? initial.slice(0, cut) : initial)
   const focus = cut > 0 && current === initial.slice(0, cut) ? initial.slice(cut + 1) : ""
   const [managing, setManaging] = useState(false)
-  const count = (scope: string) => (rules.data ?? []).filter((r) => scope.startsWith("platform:") ? onPlatform(r, scope.slice(9)) : r.scope === scope).length
+  const count = (scope: string) => scope.startsWith("pack:") ? (packs.data ?? []).find((p) => `pack:${p.id}` === scope)?.rules.length ?? 0
+    : (rules.data ?? []).filter((r) => scope.startsWith("platform:") ? onPlatform(r, scope.slice(9)) : r.scope === scope).length
   // Platforms in use, plus one just opened by name that has no rule yet.
   const platformNames = [...new Set([...usedPlatforms([...(contacts.data ?? []), ...(groups.data ?? [])], rules.data ?? []),
     ...(current.startsWith("platform:") ? [current.slice(9)] : [])])]
@@ -465,43 +480,47 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
   const used = (prefix: string) => [...new Set((rules.data ?? []).map((r) => r.scope).filter((s) => s.startsWith(prefix)))]
   const levels = ["stranger", "acquaintance", "familiar", "close"] as const
   const packsOn = (scope: string) => (packs.data ?? []).filter((p) => !p.off && p.scopes.some((x) => x.scope === scope)).map((p) => p.name)
-  const audienceSub = (scope: string) => [phrasing(`${count(scope)} rules`, `${count(scope)} 条`), ...packsOn(scope).map((n) => phrasing(`pack ${n}`, `规矩包 ${n}`))].join(" · ")
+  const audienceSub = (scope: string) => packsOn(scope).map((n) => phrasing(`+ pack ${n}`, `+ 规矩包 ${n}`)).join(" · ")
   const where = (p: Pack) => p.scopes.map((x) => x.layer === "audience" ? audienceName(x.id) : x.name).join(phrasing(", ", "、"))
   const audienceName = (id: string) => phrasing(...(audienceNames[id] ?? [id, id]))
   const allGroups = groups.data ?? []
   const layers: { type: string; items: { scope: string; name: string; people?: number; sub?: string }[] }[] = [
-    { type: "global", items: [{ scope: "global", name: phrasing("Anywhere", "任何场合"), sub: phrasing(`${count("global")} rules · every audience`, `${count("global")} 条 · 所有对象`) }] },
+    { type: "global", items: [{ scope: "global", name: phrasing("Anywhere", "任何场合"), sub: phrasing("every audience", "所有对象") }] },
     { type: "audience", items: ["dm", "group", "public"].map((id) => ({ scope: `audience:${id}`, name: audienceName(id), sub: audienceSub(`audience:${id}`) })) },
     { type: "platform", items: platformNames.map((n) => ({ scope: `platform:${n}`, name: platformLabel(n),
-      sub: [count(`platform:${n}`) ? phrasing(`${count(`platform:${n}`)} rules`, `${count(`platform:${n}`)} 条`) : phrasing("no rules yet", "还没有规矩"),
-        placesOn(n) ? phrasing(`${placesOn(n)} public places`, `${placesOn(n)} 个公开场合`) : ""].filter(Boolean).join(" · ") })) },
-    { type: "pack", items: (packs.data ?? []).map((p) => ({ scope: `pack:${p.id}`, name: p.name, sub: p.off ? phrasing(`${p.rules.length} rules · off`, `${p.rules.length} 条 · 已停用`) : phrasing(`${p.rules.length} rules · on ${where(p) || "nothing"}`, `${p.rules.length} 条 · 挂在 ${where(p) || "（还没挂）"}`) })) },
+      sub: placesOn(n) ? phrasing(`${placesOn(n)} public places`, `${placesOn(n)} 个公开场合`) : "" })) },
+    { type: "pack", items: (packs.data ?? []).map((p) => ({ scope: `pack:${p.id}`, name: p.name, sub: p.off ? phrasing("off", "已停用") : phrasing(`on ${where(p) || "nothing yet"}`, `挂在 ${where(p) || "（还没挂）"}`) })) },
     { type: "role", items: (roles.data ?? []).map((r) => ({ scope: `role:${r.id}`, name: r.name, people: rolePeople(r.id) })) },
     { type: "tag", items: (tags.data ?? []).map((t) => ({ scope: `tag:${t.name}`, name: t.name, people: t.members })) },
     { type: "group", items: allGroups.filter((g) => g.audience !== "public").map((g) => ({ scope: `group:${g.id}`, name: g.name, people: g.members.length })) },
-    { type: "public_place", items: allGroups.filter((g) => g.audience === "public").map((g) => ({ scope: `group:${g.id}`, name: g.name, sub: phrasing(`${count(`group:${g.id}`)} rules`, `${count(`group:${g.id}`)} 条`) })) },
+    { type: "public_place", items: allGroups.filter((g) => g.audience === "public").map((g) => ({ scope: `group:${g.id}`, name: g.name, sub: g.audience_note || undefined })) },
     { type: "familiarity", items: levels.map((l) => ({ scope: `familiarity:${l}`, name: t(familiarityName(l)), people: (contacts.data ?? []).filter((c) => c.familiarity === l).length }))
       .filter((i) => count(i.scope) > 0 || i.scope === current) },
     { type: "locale", items: used("locale:").map((scope) => ({ scope, name: scope.slice("locale:".length) })) },
   ].filter((l) => l.items.length || ["role", "tag", "group", "pack", "platform"].includes(l.type))
   const [newPack, setNewPack] = useState(false)
+  const [query, setQuery] = useState("")
+  const q = query.trim().toLowerCase()
+  const shownLayers = q ? layers.map((l) => ({ ...l, items: l.items.filter((i) => `${i.name} ${i.sub ?? ""}`.toLowerCase().includes(q)) })).filter((l) => l.items.length) : layers
   const active = layers.flatMap((l) => l.items).find((i) => i.scope === current)
   return <SplitView id="rules" list={<div className="contact-list">
-    <div className="list-header list-top"><b className="list-title">{phrasing("Where rules apply", "规矩挂在哪")}</b></div>
+    <div className="list-header"><SearchField label={phrasing("Find where rules apply", "搜索规矩挂在哪")} value={query} onChange={setQuery} /></div>
     <div className="list-body layer-list">
-      {layers.map((layer) => <section key={layer.type}>
-        <h2 className="nav-group">{phrasing(...layerNames[layer.type])}{layer.type === "tag" && <button type="button" className="link-button" onClick={() => setManaging(true)}>{phrasing("Manage tags", "管理标签")}</button>}
+      {shownLayers.map((layer) => <section key={layer.type} className={`layer-group ${layer.type}`}>
+        {layer.type !== "global" && <h2 className="nav-group">{phrasing(...layerNames[layer.type])}<span className="group-count">{layer.items.length || ""}</span>{layer.type === "tag" && <button type="button" className="link-button" onClick={() => setManaging(true)}>{phrasing("Manage tags", "管理标签")}</button>}
           {layer.type === "pack" && <button type="button" className="link-button" onClick={() => setNewPack(true)}>{phrasing("New pack", "新建规矩包")}</button>}
-          {layer.type === "platform" && <button type="button" className="link-button" onClick={() => setNewPlatform(true)}>{phrasing("Rules for a platform…", "给某个平台定规矩…")}</button>}</h2>
-        {layer.items.map((i) => <button type="button" key={i.scope} className="contact-row" aria-current={i.scope === current} onClick={() => setCurrent(i.scope)}>
-          <span className="min-w-0"><b>{i.name}</b><small>{i.sub ?? (i.people === undefined ? phrasing(`${count(i.scope)} rules`, `${count(i.scope)} 条`)
-            : phrasing(`${count(i.scope)} rules · affects ${i.people}`, `${count(i.scope)} 条 · 影响 ${i.people} 人`))}</small></span></button>)}
-        {!layer.items.length && <p className="muted px-3 py-1 text-xs">{phrasing("None yet", "还没有")}</p>}
+          {layer.type === "platform" && <button type="button" className="link-button" onClick={() => setNewPlatform(true)}>{phrasing("Rules for a platform…", "给某个平台定规矩…")}</button>}</h2>}
+        {layer.items.map((i) => <button type="button" key={i.scope} className="contact-row layer-row" aria-current={i.scope === current} onClick={() => setCurrent(i.scope)}>
+          <span className={`layer-icon ${layer.type}`} aria-hidden="true">{layerIcon(layer.type, i.scope, i.name)}</span>
+          <span className="min-w-0"><b>{i.name}</b>{(i.sub ?? (i.people === undefined ? "" : phrasing(`affects ${i.people}`, `影响 ${i.people} 人`))) && <small>{i.sub ?? phrasing(`affects ${i.people}`, `影响 ${i.people} 人`)}</small>}</span>
+          <span className={`rule-count ${count(i.scope) ? "" : "zero"}`} aria-label={phrasing(`${count(i.scope)} ${count(i.scope) === 1 ? "rule" : "rules"}`, `${count(i.scope)} 条规矩`)}>{count(i.scope)}</span></button>)}
+        {!layer.items.length && !query && <p className="muted layer-none">{phrasing("None yet", "还没有")}</p>}
       </section>)}
-      <section><h2 className="nav-group">{phrasing("More", "更多")}</h2>
-        <button type="button" className="contact-row" aria-current={current === "more"} onClick={() => setCurrent("more")}><span><b>{phrasing("Topics, signing, format", "不能说的事、署名、格式")}</b></span></button></section>
+      {!query && <section className="layer-group more"><h2 className="nav-group">{phrasing("More", "更多")}</h2>
+        <button type="button" className="contact-row layer-row" aria-current={current === "more"} onClick={() => setCurrent("more")}><span className="layer-icon more" aria-hidden="true"><SlidersHorizontal size={14} /></span><span className="min-w-0"><b>{phrasing("Topics, signing, format", "不能说的事、署名、格式")}</b></span></button></section>}
+      {query && !shownLayers.length && <p className="muted layer-none">{phrasing("Nothing matches.", "没有符合的。")}</p>}
     </div></div>}>
-    <div className="contact-detail">{!active ? extra
+    <div className="contact-detail rules-detail">{!active ? extra
       : active.scope.startsWith("pack:") ? <PackDetail key={active.scope} id={active.scope.slice(5)} focus={focus} onGone={() => setCurrent("global")} />
       : <LayerDetail scope={active.scope} name={active.name} focus={focus} />}</div>
     {managing && <TagsDialog onClose={() => setManaging(false)} />}
@@ -515,13 +534,19 @@ function LayerDetail({ scope, name, focus }: { scope: string; name: string; focu
   const members = useMembers(scope)
   const type = scope.split(":")[0]
   const audienceCount = useAudienceCount(scope.slice("audience:".length))
+  const all = useAllRules(), packs = usePacks()
+  const ruleCount = (all.data ?? []).filter((r) => type === "platform" ? onPlatform(r, scope.slice(9)) : r.scope === scope).length
+  const packCount = (packs.data ?? []).filter((p) => !p.off && p.scopes.some((x) => x.scope === scope)).length
   const covers = type === "audience" ? audienceCount
     : type === "global" ? phrasing("Every audience: direct messages, group chats and public posts", "所有对象：私聊、群和公开发布")
     : type === "platform" ? phrasing(`Everything sent or posted on ${name}. a2h presets nothing for a platform; what it allows is up to you.`, `在 ${name} 上发的消息和帖子。a2h 不替平台预设任何规矩，它允许什么由你来定。`)
     : members.data ? phrasing(`Affects ${members.data.count}: `, `影响 ${members.data.count} 人：`) + members.data.members.map((m) => m.name).join(phrasing(", ", "、")) : ""
   return <>
-    <header className="layer-head"><div>{type !== "global" && <span className={`source-kind ${type}`}>{phrasing(...(layerNames[type] ?? [type, type]))}</span>}<h2>{name}</h2>
-      <p className="muted">{covers}</p></div></header>
+    <header className="layer-head"><span className={`layer-icon big ${type}`} aria-hidden="true">{layerIcon(type, scope, name)}</span><div className="min-w-0">
+      {type !== "global" && <span className={`source-kind ${type}`}>{phrasing(...(layerNames[type] ?? [type, type]))}</span>}<h2>{name}</h2>
+      <p className="layer-stats"><span><b>{ruleCount}</b>{phrasing(ruleCount === 1 ? " rule" : " rules", " 条规矩")}</span>
+        {type === "audience" && <span><b>{packCount}</b>{phrasing(packCount === 1 ? " rule pack" : " rule packs", " 个规矩包")}</span>}
+        {covers && <span className="muted">{covers}</span>}</p></div></header>
     <ScopeRules scope={scope} title={phrasing("Rules", "规矩")} focus={focus} />
     {type === "audience" && <AttachedPacks scope={scope} />}
     {["audience", "role", "tag", "group"].includes(type) && <LayerExceptions scope={scope} name={name} />}

@@ -991,7 +991,7 @@ test.describe("packs and platforms en dark", () => {
     await form.getByRole("textbox", { name: "Words, separated by commas" }).fill("guarantee, free")
     await expect(form.getByRole("textbox", { name: /^In one sentence/ })).toHaveValue("Never use: guarantee, free")
     await addRuleKeepingBoth(form, "Add", "Keep both")
-    await expect(page.locator(".layer-list .contact-row").filter({ hasText: "bluesky" })).toContainText("1 rules")
+    await expect(page.locator(".layer-list .contact-row").filter({ hasText: "bluesky" }).locator(".rule-count")).toHaveText("1")
     await noAxeViolations(page)
   })
 })
