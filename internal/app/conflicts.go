@@ -104,11 +104,15 @@ func maybeConflicts(p *domain.Policy, r *domain.Rule) []MaybeConflict {
 		var c MaybeConflict
 		switch {
 		case widerThanRule(p, w, r):
-			c = related(p, w, r, lang)
+			c = related(p, w, r, lang, false)
 		case sameLayer(p, w, r):
-			// In the same layer only a looser limit matters: both apply
-			// everywhere the layer does, so the smaller one always wins.
-			c = looserLimit(p, w, r, lang)
+			// In the same layer neither rule is more specific, so a
+			// permission or requirement against a restriction leaves the
+			// agent stuck; a looser limit simply never applies.
+			c = related(p, w, r, lang, true)
+			if c.Reason != "" && !strings.HasPrefix(c.Reason, "looser_limit:") {
+				c.Note = i18n.T(lang, "conflict.same_layer", w.Statement)
+			}
 		}
 		if c.Reason != "" {
 			c.RuleID, c.Text = w.ID, w.Statement
@@ -155,7 +159,11 @@ func limitOf(r *domain.Rule) (string, int, bool) {
 	return "", 0, false
 }
 
-func related(p *domain.Policy, w, r *domain.Rule, lang string) MaybeConflict {
+// related says how r conflicts with w. same: w is in r's own layer, where
+// a permission in either rule counts against a prohibition in the other;
+// from a wider layer only r's permission does (a narrower prohibition wins
+// over a wider permission and is safe).
+func related(p *domain.Policy, w, r *domain.Rule, lang string, same bool) MaybeConflict {
 	// (c) Limits of the same check: only a looser new limit matters.
 	tw, _, okw := limitOf(w)
 	if tr, _, okr := limitOf(r); okw && okr && tr == tw {
@@ -167,9 +175,10 @@ func related(p *domain.Policy, w, r *domain.Rule, lang string) MaybeConflict {
 			return MaybeConflict{Reason: reason}
 		}
 	}
-	// (b) A requirement against a prohibition, over shared words.
-	if forbids(w) != forbids(r) && (requires(w) || requires(r)) {
-		if word := sharedWord(w.Statement, r.Statement); word != "" {
+	// (b) A requirement or permission against a prohibition, over shared
+	// words.
+	if forbids(w) != forbids(r) && (requires(w) || requires(r) || permits(r) || (same && permits(w))) {
+		if word := sharedWord(w.Statement, r.Statement, nameWords(p)); word != "" {
 			return MaybeConflict{Reason: "opposite_kind:" + word}
 		}
 	}
@@ -329,11 +338,28 @@ func keywords(text string) map[string]bool {
 	return out
 }
 
-func sharedWord(a, b string) string {
+// nameWords are the words of people's and groups' names: whom a rule is
+// about, not what it says.
+func nameWords(p *domain.Policy) map[string]bool {
+	out := map[string]bool{}
+	for _, c := range p.Contacts {
+		for w := range keywords(c.Name) {
+			out[w] = true
+		}
+	}
+	for _, g := range p.Groups {
+		for w := range keywords(g.Name) {
+			out[w] = true
+		}
+	}
+	return out
+}
+
+func sharedWord(a, b string, skip map[string]bool) string {
 	ka, kb := keywords(a), keywords(b)
 	var shared []string
 	for w := range ka {
-		if kb[w] {
+		if kb[w] && !skip[w] {
 			shared = append(shared, w)
 		}
 	}

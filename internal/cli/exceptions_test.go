@@ -289,6 +289,19 @@ func TestMaybeConflictsOnlyWhenReal(t *testing.T) {
 	if c := add("--scope", "tag:周报组", "--kind", "should", "--text", "Give the boss two options"); containsRule(c, "boss_emoji_en") {
 		t.Errorf("the addressee is not a subject: %+v", c)
 	}
+	// The same layer: rules saying opposite things are reported (neither
+	// is more specific); a narrower layer is not (it wins anyway).
+	add("--scope", "contact:c_zhang", "--kind", "should", "--text", "周末不发非紧急消息", "--id", "zhang_no_weekend")
+	if c := add("--scope", "tag:决策人", "--kind", "should", "--text", "周末也可以联系"); containsRule(c, "zhang_no_weekend") {
+		t.Errorf("a wider layer reported a narrower rule: %+v", c)
+	}
+	c = add("--scope", "contact:c_zhang", "--kind", "should", "--text", "周末也可以联系张总")
+	if len(c) != 1 || c[0].RuleID != "zhang_no_weekend" || c[0].Note != "和同一层的「周末不发非紧急消息」说法相反，留一条就好" {
+		t.Errorf("the same layer: %+v", c)
+	}
+	if c := add("--scope", "contact:c_zhang", "--kind", "avoid", "--text", "周末不要发长消息"); containsRule(c, "zhang_no_weekend") {
+		t.Errorf("same-direction restrictions in one layer: %+v", c)
+	}
 	// Two prohibitions over the same words: no conflict.
 	add("--scope", "global", "--kind", "avoid", "--text", "不要在周末发周报", "--id", "no_weekend_report")
 	if c := add("--scope", "tag:周报组", "--kind", "no_topic", "--text", "周报的数字"); containsRule(c, "no_weekend_report") {
