@@ -1,19 +1,16 @@
 # Synthetic address book for trying a2h. Every person, number and id here is
 # made up. Load it on top of the default policy:
 #   a2h init && a2h policy apply --file examples/people.yaml
-version: 3
+version: 6
 
-channels:
-  - id: lark
-    name: 飞书
+platforms:
+  - name: lark
     description: 飞书私聊；消息卡片较窄
     knobs: {length: {max_chars: 300}}
-  - id: wechat
-    name: 微信
+  - name: wechat
     description: 微信私聊；通过 computer use 在微信里发送
     knobs: {length: {max_chars: 300}}
-  - id: email
-    name: 邮件
+  - name: email
     knobs: {structure: context_first}
 
 contacts:

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strings"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/policy"
@@ -31,7 +32,10 @@ func addDefaultRules(ctx context.Context, st port.Store) error {
 			return err
 		}
 	}
-	return upgradeToPacks(ctx, st)
+	if err := upgradeToPacks(ctx, st); err != nil {
+		return err
+	}
+	return openPlatforms(ctx, st)
 }
 
 func addRuleSet(ctx context.Context, st port.Store, meta string, ids []string) error {
@@ -93,9 +97,9 @@ const packsMeta = "packs_v07"
 // unchanged): the default work rules with their text, kind, why and
 // disable_rules entries, and the global knobs length, structure, ask_style
 // and timing.quiet_hours. Rules the user added at global stay; default
-// rules the user removed stay removed. Pack public_post, its rules, the
-// audience layers and the public platforms are added where missing. One
-// policy version, source "migration".
+// rules the user removed stay removed. Pack public_post, its rules and the
+// audience layers are added where missing. One policy version, source
+// "migration".
 func upgradeToPacks(ctx context.Context, st port.Store) error {
 	if _, done, err := st.Meta(ctx, packsMeta); err != nil || done {
 		return err
@@ -138,11 +142,6 @@ func upgradeToPacks(ctx context.Context, st port.Store) error {
 				next.Audiences[k] = &cp
 			}
 		}
-		for _, c := range def.Channels {
-			if c.Capabilities != nil && c.Capabilities.Public && next.Channel(c.ID) == nil {
-				next.Channels = append(next.Channels, c)
-			}
-		}
 		next.Normalize()
 		merged := policy.Merge(cur, next, true)
 		if changes := policy.Diff(cur, merged); len(changes) > 0 {
@@ -178,4 +177,79 @@ func moveWorkKnobs(p *domain.Policy) *domain.Knobs {
 		return nil
 	}
 	return k
+}
+
+const platformsMeta = "platforms_v08"
+
+// presetPlatforms are the public platforms v0.7's default packs added, with
+// the limits they shipped (names in both languages).
+var presetPlatforms = map[string]struct {
+	names                   []string
+	maxChars, titleMaxChars int
+	hashtags                bool
+}{
+	"twitter":         {[]string{"推特", "Twitter/X"}, 280, 0, true},
+	"wechat_moments":  {[]string{"朋友圈", "WeChat Moments"}, 0, 0, false},
+	"xiaohongshu":     {[]string{"小红书", "Xiaohongshu"}, 1000, 20, true},
+	"wechat_official": {[]string{"公众号", "WeChat official account"}, 0, 64, false},
+}
+
+// openPlatforms runs once per database (v0.8): platforms are no longer
+// configured. A preset public platform that nobody changed or uses (no
+// public place, rule or pack names it) goes; every other channel's body
+// and title limits become must rules on platform:<name>, so every public
+// place's verdicts stay the same. Channel settings stay as the platform's
+// layer; the other capabilities are a2h's own defaults now. One policy
+// version, source "migration".
+func openPlatforms(ctx context.Context, st port.Store) error {
+	if _, done, err := st.Meta(ctx, platformsMeta); err != nil || done {
+		return err
+	}
+	cur, err := st.LoadPolicy(ctx)
+	if err != nil {
+		return err
+	}
+	if len(cur.LegacyChannels) > 0 {
+		next := policy.Clone(cur)
+		next.LegacyChannels = nil
+		used := map[string]bool{}
+		for _, g := range cur.Groups {
+			used[domain.CanonicalPlatform(g.Platform)] = true
+		}
+		for _, r := range cur.Rules {
+			if t, id, _ := strings.Cut(domain.CanonicalScope(r.Scope), ":"); t == "platform" {
+				used[id] = true
+			}
+		}
+		for _, pk := range cur.Packs {
+			for _, sc := range pk.Scopes {
+				if t, id, _ := strings.Cut(domain.CanonicalScope(sc), ":"); t == "platform" {
+					used[id] = true
+				}
+			}
+		}
+		for _, c := range cur.LegacyChannels {
+			name := domain.CanonicalPlatform(c.ID)
+			caps := c.Capabilities
+			if pre, ok := presetPlatforms[c.ID]; ok && !used[name] && domain.Contains(pre.names, c.Name) && c.Description == "" &&
+				c.Knobs.IsZero() && len(c.DisableRules) == 0 && caps.MaxChars == pre.maxChars && caps.TitleMaxChars == pre.titleMaxChars &&
+				caps.Hashtags == pre.hashtags && caps.Public {
+				continue // an untouched, unused preset: nothing to keep
+			}
+			for _, r := range domain.PlatformLimitRules(name, caps.MaxChars, caps.TitleMaxChars, policyLang(cur)) {
+				if next.Rule(r.ID) == nil {
+					next.Rules = append(next.Rules, r)
+				}
+			}
+		}
+		next.Normalize()
+		merged := policy.Merge(cur, next, true)
+		if changes := policy.Diff(cur, merged); len(changes) > 0 {
+			_, hash := policy.Snapshot(merged)
+			if _, err := st.SavePolicy(ctx, merged, port.PolicyRecord{Hash: hash, Source: "migration", Changes: changes}); err != nil {
+				return err
+			}
+		}
+	}
+	return st.SetMeta(ctx, platformsMeta, "1")
 }

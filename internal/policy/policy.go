@@ -1,5 +1,5 @@
 // Package policy reads, writes and compares YAML policy packs: the
-// declarative description of knobs, roles, scenarios, channels, contacts and
+// declarative description of knobs, roles, scenarios, platforms, contacts and
 // rules that `a2h policy apply` loads. The format is documented in
 // docs/policy.md.
 package policy
@@ -239,9 +239,6 @@ func Snapshot(p *domain.Policy) ([]byte, string) {
 	}
 	if cp.Scenarios == nil {
 		cp.Scenarios = []domain.Scenario{}
-	}
-	if cp.Channels == nil {
-		cp.Channels = []domain.Channel{}
 	}
 	if cp.Contacts == nil {
 		cp.Contacts = []domain.Contact{}

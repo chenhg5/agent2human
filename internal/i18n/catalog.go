@@ -6,6 +6,8 @@ var catalog = map[string]map[string]string{
 	ZH: {
 		"max_chars.suggest":                "压缩到 %d 字以内（现在 %d 字）：保留结论和请求，细节放到文档里给链接",
 		"max_chars.note":                   "共 %d 字，上限 %d",
+		"title_max_chars.suggest":          "标题压缩到 %d 字以内（现在 %d 字）",
+		"title_max_chars.note":             "标题共 %d 字，上限 %d",
 		"max_lines.suggest":                "压缩到 %d 行：结论 + 影响 + 请求，现在 %d 行",
 		"max_lines.note":                   "共 %d 行，上限 %d；这里显示第一行超出的内容",
 		"terms.suggest":                    "删除或改写%s",
@@ -193,6 +195,8 @@ var catalog = map[string]map[string]string{
 	EN: {
 		"max_chars.suggest":                "Cut to %d characters or fewer (now %d): keep the conclusion and the request, and link to a document for details",
 		"max_chars.note":                   "%d characters, limit %d",
+		"title_max_chars.suggest":          "Shorten the title to %d characters or fewer (now %d)",
+		"title_max_chars.note":             "title: %d characters, limit %d",
 		"max_lines.suggest":                "Cut to %d lines: conclusion + impact + request (now %d lines)",
 		"max_lines.note":                   "%d lines, limit %d; the first extra line is shown",
 		"terms.suggest":                    "Remove or reword %s",

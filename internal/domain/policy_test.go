@@ -152,3 +152,59 @@ func TestNormalizeFillsDefaultsAndSorts(t *testing.T) {
 		t.Fatalf("identities: %v", got)
 	}
 }
+
+// Platform names are open: any name works, known ones fold their aliases,
+// and v0.7 channels become platform layers and limit rules.
+func TestPlatformsAreOpen(t *testing.T) {
+	for in, want := range map[string]string{"Feishu": "lark", "飞书": "lark", "WeChat": "wechat", "微信": "wechat", " Mastodon ": "mastodon", "推特": "推特", "Bluesky": "bluesky"} {
+		if got := CanonicalPlatform(in); got != want {
+			t.Errorf("CanonicalPlatform(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for _, bad := range []string{"", "a b", "x:y", "a,b", strings.Repeat("长", 41)} {
+		if ValidatePlatformName(bad) == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if CanonicalScope("channel:Feishu") != "platform:lark" || CanonicalScope("platform:推特") != "platform:推特" || CanonicalScope("role:boss") != "role:boss" {
+		t.Error("CanonicalScope")
+	}
+	p := Policy{Locale: "zh-CN",
+		LegacyChannels: []LegacyChannel{
+			{ID: "twitter", Name: "推特", Capabilities: &LegacyCapabilities{MaxChars: 280, Public: true}},
+			{ID: "lark", Name: "飞书", Capabilities: &LegacyCapabilities{Card: true}},
+			{ID: "slack", Name: "Slack", Knobs: &Knobs{Emoji: sp("none")}},
+			{ID: "小红书", Name: "小红书", Capabilities: &LegacyCapabilities{MaxChars: 1000, TitleMaxChars: 20}},
+		},
+		Rules: []Rule{{ID: "x", Scope: "channel:Feishu", Category: "format", Statement: "s", Strength: "should", Enforcement: []string{"guide"}}},
+		Packs: []Pack{{ID: "p", Name: "P", Scopes: []string{"channel:twitter"}}},
+	}
+	if ps := p.Normalize(); len(ps) > 0 {
+		t.Fatal(ps)
+	}
+	if len(p.Platforms) != 1 || p.Platforms[0].Name != "slack" || p.LegacyChannels != nil {
+		t.Errorf("platforms %+v", p.Platforms)
+	}
+	byID := map[string]Rule{}
+	for _, r := range p.Rules {
+		byID[r.ID] = r
+	}
+	if r := byID["twitter_max_chars"]; r.Scope != "platform:twitter" || r.Statement != "正文不超过 280 字" || r.Strength != "must" || r.Check["type"] != "max_chars" {
+		t.Errorf("twitter rule %+v", r)
+	}
+	n := 0
+	for id, r := range byID {
+		if r.Scope == "platform:小红书" {
+			n++
+			if !ValidID(id) {
+				t.Errorf("rule id %q", id)
+			}
+		}
+	}
+	if n != 2 || byID["x"].Scope != "platform:lark" || p.Packs[0].Scopes[0] != "platform:twitter" {
+		t.Errorf("%d rules on 小红书; x %+v; pack %+v", n, byID["x"], p.Packs[0])
+	}
+	if ps := p.Validate(); len(ps) > 0 {
+		t.Errorf("validate: %v", ps)
+	}
+}

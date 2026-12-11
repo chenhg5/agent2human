@@ -42,9 +42,8 @@ func plainTextProblems(p *domain.Policy) []string {
 			check("scenarios["+s.ID+"].template", t)
 		}
 	}
-	for _, c := range p.Channels {
-		check("channels["+c.ID+"].name", c.Name)
-		check("channels["+c.ID+"].description", c.Description)
+	for _, c := range p.Platforms {
+		check("platforms["+c.Name+"].description", c.Description)
 	}
 	for tag, l := range p.Locales {
 		if l != nil {

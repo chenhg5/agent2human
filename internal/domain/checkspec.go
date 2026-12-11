@@ -9,7 +9,10 @@ import (
 // CheckTypes are the programmatic checkers available in M0 and the params
 // each one takes. The checkers themselves live in internal/check (T5).
 var CheckTypes = map[string]map[string]string{
-	"max_chars":         {"value": "int"},
+	"max_chars": {"value": "int"},
+	// title_max_chars limits the draft's title (its optional title field),
+	// e.g. a platform's title limit.
+	"title_max_chars":   {"value": "int"},
 	"max_lines":         {"value": "int"},
 	"forbid_terms":      {"terms": "strings"},
 	"require_any":       {"terms": "strings"},

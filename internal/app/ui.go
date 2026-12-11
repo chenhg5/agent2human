@@ -2,21 +2,7 @@ package app
 
 import (
 	"context"
-
-	"github.com/chenhg5/agent2human/internal/domain"
 )
-
-// ListChannels lists the channel layers available in a brief.
-func (s *Service) ListChannels() ([]domain.Channel, error) {
-	p, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-	if p.Channels == nil {
-		return []domain.Channel{}, nil
-	}
-	return p.Channels, nil
-}
 
 // PolicyInfo describes the active local policy.
 type PolicyInfo struct {

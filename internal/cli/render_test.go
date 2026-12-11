@@ -138,8 +138,10 @@ func TestFormatPolicyRoundTripAndBriefEtag(t *testing.T) {
 	file := writeFile(t, "format.yaml", "version: 3\nknobs:\n  format: {layout: layered}\n  identity: {mode: agent, footer: ''}\nchannels:\n  - id: lark\n    name: Lark\n    capabilities: {markdown: true}\n")
 	apply(t, home, "--file", file)
 	ok(t, home, &after, args...)
+	// A v0.3 pack's channel capabilities are read but no longer configure
+	// anything: what lark can render is a2h's own default.
 	if before.Etag == after.Etag || after.Format.Layout != "layered" || after.Format.Footer != "" ||
-		after.Format.Capabilities.Card || !after.Format.Capabilities.Markdown {
+		!after.Format.Capabilities.Card || !after.Format.Capabilities.Markdown {
 		t.Fatalf("unexpected format after applying policy: %+v (before %+v)", after, before)
 	}
 

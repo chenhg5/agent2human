@@ -26,7 +26,7 @@ func draftCommands() []*Command {
 		Flags: []Flag{
 			{Name: "to", Type: FlagString, Required: true, Description: "Contact id(s), comma-separated"},
 			{Name: "scenario", Type: FlagString, Description: "Scenario id; leave it out for a short reply (general and personal rules only)"},
-			{Name: "channel", Type: FlagString, Description: "Channel id (optional layer)"},
+			{Name: "channel", Type: FlagString, Description: "Platform it goes out on, any name (adds the platform:<name> layer)"},
 			{Name: "brief", Type: FlagString, Description: "brief_etag you wrote from; if the brief changed since, warns brief_stale and lists brief_changes[] (the checks always use the current policy)"},
 			{Name: "file", Type: FlagString, Required: true, Description: `draft.json: {"summary","points","ask","links","facts"} or {"text"}; - reads stdin`},
 		},

@@ -111,7 +111,7 @@ func policyRoundTrip(t *testing.T, f port.StoreFactory) {
 		t.Fatal(err)
 	}
 	want := policy.Merge(&domain.Policy{}, pack.Policy, false)
-	want.Channels = []domain.Channel{{ID: "lark", Name: "飞书", Knobs: &domain.Knobs{Emoji: ptr("few")}, DisableRules: []string{"concise"}}}
+	want.Platforms = []domain.PlatformLayer{{Name: "lark", Knobs: &domain.Knobs{Emoji: ptr("few")}, DisableRules: []string{"concise"}}}
 	want.Locale = "zh-CN"
 	want.Locales = map[string]*domain.LocaleLayer{"en-US": {Description: "US habits", Knobs: &domain.Knobs{Directness: ptr(4)}, DisableRules: []string{"concise"},
 		Acknowledgements: []string{"ok", "got it"}}}
@@ -451,7 +451,7 @@ func groupsAndAttributes(t *testing.T, f port.StoreFactory) {
 			{ID: "p_twitter", Name: "我的推特", Kind: "public", Platform: "twitter", AudienceNote: "关注者",
 				Accounts: domain.Accounts{{Platform: "twitter", Fields: map[string]string{"handle": "@example"}}}},
 		},
-		Channels: []domain.Channel{{ID: "twitter", Name: "推特", Capabilities: &domain.Capabilities{MaxChars: 280, Hashtags: true, Public: true}}},
+		Platforms: []domain.PlatformLayer{{Name: "推特", Description: "公司账号", Knobs: &domain.Knobs{Emoji: ptr("none")}}},
 		Audiences: map[string]*domain.AudienceLayer{
 			"dm":     {Description: "私聊", Knobs: &domain.Knobs{Emoji: ptr("few")}, DisableRules: []string{"intro"}},
 			"public": {Description: "公开发布"},

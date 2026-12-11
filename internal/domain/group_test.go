@@ -174,7 +174,7 @@ func TestMergeContactsV3Fields(t *testing.T) {
 }
 
 func TestGroupPlatformFields(t *testing.T) {
-	for _, pl := range Platforms {
+	for _, pl := range KnownPlatforms {
 		n := 0
 		for _, f := range pl.Fields {
 			if f.Group {

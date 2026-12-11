@@ -1,0 +1,921 @@
+{
+ "briefs": {
+  "c_li|": {
+   "emoji": "few",
+   "max_chars": 600,
+   "should": [
+    "clear_ask_and_deadline",
+    "concise",
+    "conclusion_first",
+    "no_blame",
+    "one_core_ask",
+    "respect_quiet_hours",
+    "self_contained",
+    "zh_title_address"
+   ]
+  },
+  "c_li|lark": {
+   "emoji": "few",
+   "max_chars": 600,
+   "should": [
+    "clear_ask_and_deadline",
+    "concise",
+    "conclusion_first",
+    "lark_first_line",
+    "no_blame",
+    "one_core_ask",
+    "respect_quiet_hours",
+    "self_contained",
+    "zh_title_address"
+   ]
+  },
+  "c_li|slack": {
+   "emoji": "none",
+   "max_chars": 600,
+   "should": [
+    "clear_ask_and_deadline",
+    "concise",
+    "conclusion_first",
+    "no_blame",
+    "one_core_ask",
+    "respect_quiet_hours",
+    "self_contained",
+    "zh_title_address"
+   ]
+  },
+  "c_li|twitter": {
+   "emoji": "few",
+   "max_chars": 280,
+   "should": [
+    "clear_ask_and_deadline",
+    "concise",
+    "conclusion_first",
+    "no_blame",
+    "one_core_ask",
+    "respect_quiet_hours",
+    "self_contained",
+    "zh_title_address"
+   ]
+  },
+  "c_li|wechat_official": {
+   "emoji": "few",
+   "max_chars": 600,
+   "should": [
+    "clear_ask_and_deadline",
+    "concise",
+    "conclusion_first",
+    "no_blame",
+    "one_core_ask",
+    "respect_quiet_hours",
+    "self_contained",
+    "zh_title_address"
+   ]
+  },
+  "c_zhang|": {
+   "emoji": "none",
+   "max_chars": 300,
+   "should": [
+    "boss_no_emoji",
+    "clear_ask_and_deadline",
+    "concise",
+    "conclusion_first",
+    "manager_options",
+    "no_blame",
+    "one_core_ask",
+    "respect_quiet_hours",
+    "self_contained",
+    "zh_title_address"
+   ]
+  },
+  "g_md|": {
+   "emoji": "few",
+   "max_chars": 500,
+   "should": [
+    "as_user_no_agent_style",
+    "as_user_sounds_like_you",
+    "public_no_mention_strangers",
+    "zh_title_address"
+   ]
+  },
+  "g_tw|": {
+   "emoji": "few",
+   "max_chars": 280,
+   "should": [
+    "as_user_no_agent_style",
+    "as_user_sounds_like_you",
+    "public_no_mention_strangers",
+    "zh_title_address"
+   ]
+  },
+  "g_xhs|": {
+   "emoji": "few",
+   "max_chars": 1000,
+   "should": [
+    "as_user_no_agent_style",
+    "as_user_sounds_like_you",
+    "public_no_mention_strangers",
+    "zh_title_address"
+   ]
+  }
+ },
+ "checks": {
+  "c_li|lark|long": {
+   "exit": 20,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "lark_first_line",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "revise"
+  },
+  "c_li|lark|long_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "lark_first_line",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|lark|mid": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "lark_first_line",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|lark|short": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "lark_first_line",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|lark|short_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "lark_first_line",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|slack|long": {
+   "exit": 20,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "revise"
+  },
+  "c_li|slack|long_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|slack|mid": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|slack|short": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|slack|short_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|twitter|long": {
+   "exit": 22,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "blocked"
+  },
+  "c_li|twitter|long_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|twitter|mid": {
+   "exit": 22,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "blocked"
+  },
+  "c_li|twitter|short": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|twitter|short_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|wechat_official|long": {
+   "exit": 20,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "revise"
+  },
+  "c_li|wechat_official|long_title": {
+   "exit": 22,
+   "failed": [
+    "title_max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "blocked"
+  },
+  "c_li|wechat_official|mid": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|wechat_official|short": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li|wechat_official|short_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li||long": {
+   "exit": 20,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "revise"
+  },
+  "c_li||long_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li||mid": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li||short": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_li||short_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_zhang||long": {
+   "exit": 20,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "revise"
+  },
+  "c_zhang||long_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_zhang||mid": {
+   "exit": 20,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "revise"
+  },
+  "c_zhang||short": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_zhang||short_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "verdict": "unjudged"
+  },
+  "g_md||long": {
+   "exit": 22,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "blocked"
+  },
+  "g_md||long_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "unjudged"
+  },
+  "g_md||mid": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "unjudged"
+  },
+  "g_md||short": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "unjudged"
+  },
+  "g_md||short_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "unjudged"
+  },
+  "g_tw||long": {
+   "exit": 22,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "blocked"
+  },
+  "g_tw||long_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "unjudged"
+  },
+  "g_tw||mid": {
+   "exit": 22,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "blocked"
+  },
+  "g_tw||short": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "unjudged"
+  },
+  "g_tw||short_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "unjudged"
+  },
+  "g_xhs||long": {
+   "exit": 22,
+   "failed": [
+    "max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "blocked"
+  },
+  "g_xhs||long_title": {
+   "exit": 22,
+   "failed": [
+    "title_max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "blocked"
+  },
+  "g_xhs||mid": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "unjudged"
+  },
+  "g_xhs||short": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "unjudged"
+  },
+  "g_xhs||short_title": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "as_user_sounds_like_you",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "public_no_mention_strangers"
+   ],
+   "verdict": "unjudged"
+  }
+ }
+}

@@ -172,6 +172,23 @@ report `audience: dm|group|public`.
 - Work habits (conclusion first, one ask, quiet hours) are the pack `work`, attached to direct messages and group
   chats, not to public posts.
 
+## Platforms: any name, rules you add
+
+a2h has no list of platforms and no platform settings: any name works (`--platform mastodon`, `--channel bluesky`, or a name in your human's language).
+What a platform allows is written as ordinary rules on `platform:<name>`, and they apply to every draft that goes
+out there (a public place on it, or `--channel <name>`):
+
+```
+a2h rule add --scope platform:twitter --kind must --text "At most 280 characters" --check max_chars:280 --dry-run
+a2h rule add --scope platform:xiaohongshu --kind must --text "Title at most 20 characters" --check title_max_chars:20 --dry-run
+```
+
+- Meeting a new platform, do not wait for a2h to support it: use the name your human uses and add the rules they
+  tell you, on `platform:<name>` (or on one public place, `group:<id>`). Show the dry run, then run it.
+- Do not invent a platform's limits. If you do not know them, ask your human ("Is there a length or title limit
+  on Mastodon for your account?") and write down only what they say; a2h presets none.
+- Check what is there before adding: `a2h rule list --scope platform:<name>`.
+
 ## Ghostwriting (writing as your human)
 
 By default you write as your human's agent, with the footer from `brief.format.footer`. Some people ignore

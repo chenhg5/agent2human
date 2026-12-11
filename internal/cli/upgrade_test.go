@@ -90,8 +90,8 @@ func TestUpgradeFromV010(t *testing.T) {
 		t.Fatalf("export after upgrade: %d %s", r.code, r.stderr)
 	}
 	exported := r.stdout
-	if !strings.HasPrefix(exported, "version: 5\n") {
-		t.Errorf("export should be format 5:\n%.80s", exported)
+	if !strings.HasPrefix(exported, "version: 6\n") {
+		t.Errorf("export should be format 6:\n%.80s", exported)
 	}
 	// Legacy platform identities became accounts; phone and email stayed.
 	// c_wang's second open_id got its own lark account.
@@ -180,7 +180,7 @@ func TestUpgradeFromV010(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 17 || v.PolicyFormat != 5 {
+	if v.SchemaVersion != 17 || v.PolicyFormat != 6 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 }
@@ -282,7 +282,7 @@ func TestUpgradeFromV020(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 17 || v.PolicyFormat != 5 {
+	if v.SchemaVersion != 17 || v.PolicyFormat != 6 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 
@@ -387,8 +387,8 @@ func withoutAddedRules(t *testing.T, export string) string {
 
 // canonV06 turns an export into what it said before v0.7 moved work
 // habits into packs: pack work's rules and knobs back at global, and
-// without pack public_post, the audience layers and the public platforms
-// the upgrade adds. It compares old exports with upgraded stores.
+// without pack public_post and the audience layers the upgrade adds
+// (channels without settings are no longer kept: v0.8). It compares old exports with upgraded stores.
 func canonV06(t *testing.T, export string) string {
 	t.Helper()
 	pk, err := policy.Parse([]byte(export))
@@ -428,13 +428,6 @@ func canonV06(t *testing.T, export string) string {
 		rules = append(rules, r)
 	}
 	p.Rules, p.Packs, p.Audiences = rules, nil, nil
-	var chans []domain.Channel
-	for _, c := range p.Channels {
-		if c.Capabilities == nil || !c.Capabilities.Public {
-			chans = append(chans, c)
-		}
-	}
-	p.Channels = chans
 	p.Normalize()
 	out, err := policy.Marshal(p)
 	if err != nil {

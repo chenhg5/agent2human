@@ -184,6 +184,7 @@ type ScopeMembers struct {
 
 // MembersOf lists the people a scope covers.
 func (s *Service) MembersOf(scope string) (*ScopeMembers, error) {
+	scope = domain.CanonicalScope(scope)
 	p, err := s.load()
 	if err != nil {
 		return nil, err
@@ -223,8 +224,8 @@ func checkScopeExists(p *domain.Policy, scope string) error {
 		found = p.Contact(id) != nil
 	case "scenario":
 		found = p.Scenario(id) != nil
-	case "channel":
-		found = p.Channel(id) != nil
+	case "platform":
+		found = domain.ValidatePlatformName(id) == nil // any platform name is a layer
 	}
 	if !found {
 		return NotFound("scope_not_found", "check the id with a2h "+t+" list", "no %s %q", t, id)
@@ -277,9 +278,9 @@ func layerKnobs(p *domain.Policy, scope string) (**domain.Knobs, error) {
 		if sc := p.Scenario(id); sc != nil {
 			return &sc.Knobs, nil
 		}
-	case "channel":
-		if ch := p.Channel(id); ch != nil {
-			return &ch.Knobs, nil
+	case "platform":
+		if domain.ValidatePlatformName(id) == nil {
+			return &p.PlatformLayerFor(id).Knobs, nil
 		}
 	case "audience":
 		if !domain.Contains(domain.AudienceKinds, id) {
@@ -310,7 +311,7 @@ func layerKnobs(p *domain.Policy, scope string) (**domain.Knobs, error) {
 		}
 		return &p.Locales[tag].Knobs, nil
 	default:
-		return nil, Invalid("invalid_scope", "settings hang on global, role:<id>, tag:<name>, group:<id>, contact:<id>, locale:<tag>, scenario:<id> or channel:<id>", "%q has no settings", scope)
+		return nil, Invalid("invalid_scope", "settings hang on global, role:<id>, tag:<name>, group:<id>, contact:<id>, locale:<tag>, scenario:<id> or platform:<name>", "%q has no settings", scope)
 	}
 	return nil, NotFound("scope_not_found", "check the id with a2h "+t+" list", "no %s %q", t, id)
 }
@@ -318,6 +319,7 @@ func layerKnobs(p *domain.Policy, scope string) (**domain.Knobs, error) {
 // PatchKnobs applies a JSON merge patch (RFC 7386) to a layer's settings:
 // a value sets a setting, null clears it.
 func (s *Service) PatchKnobs(scope string, patch []byte, dryRun, confirm bool) (*KnobsResult, error) {
+	scope = domain.CanonicalScope(scope)
 	var patchMap map[string]any
 	if err := json.Unmarshal(patch, &patchMap); err != nil || patchMap == nil {
 		return nil, Invalid("invalid_patch", "send a JSON object such as {\"formality\": 4, \"emoji\": null}", "the settings change is not a JSON object")

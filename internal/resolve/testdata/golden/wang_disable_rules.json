@@ -50,7 +50,7 @@
     },
     "emoji": {
       "value": "few",
-      "from": "channel:lark"
+      "from": "platform:lark"
     },
     "formality": {
       "value": 4,
@@ -66,7 +66,7 @@
     },
     "length.max_chars": {
       "value": 300,
-      "from": "channel:lark"
+      "from": "platform:lark"
     },
     "structure": {
       "value": "conclusion_first",
@@ -381,7 +381,7 @@
         "value": 300
       },
       "strength": "should",
-      "from": "channel:lark"
+      "from": "platform:lark"
     },
     {
       "rule_id": "no_denying_agent",
@@ -538,5 +538,5 @@
   "warnings": [
     "c_wang has no familiarity: the familiarity layer is skipped; ask the user how well they know 王经理 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_wang --familiarity ... --dry-run"
   ],
-  "brief_etag": "be_047268680beaa8e7"
+  "brief_etag": "be_4f6eeae46175e471"
 }

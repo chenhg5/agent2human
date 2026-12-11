@@ -5,7 +5,7 @@
 # English-speaking workplaces, not translated: less formal toward
 # executives, more direct, first names instead of titles, and its own list
 # of promise words.
-version: 5
+version: 6
 
 # Default locale: contacts without a locale follow US workplace habits.
 locale: en-US
@@ -194,17 +194,6 @@ scenarios:
     template: [specific_help, impact]
     knobs: {warmth: 5}
 
-channels:
-  - {id: lark, name: Lark, capabilities: {card: true, collapsible: true, footer: true, markdown: true}}
-  - {id: slack, name: Slack, capabilities: {footer: true, markdown: true}}
-  - {id: wechat, name: WeChat, capabilities: {}}
-  - {id: sms, name: SMS, capabilities: {}}
-  - {id: email, name: Email, capabilities: {markdown: true}}
-  # Public platforms. The limits are defaults a2h ships; edit them, they are not authoritative platform rules.
-  - {id: twitter, name: Twitter/X, capabilities: {max_chars: 280, hashtags: true, public: true}}
-  - {id: wechat_moments, name: WeChat Moments, capabilities: {public: true}}
-  - {id: xiaohongshu, name: Xiaohongshu, capabilities: {max_chars: 1000, title_max_chars: 20, hashtags: true, public: true}}
-  - {id: wechat_official, name: WeChat official account, capabilities: {title_max_chars: 64, public: true}}
 
 rules:
   # --- 3 rules every message is checked against (global; change, turn off or remove them like any other) ---

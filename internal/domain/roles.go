@@ -85,11 +85,13 @@ func (p *Policy) IdentityOwner(id Identity) string {
 	return ""
 }
 
-// Channel returns the channel with id, or nil.
-func (p *Policy) Channel(id string) *Channel {
-	for i := range p.Channels {
-		if p.Channels[i].ID == id {
-			return &p.Channels[i]
+// Platform returns the layer of the platform name, or nil (a platform
+// without settings has no layer entry).
+func (p *Policy) Platform(name string) *PlatformLayer {
+	name = CanonicalPlatform(name)
+	for i := range p.Platforms {
+		if p.Platforms[i].Name == name {
+			return &p.Platforms[i]
 		}
 	}
 	return nil

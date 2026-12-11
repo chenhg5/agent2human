@@ -21,7 +21,7 @@ func briefCommands() []*Command {
 		Flags: []Flag{
 			{Name: "to", Type: FlagString, Required: true, Description: "Contact id(s), comma-separated; find them with a2h contact find"},
 			{Name: "scenario", Type: FlagString, Description: "Scenario id (required except with --plain); see a2h scenario list"},
-			{Name: "channel", Type: FlagString, Description: "Channel id (optional layer)"},
+			{Name: "channel", Type: FlagString, Description: "Platform it goes out on, any name (adds the platform:<name> layer)"},
 			{Name: "if-none-match", Type: FlagString, Description: "brief_etag of a brief you already have; returns {unchanged, brief_etag} if this brief still says the same (other policy changes do not count)"},
 			{Name: "compact", Type: FlagBool, Default: false, Description: "Short form: values, must rules, avoid, withheld categories, gate and etag"},
 			{Name: "plain", Type: FlagBool, Default: false, Description: "What to keep in mind, for people: 5 to 8 sentences, each with why; one recipient"},

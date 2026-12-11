@@ -47,13 +47,18 @@ const (
 // must be registered; an unknown type is an error that lists the
 // registered ones.
 func Run(specs []Spec, text string, facts []string, lang, locale string) ([]Result, error) {
+	return RunDraft(specs, text, "", facts, lang, locale)
+}
+
+// RunDraft is Run for a draft with a title (checked by title_max_chars).
+func RunDraft(specs []Spec, text, title string, facts []string, lang, locale string) ([]Result, error) {
 	out := make([]Result, 0, len(specs))
 	for _, s := range specs {
 		c, err := Lookup(s.Type)
 		if err != nil {
 			return nil, err
 		}
-		r := c.Check(port.CheckInput{Text: text, Facts: facts, Params: s.Params, Locale: locale})
+		r := c.Check(port.CheckInput{Text: text, Title: title, Facts: facts, Params: s.Params, Locale: locale})
 		ev := make([]Evidence, 0, len(r.Evidence))
 		for _, e := range r.Evidence {
 			ev = append(ev, Evidence{Snippet: e.Snippet, Start: e.Start, End: e.End, In: e.In, Note: i18n.Render(lang, e.Note)})

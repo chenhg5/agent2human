@@ -44,7 +44,9 @@ func TestBriefGetEndToEnd(t *testing.T) {
 	if !strings.Contains(e["suggestion"].(string), "a2h scenario list") || !strings.Contains(e["suggestion"].(string), "bad_news") {
 		t.Fatalf("suggestion %v", e["suggestion"])
 	}
-	assertError(t, run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "bad_news", "--channel", "fax"), ExitNotFound, "channel_not_found")
+	// Any platform name works; only a malformed one is refused.
+	ok(t, home, nil, "brief", "get", "--to", "c_zhang", "--scenario", "bad_news", "--channel", "fax")
+	assertError(t, run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "bad_news", "--channel", "a:b"), ExitUsage, "invalid_platform")
 	assertError(t, run(t, home, "brief", "get", "--to", ",", "--scenario", "bad_news"), ExitUsage, "missing_flag_value")
 	assertError(t, run(t, home, "brief", "get", "--scenario", "bad_news"), ExitUsage, "missing_flag")
 }

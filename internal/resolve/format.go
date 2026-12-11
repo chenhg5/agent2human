@@ -18,7 +18,7 @@ type MessageFormat struct {
 	Advice          string              `json:"advice"`
 }
 
-func messageFormat(b *Brief, channel *domain.Channel) MessageFormat {
+func messageFormat(b *Brief, channel *domain.PlatformLayer) MessageFormat {
 	lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
 	layout, _ := b.Knobs["format.layout"].Value.(string)
 	footer, hasFooter := b.Knobs["identity.footer"].Value.(string)
@@ -39,10 +39,7 @@ func messageFormat(b *Brief, channel *domain.Channel) MessageFormat {
 	}
 	f.Advice = i18n.T(lang, "format."+f.Layout)
 	if channel != nil {
-		f.Capabilities = domain.ChannelCapabilities(channel.ID)
-		if channel.Capabilities != nil {
-			f.Capabilities = *channel.Capabilities
-		}
+		f.Capabilities = domain.ChannelCapabilities(channel.Name)
 	}
 	if domain.IsGhostwrite(mode) {
 		// Written as the user types: plain text, no lists, bold, cards or

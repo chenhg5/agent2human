@@ -43,7 +43,7 @@ func Merge(current, pack *domain.Policy, prune bool) *domain.Policy {
 	}
 	out.Roles = mergeList(cur.Roles, next.Roles, prune, func(r domain.Role) string { return r.ID })
 	out.Scenarios = mergeList(cur.Scenarios, next.Scenarios, prune, func(s domain.Scenario) string { return s.ID })
-	out.Channels = mergeList(cur.Channels, next.Channels, prune, func(c domain.Channel) string { return c.ID })
+	out.Platforms = mergeList(cur.Platforms, next.Platforms, prune, func(c domain.PlatformLayer) string { return c.Name })
 	out.Contacts = mergeList(cur.Contacts, next.Contacts, prune, func(c domain.Contact) string { return c.ID })
 	out.Groups = mergeList(cur.Groups, next.Groups, prune, func(g domain.Group) string { return g.ID })
 	out.Attributes = mergeList(cur.Attributes, next.Attributes, prune, func(a domain.AttributeDef) string { return a.Name })
@@ -145,7 +145,7 @@ func Diff(current, next *domain.Policy) []Change {
 	changes = append(changes, diffList("locale", localeList(current), localeList(next), func(l taggedLocale) string { return l.Tag })...)
 	changes = append(changes, diffList("role", current.Roles, next.Roles, func(r domain.Role) string { return r.ID })...)
 	changes = append(changes, diffList("scenario", current.Scenarios, next.Scenarios, func(s domain.Scenario) string { return s.ID })...)
-	changes = append(changes, diffList("channel", current.Channels, next.Channels, func(c domain.Channel) string { return c.ID })...)
+	changes = append(changes, diffList("platform", current.Platforms, next.Platforms, func(c domain.PlatformLayer) string { return c.Name })...)
 	changes = append(changes, diffList("contact", current.Contacts, next.Contacts, func(c domain.Contact) string { return c.ID })...)
 	changes = append(changes, diffList("group", current.Groups, next.Groups, func(g domain.Group) string { return g.ID })...)
 	changes = append(changes, diffList("familiarity", familiarityList(current), familiarityList(next), func(l taggedFamiliarity) string { return l.Level })...)

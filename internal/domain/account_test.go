@@ -11,11 +11,11 @@ import (
 
 func TestPlatformRegistry(t *testing.T) {
 	seen := map[string]bool{}
-	for i, p := range Platforms {
-		if i > 0 && Platforms[i-1].ID >= p.ID {
+	for i, p := range KnownPlatforms {
+		if i > 0 && KnownPlatforms[i-1].ID >= p.ID {
 			t.Errorf("Platforms not sorted by id at %s", p.ID)
 		}
-		if !platformRE.MatchString(p.ID) || p.Name["en"] == "" || p.Name["zh"] == "" {
+		if ValidatePlatformName(p.ID) != nil || CanonicalPlatform(p.ID) != p.ID || p.Name["en"] == "" || p.Name["zh"] == "" {
 			t.Errorf("platform %q: bad id or missing name", p.ID)
 		}
 		ids := 0
@@ -93,7 +93,7 @@ func TestNormalizeAccount(t *testing.T) {
 		{"empty dropped", Account{Platform: "wechat", Fields: map[string]string{"remark": "", "wxid": "wxid_x"}},
 			Account{Platform: "wechat", Fields: map[string]string{"wxid": "wxid_x"}}, ""},
 		{"no platform", Account{Fields: map[string]string{"id": "1"}}, Account{}, "platform is required"},
-		{"bad platform", Account{Platform: "We Chat", Fields: map[string]string{"id": "1"}}, Account{}, "lowercase"},
+		{"bad platform", Account{Platform: "We Chat", Fields: map[string]string{"id": "1"}}, Account{}, "has a space"},
 		{"no fields", Account{Platform: "wechat"}, Account{}, "no fields"},
 		{"id with space", Account{Platform: "wechat", Fields: map[string]string{"wxid": "wxid x"}}, Account{}, "wechat.wxid: must not contain spaces"},
 		{"bad phone hides value", Account{Platform: "wechat", Fields: map[string]string{"phone": "0138000000"}}, Account{}, "country code"},
@@ -247,7 +247,7 @@ func TestValidateAccounts(t *testing.T) {
 	want := map[string]string{
 		"contacts[0].accounts[1]":         "needs a label",
 		"contacts[0].accounts[4].label":   "listed twice",
-		"contacts[0].accounts[5]":         "lowercase",
+		"contacts[0].accounts[5]":         "has a space",
 		"contacts[0].accounts":            "at most one account can be primary",
 		"contacts[1].accounts[0].open_id": `also belongs to contact "c_zhang"`,
 	}

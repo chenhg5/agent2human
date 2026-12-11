@@ -14,17 +14,17 @@ import (
 type Counts struct {
 	Roles     int `json:"roles"`
 	Scenarios int `json:"scenarios"`
-	Channels  int `json:"channels"`
+	Platforms int `json:"platforms"` // platform layers with settings
 	Contacts  int `json:"contacts"`
 	Rules     int `json:"rules"`
 }
 
 func countsOf(p *domain.Policy) Counts {
-	return Counts{len(p.Roles), len(p.Scenarios), len(p.Channels), len(p.Contacts), len(p.Rules)}
+	return Counts{len(p.Roles), len(p.Scenarios), len(p.Platforms), len(p.Contacts), len(p.Rules)}
 }
 
 func (c Counts) String() string {
-	return fmt.Sprintf("%d roles, %d scenarios, %d channels, %d contacts, %d rules", c.Roles, c.Scenarios, c.Channels, c.Contacts, c.Rules)
+	return fmt.Sprintf("%d roles, %d scenarios, %d platforms, %d contacts, %d rules", c.Roles, c.Scenarios, c.Platforms, c.Contacts, c.Rules)
 }
 
 // ValidateResult is the outcome of ValidatePack.

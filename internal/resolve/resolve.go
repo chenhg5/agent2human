@@ -366,15 +366,16 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	if public != nil && channelID == "" {
 		channelID = public.Platform
 	}
-	var ch *domain.Channel
-	if channelID != "" {
-		for i := range p.Channels {
-			if p.Channels[i].ID == channelID {
-				ch = &p.Channels[i]
-			}
+	// Any platform name works: its layer applies (rules with scope
+	// platform:<name>, settings when it has any); nothing is "unknown".
+	var ch *domain.PlatformLayer
+	if channelID = domain.CanonicalPlatform(channelID); channelID != "" {
+		if err := domain.ValidatePlatformName(channelID); err != nil {
+			return nil, &NotFoundError{"invalid_platform", channelID}
 		}
+		ch = p.Platform(channelID)
 		if ch == nil {
-			return nil, &NotFoundError{"channel", channelID}
+			ch = &domain.PlatformLayer{Name: channelID}
 		}
 	}
 	b := &Brief{PolicyVersion: in.PolicyVersion,
@@ -389,7 +390,11 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		b.Template = []string{}
 	}
 	if ch != nil {
-		b.Channel = &Ref{ch.ID, ch.Name}
+		lang := "en"
+		if strings.HasPrefix(p.Locale, "zh") {
+			lang = "zh"
+		}
+		b.Channel = &Ref{ch.Name, domain.PlatformName(ch.Name, lang)}
 	}
 
 	var perKnobs []map[string]Knob
@@ -433,7 +438,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 			g := p.Group(id)
 			r := Recipient{ID: g.ID, Name: g.Name, Kind: g.Kind, Roles: []string{}, Locale: chatLocale(p, g)}
 			if ch != nil {
-				r.Reach = groupAccountsOn(g, domain.CanonicalPlatform(ch.ID))
+				r.Reach = groupAccountsOn(g, ch.Name)
 			}
 			b.To = append(b.To, r)
 			layers = chatLayers(p, g, sc, ch)
@@ -455,7 +460,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 				}
 			}
 			if ch != nil {
-				r.Reach = accountsOn(c, domain.CanonicalPlatform(ch.ID))
+				r.Reach = accountsOn(c, ch.Name)
 			}
 			b.To = append(b.To, r)
 			switch {
@@ -639,16 +644,6 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	if len(p.Sensitivity) == 0 {
 		b.Warnings = append(b.Warnings, "no_sensitivity_categories: the policy has no sensitivity categories, so nothing is withheld and the disclosure check finds nothing; add the defaults with a2h sensitivity add --defaults --dry-run")
 	}
-	if ch != nil {
-		caps := domain.ChannelCapabilities(ch.ID)
-		if ch.Capabilities != nil {
-			caps = *ch.Capabilities
-		}
-		if caps.MaxChars > 0 {
-			// The platform's own limit: a longer post cannot go out.
-			b.Checks = append(b.Checks, Check{RuleID: PlatformLimitRuleID, Type: "max_chars", Params: map[string]any{"value": caps.MaxChars}, Strength: "must", From: "channel:" + ch.ID})
-		}
-	}
 	// A rule with a ghostwrite_risk check asks for the user's approval of a
 	// ghostwritten message in one of its scenarios, and of one whose text is
 	// risky (draft check turns the failing hint into gate reasons).
@@ -706,7 +701,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 }
 
 // layersFor lists a recipient's layers from least to most specific.
-func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *domain.Channel, audience string) []layer {
+func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *domain.PlatformLayer, audience string) []layer {
 	ls := []layer{{name: "global", knobs: p.Knobs}, audienceLayer(p, audience)}
 	tag := p.EffectiveLocale(c)
 	loc := layer{name: "locale:" + tag}
@@ -748,7 +743,7 @@ func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *dom
 		ls = append(ls, layer{name: "scenario:" + sc.ID, knobs: sc.Knobs, disable: sc.DisableRules})
 	}
 	if ch != nil {
-		ls = append(ls, layer{name: "channel:" + ch.ID, knobs: ch.Knobs, disable: ch.DisableRules})
+		ls = append(ls, layer{name: "platform:" + ch.Name, knobs: ch.Knobs, disable: ch.DisableRules})
 	}
 	ls = append(ls, layer{name: "contact:" + c.ID, knobs: c.Knobs, disable: c.DisableRules})
 	return withPacks(p, ls)
@@ -1056,7 +1051,7 @@ func tightenChecks(checks []Check) []Check {
 	return out
 }
 
-var layerRank = map[string]int{"global": 0, "audience": 1, "locale": 2, "role": 3, "familiarity": 4, "attr": 5, "group_kind": 6, "tag": 7, "scenario": 8, "channel": 9, "group": 10, "contact": 11}
+var layerRank = map[string]int{"global": 0, "audience": 1, "locale": 2, "role": 3, "familiarity": 4, "attr": 5, "group_kind": 6, "tag": 7, "scenario": 8, "platform": 9, "group": 10, "contact": 11}
 
 // sortRules orders rules by layer type (global, role, scenario, channel,
 // contact), then by layer position (role chains parent → child, recipients
@@ -1098,8 +1093,8 @@ func attrLayers(p *domain.Policy, attrs map[string]string) []layer {
 
 // chatLayers lists a chat's (or public place's) own layers: global →
 // audience:group|public → locale → group_kind:<kind> → attributes →
-// scenario → channel → group:<id>.
-func chatLayers(p *domain.Policy, g *domain.Group, sc *domain.Scenario, ch *domain.Channel) []layer {
+// scenario → platform → group:<id>.
+func chatLayers(p *domain.Policy, g *domain.Group, sc *domain.Scenario, ch *domain.PlatformLayer) []layer {
 	ls := []layer{{name: "global", knobs: p.Knobs}, audienceLayer(p, g.Audience())}
 	tag := chatLocale(p, g)
 	loc := layer{name: "locale:" + tag}
@@ -1112,7 +1107,7 @@ func chatLayers(p *domain.Policy, g *domain.Group, sc *domain.Scenario, ch *doma
 		ls = append(ls, layer{name: "scenario:" + sc.ID, knobs: sc.Knobs, disable: sc.DisableRules})
 	}
 	if ch != nil {
-		ls = append(ls, layer{name: "channel:" + ch.ID, knobs: ch.Knobs, disable: ch.DisableRules})
+		ls = append(ls, layer{name: "platform:" + ch.Name, knobs: ch.Knobs, disable: ch.DisableRules})
 	}
 	return withPacks(p, append(ls, layer{name: "group:" + g.ID, knobs: g.Knobs, disable: g.DisableRules}))
 }
@@ -1302,10 +1297,6 @@ func stringList(v any) []string {
 	}
 	return nil
 }
-
-// PlatformLimitRuleID marks the checks a channel's capabilities add (its
-// character limit): they come from the platform, not from a rule.
-const PlatformLimitRuleID = "platform_limit"
 
 // contactNames lists every contact's name and aliases, longest first, for
 // the contact_names check.

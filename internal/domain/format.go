@@ -11,21 +11,19 @@ type IdentityFormat struct {
 	Footer *string `yaml:"footer,omitempty" json:"footer,omitempty"`
 }
 
+// Capabilities say how a message can be laid out on a platform: cards,
+// folded details, a footer, Markdown. They are a2h's internal defaults for
+// a few known platforms (ChannelCapabilities), not something users
+// configure; any other platform gets plain text.
 type Capabilities struct {
 	Card        bool `yaml:"card" json:"card"`
 	Collapsible bool `yaml:"collapsible" json:"collapsible"`
 	Footer      bool `yaml:"footer" json:"footer"`
 	Markdown    bool `yaml:"markdown" json:"markdown"`
-	// Platform limits (defaults a2h ships for public platforms; editable,
-	// not authoritative platform rules): the body's and the title's
-	// character limits (0: none), whether hashtags are used, and whether
-	// the channel is a public feed.
-	MaxChars      int  `yaml:"max_chars,omitempty" json:"max_chars,omitempty"`
-	TitleMaxChars int  `yaml:"title_max_chars,omitempty" json:"title_max_chars,omitempty"`
-	Hashtags      bool `yaml:"hashtags,omitempty" json:"hashtags,omitempty"`
-	Public        bool `yaml:"public,omitempty" json:"public,omitempty"`
 }
 
+// ChannelCapabilities are the layout capabilities a2h assumes for a
+// platform: plain text unless it is one it knows renders more.
 func ChannelCapabilities(id string) Capabilities {
 	switch CanonicalPlatform(id) {
 	case "lark":

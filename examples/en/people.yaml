@@ -1,19 +1,16 @@
 # Synthetic address book for trying a2h in English. Every person, number and
 # id here is made up. Load it on top of the English default policy:
 #   a2h init --lang en && a2h policy apply --file examples/en/people.yaml
-version: 3
+version: 6
 
-channels:
-  - id: slack
-    name: Slack
+platforms:
+  - name: slack
     description: Slack direct message
     knobs: {length: {max_chars: 500}}
-  - id: wechat
-    name: WeChat
+  - name: wechat
     description: WeChat direct message, sent with computer use
     knobs: {length: {max_chars: 300}}
-  - id: email
-    name: Email
+  - name: email
     knobs: {structure: context_first}
 
 contacts:

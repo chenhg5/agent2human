@@ -1,6 +1,6 @@
 # Policy packs
 
-A policy pack is a YAML file that declares communication policy: global style knobs, roles, scenarios, channels, contacts and rules. `a2h policy apply --file pack.yaml` loads it; `a2h policy export` prints the stored policy in the same format. `a2h init` loads the built-in Chinese default pack (`internal/policy/default.yaml`); `a2h init --lang en` loads the English one (`internal/policy/default.en.yaml`). Both have the same roles, scenarios and rule ids.
+A policy pack is a YAML file that declares communication policy: global style knobs, roles, scenarios, platforms, contacts and rules. `a2h policy apply --file pack.yaml` loads it; `a2h policy export` prints the stored policy in the same format. `a2h init` loads the built-in Chinese default pack (`internal/policy/default.yaml`); `a2h init --lang en` loads the English one (`internal/policy/default.en.yaml`). Both have the same roles, scenarios and rule ids.
 
 ```sh
 a2h policy validate --file team.yaml          # check only
@@ -31,9 +31,8 @@ scenarios:
   - id: bad_news
     name: Deliver bad news
     template: [summary, impact, plan, ask]
-channels:
-  - id: slack
-    name: Slack
+platforms:
+  - name: slack
     knobs: {length: {max_chars: 500}}
 contacts:
   - id: c_dana
@@ -76,7 +75,7 @@ Every object has an `id`: lowercase letters, digits and `_`, starting with a let
 | `locales` | map of BCP 47 tag to `{description, knobs, rules[], disable_rules, acknowledgements[]}` (see Locale); `acknowledgements` replaces the words `draft check` treats as a bare acknowledgement (`ack_only`) |
 | `roles[]` | `id`, `name`, `extends` (parent role id), `description`, `knobs`, `disable_rules` |
 | `scenarios[]` | `id`, `name`, `description`, `template` (ordered section names), `knobs`, `disable_rules` |
-| `channels[]` | `id`, `name`, `description`, `knobs`, `disable_rules`, optional `capabilities` |
+| `platforms[]` | `name` (any platform name), `description`, `knobs`, `disable_rules`: the platform's layer (see Platforms below) |
 | `contacts[]` | `id`, `name`, `locale`, `org`, `title`, `notes`, `roles[]` (`{role, primary}`; at most one primary), `identities[]`, `accounts[]`, `tags[]`, `aliases[]`, `responsibilities[]`, `familiarity`, `reports_to`, `attrs`, `knobs`, `disable_rules` |
 | `groups[]` | `id`, `name`, `kind` (`chat`, `team`, `project`), `purpose`, `locale`, `aliases[]`, `members[]` (`{contact, role, key}`), `links[]` (group ids), `accounts[]` (chats only), `attrs`, `knobs`, `disable_rules` (see Groups) |
 | `familiarity` | map of level to `{description, adjust, disable_rules}` (see Familiarity) |
@@ -132,7 +131,7 @@ Every draft is for one of three audiences, reported as `audience` in `brief get`
 | `group` | a chat whose members are roughly known (Slack channel, Lark group, WeChat group) | `--to <chat id>` |
 | `public` | a public place whose readers are not known in advance (Twitter/X followers, WeChat Moments, Xiaohongshu, a WeChat official account) | `--to <public place id>`, on its own |
 
-Each audience is a layer right after global ("Anywhere", the baseline for every audience): global → `audience:<kind>` → locale → roles → familiarity → attributes → tags → scenario → channel → the contact or group. Rules and knobs hang on it with `scope: audience:dm|group|public`, and `audiences:` gives each a `description`, `knobs` and `disable_rules`. The scope `group_kind:chat` keeps working and means the same as `audience:group`. Exceptions (`rule off --scope audience:public`, `exception_of`) work on it like on any layer.
+Each audience is a layer right after global ("Anywhere", the baseline for every audience): global → `audience:<kind>` → locale → roles → familiarity → attributes → tags → scenario → platform → the contact or group. Rules and knobs hang on it with `scope: audience:dm|group|public`, and `audiences:` gives each a `description`, `knobs` and `disable_rules`. The scope `group_kind:chat` keeps working and means the same as `audience:group`. Exceptions (`rule off --scope audience:public`, `exception_of`) work on it like on any layer.
 
 ```yaml
 audiences:
@@ -140,15 +139,15 @@ audiences:
   public: {description: Public posts, knobs: {emoji: none}}
 ```
 
-**Public places.** A public place is a group with `kind: public`: a `name`, a `platform` (a channel id: `twitter`, `wechat_moments`, `xiaohongshu`, `wechat_official`, or one you add), an `audience_note` saying who reads it, optional `accounts` for your handle, and no members. `a2h group add --id p_twitter --name "My Twitter" --kind public --platform twitter --audience-note "followers, mostly developers" [--handle @me]`. Guardrails a2h applies to every draft to it, whatever the layers say:
+**Public places.** A public place is a group with `kind: public`: a `name`, a `platform` (any name: `twitter`, `xiaohongshu`, `mastodon`, a name in your own language), an `audience_note` saying who reads it, optional `accounts` for your handle, and no members. `a2h group add --id p_twitter --name "My Twitter" --kind public --platform twitter --audience-note "followers, mostly developers" [--handle @me]`. Guardrails a2h applies to every draft to it, whatever the layers say:
 
 - **Only public information.** Its clearance is always `public`; a higher `clearance` on it is a validation error, and no wider layer raises it.
 - **Posted as you.** The default identity is `as_user` (the group's own `identity.mode` can change it), so ghostwriting's rules apply, `as_user_high_risk` included.
-- **On its platform.** The brief uses the platform as its channel: its limits are checked and its format applies (plain unless the platform's capabilities say otherwise).
+- **On its platform.** The brief uses the place's platform: rules on `platform:<name>` (its limits, say) apply, and the text is plain unless a2h knows the platform renders more.
 
 A public place is written to on its own: `--to p_twitter,c_li` is exit 2 `public_alone`. `brief get` needs no `--scenario` for it.
 
-**Platform limits.** A channel's `capabilities` describe the platform: `card`, `collapsible`, `footer`, `markdown`, and `max_chars` (body limit), `title_max_chars` (title limit, for platforms with a title), `hashtags` and `public` (a public feed). `max_chars` becomes a must check of type `max_chars` with rule id `platform_limit`, from `channel:<id>`; a draft's optional `title` is checked against `title_max_chars` (check `title_max_chars`, same rule id). The default packs ship `twitter` (280), `wechat_moments`, `xiaohongshu` (title 20, body 1000, hashtags) and `wechat_official` (title 64): these numbers are defaults you can edit (`a2h channel update --id twitter --max-chars 4000`), not authoritative platform rules. `a2h channel list|add|update` manage channels.
+**Platforms.** A platform is just a name, and any name works: in accounts (`platform: mastodon`), public places, `--channel` of `brief get` and `draft check`, and `message log --platform`. a2h knows some messaging platforms (lark, slack, wechat, wecom, dingtalk, teams, telegram, whatsapp, discord): their aliases are folded (`feishu` and the Chinese name of Feishu are `lark`; names are lower-cased) and `a2h platform list` suggests their account fields. That is a hint, never a list of what is allowed. Nothing about a platform is configured: what a platform expects is written as ordinary rules on the scope `platform:<name>` (`channel:<id>` is the same scope), for example `a2h rule add --scope platform:twitter --kind must --text "At most 280 characters" --check max_chars:280` or `--check title_max_chars:20` for a title. Those rules apply to every draft that goes out on that platform: to a public place on it, or with `--channel <name>`. The platform layer sits where channels used to (after the scenario, before the contact or group); it can also hold knobs (`a2h knob set --scope platform:<name>`), turned-off rules (`rule off --scope platform:<name>`) and packs (`pack attach --scope platform:<name>`). A rule can also hang on one public place (`group:<id>`). a2h ships no platform rules: ask the user for a platform's limits rather than guessing.
 
 ### Packs
 
@@ -211,7 +210,7 @@ sensitivity:
     description: Pay, bonuses and equity
 ```
 
-`clearance` is a knob (`public` < `internal` < `confidential` < `restricted`): what a recipient may be told. Only the global layer, roles, contacts and groups may set it; on a locale, scenario, channel or attribute layer it is a validation error (familiarity has no knobs). Several recipients get the lowest; a chat gets the lowest of its own setting and every member's, key or not. A brief withholds every category above that level and adds the must check `disclosure`. The default packs give `customer`, `user`, `partner` and `intern` public, `peer`, `cross_team` and `report` internal, `manager` confidential and `boss` restricted, and ship six categories. Reading a format 1 or 2 pack, and migration 0008, give roles with those ids the same clearance when they set none. Migration 0008 adds no categories: after upgrading from v0.2 run `a2h sensitivity add --defaults` (`--lang zh|en`, `--dry-run`), which adds the default pack's six and skips ids that exist. With no categories at all, `brief get`, `draft check` and `disclosure check` warn `no_sensitivity_categories`.
+`clearance` is a knob (`public` < `internal` < `confidential` < `restricted`): what a recipient may be told. Only the global layer, roles, contacts and groups may set it; on a locale, scenario, platform or attribute layer it is a validation error (familiarity has no knobs). Several recipients get the lowest; a chat gets the lowest of its own setting and every member's, key or not. A brief withholds every category above that level and adds the must check `disclosure`. The default packs give `customer`, `user`, `partner` and `intern` public, `peer`, `cross_team` and `report` internal, `manager` confidential and `boss` restricted, and ship six categories. Reading a format 1 or 2 pack, and migration 0008, give roles with those ids the same clearance when they set none. Migration 0008 adds no categories: after upgrading from v0.2 run `a2h sensitivity add --defaults` (`--lang zh|en`, `--dry-run`), which adds the default pack's six and skips ids that exist. With no categories at all, `brief get`, `draft check` and `disclosure check` warn `no_sensitivity_categories`.
 
 ### Attributes
 
@@ -242,7 +241,7 @@ Every attribute needs a `description`. Names follow the id rules and cannot be a
 | `ask_style` | `options`, `open` |
 | `timing` | `{timezone: Asia/Shanghai, quiet_hours: "22:00-09:00", cooldown_minutes: n}` |
 
-When a brief is built, the most specific layer that sets a knob wins (global → locale → role chain parent to child → scenario → channel → contact), and numeric limits (`max_chars`, `max_lines`, `cooldown_minutes`) take the smallest value across layers.
+When a brief is built, the most specific layer that sets a knob wins (global → locale → role chain parent to child → scenario → platform → contact), and numeric limits (`max_chars`, `max_lines`, `cooldown_minutes`) take the smallest value across layers.
 
 ### Identities
 
@@ -276,7 +275,7 @@ accounts:
 
 For a single account per platform, the map form also works: `accounts: {lark: {open_id: ou_example}}`. Export always writes the list.
 
-- `platform`: an open string, `[a-z][a-z0-9_]*`. `a2h platform list` shows the known platforms (lark, slack, wechat, wecom, dingtalk, teams, telegram, whatsapp, discord) and their fields.
+- `platform`: any name, without spaces, colons or commas (at most 40 characters), lower-cased; known platforms' aliases are folded. `a2h platform list` shows the known platforms (lark, slack, wechat, wecom, dingtalk, teams, telegram, whatsapp, discord) and their usual fields.
 - `label`: required when a contact has a second account on the same platform; `(platform, label)` is unique per contact.
 - Every other key is a platform field, `[a-z][a-z0-9_]*`, with a string value.
 
@@ -294,7 +293,7 @@ The registry decides for known platforms. For any other field, and on unknown pl
 | Field | Values |
 |---|---|
 | `id` | unique rule id |
-| `scope` | `global`, or `locale:<tag>`, `role:<id>`, `familiarity:<level>`, `attr:<name>=<value>`, `group_kind:<kind>`, `tag:<name>`, `scenario:<id>`, `channel:<id>`, `group:<id>`, `contact:<id>` |
+| `scope` | `global`, or `locale:<tag>`, `role:<id>`, `familiarity:<level>`, `attr:<name>=<value>`, `group_kind:<kind>`, `tag:<name>`, `scenario:<id>`, `platform:<name>` (`channel:<id>` is read as the same), `group:<id>`, `contact:<id>` |
 | `category` | `tone`, `structure`, `content`, `taboo`, `timing`, `approval`, `format` |
 | `statement` | one sentence a person can read |
 | `strength` | `must`, `should`, `avoid` |
@@ -339,7 +338,7 @@ rules:
     enforcement: [guide, judge]
 ```
 
-Layers apply from wide to narrow: global ("Anywhere"), the audience (`audience:dm|group|public`), locale, roles, familiarity, attributes, tags (by name), scenario, channel, then the contact (or, in a group brief, the group); a pack's rules and knobs sit at the layer it is attached to. Rules add up; a narrower layer's knob overrides a wider one's; a narrower layer's `disable_rules` turns off any rule of a wider layer. `a2h contact rules --id <c>` lists every rule and knob that applies to a person with its source and status: `active`, `off` (their own `disable_rules`) or `overridden` (a narrower shared layer's, such as a tag). Rules of groups the person is in are listed with `only_in`. `a2h tag update --name <t> --to <new>` renames a tag on contacts, rule scopes and its layer; `a2h tag remove` takes it off everyone and deletes its rules.
+Layers apply from wide to narrow: global ("Anywhere"), the audience (`audience:dm|group|public`), locale, roles, familiarity, attributes, tags (by name), scenario, platform, then the contact (or, in a group brief, the group); a pack's rules and knobs sit at the layer it is attached to. Rules add up; a narrower layer's knob overrides a wider one's; a narrower layer's `disable_rules` turns off any rule of a wider layer. `a2h contact rules --id <c>` lists every rule and knob that applies to a person with its source and status: `active`, `off` (their own `disable_rules`) or `overridden` (a narrower shared layer's, such as a tag). Rules of groups the person is in are listed with `only_in`. `a2h tag update --name <t> --to <new>` renames a tag on contacts, rule scopes and its layer; `a2h tag remove` takes it off everyone and deletes its rules.
 
 Rule versions are not part of the pack: a2h starts each rule at version 1 and bumps it whenever an apply changes it.
 
@@ -370,6 +369,7 @@ rules:
 | Type | Params |
 |---|---|
 | `max_chars`, `max_lines`, `emoji_max`, `question_max`, `mention_max` | `value`: integer ≥ 0 |
+| `title_max_chars` | `value`: integer ≥ 0; checks the draft's optional `title` (a draft without one passes) |
 | `forbid_terms`, `require_any` | `terms`: list of strings |
 | `regex_forbid` | `patterns`: list of regular expressions (Go RE2 syntax) |
 | `link_domain_allow` | `domains`: list of domains |
@@ -391,7 +391,7 @@ Locale is a policy dimension of its own. People in different places write differ
 - Locales are BCP 47 tags (`zh-CN`, `en-US`, `ja-JP`, `zh-Hant-TW`); case is normalized (`en_us` becomes `en-US`).
 - A contact's `locale` is its own, else the policy's `locale`, else derived from the global `language` knob (`en` gives `en-US`, otherwise `zh-CN`).
 - The `locales:` section gives each locale a layer with `knobs`, `rules` and `disable_rules`. Rules written under `locales.<tag>.rules` get `scope: locale:<tag>`; top-level rules may also use that scope. A tag does not need an entry to be used.
-- The brief resolves global → **locale** → role chain → scenario → channel → contact, and items from this layer show `from: locale:<tag>`. The brief has `locale` and each recipient `to[].locale`.
+- The brief resolves global → **locale** → role chain → scenario → platform → contact, and items from this layer show `from: locale:<tag>`. The brief has `locale` and each recipient `to[].locale`.
 - Recipients with different locales in one brief get a warning: one message rarely fits both ways of writing, so send one per locale.
 - Check messages (suggestions, notes, `next`) are rendered in the language of the brief's locale (`en-*` English, `zh-*` Chinese), falling back to the `language` knob.
 - Checker parameters can depend on the locale: attach a rule with a check to the locale layer, e.g. a `commitment_terms` list for `de-DE` or a stricter `question_max` for another locale, instead of changing code.
@@ -460,10 +460,6 @@ knobs:
   identity:
     mode: agent
     footer: Sent by an agent
-channels:
-  - id: lark
-    name: Feishu
-    capabilities: {card: true, collapsible: true, markdown: true, footer: true}
 ```
 
 The default layout is `plain`. With `layered`, the summary and ask form the conclusion, while points and links form the details. Line and character limits apply to the conclusion, and the smallest configured `details_max_lines` caps the details across policy layers. Facts count toward the details limit and stay private. Other content checks continue to cover the whole draft.
@@ -482,12 +478,12 @@ Some people skip messages that look written by an agent. For them the agent can 
 
 `a2h contact update --id <c> --identity-mode agent|as_user|as_user_direct` (or `a2h group update --identity-mode ...`; over HTTP, `PATCH /api/contacts/{id}` or `PATCH /api/groups/{id}` with `identity_mode`). Guardrails:
 
-- **Where.** Only on a role, contact, group or channel; at the top level, a locale, scenario or attribute it is an error.
+- **Where.** Only on a role, contact, group or platform; at the top level, a locale, scenario or attribute it is an error.
 - **Consent.** Turning ghostwriting on for a layer (agent to `as_user` or `as_user_direct`, or `as_user` to `as_user_direct`) needs the user's confirmation, like other risky changes: `--dry-run` returns `warnings` that say what will happen ("From now on, messages to … go out in your voice without the agent's signature, directly, without your review"); the real change needs `--yes` (HTTP `?confirm=1`), else exit 2 `confirmation_required`. `knob set` and `policy apply` take `--yes` the same way. Turning it down needs nothing.
 - **Other approvals stay.** `as_user_direct` turns off `as_user_high_risk` for that person only. Other approve rules that reach them (such as the boss role's `boss_approval`) stay on: the dry run lists them in `still_approve` (`[{person | group, rule_id, text, kind, source: {layer, id, name}}]`; in the CLI under `details`) so the user can decide whether to turn them off too (`a2h rule off --id <rule> --for <c> --yes`).
-- **External people.** For contacts whose role is, or extends, `customer` or `partner`, ghostwriting set on a role, group or channel does not apply (warning `as_user_blocked_external`); only their own contact entry can turn it on, and the brief then warns `as_user_external`.
+- **External people.** For contacts whose role is, or extends, `customer` or `partner`, ghostwriting set on a role, group or platform does not apply (warning `as_user_blocked_external`); only their own contact entry can turn it on, and the brief then warns `as_user_external`.
 - **One voice per message.** With several recipients, the message is ghostwritten only if every one of them is set to `as_user` or `as_user_direct` (otherwise warning `as_user_mixed`); if any is `as_user`, the message is `as_user`. A chat counts as itself, not as its key members.
-- **Plain text.** A ghostwritten brief's format is always `plain`, with markdown, cards, folded details and the footer off whatever the channel can do; `draft render` gives text.
+- **Plain text.** A ghostwritten brief's format is always `plain`, with markdown, cards, folded details and the footer off whatever the platform can do; `draft render` gives text.
 - **Never deny being an agent.** The default packs' rule `no_denying_agent` blocks drafts such as "I'm not a bot" (exit 22) in every mode, so a direct question "are you a bot?" is still answered honestly. It is a rule like any other: the user can change or remove it, and a2h follows the policy.
 - **Records.** `message log add --identity as_user|as_user_direct` (or a check made while ghostwriting) records it; `message log list --identity ...` lists them.
 
@@ -499,11 +495,13 @@ Some people skip messages that look written by an agent. For them the agent can 
 
 A ghostwriting brief has a `voice` section: average and 90th-percentile length, punctuation, emoji, openings, closings, phrases, how the user addresses this person, and the user's example sentences, the ones for this person first, then the overall ones, each with its source (`contact:<id>` or `overall`). The statistics come from setup (`style_observed`), the examples from `a2h style example add [--contact <c>]`; neither is in policy packs. The draft check adds a `voice_match` hint (strength `hint`): more than twice the user's average length, emoji from someone who never uses them, or another form of address. A hint never changes the verdict.
 
-Feishu supports cards, collapsible sections, Markdown and footers. Slack supports Markdown and footers and places layered details in a thread. Email is Markdown-capable. WeChat and SMS use plain text. Omit `capabilities` to use the built-in defaults for that channel. In an explicit mapping, omitted flags are false.
+What a platform can render is a2h's own default, not a setting: Feishu (lark) supports cards, collapsible sections, Markdown and footers; Slack supports Markdown and footers and places layered details in a thread; email is Markdown-capable; every other platform gets plain text.
 
 ## Format versions
 
-`version: 5` (a2h v0.7) added `audiences` and the scope `audience:<kind>`, `packs` and the scope `pack:<id>`, groups of kind `public` (`platform`, `audience_note`), the channel capabilities `max_chars`, `title_max_chars`, `hashtags` and `public`, and the rule fields `when` and `exception_of`. a2h writes format 5 and reads 1 to 5. Opening a database from before v0.7 moves its work habits into pack `work` once (a policy version with source `migration`): the default rules listed above that still sit at global, with their text, kind, why, `when` and `disable_rules` entries, and the global knobs length, structure, ask_style and quiet hours. Rules you added at global stay there; default rules you removed stay removed. It also adds pack `public_post`, the audience layers and the public platforms where missing. Pack `work` is attached right after global for dm and group, so every existing contact's and chat's rules, settings and draft verdicts stay the same (tested against a v0.6.0 database).
+`version: 6` (a2h v0.8) replaced `channels` with `platforms`: the layer of any platform name, holding only `description`, `knobs` and `disable_rules`. Rules hang on `platform:<name>`; `channel:<id>` is read as the same scope. a2h writes format 6 and reads 1 to 6. A `channels` list in an older pack is read as platform layers (entries without settings are dropped), and a channel's `max_chars` and `title_max_chars` capabilities become must rules on `platform:<id>` with a `max_chars` or `title_max_chars` check ("The body is at most 280 characters"); its other capabilities are ignored, since what a platform renders is a2h's own default. Opening a v0.7 database does the same once (a policy version with source `migration`): a preset public platform (`twitter`, `wechat_moments`, `xiaohongshu`, `wechat_official`) that nobody changed and no public place, rule or pack uses is removed; every other channel's limits become rules, so each public place's verdicts stay the same (tested against a v0.7.0 database). The rules are named `<platform>_max_chars` and `<platform>_title_max_chars`.
+
+`version: 5` (a2h v0.7) added `audiences` and the scope `audience:<kind>`, `packs` and the scope `pack:<id>`, groups of kind `public` (`platform`, `audience_note`), the channel capabilities `max_chars`, `title_max_chars`, `hashtags` and `public` (replaced by rules in format 6), and the rule fields `when` and `exception_of`. Opening a database from before v0.7 moves its work habits into pack `work` once (a policy version with source `migration`): the default rules listed above that still sit at global, with their text, kind, why, `when` and `disable_rules` entries, and the global knobs length, structure, ask_style and quiet hours. Rules you added at global stay there; default rules you removed stay removed. It also adds pack `public_post`, the audience layers and the public platforms where missing. Pack `work` is attached right after global for dm and group, so every existing contact's and chat's rules, settings and draft verdicts stay the same (tested against a v0.6.0 database).
 
 `version: 4` (a2h v0.5) added `tags` and the rule scope `tag:<name>`, and the rule field `why`. a2h writes format 4 and reads 1 to 4. Migration 0013 makes stored `should` and `avoid` rules overridable, as a pack without `overridable` already had them.
 

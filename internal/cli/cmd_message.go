@@ -36,7 +36,7 @@ func messageCommands() []*Command {
 				{Name: "platform", Type: FlagString, Description: "Platform it went out on, e.g. wechat"},
 				{Name: "account", Type: FlagString, Identity: true, Description: "Account it went to: platform.field=value (from a2h contact reach)"},
 				{Name: "scenario", Type: FlagString, Description: "Scenario id (default: the check's)"},
-				{Name: "channel", Type: FlagString, Description: "Channel id (default: the check's)"},
+				{Name: "channel", Type: FlagString, Description: "Platform it went out on (default: the check's)"},
 				{Name: "approved-by", Type: FlagString, Description: "Who approved it, when the brief's gate required approval"},
 				{Name: "approved-at", Type: FlagString, Description: "RFC 3339 time of approval (default: now, when --approved-by is given)"},
 				{Name: "error", Type: FlagString, Description: "What went wrong, for status failed"},

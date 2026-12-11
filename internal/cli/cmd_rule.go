@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"github.com/chenhg5/agent2human/internal/app"
@@ -13,7 +14,7 @@ import (
 func ruleEditCommands() []*Command {
 	write := []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict, ExitDryRun}
 	read := []int{ExitOK, ExitUsage, ExitNotFound}
-	scopeHelp := "Where it hangs: global (anywhere), audience:dm|group|public, role:<id>, tag:<name>, group:<id> or contact:<id>"
+	scopeHelp := "Where it hangs: global (anywhere), audience:dm|group|public, platform:<any name>, role:<id>, tag:<name>, group:<id> or contact:<id>"
 	kindHelp := "must, should (better to), avoid (try not to), no_topic (never bring up) or approve (the user checks it first)"
 	ruleOut := "{rule: {id, scope, source, text, kind, why, when, exception_of, excepted_by[], auto_check, can_turn_off, affects}, warning, maybe_conflicts[{rule_id, text, reason}], changes[], policy_version}"
 	forFlag := Flag{Name: "for", Type: FlagString, Description: "Contact id (same as --scope contact:<id>)"}
@@ -29,6 +30,7 @@ func ruleEditCommands() []*Command {
 				{`a2h rule add --scope role:boss --kind should --text "Lead with the conclusion"`, ""},
 				{`a2h rule add --scope tag:key_account --kind avoid --text 'Never say "guarantee"' --why "Legal asked"`, "quoted words become a programmatic check"},
 				{`a2h rule add --scope contact:c_zhang --kind approve --text "Show me anything about the budget first"`, ""},
+				{`a2h rule add --scope platform:mastodon --kind must --text "At most 500 characters" --check max_chars:500`, "any platform name"},
 			},
 			Flags: []Flag{
 				{Name: "scope", Type: FlagString, Description: scopeHelp + " (or --pack)"},
@@ -37,6 +39,7 @@ func ruleEditCommands() []*Command {
 				{Name: "kind", Type: FlagString, Required: true, Enum: domain.RuleKinds, Description: kindHelp},
 				{Name: "why", Type: FlagString, Description: "Why the rule exists (optional)"},
 				{Name: "id", Type: FlagString, Description: "Rule id (default: r_NNNN)"},
+				{Name: "check", Type: FlagString, Description: "A programmatic check, type:value: max_chars:280, title_max_chars:20, max_lines:5, forbid_terms:a|b"},
 				exceptionFlags[0], exceptionFlags[1],
 			},
 			Mutates: true, ExitCodes: write, Output: ruleOut,
@@ -52,9 +55,13 @@ func ruleEditCommands() []*Command {
 				if scope == nil {
 					return nil, usageError("missing_flag", "pass --scope <scope> or --pack <id>", "rule add needs --scope or --pack")
 				}
+				chk, err := parseCheckFlag(ctx.String("check"))
+				if err != nil {
+					return nil, err
+				}
 				return withService(ctx, func(s svc) (any, error) {
 					res, err := s.AddRule(app.RuleInput{ID: ctx.String("id"), Scope: scope, Text: ctx.Optional("text"), Kind: ctx.Optional("kind"), Why: ctx.Optional("why"),
-						ExceptionOf: ctx.Optional("exception-of"), Confirm: ctx.Bool("yes")}, ctx.DryRun)
+						ExceptionOf: ctx.Optional("exception-of"), Confirm: ctx.Bool("yes"), Check: chk}, ctx.DryRun)
 					return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
 				})
 			},
@@ -171,7 +178,7 @@ func ruleEditCommands() []*Command {
 				{"a2h knob set --scope tag:key_account --unset emoji", "back to the wider layers' value"},
 			},
 			Flags: []Flag{
-				{Name: "scope", Type: FlagString, Required: true, Description: "global, role:<id>, tag:<name>, group:<id>, contact:<id>, locale:<tag>, scenario:<id> or channel:<id>"},
+				{Name: "scope", Type: FlagString, Required: true, Description: "global, role:<id>, tag:<name>, group:<id>, contact:<id>, locale:<tag>, scenario:<id> or platform:<name>"},
 				{Name: "set", Type: FlagString, Repeatable: true, Description: "path=value, e.g. formality=4 or length.max_lines=3 (see docs/policy.md)"},
 				{Name: "unset", Type: FlagString, Repeatable: true, Description: "Setting path to clear"},
 				{Name: "yes", Type: FlagBool, Default: false, Description: "Confirm turning on ghostwriting (identity.mode) after the user agreed"},
@@ -330,4 +337,48 @@ func knobPatch(sets, unsets []string) ([]byte, error) {
 		}
 	}
 	return json.Marshal(root)
+}
+
+// parseCheckFlag reads --check type[:value]: a number for a value param
+// (max_chars:280), a |-separated list for terms, domains or patterns
+// (forbid_terms:a|b). nil when not given.
+func parseCheckFlag(v string) (map[string]any, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return nil, nil
+	}
+	typ, arg, _ := strings.Cut(v, ":")
+	params, ok := domain.CheckTypes[typ]
+	if !ok {
+		return nil, usageError("invalid_check", "use one of "+strings.Join(domain.CheckTypeNames(), ", ")+", e.g. --check max_chars:280", "unknown check type %q", typ)
+	}
+	spec := map[string]any{"type": typ}
+	if arg == "" {
+		return spec, nil
+	}
+	if kind, ok := params["value"]; ok {
+		if kind == "int" {
+			n, err := strconv.Atoi(arg)
+			if err != nil {
+				return nil, usageError("invalid_check", "give a whole number, e.g. --check "+typ+":280", "%s needs a number, got %q", typ, arg)
+			}
+			spec["value"] = n
+		} else {
+			spec["value"] = arg
+		}
+		return spec, nil
+	}
+	for _, list := range []string{"terms", "domains", "patterns"} {
+		if _, ok := params[list]; ok {
+			var items []any
+			for _, t := range strings.Split(arg, "|") {
+				if t = strings.TrimSpace(t); t != "" {
+					items = append(items, t)
+				}
+			}
+			spec[list] = items
+			return spec, nil
+		}
+	}
+	return nil, usageError("invalid_check", "add it in a policy pack with its params (docs/policy.md)", "check %s takes no value on the command line", typ)
 }

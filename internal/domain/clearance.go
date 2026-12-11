@@ -94,9 +94,9 @@ func (p *Policy) clearanceOutsideLayers(add func(path, format string, args ...an
 			add(fmt.Sprintf("scenarios[%d].knobs.clearance", i), msg)
 		}
 	}
-	for i, c := range p.Channels {
+	for i, c := range p.Platforms {
 		if c.Knobs != nil && c.Knobs.Clearance != nil {
-			add(fmt.Sprintf("channels[%d].knobs.clearance", i), msg)
+			add(fmt.Sprintf("platforms[%d].knobs.clearance", i), msg)
 		}
 	}
 	for i, d := range p.Attributes {

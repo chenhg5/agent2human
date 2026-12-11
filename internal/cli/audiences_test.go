@@ -56,6 +56,8 @@ func TestPublicAudience(t *testing.T) {
 	ok(t, home, nil, "contact", "add", "--id", "c_wang", "--name", "王建国", "--role", "peer", "--alias", "老王")
 	ok(t, home, nil, "group", "add", "--id", "g_dev", "--name", "研发群", "--kind", "chat")
 	ok(t, home, nil, "group", "add", "--id", "p_twitter", "--name", "我的推特", "--kind", "public", "--platform", "twitter", "--audience-note", "关注者，多是开发者")
+	// The platform's limit is an ordinary rule on platform:twitter.
+	ok(t, home, nil, "rule", "add", "--scope", "platform:twitter", "--kind", "must", "--text", "正文不超过 280 字", "--check", "max_chars:280", "--id", "twitter_limit")
 	assertError(t, run(t, home, "group", "add", "--id", "p_bad", "--name", "x", "--kind", "public"), ExitUsage, "invalid_input")
 	assertError(t, run(t, home, "group", "update", "--id", "p_twitter", "--clearance", "confidential"), ExitUsage, "invalid_input")
 
@@ -94,7 +96,7 @@ func TestPublicAudience(t *testing.T) {
 	if got := strings.Join(failedSnippets(d, "public_no_internal_links"), "|"); got != "https://example.feishu.cn/docx/AbC123|http://10.0.0.5:8080/demo" {
 		t.Errorf("links: %q", got)
 	}
-	if len(failedSnippets(d, "platform_limit")) != 1 {
+	if len(failedSnippets(d, "twitter_limit")) != 1 {
 		t.Errorf("length: %+v", d.Checks)
 	}
 	if d.Gate.Approval != "required" || d.Gate.Reasons[0].RuleID != "public_review" {
@@ -102,7 +104,7 @@ func TestPublicAudience(t *testing.T) {
 	}
 	// A clean post passes the checks and waits for the user.
 	d, code = checkDraft(t, home, "p_twitter", map[string]string{"text": "新版本发布了，性能更好，欢迎试用 https://example.com/release"})
-	if len(failedSnippets(d, "public_no_names"))+len(failedSnippets(d, "public_no_internal_links"))+len(failedSnippets(d, "platform_limit")) != 0 || d.Gate.Approval != "required" {
+	if len(failedSnippets(d, "public_no_names"))+len(failedSnippets(d, "public_no_internal_links"))+len(failedSnippets(d, "twitter_limit")) != 0 || d.Gate.Approval != "required" {
 		t.Fatalf("clean post: %d %+v", code, d)
 	}
 	// The same names in a DM are fine: public_post is attached to public only.
@@ -119,11 +121,16 @@ func TestPublicAudience(t *testing.T) {
 		t.Fatalf("review still on: %+v", d.Gate)
 	}
 
-	// Xiaohongshu: a title of at most 20 characters.
-	ok(t, home, nil, "group", "add", "--id", "p_xhs", "--name", "我的小红书", "--kind", "public", "--platform", "xiaohongshu")
+	// 小红书 (any name): a title of at most 20 characters, as a rule.
+	ok(t, home, nil, "group", "add", "--id", "p_xhs", "--name", "我的小红书", "--kind", "public", "--platform", "小红书")
+	ok(t, home, nil, "rule", "add", "--scope", "platform:小红书", "--kind", "must", "--text", "标题不超过 20 字", "--check", "title_max_chars:20", "--id", "xhs_title")
 	d, code = checkDraft(t, home, "p_xhs", map[string]string{"title": "这是一个特别特别特别特别特别长的小红书标题啊", "text": "正文"})
-	if len(failedSnippets(d, "platform_limit")) != 1 || code != ExitBlocked {
+	if len(failedSnippets(d, "xhs_title")) != 1 || code != ExitBlocked {
 		t.Fatalf("title limit: %d %+v", code, d.Checks)
+	}
+	d, code = checkDraft(t, home, "p_xhs", map[string]string{"title": "短标题", "text": "正文"})
+	if len(failedSnippets(d, "xhs_title")) != 0 {
+		t.Fatalf("short title: %d %+v", code, d.Checks)
 	}
 }
 
@@ -234,32 +241,47 @@ func TestPacks(t *testing.T) {
 	}
 }
 
-func TestChannels(t *testing.T) {
+func TestAnyPlatformName(t *testing.T) {
 	home := initHome(t)
-	var chans []struct {
-		ID           string
-		Capabilities struct {
-			MaxChars      int  `json:"max_chars"`
-			TitleMaxChars int  `json:"title_max_chars"`
-			Public        bool `json:"public"`
-		}
+	// No platform is preset and none needs adding: any name works.
+	if r := run(t, home, "channel", "list"); r.code != ExitUsage {
+		t.Fatalf("channel list still exists: %d", r.code)
 	}
-	ok(t, home, &chans, "channel", "list")
-	limits := map[string]int{}
-	for _, c := range chans {
-		limits[c.ID] = c.Capabilities.MaxChars*1000 + c.Capabilities.TitleMaxChars
+	ok(t, home, nil, "group", "add", "--id", "p_m", "--name", "我的长毛象", "--kind", "public", "--platform", "Mastodon")
+	ok(t, home, nil, "rule", "add", "--scope", "channel:mastodon", "--kind", "must", "--text", "At most 500 characters", "--check", "max_chars:500", "--id", "md_limit")
+	var r struct{ Scope string }
+	ok(t, home, &r, "rule", "get", "--id", "md_limit")
+	if r.Scope != "platform:mastodon" {
+		t.Fatalf("channel: is an alias of platform: %+v", r)
 	}
-	if limits["twitter"] != 280000 || limits["xiaohongshu"] != 1000020 || limits["wechat_official"] != 64 {
-		t.Fatalf("default platforms: %+v", limits)
-	}
-	ok(t, home, nil, "channel", "update", "--id", "twitter", "--max-chars", "4000")
-	ok(t, home, nil, "channel", "add", "--id", "mastodon", "--name", "Mastodon", "--max-chars", "500", "--public")
-	assertError(t, run(t, home, "channel", "add", "--id", "mastodon", "--name", "M"), ExitConflict, "channel_exists")
-	ok(t, home, nil, "group", "add", "--id", "p_m", "--name", "我的长毛象", "--kind", "public", "--platform", "mastodon")
 	d, _ := checkDraft(t, home, "p_m", map[string]string{"text": strings.Repeat("好", 501)})
-	if len(failedSnippets(d, "platform_limit")) != 1 {
+	if len(failedSnippets(d, "md_limit")) != 1 {
 		t.Fatalf("mastodon limit: %+v", d.Checks)
 	}
+	// The same rule reaches a contact's draft sent on that platform.
+	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工", "--role", "peer", "--account", "mastodon:handle=@li@example.com")
+	d, _ = checkDraft(t, home, "c_li", map[string]string{"text": strings.Repeat("好", 501)}, "--channel", "mastodon")
+	if len(failedSnippets(d, "md_limit")) != 1 {
+		t.Fatalf("contact on mastodon: %+v", d.Checks)
+	}
+	d, _ = checkDraft(t, home, "c_li", map[string]string{"text": strings.Repeat("好", 501)}, "--channel", "推特")
+	if len(failedSnippets(d, "md_limit")) != 0 {
+		t.Fatalf("mastodon rule on 推特: %+v", d.Checks)
+	}
+	// Settings and turned-off rules on a platform layer; packs attach to it.
+	ok(t, home, nil, "knob", "set", "--scope", "platform:推特", "--set", "emoji=none")
+	var b struct {
+		Knobs map[string]struct{ Value any }
+	}
+	ok(t, home, &b, "brief", "get", "--to", "c_li", "--scenario", "status_update", "--channel", "推特")
+	if b.Knobs["emoji"].Value != "none" {
+		t.Fatalf("platform knob: %+v", b.Knobs["emoji"])
+	}
+	ok(t, home, nil, "pack", "add", "--id", "short_posts", "--name", "短帖", "--scope", "platform:推特")
+	// Bad names and bad checks are refused.
+	assertError(t, run(t, home, "rule", "add", "--scope", "platform:a b", "--kind", "must", "--text", "x"), ExitUsage, "invalid_scope")
+	assertError(t, run(t, home, "rule", "add", "--scope", "platform:x", "--kind", "must", "--text", "x", "--check", "max_chars:many"), ExitUsage, "invalid_check")
+	assertError(t, run(t, home, "rule", "add", "--scope", "platform:x", "--kind", "must", "--text", "x", "--check", "nope:1"), ExitUsage, "invalid_check")
 }
 
 // A pack's rule can be turned off where the pack is attached: review off

@@ -16,6 +16,7 @@ type Checker interface {
 // CheckInput is what a checker looks at.
 type CheckInput struct {
 	Text   string         // the text the recipient will read (domain.Draft.Render)
+	Title  string         // the draft's title, when it has one (title_max_chars)
 	Facts  []string       // not sent; only checks for secrets look at them
 	Params map[string]any // the rule's check params, without "type"
 	Locale string         // the brief's locale (e.g. zh-CN), for locale-keyed params

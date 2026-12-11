@@ -88,10 +88,10 @@ func (a Account) Clone() Account {
 func NormalizeAccount(a Account) (Account, error) {
 	out := Account{Platform: CanonicalPlatform(a.Platform), Label: strings.TrimSpace(a.Label), Primary: a.Primary, Fields: map[string]string{}}
 	if out.Platform == "" {
-		return out, fmt.Errorf("platform is required; known platforms: %s", strings.Join(PlatformIDs(), ", "))
+		return out, fmt.Errorf("platform is required: any name, e.g. %s", strings.Join(PlatformIDs(), ", "))
 	}
-	if !platformRE.MatchString(out.Platform) {
-		return out, fmt.Errorf("platform %q must be lowercase letters, digits and _ and start with a letter", out.Platform)
+	if err := ValidatePlatformName(out.Platform); err != nil {
+		return out, err
 	}
 	for k, v := range a.Fields {
 		k = strings.ToLower(strings.TrimSpace(k))

@@ -66,7 +66,7 @@ func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, 
 			}
 			return nil, NotFound("scenario_not_found", "run a2h scenario list; ids: "+strings.Join(ids, ", "), "%s", nf.Error())
 		default:
-			return nil, NotFound("channel_not_found", "omit --channel or add the channel to the policy pack (docs/policy.md)", "%s", nf.Error())
+			return nil, Invalid("invalid_platform", "a platform is any name without spaces, colons or commas, e.g. --channel mastodon", "%s", nf.Error())
 		}
 	}
 	if err != nil {

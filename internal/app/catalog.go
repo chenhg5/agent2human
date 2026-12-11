@@ -129,10 +129,11 @@ func listedRule(p *domain.Policy, r domain.Rule) ListedRule {
 
 // ListRules returns the rules matching f.
 func (s *Service) ListRules(f RuleFilter) ([]ListedRule, error) {
+	f.Scope = domain.CanonicalScope(f.Scope)
 	if f.Scope != "" {
 		t, id, _ := strings.Cut(f.Scope, ":")
 		if !domain.Contains(domain.ScopeTypes, t) || (t == "global") != (id == "") {
-			return nil, Invalid("invalid_scope", "use global, role:<id>, tag:<name>, group:<id> or contact:<id> (also locale:, familiarity:, attr:, scenario:, channel:)", "bad scope %q", f.Scope)
+			return nil, Invalid("invalid_scope", "use global, role:<id>, tag:<name>, group:<id> or contact:<id> (also platform:<name>, locale:, familiarity:, attr:, scenario:)", "bad scope %q", f.Scope)
 		}
 	}
 	if f.Kind != "" && !domain.Contains(domain.RuleKinds, f.Kind) {

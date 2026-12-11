@@ -152,6 +152,7 @@ func (s *Service) AddPack(in PackInput, dryRun bool) (*PackResult, error) {
 			pk.Description = strings.TrimSpace(*in.Description)
 		}
 		for _, sc := range in.Scopes {
+			sc = domain.CanonicalScope(sc)
 			if err := checkAttachScope(p, sc); err != nil {
 				return nil, err
 			}
@@ -274,6 +275,7 @@ func (s *Service) RemovePack(id string, confirm, dryRun bool) (*PackResult, erro
 
 // AttachPack attaches a pack to a scope (audience:dm, tag:客户, ...).
 func (s *Service) AttachPack(id, scope string, dryRun bool) (*PackResult, error) {
+	scope = domain.CanonicalScope(scope)
 	res, p, err := s.mutate("pack attach", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		pk := p.Pack(id)
 		if pk == nil {
@@ -303,6 +305,7 @@ func (s *Service) AttachPack(id, scope string, dryRun bool) (*PackResult, error)
 // DetachPack takes a pack off a scope; must, no_topic and approve rules
 // stopping there need confirm.
 func (s *Service) DetachPack(id, scope string, confirm, dryRun bool) (*PackResult, error) {
+	scope = domain.CanonicalScope(scope)
 	var warning string
 	res, p, err := s.mutate("pack detach", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		pk := p.Pack(id)
@@ -331,7 +334,7 @@ func (s *Service) DetachPack(id, scope string, confirm, dryRun bool) (*PackResul
 // checkAttachScope checks a scope a pack can be attached to.
 func checkAttachScope(p *domain.Policy, scope string) error {
 	if !domain.AttachableScope(scope) {
-		return Invalid("invalid_scope", "attach a pack to audience:<dm|group|public>, role:<id>, tag:<name>, group:<id> or contact:<id>", "a pack cannot be attached to %q", scope)
+		return Invalid("invalid_scope", "attach a pack to audience:<dm|group|public>, platform:<name>, role:<id>, tag:<name>, group:<id> or contact:<id>", "a pack cannot be attached to %q", scope)
 	}
 	return checkRuleScope(p, scope)
 }

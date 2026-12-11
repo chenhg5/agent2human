@@ -8,13 +8,13 @@ func groupCommands() []*Command {
 	groupID := Flag{Name: "id", Type: FlagString, Required: true, Description: "Group id, e.g. g_pay"}
 	write := []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict, ExitDryRun}
 	read := []int{ExitOK, ExitUsage, ExitNotFound}
-	platform := Flag{Name: "platform", Type: FlagString, Required: true, Description: "Platform id, e.g. lark, wechat, slack (a2h platform list)"}
+	platform := Flag{Name: "platform", Type: FlagString, Required: true, Description: "Platform, any name: lark, wechat, slack, mastodon (a2h platform list shows common fields)"}
 	label := Flag{Name: "label", Type: FlagString, Description: "Tells apart two accounts on one platform"}
 	profile := []Flag{
 		{Name: "purpose", Type: FlagString, Description: "What the group is for, in one line"},
 		{Name: "locale", Type: FlagString, Description: "BCP 47 locale of a chat, e.g. zh-CN (default: the policy's)"},
 		{Name: "clearance", Type: FlagString, Description: "The group's own clearance; the chat counts as the lowest of this and every member's. public when members are not all recorded"},
-		{Name: "platform", Type: FlagString, Description: "A public place's channel: twitter, wechat_moments, xiaohongshu, wechat_official, ... (a2h channel list)"},
+		{Name: "platform", Type: FlagString, Description: "The platform a public place is on, any name: twitter, xiaohongshu, mastodon, ..."},
 		{Name: "audience-note", Type: FlagString, Description: "Who reads a public place, e.g. \"followers, mostly developers\""},
 		{Name: "handle", Type: FlagString, Description: "Your handle on a public place's platform (optional)"},
 	}

@@ -94,18 +94,26 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Platform layers live in the channels table (its name since v0.1).
+	// A row still holding v0.7 capabilities is also returned as a legacy
+	// channel, for the one-time upgrade that turns its limits into rules.
 	err = each(ctx, q, `SELECT id, name, description, disabled_rules_json, capabilities_json FROM channels ORDER BY id`, func(rows *sql.Rows) error {
-		var c domain.Channel
-		var dis, capabilities string
-		if err := rows.Scan(&c.ID, &c.Name, &c.Description, &dis, &capabilities); err != nil {
+		var c domain.PlatformLayer
+		var name, dis, capabilities string
+		if err := rows.Scan(&c.Name, &name, &c.Description, &dis, &capabilities); err != nil {
 			return err
 		}
-		if err := json.Unmarshal([]byte(capabilities), &c.Capabilities); err != nil {
-			return err
-		}
-		c.Knobs = knobs["channel:"+c.ID]
+		c.Knobs = knobs["channel:"+c.Name]
 		c.DisableRules = strList(dis)
-		p.Channels = append(p.Channels, c)
+		p.Platforms = append(p.Platforms, c)
+		var caps *domain.LegacyCapabilities
+		if err := json.Unmarshal([]byte(capabilities), &caps); err != nil {
+			return err
+		}
+		if caps != nil {
+			p.LegacyChannels = append(p.LegacyChannels, domain.LegacyChannel{ID: c.Name, Name: name, Description: c.Description,
+				Knobs: c.Knobs, DisableRules: c.DisableRules, Capabilities: caps})
+		}
 		return nil
 	})
 	if err != nil {
@@ -257,6 +265,9 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 			return err
 		}
 		r.Scope = st
+		if st == "channel" {
+			r.Scope = "platform" // stored under the column's old name
+		}
 		if sid != "" {
 			r.Scope += ":" + sid
 		}
@@ -410,12 +421,12 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 			return err
 		}
 	}
-	for _, c := range p.Channels {
-		if err := exec(`INSERT INTO channels(id, name, description, disabled_rules_json, capabilities_json) VALUES (?, ?, ?, ?, ?)`,
-			c.ID, c.Name, c.Description, jsonList(c.DisableRules), jsonStr(c.Capabilities)); err != nil {
-			return fmt.Errorf("channel %s: %w", c.ID, err)
+	for _, c := range p.Platforms {
+		if err := exec(`INSERT INTO channels(id, name, description, disabled_rules_json, capabilities_json) VALUES (?, ?, ?, ?, 'null')`,
+			c.Name, c.Name, c.Description, jsonList(c.DisableRules)); err != nil {
+			return fmt.Errorf("platform %s: %w", c.Name, err)
 		}
-		if err := putKnobs("channel", c.ID, c.Knobs); err != nil {
+		if err := putKnobs("channel", c.Name, c.Knobs); err != nil {
 			return err
 		}
 	}
@@ -475,7 +486,7 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 		}
 		if err := exec(`INSERT INTO rules(id, scope_type, scope_id, category, statement, strength, enforcement_json,
 			check_spec_json, rubric_json, overridable, examples_json, enabled, version, why, when_identity, exception_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			r.ID, r.ScopeType(), r.ScopeID(), r.Category, r.Statement, r.Strength, jsonList(r.Enforcement),
+			r.ID, storedScopeType(r.ScopeType()), r.ScopeID(), r.Category, r.Statement, r.Strength, jsonList(r.Enforcement),
 			chk, rub, r.IsOverridable(), ex, r.IsEnabled(), version, r.Why, r.When, r.ExceptionOf); err != nil {
 			return fmt.Errorf("rule %s: %w", r.ID, err)
 		}
@@ -604,4 +615,13 @@ func (s *Store) ContactByAccount(ctx context.Context, ref domain.AccountRef) (st
 		return "", nil
 	}
 	return id, err
+}
+
+// storedScopeType is the scope_type column value: platform scopes are
+// stored as channel, the column's name from before v0.8.
+func storedScopeType(t string) string {
+	if t == "platform" {
+		return "channel"
+	}
+	return t
 }

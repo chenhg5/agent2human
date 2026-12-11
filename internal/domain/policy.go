@@ -18,8 +18,11 @@ import (
 // and 2 are read unchanged. Format 4 added tag layers (tags, scope
 // tag:<name>) and a rule's why. Format 5 added audiences (scope
 // audience:dm|group|public), packs (scope pack:<id>), public groups and
-// platform limits on channels; formats 1 to 4 are read unchanged.
-const PolicyFormat = 5
+// platform limits on channels. Format 6 replaced channels with platforms:
+// the layer of any platform name (settings and turned-off rules only;
+// rules hang on platform:<name>); a channels list of formats 1 to 5 is read
+// as platform layers, and its limits as rules.
+const PolicyFormat = 6
 
 // Policy is a complete or partial policy: what a YAML pack declares and
 // what the database holds.
@@ -35,9 +38,15 @@ type Policy struct {
 	Locales   map[string]*LocaleLayer `yaml:"locales,omitempty" json:"locales,omitempty"` // per-locale layer, by BCP 47 tag
 	Roles     []Role                  `yaml:"roles,omitempty" json:"roles"`
 	Scenarios []Scenario              `yaml:"scenarios,omitempty" json:"scenarios"`
-	Channels  []Channel               `yaml:"channels,omitempty" json:"channels"`
-	Contacts  []Contact               `yaml:"contacts,omitempty" json:"contacts"`
-	Groups    []Group                 `yaml:"groups,omitempty" json:"groups,omitempty"`
+	// Platforms holds the layer of each platform that has settings,
+	// turned-off rules or a description; rules hang on a platform with
+	// scope platform:<name>, for any name.
+	Platforms []PlatformLayer `yaml:"platforms,omitempty" json:"platforms,omitempty"`
+	// LegacyChannels is the channels list of policy formats 1 to 5, read
+	// only; Normalize turns it into Platforms and rules.
+	LegacyChannels []LegacyChannel `yaml:"channels,omitempty" json:"-"`
+	Contacts       []Contact       `yaml:"contacts,omitempty" json:"contacts"`
+	Groups         []Group         `yaml:"groups,omitempty" json:"groups,omitempty"`
 	// Familiarity holds the layer of each familiarity level (stranger, ...).
 	Familiarity map[string]*FamiliarityLayer `yaml:"familiarity,omitempty" json:"familiarity,omitempty"`
 	Attributes  []AttributeDef               `yaml:"attributes,omitempty" json:"attributes,omitempty"`
@@ -70,15 +79,40 @@ type Scenario struct {
 	DisableRules []string `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
 }
 
-// Channel is a delivery channel (plain text, Lark, Slack, email). M0 only
-// uses it as a policy layer for knobs and rules.
-type Channel struct {
-	Capabilities *Capabilities `yaml:"capabilities,omitempty" json:"capabilities,omitempty"`
-	ID           string        `yaml:"id" json:"id"`
-	Name         string        `yaml:"name" json:"name"`
-	Description  string        `yaml:"description,omitempty" json:"description,omitempty"`
-	Knobs        *Knobs        `yaml:"knobs,omitempty" json:"knobs,omitempty"`
-	DisableRules []string      `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
+// PlatformLayer is the layer of one platform (any name: lark, 推特,
+// mastodon): its settings and the wider rules turned off there. Rules on a
+// platform carry scope platform:<name> and need no layer entry; there is
+// nothing else to configure about a platform.
+type PlatformLayer struct {
+	Name         string   `yaml:"name" json:"name"`
+	Description  string   `yaml:"description,omitempty" json:"description,omitempty"`
+	Knobs        *Knobs   `yaml:"knobs,omitempty" json:"knobs,omitempty"`
+	DisableRules []string `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
+}
+
+// LegacyChannel is a channel of policy formats 1 to 5. Its settings become
+// the platform's layer and its body and title limits become rules
+// (PlatformLimitRules); its other capabilities are a2h's own defaults now.
+type LegacyChannel struct {
+	ID           string              `yaml:"id"`
+	Name         string              `yaml:"name"`
+	Description  string              `yaml:"description,omitempty"`
+	Knobs        *Knobs              `yaml:"knobs,omitempty"`
+	DisableRules []string            `yaml:"disable_rules,omitempty"`
+	Capabilities *LegacyCapabilities `yaml:"capabilities,omitempty"`
+}
+
+// LegacyCapabilities are a v0.7 channel's capabilities: the layout ones
+// a2h now assumes itself, and the limits that became rules.
+type LegacyCapabilities struct {
+	Card          bool `yaml:"card,omitempty" json:"card,omitempty"`
+	Collapsible   bool `yaml:"collapsible,omitempty" json:"collapsible,omitempty"`
+	Footer        bool `yaml:"footer,omitempty" json:"footer,omitempty"`
+	Markdown      bool `yaml:"markdown,omitempty" json:"markdown,omitempty"`
+	MaxChars      int  `yaml:"max_chars,omitempty" json:"max_chars,omitempty"`
+	TitleMaxChars int  `yaml:"title_max_chars,omitempty" json:"title_max_chars,omitempty"`
+	Hashtags      bool `yaml:"hashtags,omitempty" json:"hashtags,omitempty"`
+	Public        bool `yaml:"public,omitempty" json:"public,omitempty"`
 }
 
 // LocaleLayer holds the communication habits of one locale (how directly
@@ -167,7 +201,7 @@ type Examples struct {
 
 // Enum values for rules.
 var (
-	ScopeTypes       = []string{"global", "audience", "locale", "role", "familiarity", "attr", "group_kind", "tag", "scenario", "channel", "group", "contact", "pack"}
+	ScopeTypes       = []string{"global", "audience", "locale", "role", "familiarity", "attr", "group_kind", "tag", "scenario", "platform", "group", "contact", "pack"}
 	Categories       = []string{"tone", "structure", "content", "taboo", "timing", "approval", "format"}
 	Strengths        = []string{"must", "should", "avoid"}
 	EnforcementKinds = []string{"guide", "check", "judge", "approval"}
@@ -308,6 +342,7 @@ func (p *Policy) Normalize() []Problem {
 		p.Sensitivity = nil
 	}
 	p.normalizeAttrValues()
+	normalizePlatforms(p)
 	normalizePacks(p)
 	for i := range p.Rules {
 		r := &p.Rules[i]
@@ -345,7 +380,7 @@ func (p *Policy) Normalize() []Problem {
 func (p *Policy) Sort() {
 	sort.SliceStable(p.Roles, func(i, j int) bool { return p.Roles[i].ID < p.Roles[j].ID })
 	sort.SliceStable(p.Scenarios, func(i, j int) bool { return p.Scenarios[i].ID < p.Scenarios[j].ID })
-	sort.SliceStable(p.Channels, func(i, j int) bool { return p.Channels[i].ID < p.Channels[j].ID })
+	sort.SliceStable(p.Platforms, func(i, j int) bool { return p.Platforms[i].Name < p.Platforms[j].Name })
 	sort.SliceStable(p.Contacts, func(i, j int) bool { return p.Contacts[i].ID < p.Contacts[j].ID })
 	sort.SliceStable(p.Groups, func(i, j int) bool { return p.Groups[i].ID < p.Groups[j].ID })
 	sort.SliceStable(p.Attributes, func(i, j int) bool { return p.Attributes[i].Name < p.Attributes[j].Name })
@@ -361,7 +396,7 @@ type knobsRef struct {
 }
 
 func asUserAllowed(path string) bool {
-	for _, prefix := range []string{"roles[", "contacts[", "groups[", "channels["} {
+	for _, prefix := range []string{"roles[", "contacts[", "groups[", "platforms["} {
 		if strings.HasPrefix(path, prefix) {
 			return true
 		}
@@ -370,7 +405,7 @@ func asUserAllowed(path string) bool {
 }
 
 // AsUserLayers lists the layers that turn ghostwriting on, as
-// role:<id>, contact:<id>, group:<id> and channel:<id>, sorted.
+// role:<id>, contact:<id>, group:<id> and platform:<name>, sorted.
 // AsUserModes maps each layer that ghostwrites to its mode (as_user or
 // as_user_direct).
 func (p *Policy) AsUserModes() map[string]string {
@@ -389,8 +424,8 @@ func (p *Policy) AsUserModes() map[string]string {
 	for _, g := range p.Groups {
 		set("group:"+g.ID, g.Knobs)
 	}
-	for _, c := range p.Channels {
-		set("channel:"+c.ID, c.Knobs)
+	for _, c := range p.Platforms {
+		set("platform:"+c.Name, c.Knobs)
 	}
 	return out
 }
@@ -412,9 +447,9 @@ func (p *Policy) AsUserLayers() []string {
 			out = append(out, "group:"+g.ID)
 		}
 	}
-	for _, c := range p.Channels {
+	for _, c := range p.Platforms {
 		if c.Knobs.IsAsUser() {
-			out = append(out, "channel:"+c.ID)
+			out = append(out, "platform:"+c.Name)
 		}
 	}
 	sort.Strings(out)
@@ -439,8 +474,8 @@ func (p *Policy) allKnobs() []knobsRef {
 	for i := range p.Scenarios {
 		refs = append(refs, knobsRef{fmt.Sprintf("scenarios[%d].knobs", i), &p.Scenarios[i].Knobs})
 	}
-	for i := range p.Channels {
-		refs = append(refs, knobsRef{fmt.Sprintf("channels[%d].knobs", i), &p.Channels[i].Knobs})
+	for i := range p.Platforms {
+		refs = append(refs, knobsRef{fmt.Sprintf("platforms[%d].knobs", i), &p.Platforms[i].Knobs})
 	}
 	for i := range p.Contacts {
 		refs = append(refs, knobsRef{fmt.Sprintf("contacts[%d].knobs", i), &p.Contacts[i].Knobs})
@@ -562,10 +597,14 @@ func (p *Policy) Validate() []Problem {
 		}
 	}
 	seen = map[string]bool{}
-	for i, c := range p.Channels {
-		path := fmt.Sprintf("channels[%d]", i)
-		checkID(path, c.ID, seen)
-		need(path, "name", c.Name)
+	for i, c := range p.Platforms {
+		path := fmt.Sprintf("platforms[%d]", i)
+		if err := ValidatePlatformName(c.Name); err != nil {
+			add(path+".name", "%s", err.Error())
+		} else if seen[c.Name] {
+			add(path+".name", "duplicate platform %q", c.Name)
+		}
+		seen[c.Name] = true
 	}
 	seen = map[string]bool{}
 	identityOwner := map[string]string{}
@@ -750,7 +789,7 @@ func (p *Policy) ValidateRefs() []Problem {
 	for i := range p.Roles {
 		roles[p.Roles[i].ID] = &p.Roles[i]
 	}
-	ids := map[string]map[string]bool{"role": {}, "scenario": {}, "channel": {}, "contact": {}, "group": {}, "familiarity": {}, "group_kind": {}, "audience": {}, "pack": {}}
+	ids := map[string]map[string]bool{"role": {}, "scenario": {}, "contact": {}, "group": {}, "familiarity": {}, "group_kind": {}, "audience": {}, "pack": {}}
 	for _, k := range AudienceKinds {
 		ids["audience"][k] = true
 	}
@@ -771,9 +810,6 @@ func (p *Policy) ValidateRefs() []Problem {
 	}
 	for _, s := range p.Scenarios {
 		ids["scenario"][s.ID] = true
-	}
-	for _, c := range p.Channels {
-		ids["channel"][c.ID] = true
 	}
 	for _, c := range p.Contacts {
 		ids["contact"][c.ID] = true
@@ -876,8 +912,8 @@ func (p *Policy) ValidateRefs() []Problem {
 	for _, s := range p.Scenarios {
 		checkDisables("scenarios["+s.ID+"].disable_rules", s.DisableRules)
 	}
-	for _, c := range p.Channels {
-		checkDisables("channels["+c.ID+"].disable_rules", c.DisableRules)
+	for _, c := range p.Platforms {
+		checkDisables("platforms["+c.Name+"].disable_rules", c.DisableRules)
 	}
 	for _, c := range p.Contacts {
 		checkDisables("contacts["+c.ID+"].disable_rules", c.DisableRules)
@@ -899,11 +935,6 @@ func (p *Policy) ValidateRefs() []Problem {
 			if ids[t] != nil && !ids[t][id] {
 				add("packs["+pk.ID+"].scopes", "unknown %s %q", t, id)
 			}
-		}
-	}
-	for _, g := range p.Groups {
-		if g.Kind == GroupPublic && g.Platform != "" && !ids["channel"][g.Platform] {
-			add("groups["+g.ID+"].platform", "unknown channel %q; add it with a2h channel add", g.Platform)
 		}
 	}
 	for _, lvl := range sortedKeys(p.Familiarity) {
@@ -962,7 +993,7 @@ func boolPtr(b bool) *bool { return &b }
 
 // scopeRank orders layer types from wide to narrow, as briefs apply them.
 var scopeRank = map[string]int{"global": 0, "audience": 1, "locale": 2, "role": 3, "familiarity": 4, "attr": 5, "group_kind": 5,
-	"tag": 6, "scenario": 7, "channel": 8, "group": 9, "contact": 10}
+	"tag": 6, "scenario": 7, "platform": 8, "group": 9, "contact": 10}
 
 // ScopeWider reports whether scope a is a wider layer than scope b: a
 // wider layer type, or, between roles, a role b extends.

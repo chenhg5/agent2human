@@ -261,7 +261,7 @@ func (s *Service) Platforms(lang string) ([]PlatformInfo, error) {
 		return nil, Invalid("invalid_language", "use --lang zh or --lang en", "unknown language %q", lang)
 	}
 	out := []PlatformInfo{}
-	for _, pl := range domain.Platforms {
+	for _, pl := range domain.KnownPlatforms {
 		pi := PlatformInfo{ID: pl.ID, Aliases: pl.Aliases, Name: pl.Name[lang], IDFields: []FieldInfo{}, Fields: []FieldInfo{}, GroupFields: []FieldInfo{}}
 		for _, f := range pl.Fields {
 			fi := FieldInfo{Name: f.Name, Description: f.Desc[lang]}

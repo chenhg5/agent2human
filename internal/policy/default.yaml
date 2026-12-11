@@ -1,7 +1,7 @@
 # a2h default policy pack.
 # Loaded by `a2h init`. Edit a copy and load it with `a2h policy apply --file`.
 # Format: docs/policy.md. All names here are generic; add your own contacts.
-version: 5
+version: 6
 
 # 默认 locale：没有设置 locale 的联系人按中文职场习惯处理。
 locale: zh-CN
@@ -178,17 +178,6 @@ scenarios:
     template: [specific_help, impact]
     knobs: {warmth: 5}
 
-channels:
-  - {id: lark, name: 飞书, capabilities: {card: true, collapsible: true, footer: true, markdown: true}}
-  - {id: slack, name: Slack, capabilities: {footer: true, markdown: true}}
-  - {id: wechat, name: 微信, capabilities: {}}
-  - {id: sms, name: 短信, capabilities: {}}
-  - {id: email, name: 邮件, capabilities: {markdown: true}}
-  # 公开平台。字数限制是 a2h 带的默认值，可以改，不是平台的权威规定。
-  - {id: twitter, name: 推特, capabilities: {max_chars: 280, hashtags: true, public: true}}
-  - {id: wechat_moments, name: 朋友圈, capabilities: {public: true}}
-  - {id: xiaohongshu, name: 小红书, capabilities: {max_chars: 1000, title_max_chars: 20, hashtags: true, public: true}}
-  - {id: wechat_official, name: 公众号, capabilities: {title_max_chars: 64, public: true}}
 
 rules:
   # --- 3 rules every message is checked against (global; change, turn off or remove them like any other) ---

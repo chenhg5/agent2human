@@ -8,8 +8,8 @@ import (
 )
 
 // layerDisables returns the disable_rules list of a layer a rule can be
-// turned off in: a role, a tag (its layer is created when needed), a
-// group or a contact.
+// turned off in: an audience, a platform or a tag (their layer is created
+// when needed), a role, a group or a contact.
 func layerDisables(p *domain.Policy, scope string) (*[]string, error) {
 	t, id, _ := strings.Cut(scope, ":")
 	switch t {
@@ -47,8 +47,13 @@ func layerDisables(p *domain.Policy, scope string) (*[]string, error) {
 			return &c.DisableRules, nil
 		}
 		return nil, contactNotFound(id)
+	case "platform":
+		if err := domain.ValidatePlatformName(id); err != nil {
+			return nil, Invalid("invalid_scope", "a platform name has no spaces, colons or commas", "%s", err.Error())
+		}
+		return &p.PlatformLayerFor(id).DisableRules, nil
 	}
-	return nil, Invalid("invalid_scope", "turn a rule off in audience:<dm|group|public>, role:<id>, tag:<name>, group:<id> or contact:<id>", "rules cannot be turned off in %q", scope)
+	return nil, Invalid("invalid_scope", "turn a rule off in audience:<dm|group|public>, platform:<name>, role:<id>, tag:<name>, group:<id> or contact:<id>", "rules cannot be turned off in %q", scope)
 }
 
 // turnOffIn turns wider rule w off in layer scope. confirm is the user's
@@ -108,6 +113,7 @@ type LayerRuleResult struct {
 // TurnRuleIn turns a wider rule off (or back on) for a whole layer: a
 // role, a tag, a group or a contact.
 func (s *Service) TurnRuleIn(scope, ruleID string, off, confirm, dryRun bool) (*LayerRuleResult, error) {
+	scope = domain.CanonicalScope(scope)
 	var warning string
 	res, p, err := s.mutate("rule off", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		r := p.Rule(ruleID)

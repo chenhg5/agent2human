@@ -218,7 +218,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 		plan.Visible, plan.Details = d.RenderLayered(lang)
 	}
 	text := joinMessage(plan.Visible, plan.Details)
-	results, err := checkDraftSections(specs, plan, d.FactTexts(), lang, b.Locale)
+	results, err := checkDraftSections(specs, plan, d.Title, d.FactTexts(), lang, b.Locale)
 	if err != nil {
 		return nil, Internal(err, "the stored policy names a check this a2h does not have; upgrade a2h or fix the rule")
 	}
@@ -228,13 +228,6 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 		for j := range results[i].Evidence {
 			results[i].Evidence[j].Snippet = mask(results[i].Evidence[j].Snippet)
 		}
-	}
-	if max := b.Format.Capabilities.TitleMaxChars; max > 0 && utf8.RuneCountInString(strings.TrimSpace(d.Title)) > max {
-		// The platform's title limit (the title is not part of the text).
-		n := utf8.RuneCountInString(strings.TrimSpace(d.Title))
-		results = append(results, check.Result{RuleID: resolve.PlatformLimitRuleID, Type: "title_max_chars", Strength: "must", From: "channel:" + b.Channel.ID,
-			Evidence:   []check.Evidence{{Snippet: d.Title, Start: 0, End: n}},
-			Suggestion: i18n.T(lang, "platform.title_too_long", n, max)})
 	}
 	hard := check.Verdict(results)
 	r := &DraftReport{Audience: b.Audience, Verdict: hard, Checks: results, Gate: b.Gate, Text: mask(text), PolicyVersion: b.PolicyVersion, JudgedBy: "none"}
@@ -359,7 +352,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	return r, nil
 }
 
-func checkDraftSections(specs []check.Spec, plan domain.RenderPlan, facts []string, lang, locale string) ([]check.Result, error) {
+func checkDraftSections(specs []check.Spec, plan domain.RenderPlan, title string, facts []string, lang, locale string) ([]check.Result, error) {
 	results := make([]check.Result, 0, len(specs))
 	body := joinMessage(plan.Visible, plan.Details)
 	full := joinMessage(body, plan.Footer)
@@ -378,7 +371,7 @@ func checkDraftSections(specs []check.Spec, plan domain.RenderPlan, facts []stri
 				input, section = plan.Visible, "conclusion"
 			}
 		}
-		out, err := check.Run([]check.Spec{spec}, input, facts, lang, locale)
+		out, err := check.RunDraft([]check.Spec{spec}, input, title, facts, lang, locale)
 		if err != nil {
 			return nil, err
 		}
@@ -464,7 +457,7 @@ func nextStep(r *DraftReport, in DraftCheckInput, lang string) string {
 		logCmd = "a2h message log add --check-id " + r.CheckID + " --to " + strings.Join(in.To, ",")
 	}
 	platform := "<platform>"
-	if domain.LookupPlatform(in.Channel) != nil {
+	if in.Channel != "" {
 		platform = domain.CanonicalPlatform(in.Channel)
 	}
 	if in.Scenario != "" {

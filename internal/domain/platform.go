@@ -1,9 +1,12 @@
 package domain
 
 import (
+	"fmt"
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // FieldSpec describes one account field of a platform.
@@ -43,9 +46,13 @@ var (
 	fWorkspace   = fieldSpec("workspace", false, "Workspace, tenant or organization the account lives in", "账号所在的工作区、租户或组织")
 )
 
-// Platforms is the platform registry, sorted by id. Platforms not listed
-// here can still be used; see IsIDField for how their fields are classified.
-var Platforms = []Platform{
+// KnownPlatforms describes some common messaging platforms: their aliases
+// and usual account fields. It is a hint, never a list of what is allowed:
+// any platform name can be used anywhere (accounts, public places, rules
+// with scope platform:<name>, message log). It only folds case and aliases
+// (feishu and 飞书 → lark) and suggests fields; see IsIDField for how the
+// fields of other platforms are classified.
+var KnownPlatforms = []Platform{
 	{ID: "dingtalk", Name: map[string]string{"en": "DingTalk", "zh": "钉钉"}, Fields: []FieldSpec{
 		fieldSpec("user_id", true, "User ID within the organization", "组织内的 userid"),
 		fieldSpec("union_id", true, "Union ID across apps", "跨应用的 unionid"),
@@ -93,18 +100,27 @@ var Platforms = []Platform{
 // Account fields that are part of the account itself, not platform fields.
 var accountKeys = []string{"platform", "label", "primary"}
 
-var (
-	platformRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
-	fieldRE    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
-)
+var fieldRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
-// CanonicalPlatform lower-cases a platform id and resolves aliases
-// (feishu → lark).
+// MaxPlatformLen is the longest platform name, in characters.
+const MaxPlatformLen = 40
+
+// CanonicalPlatform is the form a platform name is kept in: trimmed, lower
+// case, and a known platform's alias or display name folded to its id
+// (Feishu, feishu, 飞书 → lark). Any other name stays as written.
 func CanonicalPlatform(p string) string {
 	p = strings.ToLower(strings.TrimSpace(p))
-	for _, pl := range Platforms {
+	for _, pl := range KnownPlatforms {
+		if p == pl.ID {
+			return p
+		}
 		for _, a := range pl.Aliases {
 			if a == p {
+				return pl.ID
+			}
+		}
+		for _, n := range pl.Name {
+			if strings.ToLower(n) == p {
 				return pl.ID
 			}
 		}
@@ -112,21 +128,49 @@ func CanonicalPlatform(p string) string {
 	return p
 }
 
-// LookupPlatform returns the registered platform (after aliases), or nil.
+// ValidatePlatformName checks a platform name: any script, at most
+// MaxPlatformLen characters, without spaces, colons or commas (they
+// separate scopes and lists).
+func ValidatePlatformName(name string) error {
+	name = strings.TrimSpace(name)
+	switch {
+	case name == "":
+		return fmt.Errorf("a platform name is required")
+	case utf8.RuneCountInString(name) > MaxPlatformLen:
+		return fmt.Errorf("platform name %q is longer than %d characters", name, MaxPlatformLen)
+	case strings.ContainsAny(name, ":,") || strings.IndexFunc(name, unicode.IsSpace) >= 0:
+		return fmt.Errorf("platform name %q has a space, colon or comma", name)
+	}
+	return nil
+}
+
+// PlatformName is how a platform is shown in lang: a known platform's
+// display name, otherwise the name itself.
+func PlatformName(name, lang string) string {
+	if pl := LookupPlatform(name); pl != nil {
+		if n := pl.Name[lang]; n != "" {
+			return n
+		}
+		return pl.Name["en"]
+	}
+	return name
+}
+
+// LookupPlatform returns the known platform (after aliases), or nil.
 func LookupPlatform(id string) *Platform {
 	id = CanonicalPlatform(id)
-	for i := range Platforms {
-		if Platforms[i].ID == id {
-			return &Platforms[i]
+	for i := range KnownPlatforms {
+		if KnownPlatforms[i].ID == id {
+			return &KnownPlatforms[i]
 		}
 	}
 	return nil
 }
 
-// PlatformIDs lists the registered platform ids.
+// PlatformIDs lists the known platform ids.
 func PlatformIDs() []string {
-	out := make([]string, len(Platforms))
-	for i, p := range Platforms {
+	out := make([]string, len(KnownPlatforms))
+	for i, p := range KnownPlatforms {
 		out[i] = p.ID
 	}
 	sort.Strings(out)

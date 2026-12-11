@@ -15,7 +15,7 @@ func TestExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := apply(t, home, "--file", writeFile(t, "people.yaml", string(people)))
-	if a.Summary["create"] != 16 || a.Summary["update"] != 3 { // 3 built-in channels updated, plus 12 new entries and 4 tags
+	if a.Summary["create"] != 19 || a.Summary["update"] != 0 { // 3 platform layers, 12 new entries and 4 tags
 		t.Fatalf("apply examples/people.yaml: %+v", a.Summary)
 	}
 	var zhang contactOut
@@ -92,7 +92,7 @@ func TestExamplesEnglish(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := apply(t, home, "--file", writeFile(t, "people.yaml", string(people)))
-	if a.Summary["create"] != 16 || a.Summary["update"] != 3 {
+	if a.Summary["create"] != 19 || a.Summary["update"] != 0 {
 		t.Fatalf("apply examples/en/people.yaml: %+v", a.Summary)
 	}
 	var dana contactOut

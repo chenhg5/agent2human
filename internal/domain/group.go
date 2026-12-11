@@ -46,8 +46,8 @@ type Group struct {
 	Members  []GroupMember `yaml:"members,omitempty" json:"members,omitempty"`
 	Links    []string      `yaml:"links,omitempty" json:"links,omitempty"`       // related groups, e.g. a project's chats
 	Accounts Accounts      `yaml:"accounts,omitempty" json:"accounts,omitempty"` // chats: where the chat lives; public: the user's handle
-	// Platform is a public place's channel id (twitter, wechat_moments,
-	// xiaohongshu, ...): its limits and format apply to every draft.
+	// Platform is the platform a public place is on, any name (twitter,
+	// 小红书, mastodon): rules on platform:<name> apply to every draft.
 	Platform string `yaml:"platform,omitempty" json:"platform,omitempty"`
 	// AudienceNote says who reads a public place ("推特关注者，多是开发者").
 	AudienceNote string            `yaml:"audience_note,omitempty" json:"audience_note,omitempty"`
@@ -180,7 +180,9 @@ func (p *Policy) validateGroups(add func(path, format string, args ...any), cont
 				add(path+".members", "a public place has no members: its readers are not known in advance")
 			}
 			if strings.TrimSpace(g.Platform) == "" {
-				add(path+".platform", "is required for a public place: the channel it is posted on (twitter, wechat_moments, xiaohongshu, ...)")
+				add(path+".platform", "is required for a public place: the platform it is posted on, any name (twitter, 小红书, mastodon, ...)")
+			} else if err := ValidatePlatformName(g.Platform); err != nil {
+				add(path+".platform", "%s", err.Error())
 			}
 			if g.Knobs != nil && g.Knobs.Clearance != nil && *g.Knobs.Clearance != DefaultClearance {
 				add(path+".knobs.clearance", "a public place is always %s", DefaultClearance)

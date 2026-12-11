@@ -71,10 +71,6 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		v, err := svc.ListScenarios("")
 		respond(w, r, v, err)
 	})
-	mux.HandleFunc("GET /api/channels", func(w http.ResponseWriter, r *http.Request) {
-		v, err := svc.ListChannels()
-		respond(w, r, v, err)
-	})
 	mux.HandleFunc("GET /api/policy/version", func(w http.ResponseWriter, r *http.Request) {
 		v, err := svc.PolicyInfo()
 		respond(w, r, v, err)

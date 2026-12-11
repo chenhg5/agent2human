@@ -630,12 +630,18 @@ func TestPacksAndPublicHTTP(t *testing.T) {
 	post("POST", "/api/layers/audience:public/rules/public_review/off", "", 400)
 	post("POST", "/api/layers/audience:public/rules/public_review/off?confirm=1", "", 200)
 	post("DELETE", "/api/layers/audience:public/rules/public_review/off", "", 200)
-	post("PATCH", "/api/channels/twitter", `{"max_chars":4000}`, 200)
-	post("POST", "/api/channels", `{"id":"mastodon","name":"Mastodon","max_chars":500,"public":true}`, 200)
-	b := post("POST", "/api/groups", `{"id":"p_m","name":"我的长毛象","kind":"public","platform":"mastodon","audience_note":"开发者","handle":"@me"}`, 200)
+	// Platforms are not configured: /api/channels is gone, any platform
+	// name works, and its limits are ordinary rules with a check.
+	post("GET", "/api/channels", "", 404)
+	b := post("POST", "/api/groups", `{"id":"p_m","name":"我的长毛象","kind":"public","platform":"Mastodon","audience_note":"开发者","handle":"@me"}`, 200)
 	if !strings.Contains(b, `"audience":"public"`) || !strings.Contains(b, `"platform":"mastodon"`) {
 		t.Fatalf("public group: %s", b)
 	}
+	b = post("POST", "/api/rules", `{"scope":"platform:mastodon","kind":"must","text":"At most 500 characters","check":{"type":"max_chars","value":500}}`, 200)
+	if !strings.Contains(b, `"scope":"platform:mastodon"`) || !strings.Contains(b, `"auto_check":true`) {
+		t.Fatalf("platform rule: %s", b)
+	}
+	post("POST", "/api/rules", `{"scope":"platform:x","kind":"must","text":"x","check":{"type":"max_chars","value":"many"}}`, 400)
 }
 
 // The message list searches the text (ignoring case, limit after the match)

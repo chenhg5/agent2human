@@ -57,7 +57,7 @@ Rules written through this API are enforced by `guide` and `judge` (the check mo
 | Method and path | Body | Answer |
 |---|---|---|
 | `GET /api/rules?scope=` | | `[RuleView]` |
-| `POST /api/rules` | `{scope, text, kind, why?}` | `{rule: RuleView, policy_version, dry_run?}` |
+| `POST /api/rules` | `{scope, text, kind, why?, exception_of?, check?}` | `{rule: RuleView, policy_version, dry_run?}` |
 | `PATCH /api/rules/{id}` | any of `{scope, text, kind, why}` | `{rule: RuleView, policy_version, dry_run?}` |
 | `DELETE /api/rules/{id}` | | `{removed: "r_0007", turned_off_for: ["c_li"], policy_version, dry_run?}` |
 
@@ -109,7 +109,7 @@ Layers and exceptions: `POST /api/layers/{scope}/rules/{rule}/off` turns a wider
 
 Packs: `GET /api/packs` (list), `GET /api/packs/{id}`, `POST /api/packs` (`{id, name, description?, scopes?}`), `PATCH /api/packs/{id}` (`{name?, description?, off?}`), `DELETE /api/packs/{id}`, `POST`/`DELETE /api/packs/{id}/scopes/{scope}` (attach, detach). Answers as `a2h pack` (`{pack, warning, affects, people[], changes, policy_version}`). Detaching, turning off or removing a pack with must, no_topic or approve rules needs `?confirm=1` (dry run first for the `warning` and `people`). A pack's rules are rules with scope `pack:<id>` (`POST /api/rules` with that scope). `GET /api/people/{id}/rules` gives each rule from a pack `pack` and `via` (the attaching scope as a source).
 
-Channels: `GET /api/channels`, `POST /api/channels` (`{id, name, description?, max_chars?, title_max_chars?, hashtags?, public?, markdown?}`), `PATCH /api/channels/{id}`. Public places: `POST /api/groups` with `kind: "public"`, `platform`, `audience_note` and optionally `handle`; `PATCH /api/groups/{id}` takes `platform` and `audience_note`. Group views carry `audience` (`group` or `public`), `platform` and `audience_note`. Briefs and draft checks carry `audience`.
+Platforms are not configured: there is no `/api/channels`, any platform name works, and a platform's rules are ordinary rules on `platform:<name>` (`channel:<id>` is read as the same scope): `POST /api/rules` with `{scope: "platform:twitter", kind: "must", text: "At most 280 characters", check: {type: "max_chars", value: 280}}` (`check` is optional on any rule; `title_max_chars` checks a draft's `title`). Knobs, turned-off rules and packs take `platform:<name>` as a layer like any other. Public places: `POST /api/groups` with `kind: "public"`, `platform`, `audience_note` and optionally `handle`; `PATCH /api/groups/{id}` takes `platform` (any name) and `audience_note`. Group views carry `audience` (`group` or `public`), `platform` and `audience_note`. Briefs and draft checks carry `audience`.
 
 Default rules: `GET /api/rules/defaults` lists the default pack's rules as rule views, `?missing=1` only those the policy does not have (removed ones). `POST /api/rules/restore` with `{"id": "no_insults"}` writes one back exactly as the default pack has it, check params and why included; answer as `POST /api/rules`. An id already in the policy is `409 rule_exists`, one not in the default pack `404 default_rule_not_found`. CLI: `a2h rule restore --list`, `a2h rule restore --id no_insults`.
 

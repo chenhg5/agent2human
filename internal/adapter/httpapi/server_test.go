@@ -169,7 +169,7 @@ func TestReadAndCheckEndpoints(t *testing.T) {
 	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	for _, item := range []struct{ path, contains string }{
 		{"contacts", "c_zhang"}, {"contacts/c_zhang", "masked"}, {"roles", "boss"},
-		{"scenarios", "bad_news"}, {"channels", "lark"}, {"rules", "no_commitment"},
+		{"scenarios", "bad_news"}, {"rules", "no_commitment"},
 		{"policy/version", "pv_0002"}, {"brief?to=c_zhang,c_li&scenario=bad_news", `"recipient":"c_zhang"`},
 	} {
 		_, result := do(t, client, "GET", base+"/api/"+item.path, "", "", "", 200)

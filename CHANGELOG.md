@@ -4,11 +4,29 @@ All notable changes for users of a2h. Each version has the English notes first, 
 
 ## Unreleased
 
+- **Platforms are open.** Any platform name works everywhere a platform is named: accounts (`platform:field=value`), public places (`group add --kind public --platform mastodon`), `brief get` and `draft check --channel`, and `message log --platform`. Nothing is "unknown" any more. a2h still knows some messaging platforms, but only to fold case and aliases (`feishu` and the Chinese name of Feishu are `lark`) and to suggest account fields in `a2h platform list`; other platforms get plain text.
+- **No platform settings.** The default packs no longer preset Twitter/X, WeChat Moments, Xiaohongshu or a WeChat official account. Channel capabilities (character and title limits, hashtags, public) are gone, and so are `a2h channel list|add|update`, `/api/channels` and the `platform_limit` check. What lark, Slack and email can render (cards, folded details, Markdown) is a2h's own default, not a setting.
+- **Platform rules are ordinary rules.** Rules hang on `platform:<any name>`, and `channel:<id>` is the same scope. They apply to every draft that goes out on that platform: `a2h rule add --scope platform:twitter --kind must --text "At most 280 characters" --check max_chars:280`. The layer sits where channels did, and it takes knobs, turned-off rules and packs. A rule can also hang on one public place (`group:<id>`). `rule add` gains `--check <type>:<value>` (HTTP: `check` in `POST /api/rules`), and the new check type `title_max_chars` checks a draft's `title`. The skill tells agents to add rules for a new platform right away, and to ask the user for a platform's limits instead of guessing them.
+- **Upgrading.** Policy format 6: `platforms` (layers: `name`, `description`, `knobs`, `disable_rules`) replaces `channels`, and formats 1 to 5 are still read. A `channels` list becomes platform layers, and its limits become rules. Opening a v0.7 database does this once:
+  - A preset platform that nobody changed and that no public place, rule or pack uses is removed.
+  - Every other channel's body and title limits become must rules on `platform:<name>` (`twitter_max_chars`, worded in the policy's language, `xiaohongshu_title_max_chars`, ...).
+  - Every public place's verdicts stay the same (tested against a v0.7.0 database: 45 draft checks and 9 briefs).
+  - `policy apply` counts report `platforms` instead of `channels`. The schema is unchanged.
+
 - **TypeSafe as the judge.** `a2h judge set --type decision --provider typesafe --key-env TYPESAFE_API_KEY [--model jev-1.14.0] [--pass-above 0.65] [--fail-below 0.05]` (HTTP: `provider`, `pass_above`, `fail_below` in `PUT /api/judge`). One request per check: for each item a yes/no question that counts a rule that does not apply as yes, and a pick of the draft sentence that breaks it, so failures quote the draft. At or above `--pass-above` an item passes, at or below `--fail-below` it fails, in between it is left for a subagent. Rejected keys, rate limits (429), overload (529) and timeouts leave the check unjudged after one attempt, with the reason; the key never appears in output or errors. The generic decision protocol stays the default (`--provider generic`); existing settings are unchanged. See docs/judge.md.
 - **Partly judged checks.** When a judge answers some items and leaves others open, `judge_prompt` holds only the open items and `draft judge` takes answers to those only; the judge's answers stay, and `judged_by` names both (`decision:typesafe/jev-1.14.0+subagent`). Works for every judge type.
 - **`a2h judge eval --file <set.json> [--lang zh|en] [--cached]`** runs the judge over labelled drafts and counts, per rule and in total, what it caught, missed, raised wrongly and left open, with each draft's verdict, the average and largest time per call and the token usage. `examples/judge-eval` has 15 synthetic drafts and how to extend them.
 
 **中文**
+
+- **平台是开放的。** 凡是要写平台的地方都可以写任何名字：账号（`platform:field=value`）、公开场合（`group add --kind public --platform mastodon`）、`brief get` 和 `draft check` 的 `--channel`、`message log --platform`。不再有“不认识的平台”。a2h 仍然认识一些常用聊天平台，但只用来统一大小写和别名（`feishu`、飞书都算 `lark`），以及在 `a2h platform list` 里给出常见的账号字段；其他平台按纯文本处理。
+- **不再有平台设置。** 默认包不再预设推特、朋友圈、小红书和公众号。渠道能力（字数、标题长度、话题标签、公开）去掉了，`a2h channel list|add|update`、`/api/channels` 和 `platform_limit` 检查也一起去掉。飞书、Slack、邮件能显示什么（卡片、折叠、Markdown）是 a2h 内部的默认值，不是设置项。
+- **平台规矩就是普通规矩。** 规矩挂在 `platform:<任意名字>` 上（`channel:<id>` 是同一个作用域），发到这个平台的草稿都按它检查：`a2h rule add --scope platform:推特 --kind must --text "正文不超过 280 字" --check max_chars:280`。这一层的位置和原来的渠道一样，也可以放设置、关掉更宽的规矩、挂规矩包；规矩也可以只挂在某个公开场合上（`group:<id>`）。`rule add` 新增 `--check <类型>:<值>`（HTTP：`POST /api/rules` 里的 `check`），新增检查类型 `title_max_chars`，检查草稿的 `title`。skill 告诉 agent：遇到新平台直接加规矩，不知道平台限制时问用户，不要自己编数字。
+- **升级说明。** 策略包格式 6：`platforms`（各平台的层：`name`、`description`、`knobs`、`disable_rules`）取代 `channels`，格式 1 到 5 照样能读，其中的 `channels` 会变成平台层，限制变成规矩。打开 v0.7 的数据库时会做一次：
+  - 预设平台如果没被改过，也没有被公开场合、规矩或规矩包用到，就直接删掉。
+  - 其他渠道的正文和标题限制变成 `platform:<名字>` 上的 must 规矩（`twitter_max_chars`：“正文不超过 280 字”，`xiaohongshu_title_max_chars` 等）。
+  - 每个公开场合的判定都不变（用 v0.7.0 的数据库测过：45 次草稿检查、9 份简报）。
+  - `policy apply` 的统计里 `channels` 改为 `platforms`。数据库结构不变。
 
 - **用 TypeSafe 做判断器。** `a2h judge set --type decision --provider typesafe --key-env TYPESAFE_API_KEY [--model jev-1.14.0] [--pass-above 0.65] [--fail-below 0.05]`（HTTP：`PUT /api/judge` 里的 `provider`、`pass_above`、`fail_below`）。每次检查只发一个请求：每个判断项一道是非题（规矩不适用也算「是」），再从草稿里挑出违反它的那一句，所以不通过时一定引用原文。不低于 `--pass-above` 算通过，不高于 `--fail-below` 算不通过，两者之间交给 subagent 复核。密钥被拒、限流（429）、过载（529）和超时都只试一次，检查返回 unjudged 并写明原因；密钥不会出现在输出和错误信息里。通用的 decision 协议仍是默认（`--provider generic`），已有配置不受影响。详见 docs/judge.zh-CN.md。
 - **只判了一部分的检查。** 判断器回答了一部分项、其余留空时，`judge_prompt` 只包含还没判的项，`draft judge` 也只收这几项的回答；判断器的结果保留，`judged_by` 写明两者（`decision:typesafe/jev-1.14.0+subagent`）。所有判断器类型都适用。

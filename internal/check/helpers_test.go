@@ -70,10 +70,12 @@ func en(m domain.Message) string { return i18n.Render("en", m) }
 // Every message a checker can produce exists in both languages, and the
 // English rendering has no CJK text of its own (snippets aside).
 func TestCheckerMessagesRenderInBothLanguages(t *testing.T) {
+	titles := map[string]string{"title_max_chars": "ab"}
 	inputs := map[string]struct {
 		params map[string]any
 		text   string
 	}{
+		"title_max_chars":   {map[string]any{"value": 1}, ""},
 		"max_chars":         {map[string]any{"value": 1}, "abc"},
 		"max_lines":         {map[string]any{"value": 1}, "a\nb"},
 		"forbid_terms":      {map[string]any{"terms": []any{"x"}}, "x"},
@@ -102,7 +104,7 @@ func TestCheckerMessagesRenderInBothLanguages(t *testing.T) {
 			continue
 		}
 		c, _ := Lookup(name)
-		r := c.Check(port.CheckInput{Text: in.text, Params: in.params})
+		r := c.Check(port.CheckInput{Text: in.text, Title: titles[name], Params: in.params})
 		if r.Pass {
 			t.Errorf("%s: input should fail", name)
 			continue

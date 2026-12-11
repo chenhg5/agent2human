@@ -38,7 +38,7 @@ func base() *domain.Policy {
 			{ID: "peer", Name: "平级", Knobs: &domain.Knobs{Formality: ip(2), Emoji: sp("free"), Structure: sp("bullets")}},
 		},
 		Scenarios: []domain.Scenario{{ID: "s", Name: "场景", Template: []string{"summary", "ask"}, Knobs: &domain.Knobs{Warmth: ip(4)}}},
-		Channels:  []domain.Channel{{ID: "lark", Name: "飞书", Knobs: &domain.Knobs{Length: &domain.Length{MaxChars: ip(300)}}}},
+		Platforms: []domain.PlatformLayer{{Name: "lark", Knobs: &domain.Knobs{Length: &domain.Length{MaxChars: ip(300)}}}},
 		Contacts: []domain.Contact{
 			{ID: "c_boss", Name: "老板", Roles: []domain.ContactRole{{Role: "boss", Primary: true}}, Knobs: &domain.Knobs{Length: &domain.Length{MaxLines: ip(3)}, Timing: &domain.Timing{CooldownMinutes: ip(60)}}},
 			{ID: "c_peer", Name: "同事", Roles: []domain.ContactRole{{Role: "peer", Primary: true}}},
@@ -100,7 +100,7 @@ func TestPrimaryRoleTakesPrecedence(t *testing.T) {
 func TestLimitsOnlyTighten(t *testing.T) {
 	b := mustResolve(t, base(), Input{To: []string{"c_boss"}, Scenario: "s", Channel: "lark"})
 	cases := map[string]string{
-		"length.max_chars":        `300@channel:lark`,
+		"length.max_chars":        `300@platform:lark`,
 		"length.max_lines":        `3@contact:c_boss`,
 		"timing.cooldown_minutes": `60@contact:c_boss`, // cooldown tightens upwards
 	}
@@ -351,7 +351,7 @@ func TestWarningsAndErrors(t *testing.T) {
 	for _, in := range []Input{
 		{To: []string{"c_x"}, Scenario: "s"},
 		{To: []string{"c_boss"}, Scenario: "x"},
-		{To: []string{"c_boss"}, Scenario: "s", Channel: "x"},
+		{To: []string{"c_boss"}, Scenario: "s", Channel: "not a name"},
 	} {
 		var nf *NotFoundError
 		if _, err := Resolve(base(), in); !errors.As(err, &nf) {
@@ -508,5 +508,36 @@ func TestSeveralLocalesWarn(t *testing.T) {
 	p.Contacts[1].Locale = "en-US"
 	if w := strings.Join(mustResolve(t, p, Input{To: []string{"c_boss", "c_peer"}, Scenario: "s"}).Warnings, "\n"); strings.Contains(w, "locales") {
 		t.Fatalf("same locale should not warn: %s", w)
+	}
+}
+
+// Any platform name is a layer: rules on platform:<name> apply there, and
+// an unknown platform is plain text with no other effect.
+func TestAnyPlatformIsALayer(t *testing.T) {
+	p := base()
+	p.Rules = append(p.Rules, domain.Rule{ID: "md_limit", Scope: "platform:mastodon", Category: "format", Statement: "At most 500", Strength: "must",
+		Enforcement: []string{"check"}, Check: map[string]any{"type": "max_chars", "value": 500}, Overridable: bp(false), Enabled: bp(true)})
+	b := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s", Channel: "Mastodon"})
+	found := false
+	for _, c := range b.Checks {
+		if c.RuleID == "md_limit" && c.From == "platform:mastodon" {
+			found = true
+		}
+	}
+	if !found || b.Channel == nil || b.Channel.ID != "mastodon" || b.Format.Capabilities.Markdown || b.Format.MaxChars != 500 {
+		t.Fatalf("checks %+v channel %+v format %+v", b.Checks, b.Channel, b.Format)
+	}
+	b = mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s", Channel: "推特"})
+	for _, c := range b.Checks {
+		if c.RuleID == "md_limit" {
+			t.Fatal("a mastodon rule applied on 推特")
+		}
+	}
+	if b.Channel.ID != "推特" {
+		t.Fatalf("channel %+v", b.Channel)
+	}
+	b = mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s", Channel: "飞书"})
+	if b.Channel.ID != "lark" || !b.Format.Capabilities.Card {
+		t.Fatalf("飞书 is lark: %+v %+v", b.Channel, b.Format.Capabilities)
 	}
 }

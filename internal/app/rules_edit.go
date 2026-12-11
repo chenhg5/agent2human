@@ -81,10 +81,8 @@ func sourceOf(p *domain.Policy, scope, lang string) Source {
 		if sc := p.Scenario(id); sc != nil {
 			s.Name = sc.Name
 		}
-	case "channel":
-		if ch := p.Channel(id); ch != nil {
-			s.Name = ch.Name
-		}
+	case "platform":
+		s.Name = domain.PlatformName(id, lang)
 	case "familiarity":
 		s.Name = i18n.T(lang, "familiarity."+id)
 	}
@@ -114,7 +112,7 @@ func membersOf(p *domain.Policy, scope string) []*domain.Contact {
 		c := &p.Contacts[i]
 		in := false
 		switch layer {
-		case "global", "scenario", "channel":
+		case "global", "scenario", "platform":
 			in = true
 		case "audience":
 			switch id {
@@ -173,6 +171,9 @@ type RuleInput struct {
 	// clears the mark and leaves the wider rule as it is).
 	ExceptionOf *string
 	Confirm     bool // the user agreed to turn off a must, no_topic or approve rule
+	// Check is a programmatic check for the rule ({type: max_chars, value:
+	// 280}); rule add only. It replaces a check derived from quoted words.
+	Check map[string]any
 }
 
 // RuleResult is a rule after a change.
@@ -191,6 +192,7 @@ type RuleResult struct {
 
 // ListRuleViews returns the rules of one scope, or all, as people see them.
 func (s *Service) ListRuleViews(scope string) ([]RuleView, error) {
+	scope = domain.CanonicalScope(scope)
 	p, err := s.load()
 	if err != nil {
 		return nil, err
@@ -230,7 +232,9 @@ func checkRuleScope(p *domain.Policy, scope string) error {
 	t, id, _ := strings.Cut(scope, ":")
 	switch {
 	case !domain.Contains(domain.ScopeTypes, t) || (t == "global") != (id == ""):
-		return Invalid("invalid_scope", "use global, audience:<dm|group|public>, role:<id>, tag:<name>, group:<id>, contact:<id> or pack:<id>", "%q is not a scope", scope)
+		return Invalid("invalid_scope", "use global, audience:<dm|group|public>, platform:<any name>, role:<id>, tag:<name>, group:<id>, contact:<id> or pack:<id>", "%q is not a scope", scope)
+	case t == "platform" && domain.ValidatePlatformName(id) != nil:
+		return Invalid("invalid_scope", "a platform name has no spaces, colons or commas, e.g. platform:mastodon or platform:推特", "%s", domain.ValidatePlatformName(id).Error())
 	case t == "tag" && !domain.Contains(p.DeclaredTags(), id):
 		return NotFound("tag_not_found", "create it first with a2h tag add --name "+id+", or tag a contact with it", "no tag %q", id)
 	case t == "pack" && p.Pack(id) == nil:
@@ -246,6 +250,8 @@ func (s *Service) AddRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 	if in.Scope == nil || in.Text == nil || in.Kind == nil || strings.TrimSpace(*in.Text) == "" {
 		return nil, Invalid("missing_field", "pass scope, text and kind", "a rule needs a scope, a text and a kind")
 	}
+	scope := domain.CanonicalScope(*in.Scope)
+	in.Scope = &scope
 	var id, warning string
 	res, p, err := s.mutate("rule add", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		if err := checkRuleScope(p, *in.Scope); err != nil {
@@ -262,6 +268,15 @@ func (s *Service) AddRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 		}
 		if in.Why != nil {
 			r.Why = strings.TrimSpace(*in.Why)
+		}
+		if in.Check != nil {
+			if ps := domain.ValidateCheckSpec("check", in.Check); len(ps) > 0 {
+				return nil, Invalid("invalid_check", "use a check type and its params, e.g. max_chars:280 or title_max_chars:20 (docs/policy.md lists the types)", "%s: %s", ps[0].Path, ps[0].Message)
+			}
+			r.Check = in.Check
+			if !domain.Contains(r.Enforcement, "check") {
+				r.Enforcement = append(r.Enforcement, "check")
+			}
 		}
 		if err := checkDuplicate(p, &r); err != nil {
 			return nil, err
@@ -314,6 +329,10 @@ func ruleResult(res *MutationResult, p *domain.Policy, id string) *RuleResult {
 func (s *Service) UpdateRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 	if in.Scope == nil && in.Text == nil && in.Kind == nil && in.Why == nil && in.ExceptionOf == nil {
 		return nil, Invalid("nothing_to_update", "pass --text, --kind, --scope, --why or --exception-of", "no change given")
+	}
+	if in.Scope != nil {
+		scope := domain.CanonicalScope(*in.Scope)
+		in.Scope = &scope
 	}
 	var warning string
 	res, p, err := s.mutate("rule update", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
@@ -440,8 +459,8 @@ func disableLists(p *domain.Policy) map[string]*[]string {
 	for i := range p.Scenarios {
 		out["scenario:"+p.Scenarios[i].ID] = &p.Scenarios[i].DisableRules
 	}
-	for i := range p.Channels {
-		out["channel:"+p.Channels[i].ID] = &p.Channels[i].DisableRules
+	for i := range p.Platforms {
+		out["platform:"+p.Platforms[i].Name] = &p.Platforms[i].DisableRules
 	}
 	for i := range p.Contacts {
 		out["contact:"+p.Contacts[i].ID] = &p.Contacts[i].DisableRules
