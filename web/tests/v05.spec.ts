@@ -1556,3 +1556,100 @@ test.describe("no scenarios zh light", () => {
     await noAxeViolations(page)
   })
 })
+
+// Settings → Data: export, import with a preview, backup and restore with a second confirmation.
+const dataCopy = {
+  zh: { data: "数据", yaml: "下载 YAML", rulesFile: "规矩文件", preview: "导入会改什么", importIt: "导入这些改动", ghostTitle: "这个文件会打开「用你的口吻发」",
+    ghostImport: "确认导入（包括用我的口吻发）", backup: "下载备份", backupFile: "备份文件", holds: "备份里有什么", sure: "我知道当前数据会被这份备份替换",
+    restore: "恢复这份备份", restored: "已恢复", newName: "赵六", li: "李工", liTitle: "后端组长", oldTitle: "后端工程师", changeLi: "联系人「李工」", addNew: "联系人「赵六」",
+    replaces: "会整个替换当前数据", temp: "临时加的人", settings: "设置", done: "完成", person: "c_li", tooLarge: "文件太大了" },
+  en: { data: "Data", yaml: "Download (YAML)", rulesFile: "Rules file", preview: "What the import would change", importIt: "Import these changes", ghostTitle: "This file turns on writing in your voice",
+    ghostImport: "Import, including writing in my voice", backup: "Download backup", backupFile: "Backup file", holds: "What the backup holds", sure: "I understand the current data will be replaced by this backup",
+    restore: "Restore this backup", restored: "Restored", newName: "Robin Wu", li: "Alex Kim", liTitle: "Backend Lead", oldTitle: "Backend Engineer", changeLi: "Contact “Alex Kim”", addNew: "Contact “Robin Wu”",
+    replaces: "This replaces all of the current data", temp: "Temporary Person", settings: "Settings", done: "Done", person: "c_alex", tooLarge: "too large" },
+}
+
+/** The exported pack with the person's title changed, a person added, and optionally their messages written in the user's voice. */
+function editedPack(c: typeof dataCopy.zh, ghost = false) {
+  const out = execFileSync(binary, ["policy", "export", "--format", "yaml"], { env: { ...process.env, A2H_HOME: home } }).toString()
+  const at = out.indexOf(`  - id: ${c.person}\n`)
+  expect(at).toBeGreaterThan(0)
+  let pack = out.slice(0, at) + `  - id: c_new\n    name: ${c.newName}\n    roles:\n      - role: peer\n        primary: true\n` + out.slice(at)
+  pack = pack.replace(`    title: ${c.oldTitle}\n`, `    title: ${c.liTitle}\n`)
+  if (ghost) {
+    const start = pack.indexOf(`  - id: ${c.person}\n`), knobs = pack.indexOf("    knobs:\n", start)
+    pack = pack.slice(0, knobs) + "    knobs:\n      identity:\n        mode: as_user\n" + pack.slice(knobs + "    knobs:\n".length)
+  }
+  return Buffer.from(pack)
+}
+
+for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280], ["en", "en-US", "dark", 1440]] as const) {
+  test.describe(`data ${lang} ${colorScheme} ${width}`, () => {
+    test.use({ locale, colorScheme, viewport: { width, height: 900 } })
+    const c = dataCopy[lang]
+
+    test("exports the rules and downloads a backup", async ({ page }) => {
+      await open(page, "settings")
+      const data = page.getByRole("region", { name: c.data })
+      const [pack] = await Promise.all([page.waitForEvent("download"), data.getByRole("link", { name: c.yaml }).click()])
+      const text = (await pack.createReadStream().then(async (s) => { const parts: Buffer[] = []; for await (const p of s) parts.push(p as Buffer); return Buffer.concat(parts) })).toString()
+      expect(text).toContain(`id: ${c.person}`)
+      const [backup] = await Promise.all([page.waitForEvent("download"), data.getByRole("link", { name: c.backup }).click()])
+      expect(backup.suggestedFilename()).toMatch(/^a2h-backup-.*\.tar\.gz$/)
+      await noAxeViolations(page)
+    })
+
+    test("previews an import without changing anything, then applies it", async ({ page }) => {
+      await open(page, "settings")
+      const data = page.getByRole("region", { name: c.data })
+      await data.getByLabel(c.rulesFile).setInputFiles({ name: "rules.yaml", mimeType: "application/yaml", buffer: editedPack(c) })
+      const preview = data.getByRole("region", { name: c.preview })
+      await expect(preview).toContainText(c.changeLi)
+      await expect(preview).toContainText(c.addNew)
+      await expect(preview).not.toContainText(/c_new|contact:|knobs/)
+      expect(a2h("contact", "get", "--id", c.person).title).toBe(c.oldTitle)
+      await noAxeViolations(page)
+      await preview.getByRole("button", { name: c.importIt }).click()
+      await expect(data.getByRole("status")).toBeVisible()
+      expect(a2h("contact", "get", "--id", c.person).title).toBe(c.liTitle)
+      expect(a2h("contact", "get", "--id", "c_new").name).toBe(c.newName)
+    })
+
+    test("calls out an import that turns on writing in the user's voice", async ({ page }) => {
+      await open(page, "settings")
+      const data = page.getByRole("region", { name: c.data })
+      await data.getByLabel(c.rulesFile).setInputFiles({ name: "rules.yaml", mimeType: "application/yaml", buffer: editedPack(c, true) })
+      const preview = data.getByRole("region", { name: c.preview })
+      await expect(preview.getByRole("alert")).toContainText(c.ghostTitle)
+      await expect(preview.getByRole("alert")).toContainText(c.li)
+      expect(a2h("contact", "get", "--id", c.person).knobs?.identity?.mode).toBeUndefined()
+      await preview.getByRole("button", { name: c.ghostImport }).click()
+      await expect(data.getByRole("status")).toBeVisible()
+      expect(a2h("contact", "get", "--id", c.person).knobs.identity.mode).toBe("as_user")
+    })
+
+    test("restores a backup after a second confirmation, and the pages show its people", async ({ page }) => {
+      const file = join(home, "before.tar.gz")
+      a2h("backup", "create", "--output", file)
+      a2h("contact", "add", "--id", "c_temp", "--name", c.temp)
+      await open(page, "settings")
+      const data = page.getByRole("region", { name: c.data })
+      await data.getByLabel(c.backupFile).setInputFiles(file)
+      const holds = data.getByRole("region", { name: c.holds })
+      await expect(holds.locator(".data-counts")).toBeVisible()
+      await expect(holds).toContainText(c.replaces)
+      const restore = holds.getByRole("button", { name: c.restore })
+      await expect(restore).toBeDisabled()
+      expect((a2h("contact", "list") as { id: string }[]).map((x) => x.id)).toContain("c_temp")
+      await noAxeViolations(page)
+      await holds.getByLabel(c.sure).check()
+      await restore.click()
+      await expect(data.getByRole("status")).toContainText(c.restored)
+      await expect(data.getByRole("status").locator("code")).toContainText("backups")
+      await page.getByRole("dialog", { name: c.settings }).getByRole("button", { name: c.done }).click()
+      await page.goto(page.url().replace(/#.*$/, "") + "#people")
+      await expect(page.locator(".contact-list")).toContainText(c.li)
+      await expect(page.locator(".contact-list")).not.toContainText(c.temp)
+    })
+  })
+}

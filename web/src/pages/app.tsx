@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api, type MessageFlag, type Platform, type Policy, type SetupView, type Sensitivity } from "../api"
 import { useStrings } from "../strings"
@@ -15,6 +15,8 @@ import { PeopleLive } from "./people-live"
 import { RulesLive } from "./rules-live"
 import { SearchDialog } from "./search"
 import { JudgeSettingsLive } from "./check-live"
+// Export, import, backup and restore load with the settings dialog, off the first screen.
+const DataSection = lazy(() => import("./data").then((m) => ({ default: m.DataSection })))
 import { HomeLive } from "./home"
 import { TodoLive } from "./todo"
 import { MessagesLive } from "./messages"
@@ -129,6 +131,7 @@ export function App({ language, changeLanguage, theme, setTheme }: {
         <div className="kv"><span>{phrasing("Language", "语言")}</span><LanguageMenu value={language} open={languageOpen} onOpenChange={setLanguageOpen} onChange={changeLanguage} /></div>
         <div className="kv"><span>{phrasing("Appearance", "外观")}</span><ThemeSwitch theme={theme} setTheme={setTheme} /></div>
       </section>
+      {settings && <Suspense fallback={null}><DataSection /></Suspense>}
       <section className="panel" aria-labelledby="about"><h3 id="about">{phrasing("About", "关于")}</h3>
         <div className="about-row"><span>{phrasing("Version", "版本")}</span><code title={info.data?.app_version}>a2h {version}</code></div>
         {info.data?.policy_version && <div className="about-row"><span>{t("policyVersion")}</span><code>{info.data.policy_version}</code></div>}

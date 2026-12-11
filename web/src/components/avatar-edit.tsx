@@ -166,3 +166,12 @@ function AvatarCropper({ file, name, busy, error, onCancel, onSave }: { file: Fi
     {error != null && <ErrorNotice error={error} />}
   </Modal>
 }
+
+/** The header while editing: the photo is a button, and a picture can be dropped or pasted onto it. */
+export function EditingHeader({ contact }: { contact: Contact }) {
+  const edit = useAvatarEdit(contact)
+  return <header className={`contact-header editing ${edit.dragging ? "dragging" : ""}`} {...edit.drop}>
+    <AvatarButton contact={contact} edit={edit} />
+    <div><h2>{contact.name}</h2><AvatarHint contact={contact} edit={edit} /></div>
+  </header>
+}

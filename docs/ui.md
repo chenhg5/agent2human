@@ -74,6 +74,10 @@ Some people skip anything that reads like an agent wrote it. For them, choose Si
 
 Both ways of sending as you are confirmed first, with what changes. For "without review", the dialog also lists the rules that would still send their messages to you first (for example one on their role), each with a box to turn it off for them too. Rules marked "only when sending as you" on the Rules page apply only then.
 
+## Settings: data
+
+Settings has a Data section. **Export the rules** downloads the rules as a file (YAML, or JSON): people, chats, roles, tags, rules, settings, message formats and rule packs; not photos, voice examples or the message log. **Import rules** reads a rules file and first lists, in words, what it would add, change or delete; a file that turns on writing in your voice for someone says so prominently, and nothing changes until you confirm. A file that is too large or unreadable says why (with line numbers when it can). **Download a backup** saves everything, the message log, voice examples and photos included, but no keys; keep it yourself. **Restore a backup** shows when and by which a2h it was made and its counts next to the current data's, says it replaces all of the current data (a copy of which is saved first), and needs a tick before Restore; afterwards it says where the copy is and the pages show the restored data. A backup from a newer a2h asks you to update a2h first.
+
 ## Who you write to, and rule packs
 
 a2h checks drafts for three kinds of readers: one person (direct messages), a group chat, or a public place such as your Twitter/X, WeChat Moments, Xiaohongshu or a WeChat official account. A public place has a platform and a note on who reads it, and fixed guardrails: only public information, posted as you, and it waits for your review unless you turn that off. Its platform is any name you give, and what that platform allows (Twitter's 280 characters, a title's length) is a rule you or your agent add on that platform; a2h presets none. A public draft is also checked for names from your address book and for internal links.

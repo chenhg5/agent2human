@@ -1,7 +1,7 @@
 // "People" on the real API: list, filters, batch edits, new and delete, a person's
 // page with what to keep in mind, all rules, trying a message and accounts, and a
 // chat's page.
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check, CircleCheck, Pencil, Plus, Star, Tag as TagIcon, Trash2, UserPlus, X } from "lucide-react"
 import { api, type Account, type Contact, type Group, type Platform, type SetupView } from "../api"
@@ -9,10 +9,8 @@ import { familiarityName, useStrings } from "../strings"
 import { Avatar, avatarURL, Button, ContextSelect, GuessMark, Panel, SearchField } from "../components/ui"
 import { SplitView } from "../components/split"
 import { VoiceCorrections } from "../components/voice"
-import { AvatarButton, AvatarHint, useAvatarEdit } from "../components/avatar-edit"
 import { FormatPickDialog, useFormats, useScopeName } from "./formats"
 import { ErrorNotice, type Catalog } from "../components/common"
-import { ContactEditor } from "../components/contact-edit"
 import { fieldLabel } from "../components/accounts"
 import { Modal } from "./manage"
 import { AllRulesLive, ScopeRules } from "./rules-live"
@@ -22,6 +20,9 @@ import { identityMode, modeNames, SigningDialog, VoiceExamples } from "./signing
 import { NewPublicLive, PublicLive } from "./public"
 import { PlatformCombo, platformInitial, usePlatformLabel } from "./platforms"
 import { SaidQuote, ViaChip } from "../components/trail"
+// Editing a person (the form, the photo picker and its cropper) loads when Edit is pressed, off the first screen.
+const ContactEditor = lazy(() => import("../components/contact-edit").then((m) => ({ default: m.ContactEditor })))
+const EditingHeader = lazy(() => import("../components/avatar-edit").then((m) => ({ default: m.EditingHeader })))
 
 
 export function PeopleLive({ current, onSelect, platforms }: { current: string; onSelect: (id: string) => void; platforms: Platform[] }) {
@@ -191,14 +192,14 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
     aria-label={phrasing(`${label}: ${value || "—"}. Edit`, `${label}：${value || "—"}，点击修改`)}><span>{label}</span><b>{value || "—"}</b>
     {field && guessed[field] && <GuessMark evidence={contact.evidence} />}<Pencil size={11} className="fact-edit" aria-hidden="true" /></button>
   return <article className="contact-detail person-page">
-    {editing ? <EditingHeader contact={contact} /> : <header className={`contact-header ${contact.title || contact.org || contact.tags.length ? "" : "name-only"}`}>
+    {editing ? <Suspense fallback={null}><EditingHeader contact={contact} /></Suspense> : <header className={`contact-header ${contact.title || contact.org || contact.tags.length ? "" : "name-only"}`}>
       <Avatar name={contact.name} large src={avatarURL(contact.id, contact.has_avatar)} />
       <div><h2>{contact.name}</h2><p>{[contact.title, contact.org].filter(Boolean).join(" · ")}</p>
         <div className="contact-tags">{contact.tags.map((tag) => <span className="chip" key={tag}><TagIcon size={11} />{tag}</span>)}</div></div>
       {!editing && <div className="contact-edit-button flex gap-2"><Button onClick={() => setEditing(true)}><Pencil size={14} />{phrasing("Edit", "编辑")}</Button>
         <Button aria-label={phrasing(`Delete ${contact.name}`, `删除${contact.name}`)} onClick={() => setDeleting(true)}><Trash2 size={14} />{phrasing("Delete", "删除")}</Button></div>}
     </header>}
-    {editing ? <ContactEditor contact={contact} data={catalog} onDone={() => setEditing(false)} /> : <>
+    {editing ? <Suspense fallback={null}><ContactEditor contact={contact} data={catalog} onDone={() => setEditing(false)} /></Suspense> : <>
       <div className="person-facts">
         {fact(phrasing("Relationship", "关系"), roleName(contact.primary_role), "role")}
         {fact(phrasing("How well you know them", "熟悉程度"), contact.familiarity ? t(familiarityName(contact.familiarity)) : "", "familiarity")}
@@ -242,14 +243,6 @@ function AboutPerson({ contact, onEdit }: { contact: Contact; onEdit: () => void
   </section>
 }
 
-/** The header while editing: the photo is a button, and a picture can be dropped or pasted onto it. */
-function EditingHeader({ contact }: { contact: Contact }) {
-  const edit = useAvatarEdit(contact)
-  return <header className={`contact-header editing ${edit.dragging ? "dragging" : ""}`} {...edit.drop}>
-    <AvatarButton contact={contact} edit={edit} />
-    <div><h2>{contact.name}</h2><AvatarHint contact={contact} edit={edit} /></div>
-  </header>
-}
 
 /** Accounts per platform: several each, one primary, add and remove. */
 function AccountsLive({ owner, platforms }: { owner: Contact; platforms: Platform[] }) {
