@@ -624,3 +624,41 @@ func TestPacksAndPublicHTTP(t *testing.T) {
 		t.Fatalf("public group: %s", b)
 	}
 }
+
+// The message list searches the text (ignoring case, limit after the match)
+// and carries a short preview of each entry.
+func TestMessagesSearchText(t *testing.T) {
+	entry, base, svc := startTestServer(t)
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	long := "张总，" + strings.Repeat("支付迁移", 50)
+	for _, text := range []string{"Rollback plan is in the doc", "张总，周五发布", long, "rollback drill done"} {
+		if _, err := svc.LogMessage(app.MessageInput{To: []string{"c_zhang"}, Text: text, Method: "api", Status: "sent"}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(q string) int {
+		_, body := do(t, c, "GET", base+"/api/messages?"+q, "", "", "", 200)
+		return strings.Count(body, `"id":"ml_`)
+	}
+	if n := count("q=ROLLBACK"); n != 2 {
+		t.Errorf("q=ROLLBACK: %d messages, want 2", n)
+	}
+	if n := count("q=rollback&limit=1"); n != 1 {
+		t.Errorf("q=rollback&limit=1: %d messages, want 1", n)
+	}
+	if n := count("q=" + url.QueryEscape("周五")); n != 1 {
+		t.Errorf("q=周五: %d messages, want 1", n)
+	}
+	if n := count("q=nothing-like-this"); n != 0 {
+		t.Errorf("q=nothing-like-this: %d messages, want 0", n)
+	}
+	_, body := do(t, c, "GET", base+"/api/messages?q="+url.QueryEscape("迁移"), "", "", "", 200)
+	var list []struct{ Preview string }
+	if err := json.Unmarshal([]byte(body), &list); err != nil || len(list) != 1 {
+		t.Fatalf("q=迁移: %v %s", err, body)
+	}
+	if p := []rune(list[0].Preview); len(p) != 141 || p[140] != '…' {
+		t.Errorf("preview: %d runes, want 140 and an ellipsis: %q", len(p), list[0].Preview)
+	}
+}

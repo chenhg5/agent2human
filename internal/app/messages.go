@@ -260,11 +260,33 @@ func (s *Service) ListMessages(f domain.MessageFilter) ([]domain.MessageRecord, 
 		return nil, err
 	}
 	defer st.Close()
+	limit := f.Limit
+	if f.Text != "" {
+		f.Limit = 0 // the text filter runs here, so the limit applies after it
+	}
 	out, err := st.ListMessages(context.Background(), f)
 	if err != nil {
 		return nil, Internal(err, "")
 	}
+	if f.Text != "" {
+		out = matchText(out, f.Text, limit)
+	}
 	return out, nil
+}
+
+// matchText keeps entries whose text contains query, ignoring case, up to limit (0: all).
+func matchText(records []domain.MessageRecord, query string, limit int) []domain.MessageRecord {
+	query = strings.ToLower(strings.TrimSpace(query))
+	var kept []domain.MessageRecord
+	for _, r := range records {
+		if r.Text != nil && strings.Contains(strings.ToLower(*r.Text), query) {
+			kept = append(kept, r)
+			if limit > 0 && len(kept) == limit {
+				break
+			}
+		}
+	}
+	return kept
 }
 
 // GetMessage returns one message log entry.

@@ -148,6 +148,7 @@ type MessageFilter struct {
 	Identity string // agent (also records without one) | as_user | as_user_direct | ghostwritten (either)
 	Since    string // RFC 3339; created_at >= Since
 	Before   string // RFC 3339; created_at < Before
+	Text     string // case-insensitive substring of the message text; entries kept with --no-text never match
 	Limit    int
 }
 
