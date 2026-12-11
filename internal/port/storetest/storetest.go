@@ -6,6 +6,7 @@ package storetest
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,6 +34,53 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("StyleExamples", func(t *testing.T) { styleExamples(t, f) })
 	t.Run("VoiceCorrections", func(t *testing.T) { voiceCorrections(t, f) })
 	t.Run("PolicyHistory", func(t *testing.T) { policyHistory(t, f) })
+	t.Run("Snapshot", func(t *testing.T) { snapshot(t, f) })
+}
+
+// snapshot: a copy taken while the store is open is a complete store of
+// its own, passes the integrity check, and counts the same records.
+func snapshot(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	pack, err := policy.Parse(policy.DefaultPack())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := policy.Merge(&domain.Policy{}, pack.Policy, false)
+	p.Contacts = []domain.Contact{{ID: "c_li", Name: "李工", Roles: []domain.ContactRole{{Role: "peer", Primary: true}}}}
+	_, hash := policy.Snapshot(p)
+	if _, err := s.SavePolicy(ctx, p, port.PolicyRecord{Hash: hash, Source: "test", Changes: []string{"x"}}); err != nil {
+		t.Fatal(err)
+	}
+	want, err := s.Counts(ctx)
+	if err != nil || want["contacts"] != 1 || want["rules"] != len(p.Rules) || want["policy_versions"] != 1 {
+		t.Fatalf("Counts: %v %v", want, err)
+	}
+	if err := s.IntegrityCheck(ctx); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(t.TempDir(), "copy.db")
+	if err := s.SnapshotTo(ctx, dst); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SnapshotTo(ctx, dst); err == nil {
+		t.Fatal("SnapshotTo overwrote an existing file")
+	}
+	c, err := f.Open(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if err := c.IntegrityCheck(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.Counts(ctx)
+	if err != nil || fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("copy counts %v, want %v (%v)", got, want, err)
+	}
+	if v, _ := c.SchemaVersion(ctx); v != len(f.Migrations()) {
+		t.Fatalf("copy schema %d", v)
+	}
 }
 
 func open(t *testing.T, f port.StoreFactory) port.Store {

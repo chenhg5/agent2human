@@ -243,6 +243,27 @@ a2h also checks for a new release on its own, at most once a day, in the backgro
 
 On Windows the running `a2h.exe` cannot be overwritten, so it is renamed to `a2h.exe.old` and removed the next time `a2h` starts.
 
+## 8. Backup and moving to another computer
+
+One file holds everything a2h knows: contacts and chats, rules, message formats, the message log, checks, approvals, voice samples and corrections, the judge setting (the name of its key's environment variable only, never the key) and avatars.
+
+```sh
+a2h backup create --output ~/a2h-backup.tar.gz --format json
+```
+
+The file is owner-only (`0600`). It has a consistent snapshot of the database, taken while a2h may be in use, the `avatars` folder and a `manifest.json` with the a2h version, schema, policy format, time and how many records of each kind it holds. It leaves out the web page's sign-in state and log, the update cache and the list of installed skills, which belong to this machine. **It contains messages and voice samples: keep it private, never send or upload it anywhere.**
+
+On the new computer, install a2h (step 2) and restore into an empty home (no `a2h init` needed):
+
+```sh
+a2h backup restore --file ~/a2h-backup.tar.gz --dry-run --format json   # check it, compare; exit 10
+a2h backup restore --file ~/a2h-backup.tar.gz --yes --format json
+```
+
+The restore checks the file first: only the entries a2h writes, every file matching the manifest's checksum, sizes within limits, and a database that passes SQLite's integrity check. A backup from a newer a2h is refused (`backup_too_new`: run `a2h self-update` first); an older one is restored and upgraded. A restore replaces all data, so it needs `--yes`; over existing data it first backs that up to `backups/` in the a2h home (`auto_backup` in the output; `a2h backup list` shows them). The swap happens all at once. If the web page is open it keeps working and shows the restored data on its next request. The restore is a policy version of its own (`a2h policy history`).
+
+To copy only the rules and people (as text you can read and edit), use `a2h policy export > policy.yaml` and `a2h policy apply --file policy.yaml`. The web page has the same operations through its API (docs/api.md, "Backups and policy files").
+
 ## Troubleshooting
 
 - **`a2h: command not found`.** Run `command -v a2h`. Reapply the `PATH` export from step 2 in the agent's shell and run `a2h version`.

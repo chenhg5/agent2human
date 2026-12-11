@@ -33,6 +33,15 @@ type Store interface {
 	Migrate(ctx context.Context) ([]Migration, error)
 	// SchemaVersion is the highest applied migration (0 for a new store).
 	SchemaVersion(ctx context.Context) (int, error)
+	// SnapshotTo writes a consistent copy of the whole store to a new file
+	// at path, while it stays in use (backups).
+	SnapshotTo(ctx context.Context, path string) error
+	// IntegrityCheck reports a damaged store as an error.
+	IntegrityCheck(ctx context.Context) error
+	// Counts returns how many records of each kind the store holds:
+	// contacts, groups, rules, formats, voice_examples, voice_corrections,
+	// messages, checks, approvals, policy_versions.
+	Counts(ctx context.Context) (map[string]int, error)
 
 	SetMeta(ctx context.Context, key, value string) error
 	Meta(ctx context.Context, key string) (value string, ok bool, err error)

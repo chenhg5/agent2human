@@ -240,3 +240,18 @@ An edited `text` is checked again against the same people and channel (and the s
 | `POST /api/judge/test?lang=zh` | | `{ok, judged_by, latency_ms, answers[], error?: {code, message}}` |
 
 a2h stores only the name of the environment variable that holds the key (`key_env`), never the key; `key_present` says whether that variable is set for the running a2h. `llm` with `provider: openai` means any OpenAI-compatible API, reached with `base_url`. `decision` takes `provider: generic` (the default) or `typesafe`; typesafe fills in `model` (`jev-1.14.0`), `base_url`, `pass_above` (0.65) and `fail_below` (0.05) when left out, and the thresholds are refused for other judges or when not `0 <= fail_below < pass_above <= 1` (400 `invalid_judge`). See docs/judge.md. CLI: `a2h judge set|show|test|clear`.
+
+## Backups and policy files
+
+All need a signed-in session (401 without) and writes need the page's `Origin`. Uploads are the raw file as the request body; `?name=` labels it in records.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /api/policy/export?format=yaml\|json` | | the pack, as a download (`a2h-policy.yaml`) |
+| `POST /api/policy/preview?name=` | a pack, YAML or JSON, at most 4 MB | `{validate: {valid, file, sha256, counts, warnings[]}, apply: {changed, changes[], summary, warnings[], still_approve[]}}`; writes nothing |
+| `POST /api/policy/apply?confirm=1&name=` | the same | `policy apply`'s result, recorded via `web`; changes that turn on ghostwriting need `confirm=1` (`400 confirmation_required` otherwise) |
+| `GET /api/backup` | | a whole backup (`application/gzip`, `a2h-backup-<time>.tar.gz`), as `a2h backup create` writes it |
+| `POST /api/backup/preview?name=` | a backup, at most 1 GB | `backup restore --dry-run`'s result: `{file, manifest, backup, current, changes[], dry_run: true, migrated, note}`; writes nothing |
+| `POST /api/backup/restore?confirm=1&name=` | the same | the restore (current data backed up to `backups/` first, `auto_backup`), recorded via `web`; without `confirm=1` it is `400 confirmation_required` |
+
+A pack that does not parse is `400 invalid_policy` with `details.problems`; a file that is not an unchanged a2h backup is `400 invalid_backup`; a backup from a newer a2h is `409 backup_too_new`; a pack over 4 MB is `413 upload_too_large`, and a backup over 1 GB is refused as `400 invalid_backup`. The backup holds messages and voice samples: the page should say so before a download.

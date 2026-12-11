@@ -32,5 +32,6 @@ func commandTable(a *App) []*Command {
 	cmds = append(cmds, draftCommands()...)
 	cmds = append(cmds, judgeCommands()...)
 	cmds = append(cmds, approvalCommands()...)
+	cmds = append(cmds, backupCommands()...)
 	return append(cmds, draftRenderCommand())
 }

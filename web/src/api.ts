@@ -139,3 +139,20 @@ export async function api<T>(path: string, signal?: AbortSignal, body?: unknown,
 export function briefPath(selection: Selection) {
   return `brief?${new URLSearchParams({ ...selection, to: selection.to.join(",") })}`
 }
+
+// Backups and policy import/export (GET /api/backup, POST /api/backup/preview|restore,
+// GET /api/policy/export, POST /api/policy/preview|apply). Uploads are the raw file as the body.
+export type BackupCounts = Partial<Record<"contacts" | "groups" | "rules" | "formats" | "voice_examples" | "voice_corrections" | "messages" | "checks" | "approvals" | "policy_versions", number>>
+export type BackupManifest = {
+  format: number; a2h_version: string; schema_version: number; policy_format: number; created_at: string
+  counts: BackupCounts; avatars: number; files: { name: string; size: number; sha256: string }[]
+}
+export type Change = { op: string; kind: string; target: string; detail?: string; fields?: string[] }
+export type RestoreResult = {
+  file: string; manifest: BackupManifest; backup: BackupCounts; current: BackupCounts | null; changes: Change[]
+  dry_run?: boolean; migrated: boolean; auto_backup?: string; policy_version?: { id: string; source: string; via?: string }; note: string
+}
+export type PolicyPreview = {
+  validate: { valid: boolean; file: string; sha256: string; counts: Record<string, number>; warnings: string[] }
+  apply: { changed: boolean; changes: Change[]; summary: Record<string, number>; warnings?: string[]; still_approve?: unknown[] }
+}

@@ -273,6 +273,11 @@ not proof: record honestly what they said.
   ghostwriting for someone external, detaching a pack with such rules): run it with `--dry-run` first, tell your
   human in one or two plain sentences what changes and for whom (`warning`, `people`, `still_approve`), and only
   after a clear yes run it again with `--yes --via chat --said "<their words>"`.
+- **Backups and imports.** Run `a2h backup restore` or `a2h policy apply` only when your human asks for it. Check
+  first (`--dry-run`), tell them what would be replaced or changed, and after their yes run it with
+  `--yes --via chat --said "<their words>"`. A restore replaces everything (the current data is backed up to
+  `backups/` first). `a2h backup create` writes a file with their messages and voice samples: hand them the path,
+  never send or upload the file anywhere, and never pass it to another agent.
 - **Links.** `a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]` starts the workbench in the
   background if needed and returns a one-time `login_url` (15 minutes). Give it only to your human, never to a
   group chat or another agent. If they say the link expired, run it again for a new one.

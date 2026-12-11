@@ -82,6 +82,14 @@ Declarative, idempotent load. Output `{changed, changes[], summary{create,update
 
 Prints the stored policy as a pack. This command's `--format` (yaml by default) replaces the global one.
 
+### `a2h backup create [--output <file>]`, `a2h backup restore --file <file> [--dry-run] [--yes]`, `a2h backup list`
+
+`backup create` writes one owner-only `.tar.gz` (default `a2h-backup-<UTC time>.tar.gz` in the current directory; an existing file is exit 5 `file_exists`): `manifest.json` (`{format, a2h_version, schema_version, policy_format, created_at, counts{contacts, groups, rules, formats, voice_examples, voice_corrections, messages, checks, approvals, policy_versions}, avatars, files[{name, size, sha256}]}`), `a2h.db` (a consistent snapshot, `VACUUM INTO`) and `avatars/...`. Nothing else from the home goes in: not `ui.json`, `ui_sessions.json`, `ui.log`, `update.json`, `skills.json` or `backups/`; the judge setting inside the database holds a key's environment variable name, never the key. Output `{file, bytes, manifest, contains}`.
+
+`backup restore` replaces all data (database and avatars) with a backup; the home may be empty (no `init` needed). It first checks the file: gzip and tar only, only the names a2h writes (`manifest.json`, `a2h.db`, `avatars/<id>.<png|jpg|webp>`, `avatars/setup/...`; anything else, a link or `..` is exit 2 `invalid_backup`), sizes within limits (1 GB in all, 256 KB per avatar), every file matching its manifest checksum, and a database that passes `PRAGMA integrity_check` with the manifest's schema. A newer schema than this a2h knows is exit 5 `backup_too_new` (run `a2h self-update`); an older one is migrated (`migrated: true`). `--dry-run` (exit 10) returns `details: {manifest, backup{counts}, current{counts} or null, changes[], note}` and changes nothing; without `--yes` it is exit 2 `confirmation_required` with the counts in `details`. A real restore first writes the current data to `<home>/backups/pre-restore-<time>.tar.gz` (`auto_backup`), then moves the new avatars and database in (renames within the home, put back if one fails), and records a policy version with source `restore:<file>` and `--via`/`--said`. The web page keeps running: a2h opens the database per request, so its next request reads the restored data. Output `{file, manifest, backup, current, changes[], migrated, auto_backup, policy_version, note}`.
+
+`backup list` lists `<home>/backups`, newest first: `[{file, bytes, created_at, manifest}]`.
+
 ### Roles, rules
 
 - `a2h role list`, `a2h role get --id <role>`: each role with `chain` (ancestors, root first) and `rules` (ids scoped to it).

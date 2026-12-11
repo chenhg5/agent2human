@@ -19,6 +19,7 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	registerDirectoryRoutes(mux, svc)
 	registerEditRoutes(mux, svc)
+	registerBackupRoutes(mux, svc)
 	mux.HandleFunc("GET /api/contacts", func(w http.ResponseWriter, r *http.Request) {
 		contacts, err := svc.ListContacts("", false)
 		for i := range contacts {

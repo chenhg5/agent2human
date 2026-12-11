@@ -238,6 +238,27 @@ a2h 也会自己检查有没有新版本：最多一天一次，在后台、短�
 
 Windows 上正在运行的 `a2h.exe` 不能被覆盖，所以它会先改名为 `a2h.exe.old`，下次启动 `a2h` 时删掉。
 
+## 8. 备份和换电脑
+
+一个文件就装下 a2h 记得的所有东西：联系人和群、规矩、消息格式、消息记录、检查记录、过目记录、口吻样本和改过的说法、判断器设置（只有存 key 的环境变量名，key 本身不在里面），以及头像。
+
+```sh
+a2h backup create --output ~/a2h-backup.tar.gz --format json
+```
+
+文件只有你自己能读（`0600`）。里面是数据库的一致快照（a2h 正在用也没关系）、`avatars` 目录，以及一份 `manifest.json`，写着 a2h 版本、schema、策略格式、时间和各类记录的数量。网页的登录状态和日志、更新缓存、已安装 skill 的列表属于这台电脑，不放进去。**备份里有消息和口吻样本：自己保管，不要发给任何人，也不要传到外面。**
+
+在新电脑上先装好 a2h（第 2 步），然后恢复到一个空目录（不用先 `a2h init`）：
+
+```sh
+a2h backup restore --file ~/a2h-backup.tar.gz --dry-run --format json   # 先检查、对比；退出码 10
+a2h backup restore --file ~/a2h-backup.tar.gz --yes --format json
+```
+
+恢复前会先检查：只能有 a2h 自己写的那些条目，每个文件都要和 manifest 里的校验和一致，大小在上限以内，数据库要通过 SQLite 的完整性检查。更新版本 a2h 做的备份会被拒绝（`backup_too_new`：先 `a2h self-update`）；旧版本做的照常恢复并升级。恢复会替换全部数据，所以要加 `--yes`；如果已经有数据，会先把它备份到 a2h 目录下的 `backups/`（输出里的 `auto_backup`；`a2h backup list` 能看到）。替换是一次完成的。网页开着也没关系，下一次请求就会读到恢复后的数据。恢复本身会记成一条策略版本（`a2h policy history`）。
+
+只想搬规矩和人（能读能改的文本），用 `a2h policy export > policy.yaml` 和 `a2h policy apply --file policy.yaml`。网页通过它的接口也能做这些事，包括备份（见 docs/api.md 的「Backups and policy files」）。
+
 ## 常见问题
 
 - **`a2h: command not found`。** 先运行 `command -v a2h`，然后在 Agent 的 shell 里重新执行第 2 步的 `PATH` 导出，再运行 `a2h version`。

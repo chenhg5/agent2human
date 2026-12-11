@@ -90,6 +90,15 @@ skills=$A2H_HOME/agent-skills
 "$A2H" skills list --format json | grep -q '"up_to_date": true' || fail "skills list"
 "$A2H" version --format json | grep -q '"update_available": false' || fail "version"
 
+# A backup restores into an empty home with the same people and log, and
+# leaves the page's state and the update cache behind.
+"$A2H" backup create --output "$A2H_HOME/b.tar.gz" --format json | grep -q '"schema_version"' || fail "backup create"
+tar -tzf "$A2H_HOME/b.tar.gz" | grep -qE 'ui|update' && fail "backup holds machine files"
+moved=$(mktemp -d)
+A2H_HOME=$moved "$A2H" backup restore --file "$A2H_HOME/b.tar.gz" --yes --format json >/dev/null || fail "backup restore"
+[ "$(A2H_HOME=$moved "$A2H" message log list --format json)" = "$("$A2H" message log list --format json)" ] || fail "restored log differs"
+rm -rf "$moved"
+
 "$A2H" ui stop --format json | grep -q '"running": false' || fail "stop"
 "$A2H" ui status --format json | grep -q '"running": false' || fail "still running after stop"
 echo "smoke: ok"
