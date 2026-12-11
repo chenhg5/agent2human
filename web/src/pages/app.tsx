@@ -87,7 +87,7 @@ export function App({ language, changeLanguage, theme, setTheme }: {
   return <div className={`app-shell ${folded ? "sidebar-folded" : ""}`}>
     <a className="skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById("main-content")?.focus() }}>{t("skip")}</a>
     <aside className="sidebar">
-      <div className="brand"><Logo className="brand-logo" /><b>agent2human</b></div>
+      <div className="brand"><Logo className="brand-logo" /><b className="wordmark">agent<span>2</span>human</b></div>
       <nav aria-label={phrasing("Pages", "页面")}>
         {nav.map(({ id, icon: Icon, label }) => <a key={id} className="navigation" href={`#${id}`} aria-current={page === id ? "page" : undefined} title={folded ? phrasing(...label) : undefined}>
           <Icon size={16} /><span className="nav-label">{phrasing(...label)}</span>{id === "inbox" && waiting > 0 && <span className="nav-count">{waiting}</span>}

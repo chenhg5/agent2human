@@ -819,3 +819,6 @@ html[lang^="en"] .rule-row .rule-tag { min-width: 112px; }
 .sidebar-bottom.one-line .fold-sidebar { margin-left: auto; flex: none; color: var(--muted); }
 .sidebar-folded .sidebar-bottom.one-line .fold-sidebar { margin: 0; }
 .contact-edit-button .btn { min-height: 30px; }
+/* Wordmark: as heavy as the mark, tight, with a lighter "2" between agent and human */
+.wordmark { font-weight: 700; font-size: 15px; letter-spacing: -.025em; color: var(--text); }
+.wordmark span { color: var(--muted); font-weight: 500; }
