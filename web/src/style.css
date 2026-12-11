@@ -792,7 +792,11 @@ html[lang^="en"] .rule-row .rule-tag { min-width: 112px; }
 .editor-actions { margin: 0 -32px -40px; padding: 10px 32px; background: var(--bg); border-top: 1px solid var(--line); z-index: 2; }
 .editor-actions > .muted { margin-right: auto; font-size: 12px; }
 .toolbar .fold-sidebar { margin-left: -6px; color: var(--muted); }
-.contact-header { align-items: center; }
+.contact-header { align-items: flex-start; }
+.contact-header > .avatar.big { margin-top: 2px; }
+.contact-header h2 { line-height: 30px; }
+.contact-header .contact-edit-button { align-self: flex-start; margin-left: auto; }
+.contact-header .avatar-field, .contact-header .field-hint { margin-left: 0; }
 .scope-rules .row-actions { opacity: 0; transition: opacity .15s; }
 .scope-rules .rule-row:hover .row-actions, .scope-rules .rule-row:focus-within .row-actions, .scope-rules .rule-row.focused .row-actions { opacity: 1; }
 @media (hover: none) { .scope-rules .row-actions { opacity: 1; } }
