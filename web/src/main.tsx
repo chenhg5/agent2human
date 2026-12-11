@@ -13,6 +13,7 @@ import { AboutSearch } from "./components/about"
 import { ContactsView } from "./components/contacts"
 import { DraftWorkspace, emptyEditor, useDraftReview } from "./components/draft"
 import { Button, CommandDialog } from "./components/ui"
+import { ProtoApp } from "./proto/app"
 import "./style.css"
 
 // Pages people open less often load on demand, so the first screen (draft check,
@@ -96,8 +97,11 @@ function query<T>(path: string) {
 function LocalizedApp() {
   const { language, locale, changeLanguage } = useLanguage()
   const strings = useMemo(() => stringsFor(locale), [locale])
+  const [theme, setTheme] = useTheme()
+  // v0.5 prototype: the new structure on mock data, for review before it is wired to real endpoints.
   return <StringsContext.Provider value={strings}>
-    <App language={language} changeLanguage={changeLanguage} />
+    {location.search.includes("legacy") ? <App language={language} changeLanguage={changeLanguage} />
+      : <ProtoApp language={language} changeLanguage={changeLanguage} theme={theme} setTheme={setTheme} />}
   </StringsContext.Provider>
 }
 
