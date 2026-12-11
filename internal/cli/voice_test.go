@@ -43,7 +43,7 @@ func TestVoiceCorrections(t *testing.T) {
 	enableAsUser(t, home, "c_wang")
 
 	// 1. The user edits a ghostwritten draft before approving it.
-	d := voiceDraftCheck(t, home, "王总，您好，项目要延期两天，测试环境出了故障，辛苦了。", "--to", "c_wang", "--scenario", "bad_news")
+	d := voiceDraftCheck(t, home, "王总，您好，项目要延期两天，测试环境出了故障，辛苦了。", "--to", "c_wang")
 	var ap approvalOut
 	ok(t, home, &ap, "approval", "request", "--check-id", d.CheckID)
 	edited := "王总，项目延期两天，测试环境出故障了。"
@@ -54,7 +54,7 @@ func TestVoiceCorrections(t *testing.T) {
 		t.Fatalf("approval edit: %+v", l)
 	}
 	// An agent-signed draft's edit is not recorded.
-	d2 := voiceDraftCheck(t, home, "李工，项目要延期两天，测试环境出了故障。", "--to", "c_li", "--scenario", "bad_news")
+	d2 := voiceDraftCheck(t, home, "李工，项目要延期两天，测试环境出了故障。", "--to", "c_li")
 	if d2.Gate.Approval == "required" {
 		var ap2 approvalOut
 		ok(t, home, &ap2, "approval", "request", "--check-id", d2.CheckID)
@@ -92,7 +92,7 @@ func TestVoiceCorrections(t *testing.T) {
 	correct(t, home, "c_li", "李工，您好，这是只给李工的话。", "老李，只给你的话。")
 
 	var b voiceBrief
-	ok(t, home, &b, "brief", "get", "--to", "c_wang", "--scenario", "ask_info")
+	ok(t, home, &b, "brief", "get", "--to", "c_wang")
 	cs := b.Voice.Corrections
 	if len(cs) != 3 || cs[0].Text != "王总，接口文档下午发您。" || cs[1].Reason != "too_formal" || cs[1].Note != "不用客套" || cs[0].When == "" {
 		t.Fatalf("brief corrections: %+v", cs)
@@ -112,7 +112,7 @@ func TestVoiceCorrections(t *testing.T) {
 	if dropped, _ := params["dropped"].([]any); len(dropped) == 0 || !strings.Contains(strings.Join(toStrings(dropped), "|"), "辛苦了") {
 		t.Fatalf("dropped habits: %+v", params)
 	}
-	d3 := voiceDraftCheck(t, home, "王总，周报发群里了，辛苦了！", "--to", "c_wang", "--scenario", "ask_info")
+	d3 := voiceDraftCheck(t, home, "王总，周报发群里了，辛苦了！", "--to", "c_wang")
 	if !strings.Contains(d3.raw, "你以前删掉过「辛苦了」") {
 		t.Fatalf("draft check hint: %s", d3.raw)
 	}
@@ -209,7 +209,7 @@ func TestVoiceManage(t *testing.T) {
 		correct(t, home, "c_li", "李工，"+long+string(rune('a'+i)), "老李，看下。")
 	}
 	var b voiceBrief
-	ok(t, home, &b, "brief", "get", "--to", "c_li", "--scenario", "ask_info")
+	ok(t, home, &b, "brief", "get", "--to", "c_li")
 	total := 0
 	for _, c := range b.Voice.Corrections {
 		total += len([]rune(c.Original)) + len([]rune(c.Text))
@@ -258,7 +258,7 @@ func TestVoiceOpeningAfterAddress(t *testing.T) {
 	} {
 		correct(t, home, "c_wang", c[0], c[1])
 	}
-	d := voiceDraftCheck(t, home, "张总，您好，报价单发您了。", "--to", "c_wang", "--scenario", "ask_info")
+	d := voiceDraftCheck(t, home, "张总，您好，报价单发您了。", "--to", "c_wang")
 	if !strings.Contains(d.raw, "你以前删掉过「您好」") {
 		t.Fatalf("hint: %s", d.raw)
 	}
@@ -299,7 +299,7 @@ func TestVoiceSuggestReworded(t *testing.T) {
 	if !found {
 		t.Fatalf("suggestions: %+v", sug)
 	}
-	d := voiceDraftCheck(t, home, "张总，您好，报价单发您了。", "--to", "c_wang", "--scenario", "ask_info")
+	d := voiceDraftCheck(t, home, "张总，您好，报价单发您了。", "--to", "c_wang")
 	if !strings.Contains(d.raw, "你以前删掉过「您好」") {
 		t.Fatalf("hint: %s", d.raw)
 	}

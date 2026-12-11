@@ -76,7 +76,7 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 	if in.Identity != "" && !domain.Contains(domain.IdentityModes, in.Identity) {
 		return nil, Invalid("invalid_identity", "use --identity agent or as_user (ghostwritten in the user's voice)", "unknown message identity")
 	}
-	m := &domain.MessageRecord{Layout: in.Layout, Identity: in.Identity, Actor: in.Actor, To: in.To, Platform: domain.CanonicalPlatform(in.Platform), Scenario: in.Scenario, Channel: in.Channel,
+	m := &domain.MessageRecord{Layout: in.Layout, Identity: in.Identity, Actor: in.Actor, To: in.To, Platform: domain.CanonicalPlatform(in.Platform), Channel: in.Channel,
 		TextSHA256: domain.TextHash(in.Text), ApprovedBy: strings.TrimSpace(in.ApprovedBy), ApprovedAt: in.ApprovedAt, Method: in.Method, Status: in.Status,
 		Error: in.Error, ExternalRef: in.ExternalRef, InReplyTo: in.InReplyTo, Notes: in.Notes}
 	if !in.NoText {
@@ -92,6 +92,9 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 		}
 	}
 	var warnings []string
+	if strings.TrimSpace(in.Scenario) != "" {
+		warnings = append(warnings, ScenarioIgnored)
+	}
 	if in.Account != "" {
 		ref, err := domain.ParseAccountRef(in.Account)
 		if err != nil {
@@ -145,9 +148,6 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 			return nil, NotFound("check_not_found", "pass the check_id printed by a2h draft check, or leave --check-id out (the entry is then marked unchecked)", "no check %q", in.CheckID)
 		}
 		m.CheckID, m.Verdict, m.PolicyVersion = ck.ID, ck.Verdict, ck.PolicyVersion
-		if m.Scenario == "" {
-			m.Scenario = ck.Scenario
-		}
 		if m.Channel == "" {
 			m.Channel = ck.Channel
 		}

@@ -8,7 +8,7 @@ import (
 )
 
 func TestEtagStableAndScoped(t *testing.T) {
-	in := Input{To: []string{"c_boss"}, Scenario: "s", PolicyVersion: "pv_0001"}
+	in := Input{To: []string{"c_boss"}, PolicyVersion: "pv_0001"}
 	a := mustResolve(t, base(), in)
 	in.PolicyVersion = "pv_0002"
 	b := mustResolve(t, base(), in)
@@ -21,12 +21,11 @@ func TestEtagStableAndScoped(t *testing.T) {
 	if c := mustResolve(t, p, in); c.BriefEtag != a.BriefEtag {
 		t.Error("unrelated contact changed the etag")
 	}
-	// A change to the recipient, their role or the scenario changes it.
+	// A change to the recipient, their role or a rule changes it.
 	for name, edit := range map[string]func(p *domain.Policy){
-		"contact":  func(p *domain.Policy) { p.Contact("c_boss").Knobs.Length.MaxLines = ip(2) },
-		"role":     func(p *domain.Policy) { p.Role("boss").Knobs.Emoji = sp("few") },
-		"scenario": func(p *domain.Policy) { p.Scenario("s").Template = []string{"ask"} },
-		"rule":     func(p *domain.Policy) { p.Rules = append(p.Rules, rule("new_rule", "global", "should")) },
+		"contact": func(p *domain.Policy) { p.Contact("c_boss").Knobs.Length.MaxLines = ip(2) },
+		"role":    func(p *domain.Policy) { p.Role("boss").Knobs.Emoji = sp("few") },
+		"rule":    func(p *domain.Policy) { p.Rules = append(p.Rules, rule("new_rule", "global", "should")) },
 	} {
 		p := base()
 		edit(p)
@@ -37,7 +36,7 @@ func TestEtagStableAndScoped(t *testing.T) {
 }
 
 func TestChanges(t *testing.T) {
-	in := Input{To: []string{"c_boss"}, Scenario: "s"}
+	in := Input{To: []string{"c_boss"}}
 	old := mustResolve(t, base(), in)
 	p := base()
 	p.Contact("c_boss").Knobs.Length.MaxLines = ip(2)
@@ -63,7 +62,7 @@ func TestChanges(t *testing.T) {
 }
 
 func TestCompactIsAboutHalf(t *testing.T) {
-	b := mustResolve(t, goldenPolicy(t), Input{To: []string{"c_zhang"}, Scenario: "bad_news"})
+	b := mustResolve(t, goldenPolicy(t), Input{To: []string{"c_zhang"}})
 	full, _ := json.Marshal(b)
 	short, _ := json.Marshal(Compact(b))
 	if len(short)*2 > len(full) {

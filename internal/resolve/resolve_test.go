@@ -67,13 +67,13 @@ func knob(b *Brief, path string) string {
 
 // Rule 1: the most specific layer wins; role chain applies parent → child.
 func TestKnobsMostSpecificWins(t *testing.T) {
-	b := mustResolve(t, base(), Input{To: []string{"c_boss"}, Scenario: "s"})
+	b := mustResolve(t, base(), Input{To: []string{"c_boss"}})
 	cases := map[string]string{
 		"formality":        `4@role:manager`,            // manager overrides global; boss inherits
 		"emoji":            `"none"@role:boss`,          // child overrides
 		"structure":        `"conclusion_first"@global`, // nobody overrides
-		"warmth":           `4@scenario:s`,
-		"length.max_chars": `600@global`, // boss's 900 is looser: limits only tighten
+		"warmth":           `-`,                         // a scenario's warmth no longer applies (v0.11)
+		"length.max_chars": `600@global`,                // boss's 900 is looser: limits only tighten
 		"length.max_lines": `3@contact:c_boss`,
 	}
 	for path, want := range cases {
@@ -87,7 +87,7 @@ func TestKnobsMostSpecificWins(t *testing.T) {
 func TestPrimaryRoleTakesPrecedence(t *testing.T) {
 	p := base()
 	p.Contacts = append(p.Contacts, domain.Contact{ID: "c_both", Name: "x", Roles: []domain.ContactRole{{Role: "peer", Primary: true}, {Role: "boss"}}})
-	b := mustResolve(t, p, Input{To: []string{"c_both"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"c_both"}})
 	if got := knob(b, "formality"); got != `2@role:peer` {
 		t.Fatalf("formality %s, want the primary role's", got)
 	}
@@ -98,7 +98,7 @@ func TestPrimaryRoleTakesPrecedence(t *testing.T) {
 
 // Rule 3: numeric limits only tighten; From names the deciding layer.
 func TestLimitsOnlyTighten(t *testing.T) {
-	b := mustResolve(t, base(), Input{To: []string{"c_boss"}, Scenario: "s", Channel: "lark"})
+	b := mustResolve(t, base(), Input{To: []string{"c_boss"}, Channel: "lark"})
 	cases := map[string]string{
 		"length.max_chars":        `300@platform:lark`,
 		"length.max_lines":        `3@contact:c_boss`,
@@ -123,12 +123,12 @@ func TestRulesUnionAndDisable(t *testing.T) {
 	}
 	p.Contacts[0].DisableRules = []string{"g_soft", "g_hard"} // contact disables global rules, must ones too
 	p.Roles[0].DisableRules = []string{"c_rule"}              // a role may not disable a contact rule
-	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"c_boss"}})
 	var got []string
 	for _, it := range userRules(append(b.Must, b.Should...)) {
 		got = append(got, it.RuleID)
 	}
-	if strings.Join(got, ",") != "m_rule,b_rule,s_rule,c_rule" {
+	if strings.Join(got, ",") != "m_rule,b_rule,c_rule" { // s_rule sits on a scenario: no longer applies
 		t.Fatalf("active rules %v", got)
 	}
 	if len(b.Disabled) != 2 || b.Disabled[0].RuleID != "g_hard" || b.Disabled[1].RuleID != "g_soft" || b.Disabled[1].From != "contact:c_boss" || b.Disabled[1].Scope != "global" {
@@ -145,7 +145,7 @@ func TestDisabledRuleIsAllowed(t *testing.T) {
 	r := rule("off", "global", "should")
 	r.Enabled = bp(false)
 	p.Rules = []domain.Rule{r}
-	b := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"c_peer"}})
 	if len(userRules(b.Must))+len(b.Should)+len(b.Avoid) != 0 {
 		t.Fatal("rules with enabled: false must not apply")
 	}
@@ -225,7 +225,7 @@ func TestSeveralRecipients(t *testing.T) {
 	p := base()
 	p.Rules = []domain.Rule{rule("approve_boss", "role:boss", "must", "approval"), rule("p_rule", "role:peer", "should")}
 	p.Contacts[1].DisableRules = []string{"p_rule"}
-	b := mustResolve(t, p, Input{To: []string{"c_peer", "c_boss", "c_peer"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"c_peer", "c_boss", "c_peer"}})
 	if len(b.To) != 2 || b.To[0].ID != "c_peer" {
 		t.Fatalf("recipients %+v (duplicates dropped, order kept)", b.To)
 	}
@@ -261,7 +261,7 @@ func TestNumericChecksTighten(t *testing.T) {
 		return r
 	}
 	p.Rules = []domain.Rule{chk("soft_300", "should", 300), chk("hard_600", "must", 600), chk("soft_500", "should", 500)}
-	b := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"c_peer"}})
 	var got []string
 	for _, c := range b.Checks {
 		if c.Type == "max_chars" {
@@ -280,7 +280,7 @@ func TestChecksJudgeGate(t *testing.T) {
 	c := rule("no_promise", "global", "must", "check", "judge")
 	c.Check = map[string]any{"type": "commitment_terms", "terms": []any{"保证"}}
 	p.Rules = []domain.Rule{c, rule("needs_ok", "role:boss", "must", "approval")}
-	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"c_boss"}})
 	if len(b.JudgeItems) != 1 || b.JudgeItems[0].RuleID != "no_promise" || !strings.Contains(b.JudgeItems[0].Question, "规则 no_promise") {
 		t.Fatalf("judge %+v", b.JudgeItems)
 	}
@@ -301,7 +301,7 @@ func TestChecksJudgeGate(t *testing.T) {
 			t.Fatal("approval-only rules belong in the gate, not in do/dont")
 		}
 	}
-	nb := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"})
+	nb := mustResolve(t, p, Input{To: []string{"c_peer"}})
 	if nb.Gate.Approval != "none" || len(nb.Gate.Reasons) != 0 {
 		t.Fatalf("peer gate %+v", nb.Gate)
 	}
@@ -312,7 +312,7 @@ func TestItemsGroupedByStrength(t *testing.T) {
 	p.Rules = []domain.Rule{rule("m", "global", "must"), rule("s", "global", "should"), rule("a", "global", "avoid"),
 		rule("m_check", "global", "must", "check", "guide")}
 	p.Rules[3].Check = map[string]any{"type": "secret_patterns"}
-	b := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"c_peer"}})
 	ids := func(items []Item) string {
 		var out []string
 		for _, it := range items {
@@ -330,7 +330,7 @@ func TestHonorificStaysPerRecipient(t *testing.T) {
 	p.Contacts[0].Knobs.Honorific = sp("王总")
 	p.Contacts[1].Knobs = &domain.Knobs{Honorific: sp("小李")}
 	for _, to := range [][]string{{"c_boss"}, {"c_boss", "c_peer"}} {
-		b := mustResolve(t, p, Input{To: to, Scenario: "s"})
+		b := mustResolve(t, p, Input{To: to})
 		if b.To[0].Honorific != "王总" || (len(b.To) > 1 && b.To[1].Honorific != "小李") {
 			t.Fatalf("%v: recipients %+v", to, b.To)
 		}
@@ -344,14 +344,13 @@ func TestHonorificStaysPerRecipient(t *testing.T) {
 }
 
 func TestWarningsAndErrors(t *testing.T) {
-	b := mustResolve(t, base(), Input{To: []string{"c_none"}, Scenario: "s"})
+	b := mustResolve(t, base(), Input{To: []string{"c_none"}})
 	if !strings.Contains(strings.Join(b.Warnings, ""), "c_none has no role") {
 		t.Fatalf("warnings %v", b.Warnings)
 	}
 	for _, in := range []Input{
-		{To: []string{"c_x"}, Scenario: "s"},
-		{To: []string{"c_boss"}, Scenario: "x"},
-		{To: []string{"c_boss"}, Scenario: "s", Channel: "not a name"},
+		{To: []string{"c_x"}},
+		{To: []string{"c_boss"}, Channel: "not a name"},
 	} {
 		var nf *NotFoundError
 		if _, err := Resolve(base(), in); !errors.As(err, &nf) {
@@ -388,10 +387,10 @@ func TestGolden(t *testing.T) {
 		name string
 		in   Input
 	}{
-		{"zhang_bad_news", Input{To: []string{"c_zhang"}, Scenario: "bad_news"}},
-		{"li_ask_info", Input{To: []string{"c_li"}, Scenario: "ask_info"}},
-		{"zhang_li_status_update", Input{To: []string{"c_zhang", "c_li"}, Scenario: "status_update"}},
-		{"wang_disable_rules", Input{To: []string{"c_wang"}, Scenario: "request_decision", Channel: "lark"}},
+		{"zhang_bad_news", Input{To: []string{"c_zhang"}}},
+		{"li_ask_info", Input{To: []string{"c_li"}}},
+		{"zhang_li_status_update", Input{To: []string{"c_zhang", "c_li"}}},
+		{"wang_disable_rules", Input{To: []string{"c_wang"}, Channel: "lark"}},
 	}
 	p := goldenPolicy(t)
 	for _, tc := range cases {
@@ -424,8 +423,8 @@ func TestGolden(t *testing.T) {
 
 func TestGoldenBriefsDiffer(t *testing.T) {
 	p := goldenPolicy(t)
-	zhang := mustResolve(t, p, Input{To: []string{"c_zhang"}, Scenario: "bad_news"})
-	li := mustResolve(t, p, Input{To: []string{"c_li"}, Scenario: "ask_info"})
+	zhang := mustResolve(t, p, Input{To: []string{"c_zhang"}})
+	li := mustResolve(t, p, Input{To: []string{"c_li"}})
 	for _, path := range []string{"formality", "emoji", "length.max_lines"} {
 		if knob(zhang, path) == knob(li, path) {
 			t.Errorf("%s should differ: %s", path, knob(zhang, path))
@@ -461,7 +460,7 @@ func TestLocaleLayerOrder(t *testing.T) {
 	p.Contacts[0].Locale = "en-US" // c_boss
 	p.Contacts[0].Knobs.Warmth = ip(3)
 
-	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"c_boss"}})
 	cases := map[string]string{
 		"directness":       `5@locale:en-US`,   // set only by the locale layer
 		"formality":        `4@role:manager`,   // the role chain overrides the locale
@@ -485,13 +484,13 @@ func TestLocaleLayerOrder(t *testing.T) {
 	}
 
 	// Without a contact locale, the policy default applies.
-	nb := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"})
+	nb := mustResolve(t, p, Input{To: []string{"c_peer"}})
 	if nb.Locale != "zh-CN" || nb.Should[0].RuleID != "zh_titles" {
 		t.Fatalf("default locale: %q %+v", nb.Locale, nb.Should)
 	}
 	// Without any locale setting, the language knob decides.
 	p.Locale = ""
-	if got := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s"}).Locale; got != "zh-CN" {
+	if got := mustResolve(t, p, Input{To: []string{"c_peer"}}).Locale; got != "zh-CN" {
 		t.Fatalf("derived locale %q", got)
 	}
 }
@@ -500,13 +499,13 @@ func TestSeveralLocalesWarn(t *testing.T) {
 	p := base()
 	p.Contacts[0].Locale = "en-US"
 	p.Contacts[1].Locale = "zh-CN"
-	b := mustResolve(t, p, Input{To: []string{"c_boss", "c_peer"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"c_boss", "c_peer"}})
 	w := strings.Join(b.Warnings, "\n")
 	if !strings.Contains(w, "recipients use different locales (en-US, zh-CN)") || !strings.Contains(w, "separate message") {
 		t.Fatalf("warnings: %v", b.Warnings)
 	}
 	p.Contacts[1].Locale = "en-US"
-	if w := strings.Join(mustResolve(t, p, Input{To: []string{"c_boss", "c_peer"}, Scenario: "s"}).Warnings, "\n"); strings.Contains(w, "locales") {
+	if w := strings.Join(mustResolve(t, p, Input{To: []string{"c_boss", "c_peer"}}).Warnings, "\n"); strings.Contains(w, "locales") {
 		t.Fatalf("same locale should not warn: %s", w)
 	}
 }
@@ -517,7 +516,7 @@ func TestAnyPlatformIsALayer(t *testing.T) {
 	p := base()
 	p.Rules = append(p.Rules, domain.Rule{ID: "md_limit", Scope: "platform:mastodon", Category: "format", Statement: "At most 500", Strength: "must",
 		Enforcement: []string{"check"}, Check: map[string]any{"type": "max_chars", "value": 500}, Overridable: bp(false), Enabled: bp(true)})
-	b := mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s", Channel: "Mastodon"})
+	b := mustResolve(t, p, Input{To: []string{"c_peer"}, Channel: "Mastodon"})
 	found := false
 	for _, c := range b.Checks {
 		if c.RuleID == "md_limit" && c.From == "platform:mastodon" {
@@ -527,7 +526,7 @@ func TestAnyPlatformIsALayer(t *testing.T) {
 	if !found || b.Channel == nil || b.Channel.ID != "mastodon" || b.Format.Capabilities.Markdown || b.Format.MaxChars != 500 {
 		t.Fatalf("checks %+v channel %+v format %+v", b.Checks, b.Channel, b.Format)
 	}
-	b = mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s", Channel: "推特"})
+	b = mustResolve(t, p, Input{To: []string{"c_peer"}, Channel: "推特"})
 	for _, c := range b.Checks {
 		if c.RuleID == "md_limit" {
 			t.Fatal("a mastodon rule applied on 推特")
@@ -536,7 +535,7 @@ func TestAnyPlatformIsALayer(t *testing.T) {
 	if b.Channel.ID != "推特" {
 		t.Fatalf("channel %+v", b.Channel)
 	}
-	b = mustResolve(t, p, Input{To: []string{"c_peer"}, Scenario: "s", Channel: "飞书"})
+	b = mustResolve(t, p, Input{To: []string{"c_peer"}, Channel: "飞书"})
 	if b.Channel.ID != "lark" || !b.Format.Capabilities.Card {
 		t.Fatalf("飞书 is lark: %+v %+v", b.Channel, b.Format.Capabilities)
 	}

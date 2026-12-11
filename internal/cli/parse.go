@@ -220,6 +220,9 @@ func (a *App) groupVerbs(path []string) []string {
 func (a *App) suggestCommand(name string) string {
 	best, bestDist := "", 1<<30
 	for _, c := range a.Commands() {
+		if c.Hidden {
+			continue
+		}
 		if d := distance(name, c.Name); d < bestDist {
 			best, bestDist = c.Name, d
 		}

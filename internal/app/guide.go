@@ -7,11 +7,14 @@ import (
 // GuideView is what to keep in mind when writing to a person or group, in
 // plain sentences with their sources.
 type GuideView struct {
-	Person *PersonRef      `json:"person,omitempty"`
-	Group  *GroupRef       `json:"group,omitempty"`
-	About  *resolve.Ref    `json:"about"` // the scenario, or null
-	Abouts []resolve.Ref   `json:"abouts"`
-	Lines  []GuideLineView `json:"lines"`
+	Person *PersonRef `json:"person,omitempty"`
+	Group  *GroupRef  `json:"group,omitempty"`
+	// About and Abouts are kept for older clients: always null and empty
+	// (scenarios were removed in v0.11).
+	About    *resolve.Ref    `json:"about"`
+	Abouts   []resolve.Ref   `json:"abouts"`
+	Lines    []GuideLineView `json:"lines"`
+	Warnings []string        `json:"warnings,omitempty"` // scenario_ignored when about was given
 }
 
 // GuideLineView is one sentence and its sources.
@@ -27,9 +30,9 @@ type GuideWhyView struct {
 	Knob   string `json:"knob,omitempty"`
 }
 
-// Guide builds the plain guide for a contact or group id and, optionally,
-// what the message is about (a scenario id). Deterministic: templates in
-// the brief's language, no model.
+// Guide builds the plain guide for a contact or group id. about (a
+// scenario id from older callers) is ignored with a warning.
+// Deterministic: templates in the brief's language, no model.
 func (s *Service) Guide(id, about string) (*GuideView, error) {
 	return s.GuideFor(id, about, nil)
 }
@@ -53,11 +56,7 @@ func (s *Service) GuideFor(id, about string, idr *IdentityRequest) (*GuideView, 
 		out.Group = &GroupRef{ID: g.ID, Name: g.Name, Kind: g.Kind}
 	}
 	if about != "" {
-		sc := b.Scenario
-		out.About = &sc
-	}
-	for _, sc := range p.Scenarios {
-		out.Abouts = append(out.Abouts, resolve.Ref{ID: sc.ID, Name: sc.Name})
+		out.Warnings = []string{ScenarioIgnored}
 	}
 	for _, l := range resolve.Guide(p, b) {
 		v := GuideLineView{Text: l.Text, Why: []GuideWhyView{}}

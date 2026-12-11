@@ -66,7 +66,7 @@ func TestExplainTagsAndStatuses(t *testing.T) {
 	}
 
 	// The brief resolves the same way.
-	b, err := Resolve(p, Input{To: []string{"c_boss"}, Scenario: "s"})
+	b, err := Resolve(p, Input{To: []string{"c_boss"}})
 	if err != nil {
 		t.Fatal(err)
 	}

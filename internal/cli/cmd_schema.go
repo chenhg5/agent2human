@@ -27,7 +27,9 @@ func schemaCommand(a *App) *Command {
 			if len(ctx.Args) == 0 {
 				cmds := make([]*Command, 0, len(a.Commands()))
 				for _, c := range a.Commands() {
-					cmds = append(cmds, withAllFlags(c))
+					if !c.Hidden {
+						cmds = append(cmds, withAllFlags(c))
+					}
 				}
 				return Schema{Name: "a2h", Version: Version, GlobalFlags: GlobalFlags, ExitCodes: ExitCodes, Commands: cmds}, nil
 			}
@@ -44,6 +46,11 @@ func schemaCommand(a *App) *Command {
 // withAllFlags returns a copy of c whose Flags include --dry-run when it mutates.
 func withAllFlags(c *Command) *Command {
 	cp := *c
-	cp.Flags = c.AllFlags()
+	cp.Flags = nil
+	for _, f := range c.AllFlags() {
+		if !f.Hidden {
+			cp.Flags = append(cp.Flags, f)
+		}
+	}
 	return &cp
 }

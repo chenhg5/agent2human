@@ -54,7 +54,7 @@ func TestContactAccounts(t *testing.T) {
 func TestMessageRecords(t *testing.T) {
 	entry, base, svc := startTestServer(t)
 	checked, err := svc.DraftCheck(app.DraftCheckInput{
-		To: []string{"c_zhang"}, Scenario: "bad_news", Channel: "lark",
+		To: []string{"c_zhang"}, Channel: "lark",
 		Draft: []byte(`{"text":"这里是原来的版本。"}`), File: "test.json", Record: true,
 	})
 	if err != nil {

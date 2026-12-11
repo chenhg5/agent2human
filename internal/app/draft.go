@@ -39,7 +39,7 @@ type DraftReport struct {
 	// IdentityOverride is the signature asked for this message only, with
 	// what the settings give; absent when the settings applied.
 	IdentityOverride *domain.IdentityOverride `json:"identity_override,omitempty"`
-	Scenario         *resolve.Ref             `json:"scenario"` // null when checked without a scenario
+	Scenario         *resolve.Ref             `json:"scenario"` // always null: scenarios were removed in v0.11 (kept for older clients)
 	// AckOnly is a hint that the text is a bare acknowledgement ("好的张总",
 	// "Thanks!"): no new information, date, number or promise. It does not
 	// change the verdict.
@@ -162,7 +162,7 @@ type DraftPreview struct {
 // DraftCheckInput names the brief to check against and the draft.
 type DraftCheckInput struct {
 	To       []string
-	Scenario string
+	Scenario string // from older callers: ignored, with the warning scenario_ignored
 	Channel  string
 	Draft    []byte // draft.json
 	File     string // for messages and the next command
@@ -297,7 +297,10 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 		// A ghostwriting risk rule: commitments, sensitive topics, money and
 		// personnel need the user's own approval.
 		for _, risk := range check.GhostwriteRisks(text, b.Locale, pol.Sensitivity) {
-			what := i18n.T(lang, "ghostwrite."+risk)
+			what := ""
+			if i18n.Has(lang, "ghostwrite."+risk) {
+				what = i18n.T(lang, "ghostwrite."+risk)
+			}
 			if id, ok := strings.CutPrefix(risk, "sensitive:"); ok {
 				name := id
 				if c := pol.SensitivityCategory(id); c != nil {
@@ -305,8 +308,12 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 				}
 				what = i18n.T(lang, "ghostwrite.sensitive", name)
 			}
+			text := i18n.T(lang, "ghostwrite.risk", what)
+			if i18n.Has(lang, "ghostwrite.reason."+risk) {
+				text = i18n.T(lang, "ghostwrite.reason."+risk) // bad news, push-back, apology, decision
+			}
 			r.Gate.Approval = "required"
-			r.Gate.Reasons = append(r.Gate.Reasons, resolve.GateReason{RuleID: res.RuleID, Text: i18n.T(lang, "ghostwrite.risk", what), From: res.From})
+			r.Gate.Reasons = append(r.Gate.Reasons, resolve.GateReason{RuleID: res.RuleID, Text: text, From: res.From})
 		}
 	}
 	safePlan := plan
@@ -314,12 +321,8 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	if plan.Layout == "layered" {
 		r.Preview = &DraftPreview{Visible: safePlan.Visible, Details: safePlan.Details, Footer: safePlan.Footer, Capabilities: plan.Capabilities}
 	}
-	if in.Scenario != "" {
-		sc := b.Scenario
-		r.Scenario = &sc
-	}
 	for _, w := range b.Warnings {
-		if strings.HasPrefix(w, "no_scenario:") || strings.HasPrefix(w, "no_sensitivity_categories:") {
+		if strings.HasPrefix(w, "scenario_ignored:") || strings.HasPrefix(w, "no_sensitivity_categories:") {
 			r.Warnings = append(r.Warnings, w)
 		}
 	}
@@ -389,7 +392,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 		r.JudgePrompt = judge.Prompt(pending(req, answers))
 	}
 	if in.Record {
-		rec := &domain.CheckRecord{To: in.To, Scenario: in.Scenario, Channel: in.Channel, TextSHA256: domain.TextHash(text),
+		rec := &domain.CheckRecord{To: in.To, Channel: in.Channel, TextSHA256: domain.TextHash(text),
 			Verdict: r.Verdict, HardVerdict: hard, Approval: r.Gate.Approval, PolicyVersion: b.PolicyVersion,
 			JudgedBy: r.JudgedBy, Judge: records(req.Questions, answers), IdentityOverride: override}
 		// A failed check retains audit metadata without retaining draft text.
@@ -467,9 +470,6 @@ func maskProblems(ps []domain.Problem) []domain.Problem {
 // nextStep says what to do now, with a command to run, in lang.
 func nextStep(r *DraftReport, in DraftCheckInput, lang string) string {
 	cmd := "a2h draft check --to " + strings.Join(in.To, ",")
-	if in.Scenario != "" {
-		cmd += " --scenario " + in.Scenario
-	}
 	if in.Channel != "" {
 		cmd += " --channel " + in.Channel
 	}
@@ -513,9 +513,6 @@ func nextStep(r *DraftReport, in DraftCheckInput, lang string) string {
 	platform := "<platform>"
 	if in.Channel != "" {
 		platform = domain.CanonicalPlatform(in.Channel)
-	}
-	if in.Scenario != "" {
-		logCmd += " --scenario " + in.Scenario
 	}
 	logCmd += " --platform " + platform + " --method <method> --status sent --text-file <final text>"
 	if r.Gate.Approval == "required" {

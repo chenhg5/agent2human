@@ -46,7 +46,7 @@ func Explain(p *domain.Policy, contactID string) (*Explanation, error) {
 	if c == nil {
 		return nil, &NotFoundError{"contact", contactID}
 	}
-	ls := layersFor(p, c, nil, nil, domain.AudienceDM)
+	ls := layersFor(p, c, nil, domain.AudienceDM)
 	e := &Explanation{}
 	order := map[string]int{}
 	for i, l := range ls {

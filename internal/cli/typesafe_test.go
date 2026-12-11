@@ -195,7 +195,7 @@ type tsCheck struct {
 func tsDraftCheck(t *testing.T, home string, env map[string]string, to, text string) (tsCheck, result) {
 	t.Helper()
 	b, _ := json.Marshal(map[string]string{"text": text})
-	r := runEnv(t, home, env, "draft", "check", "--to", to, "--scenario", "ask_info", "--file", writeFile(t, "d.json", string(b)))
+	r := runEnv(t, home, env, "draft", "check", "--to", to, "--file", writeFile(t, "d.json", string(b)))
 	noKey(t, r)
 	var o tsCheck
 	if err := json.Unmarshal([]byte(r.stdout), &o); err != nil {

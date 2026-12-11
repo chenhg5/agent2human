@@ -146,8 +146,14 @@ func TestSchemaListsEveryCommand(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &s); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Commands) != len(a.Commands()) {
-		t.Fatalf("schema has %d commands, table has %d", len(s.Commands), len(a.Commands()))
+	visible := 0
+	for _, c := range a.Commands() {
+		if !c.Hidden {
+			visible++
+		}
+	}
+	if len(s.Commands) != visible {
+		t.Fatalf("schema has %d commands, table has %d visible", len(s.Commands), visible)
 	}
 	if len(s.ExitCodes) != len(ExitCodes) || len(s.GlobalFlags) != len(GlobalFlags) {
 		t.Fatal("schema must list all exit codes and global flags")

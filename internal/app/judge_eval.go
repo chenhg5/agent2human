@@ -17,7 +17,7 @@ type EvalCase struct {
 	ID       string   `json:"id"`
 	Lang     string   `json:"lang"`
 	To       string   `json:"to"`
-	Scenario string   `json:"scenario"`
+	Scenario string   `json:"scenario,omitempty"` // from older eval sets: ignored, with the warning scenario_ignored
 	Text     string   `json:"text"`
 	Fail     []string `json:"fail"`
 }
@@ -65,6 +65,7 @@ type EvalReport struct {
 	Totals   EvalRule    `json:"totals"`
 	Rules    []EvalRule  `json:"rules"`
 	Drafts   []EvalDraft `json:"drafts"`
+	Warnings []string    `json:"warnings,omitempty"`
 	Latency  struct {
 		AvgMS int64 `json:"avg_ms"`
 		MaxMS int64 `json:"max_ms"`
@@ -79,7 +80,7 @@ type EvalReport struct {
 func (s *Service) JudgeEval(in EvalInput) (*EvalReport, error) {
 	var cases []EvalCase
 	if err := json.Unmarshal(in.Cases, &cases); err != nil {
-		return nil, Invalid("invalid_eval_set", `the eval set is a JSON array of {"id", "lang", "to", "scenario", "text", "fail": []}; see examples/judge-eval`, "the eval set is not JSON: %v", err)
+		return nil, Invalid("invalid_eval_set", `the eval set is a JSON array of {"id", "lang", "to", "text", "fail": []}; see examples/judge-eval`, "the eval set is not JSON: %v", err)
 	}
 	j, err := s.judgeSettings()
 	if err != nil {
@@ -109,7 +110,10 @@ func (s *Service) JudgeEval(in EvalInput) (*EvalReport, error) {
 		d := EvalDraft{ID: c.ID, Expected: nonNil(c.Fail), Caught: []string{}, Missed: []string{}, FalsePositives: []string{}, Unsure: []string{}, NotAsked: []string{}, ProgramFailed: []string{}}
 		draft, _ := json.Marshal(map[string]string{"text": c.Text})
 		call := &evalCall{cached: in.Cached}
-		r, err := s.DraftCheck(DraftCheckInput{To: strings.Split(c.To, ","), Scenario: c.Scenario, Draft: draft, File: c.ID, eval: call})
+		if c.Scenario != "" && len(out.Warnings) == 0 {
+			out.Warnings = []string{ScenarioIgnored}
+		}
+		r, err := s.DraftCheck(DraftCheckInput{To: strings.Split(c.To, ","), Draft: draft, File: c.ID, eval: call})
 		if err != nil {
 			var ae *Error
 			if !errors.As(err, &ae) || ae.Kind == KindInternal {

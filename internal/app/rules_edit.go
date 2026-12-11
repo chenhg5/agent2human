@@ -231,6 +231,8 @@ func checkDuplicate(p *domain.Policy, r *domain.Rule) error {
 func checkRuleScope(p *domain.Policy, scope string) error {
 	t, id, _ := strings.Cut(scope, ":")
 	switch {
+	case t == "scenario":
+		return scopeRemoved(scope)
 	case !domain.Contains(domain.ScopeTypes, t) || (t == "global") != (id == ""):
 		return Invalid("invalid_scope", "use global, audience:<dm|group|public>, platform:<any name>, role:<id>, tag:<name>, group:<id>, contact:<id> or pack:<id>", "%q is not a scope", scope)
 	case t == "platform" && domain.ValidatePlatformName(id) != nil:

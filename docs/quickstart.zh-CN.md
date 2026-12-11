@@ -6,17 +6,17 @@
 make build && export PATH=$PWD/bin:$PATH     # 或者：go install ./cmd/a2h
 export A2H_HOME=$(mktemp -d)                 # 在临时目录里试用（默认 ~/.a2h）
 
-a2h init                                     # 中文默认角色、场景和规则
+a2h init                                     # 中文默认角色、规矩和消息格式
 a2h policy apply --file examples/people.yaml # 虚构人物：张总、王经理、李工、小陈、刘总
 
 a2h contact find --query 张                  # → c_zhang（不要凭名字猜 id）
-a2h brief get --to c_zhang --scenario bad_news
+a2h brief get --to c_zhang
 #   给张总汇报坏消息该怎么写：语气、最多 3 行、不用表情、must/should 规则、
 #   结构模板、会执行的检查，以及需要本人先过目
 
-a2h draft check --to c_zhang --scenario bad_news --file examples/drafts/blocked.json
+a2h draft check --to c_zhang --file examples/drafts/blocked.json
 echo $?                                      # 22：被拦截，因为写了「一定」；看 evidence 和 suggestion
-a2h draft check --to c_li --scenario ask_info --file examples/drafts/pass.json   # 0
+a2h draft check --to c_li --file examples/drafts/pass.json   # 0
 ```
 
 需要时打开工作台（agent 会在后台启动它，只给你一个链接）：

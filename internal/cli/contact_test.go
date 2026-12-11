@@ -424,24 +424,26 @@ func TestCatalogCommands(t *testing.T) {
 	if len(roles) != 9 {
 		t.Fatalf("%d roles", len(roles))
 	}
+	// Scenarios were removed (v0.11): the hidden commands answer, empty.
 	var sc struct {
-		Template []string
-		Rules    []string
+		ID      string
+		Removed bool
+		Note    string
 	}
 	ok(t, home, &sc, "scenario", "get", "--id", "bad_news")
-	if canonJSON(sc.Template) != `["summary","impact","plan","ask"]` || canonJSON(sc.Rules) != `["bad_news_early"]` {
+	if sc.ID != "bad_news" || !sc.Removed || !strings.Contains(sc.Note, "message format") {
 		t.Fatalf("scenario get: %+v", sc)
 	}
 	var scs []map[string]any
 	ok(t, home, &scs, "scenario", "list")
-	if len(scs) != 8 {
+	if len(scs) != 0 {
 		t.Fatalf("%d scenarios", len(scs))
 	}
 	ruleCases := []struct {
 		args []string
 		n    int
 	}{
-		{nil, 37},
+		{nil, 33},
 		{[]string{"--scope", "group_kind:chat"}, 2},
 		{[]string{"--scope", "locale:zh-CN"}, 1},
 		{[]string{"--scope", "global"}, 10},
@@ -465,7 +467,6 @@ func TestCatalogCommands(t *testing.T) {
 		t.Fatalf("rule get: %+v", rule)
 	}
 	assertError(t, run(t, home, "role", "get", "--id", "ceo"), ExitNotFound, "role_not_found")
-	assertError(t, run(t, home, "scenario", "get", "--id", "x"), ExitNotFound, "scenario_not_found")
 	assertError(t, run(t, home, "rule", "get", "--id", "x"), ExitNotFound, "rule_not_found")
 	assertError(t, run(t, home, "rule", "list", "--scope", "team:x"), ExitUsage, "invalid_scope")
 	assertError(t, run(t, home, "rule", "list", "--strength", "may"), ExitUsage, "invalid_flag_value")
@@ -473,7 +474,10 @@ func TestCatalogCommands(t *testing.T) {
 
 func TestSchemaHasT3Commands(t *testing.T) {
 	r := run(t, t.TempDir(), "schema")
-	for _, name := range []string{"role list", "role get", "scenario list", "scenario get", "rule list", "rule get",
+	if strings.Contains(r.stdout, `"name": "scenario list"`) {
+		t.Error("schema lists the removed scenario commands")
+	}
+	for _, name := range []string{"role list", "role get", "rule list", "rule get",
 		"contact list", "contact get", "contact find", "contact add", "contact update", "contact delete",
 		"contact link", "contact unlink", "contact merge"} {
 		if !strings.Contains(r.stdout, `"name": "`+name+`"`) {
@@ -558,7 +562,7 @@ func TestContactLocale(t *testing.T) {
 		}
 		Warnings []string
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "bad_news")
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang")
 	found := false
 	for _, it := range b.Should {
 		found = found || (it.RuleID == "zh_title_address" && it.From == "locale:zh-CN")
@@ -566,17 +570,17 @@ func TestContactLocale(t *testing.T) {
 	if b.Locale != "zh-CN" || !found {
 		t.Fatalf("zh-CN brief: %+v", b)
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang,c_dana", "--scenario", "bad_news")
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang,c_dana")
 	if b.To[1].Locale != "en-US" || !strings.Contains(strings.Join(b.Warnings, "\n"), "recipients use different locales (zh-CN, en-US)") {
 		t.Fatalf("mixed locales: %+v", b)
 	}
-	r = run(t, home, "draft", "check", "--to", "c_dana", "--scenario", "bad_news", "--file", writeFile(t, "d.json", `{"text": "Dana 🙂"}`))
+	r = run(t, home, "draft", "check", "--to", "c_dana", "--file", writeFile(t, "d.json", `{"text": "Dana 🙂"}`))
 	if r.code != ExitRevise || !strings.Contains(r.stdout, "Remove all emoji (now 1)") {
 		t.Fatalf("an en-US recipient gets English check messages: %d\n%s", r.code, r.stdout)
 	}
 	assertError(t, run(t, home, "contact", "update", "--id", "c_dana", "--locale", "english"), ExitUsage, "invalid_input")
 	ok(t, home, nil, "contact", "update", "--id", "c_dana", "--locale", "")
-	ok(t, home, &b, "brief", "get", "--to", "c_dana", "--scenario", "bad_news")
+	ok(t, home, &b, "brief", "get", "--to", "c_dana")
 	if b.Locale != "zh-CN" {
 		t.Fatalf("empty locale falls back to the policy default: %q", b.Locale)
 	}

@@ -36,15 +36,15 @@ func TestExamples(t *testing.T) {
 	}
 	useFakeJudge(t, home, "ok")
 	cases := []struct {
-		draft, to, scenario string
-		exit                int
+		draft, to string
+		exit      int
 	}{
-		{"pass.json", "c_li", "ask_info", ExitOK},
-		{"revise.json", "c_zhang", "status_update", ExitRevise},
-		{"blocked.json", "c_zhang", "bad_news", ExitBlocked},
+		{"pass.json", "c_li", ExitOK},
+		{"revise.json", "c_zhang", ExitRevise},
+		{"blocked.json", "c_zhang", ExitBlocked},
 	}
 	for _, tc := range cases {
-		r := run(t, home, "draft", "check", "--to", tc.to, "--scenario", tc.scenario, "--file", "../../examples/drafts/"+tc.draft)
+		r := run(t, home, "draft", "check", "--to", tc.to, "--file", "../../examples/drafts/"+tc.draft)
 		if r.code != tc.exit {
 			t.Errorf("%s: exit %d, want %d\n%s%s", tc.draft, r.code, tc.exit, r.stdout, r.stderr)
 		}
@@ -59,11 +59,11 @@ func TestExamples(t *testing.T) {
 		t.Fatalf("find --about: %+v", about)
 	}
 	var b briefOut
-	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat", "--scenario", "status_update", "--channel", "lark")
+	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat", "--channel", "lark")
 	if len(b.To) != 2 || b.To[1].ID != "c_zhang" || !b.To[1].Mention || b.Knobs["length.max_lines"].Value != float64(3) || !ruleSet(b)["group_no_private"] {
 		t.Fatalf("chat brief: %+v", b)
 	}
-	if out := run(t, home, "brief", "get", "--to", "c_liu", "--scenario", "status_update").stdout; !strings.Contains(out, `"rule_id": "tier_a_review"`) {
+	if out := run(t, home, "brief", "get", "--to", "c_liu").stdout; !strings.Contains(out, `"rule_id": "tier_a_review"`) {
 		t.Errorf("customer_tier A rule missing for 刘总")
 	}
 
@@ -74,7 +74,7 @@ func TestExamples(t *testing.T) {
 	}
 
 	// 李工 turned off one_core_ask: four questions to him only fail nothing about questions.
-	r := run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info", "--file", writeFile(t, "q.json", `{"text": "文档在哪？谁负责？什么时候改的？影响范围呢？"}`))
+	r := run(t, home, "draft", "check", "--to", "c_li", "--file", writeFile(t, "q.json", `{"text": "文档在哪？谁负责？什么时候改的？影响范围呢？"}`))
 	if r.code != ExitOK {
 		t.Errorf("disable_rules on 李工 should allow several questions: %d %s", r.code, r.stdout)
 	}
@@ -107,15 +107,15 @@ func TestExamplesEnglish(t *testing.T) {
 	}
 	useFakeJudge(t, home, "ok")
 	cases := []struct {
-		draft, to, scenario string
-		exit                int
+		draft, to string
+		exit      int
 	}{
-		{"pass.json", "c_alex", "ask_info", ExitOK},
-		{"revise.json", "c_dana", "status_update", ExitRevise},
-		{"blocked.json", "c_dana", "bad_news", ExitBlocked},
+		{"pass.json", "c_alex", ExitOK},
+		{"revise.json", "c_dana", ExitRevise},
+		{"blocked.json", "c_dana", ExitBlocked},
 	}
 	for _, tc := range cases {
-		r := run(t, home, "draft", "check", "--to", tc.to, "--scenario", tc.scenario, "--file", "../../examples/en/drafts/"+tc.draft)
+		r := run(t, home, "draft", "check", "--to", tc.to, "--file", "../../examples/en/drafts/"+tc.draft)
 		if r.code != tc.exit {
 			t.Errorf("%s: exit %d, want %d\n%s%s", tc.draft, r.code, tc.exit, r.stdout, r.stderr)
 		}
@@ -132,7 +132,7 @@ func TestExamplesEnglish(t *testing.T) {
 		t.Fatalf("find --about: %+v", about)
 	}
 	var b briefOut
-	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat", "--scenario", "status_update", "--channel", "slack")
+	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat", "--channel", "slack")
 	if len(b.To) != 2 || b.To[1].ID != "c_dana" || b.Knobs["length.max_lines"].Value != float64(3) || !ruleSet(b)["group_mention_actor"] {
 		t.Fatalf("chat brief: %+v", b)
 	}
@@ -141,7 +141,7 @@ func TestExamplesEnglish(t *testing.T) {
 	if d.Allowed || d.Clearance != "public" {
 		t.Errorf("intern and bonuses: %+v", d)
 	}
-	r := run(t, home, "draft", "check", "--to", "c_alex", "--scenario", "ask_info", "--file", writeFile(t, "q.json", `{"text": "Where is the doc? Who owns it? When did it change? What does it affect?"}`))
+	r := run(t, home, "draft", "check", "--to", "c_alex", "--file", writeFile(t, "q.json", `{"text": "Where is the doc? Who owns it? When did it change? What does it affect?"}`))
 	if r.code != ExitOK {
 		t.Errorf("disable_rules on Alex should allow several questions: %d %s", r.code, r.stdout)
 	}

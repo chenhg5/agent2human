@@ -30,8 +30,8 @@
   ],
   "locale": "zh-CN",
   "scenario": {
-    "id": "bad_news",
-    "name": "汇报坏消息"
+    "id": "",
+    "name": ""
   },
   "channel": null,
   "policy_version": "pv_test",
@@ -167,16 +167,6 @@
         "check",
         "judge"
       ]
-    },
-    {
-      "rule_id": "bad_news_early",
-      "rule_version": 1,
-      "text": "坏消息开门见山，说清影响范围和补救方案，不淡化",
-      "from": "scenario:bad_news",
-      "enforcement": [
-        "guide",
-        "judge"
-      ]
     }
   ],
   "should": [
@@ -287,12 +277,7 @@
     }
   ],
   "avoid": [],
-  "template": [
-    "summary",
-    "impact",
-    "plan",
-    "ask"
-  ],
+  "template": [],
   "checks": [
     {
       "rule_id": "no_commitment",
@@ -470,13 +455,6 @@
       "question": "草稿是否做到了这条：请上级做决定时，给出选项和你的推荐？",
       "strength": "should",
       "from": "role:manager"
-    },
-    {
-      "rule_id": "bad_news_early",
-      "text": "坏消息开门见山，说清影响范围和补救方案，不淡化",
-      "question": "草稿是否做到了这条：坏消息开门见山，说清影响范围和补救方案，不淡化？",
-      "strength": "must",
-      "from": "scenario:bad_news"
     }
   ],
   "gate": {
@@ -502,5 +480,5 @@
   "warnings": [
     "c_zhang has no familiarity: the familiarity layer is skipped; ask the user how well they know 张总 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_zhang --familiarity ... --dry-run"
   ],
-  "brief_etag": "be_b59792ac6ba84383"
+  "brief_etag": "be_2373993fc9fe6604"
 }

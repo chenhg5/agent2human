@@ -7,13 +7,13 @@ import (
 
 func init() { Checkers.Register("ghostwrite_risk", ghostwriteRisk{}) }
 
-// ghostwriteRisk fails when a ghostwritten draft makes a commitment or
-// touches money, personnel or a sensitivity category (GhostwriteRisks).
-// A rule with this check asks for the user's approval rather than blocking:
-// briefs give it the strength "hint", and draft check turns a failure into
-// gate reasons. Its scenarios param lists the scenarios that always need
-// approval; the brief applies that part. categories is filled in by the
-// brief from the policy's sensitivity categories.
+// ghostwriteRisk fails when a ghostwritten draft brings bad news, pushes
+// back, apologizes, asks for a decision, makes a commitment or touches
+// money, personnel or a sensitivity category (GhostwriteRisks). A rule with
+// this check asks for the user's approval rather than blocking: briefs give
+// it the strength "hint", and draft check turns a failure into gate
+// reasons. categories is filled in by the brief from the policy's
+// sensitivity categories. A scenarios param (before v0.11) is ignored.
 type ghostwriteRisk struct{}
 
 func (ghostwriteRisk) Name() string { return "ghostwrite_risk" }

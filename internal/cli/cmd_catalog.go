@@ -27,19 +27,19 @@ func catalogCommands() []*Command {
 			},
 		},
 		{
-			Name: "scenario list", Summary: "List scenarios (communication intents) with their templates",
-			Examples:  []Example{{"a2h scenario list --query 'decline request'", "find a scenario for declining a request"}, {"a2h scenario list", "list every scenario"}},
-			Flags:     []Flag{{Name: "query", Type: FlagString, Description: "Match every space-separated term in the id, name, or description (case-insensitive)"}},
-			ExitCodes: read, Output: "[{id, name, description, template[], knobs, disable_rules, rules[]}]",
+			Name: "scenario list", Summary: "Removed in v0.11: always an empty list (messages take a format: a2h format list)", Hidden: true,
+			Examples:  []Example{{"a2h scenario list", "[] : scenarios were removed"}, {"a2h format list", "what replaced them"}},
+			Flags:     []Flag{{Name: "query", Type: FlagString, Description: "Ignored"}},
+			ExitCodes: read, Output: "[]",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) { return s.ListScenarios(ctx.String("query")) })
 			},
 		},
 		{
-			Name: "scenario get", Summary: "Show one scenario",
-			Examples:  []Example{{"a2h scenario get --id bad_news", ""}, {"a2h scenario get --id follow_up", ""}},
+			Name: "scenario get", Summary: "Removed in v0.11: says the scenario is gone", Hidden: true,
+			Examples:  []Example{{"a2h scenario get --id bad_news", "{id, removed: true, note}"}, {"a2h format list", "what replaced scenarios"}},
 			Flags:     []Flag{idFlag("Scenario")},
-			ExitCodes: read, Output: "{id, name, description, template[], knobs, disable_rules, rules[]}",
+			ExitCodes: read, Output: "{id, removed: true, note}",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) { return s.GetScenario(ctx.String("id")) })
 			},
@@ -52,7 +52,7 @@ func catalogCommands() []*Command {
 				{"a2h rule list --kind no_topic --scope tag:key_account", "what never to bring up with them"},
 			},
 			Flags: []Flag{
-				{Name: "scope", Type: FlagString, Description: "global, role:<id>, tag:<name>, group:<id> or contact:<id> (also locale:, familiarity:, attr:, scenario:, channel:)"},
+				{Name: "scope", Type: FlagString, Description: "global, role:<id>, tag:<name>, group:<id> or contact:<id> (also locale:, familiarity:, attr:, channel:)"},
 				{Name: "kind", Type: FlagString, Enum: domain.RuleKinds, Description: "Only rules of this kind: must, should, avoid, no_topic or approve"},
 				{Name: "strength", Type: FlagString, Enum: domain.Strengths, Description: "Only rules of this stored strength (must, should, avoid; no_topic and approve rules are must)"},
 				{Name: "enforcement", Type: FlagString, Enum: domain.EnforcementKinds, Description: "Only rules enforced this way"},

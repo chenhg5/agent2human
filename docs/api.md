@@ -16,7 +16,7 @@ This page lists the v0.5 endpoints. Read-only endpoints from earlier versions (`
 {"layer": "tag", "id": "key_account", "scope": "tag:key_account", "name": "key_account"}
 ```
 
-`layer` is one of `global`, `audience`, `locale`, `role`, `familiarity`, `attr`, `tag`, `group`, `contact`, `pack`, plus `scenario` and `channel` in briefs. `global` ("Anywhere", the baseline for every audience) is the widest layer; `audience` names are "Direct messages", "Group chats" and "Public posts", and a `pack` source carries the pack's name. `name` is the display name: the role's, group's or contact's name, the tag itself, and for `global` the localized "Everyone".
+`layer` is one of `global`, `audience`, `locale`, `role`, `familiarity`, `attr`, `tag`, `group`, `contact`, `pack`, plus `channel` in briefs (and `scenario` for leftovers from before v0.11). `global` ("Anywhere", the baseline for every audience) is the widest layer; `audience` names are "Direct messages", "Group chats" and "Public posts", and a `pack` source carries the pack's name. `name` is the display name: the role's, group's or contact's name, the tag itself, and for `global` the localized "Everyone".
 
 Scopes, widest to narrowest: `global` → `role:<id>` → `tag:<name>` → `group:<id>` → `contact:<id>`. The other layers (`locale:<tag>`, `familiarity:<level>`, `attr:<name>=<value>`) still apply; the workbench shows them under "More".
 
@@ -73,7 +73,7 @@ CLI: `a2h rule add --scope tag:key_account --text "..." --kind should [--why "..
 {"formality": 4, "length": {"max_lines": null}, "emoji": "none"}
 ```
 
-Answer: `{scope, source: Source, knobs: {...the layer's knobs after the change}, policy_version, dry_run?}`. `scope` is `global`, `role:<id>`, `tag:<name>`, `group:<id>`, `contact:<id>`, `locale:<tag>`, `scenario:<id>` or `channel:<id>`. CLI: `a2h knob set --scope role:boss --set formality=4 --unset length.max_lines`.
+Answer: `{scope, source: Source, knobs: {...the layer's knobs after the change}, policy_version, dry_run?}`. `scope` is `global`, `role:<id>`, `tag:<name>`, `group:<id>`, `contact:<id>`, `locale:<tag>` or `channel:<id>` (`scenario:<id>` is `400 scope_removed` since v0.11). CLI: `a2h knob set --scope role:boss --set formality=4 --unset length.max_lines`.
 
 ## A person's rules
 
@@ -152,7 +152,7 @@ A tag name is free text without `:`, `,` or line breaks, at most 40 characters. 
 
 ## What to keep in mind (plain guide)
 
-`GET /api/people/{id}/guide?about=<scenario>` and `GET /api/groups/{id}/guide?about=`: five to eight plain sentences for a person, each with its sources. Deterministic: built from templates in the brief's language, no model.
+`GET /api/people/{id}/guide` and `GET /api/groups/{id}/guide` (an `about` parameter from older clients is ignored, with the warning `scenario_ignored`): five to eight plain sentences for a person, each with its sources. Deterministic: built from templates in the brief's language, no model.
 
 ```json
 {
@@ -166,13 +166,13 @@ A tag name is free text without `:`, `,` or line breaks, at most 40 characters. 
 }
 ```
 
-CLI: `a2h brief get --to c_zhang --scenario bad_news --plain`.
+CLI: `a2h brief get --to c_zhang --plain`.
 
 ## Checking a draft
 
 `GET /api/brief` takes `identity` (agent or as_user) and `said` too, for a signature asked for one message (docs/policy.md, "Ghostwriting"; recorded via `web`).
 
-`POST /api/draft/check` with `{to, scenario?, channel?, draft, record?, brief?, judge?, identity?, said?}`; `identity` and `said` as on the brief, recorded via `web`, and the answer then carries `identity_override`. Without them nothing changes. `"judge": false` answers at once with the hard rules only (`judge_error.code` `judge_deferred`); the workbench sends it first, shows that answer, and asks again with the judge. The answer is the CLI's `draft check` output (docs/cli.md):
+`POST /api/draft/check` with `{to, channel?, draft, record?, brief?, judge?, identity?, said?}` (a `scenario` from older clients is ignored, with the warning `scenario_ignored`; `GET /api/brief` treats its `scenario` parameter the same way, and `GET /api/scenarios` is always `[]`); `identity` and `said` as on the brief, recorded via `web`, and the answer then carries `identity_override`. Without them nothing changes. `"judge": false` answers at once with the hard rules only (`judge_error.code` `judge_deferred`); the workbench sends it first, shows that answer, and asks again with the judge. The answer is the CLI's `draft check` output (docs/cli.md):
 
 ```json
 {
@@ -201,7 +201,7 @@ Every write through this API is recorded as made on the web: policy versions car
 
 Message formats (docs/policy.md): `GET /api/formats` and `GET /api/formats/{id}` (`used_by` lists the layers that pick it); `POST /api/formats` with a format `{id, name, description, slots, look, example}`; `PATCH /api/formats/{id}` with `name`, `description` and/or `format` (the whole definition); `POST /api/formats/{id}/copy` with `{to, name}`; `DELETE /api/formats/{id}` (while layers pick it: `400 confirmation_required` with `used_by`; add `?confirm=1`). `POST /api/formats/{id}/preview` with `{platform: lark|slack|text, slots}` renders it (without `slots`, its example); for a format not saved yet, also send `format` with its definition (the path id is then ignored), for a live preview while editing. Writes take `?dry_run=1`. A layer picks a format with `PATCH /api/layers/{scope}/knobs` and `{"format": {"template": "<id>"}}`.
 
-Voice corrections (local only, see docs/policy.md): `GET /api/voice?contact=&kind=&limit=` lists them newest first; `POST /api/voice` takes the fields of `a2h voice correct` (`message`, or `to` and `original`; `text`, `reason`, `note`, `kind`, `scenario`, `channel`) and records `via: "web"`; `PATCH /api/voice/{id}` takes `kind` and/or `reason`; `DELETE /api/voice/{id}` removes one; `DELETE /api/voice?contact=<id>&confirm=1` removes all of a person's (without `confirm`, `400 confirmation_required`). All writes take `?dry_run=1`.
+Voice corrections (local only, see docs/policy.md): `GET /api/voice?contact=&kind=&limit=` lists them newest first; `POST /api/voice` takes the fields of `a2h voice correct` (`message`, or `to` and `original`; `text`, `reason`, `note`, `kind`, `channel`) and records `via: "web"`; `PATCH /api/voice/{id}` takes `kind` and/or `reason`; `DELETE /api/voice/{id}` removes one; `DELETE /api/voice?contact=<id>&confirm=1` removes all of a person's (without `confirm`, `400 confirmation_required`). All writes take `?dry_run=1`.
 
 `GET /api/meta` is `{version, latest, update_available, highlights, url, checked_at}`: the running a2h and, from the last new-version check (no network call), whether a newer release is out, for a banner. Only `a2h self-update`, run by the agent after the user agrees, installs it.
 
@@ -222,13 +222,13 @@ The queue of drafts the user looks at before they are sent (the To do page). The
 
 ```json
 {"id": "ap_0003", "check_id": "ck_0012", "status": "pending", "created_at": "...", "note": "Dana asked for a date today",
- "text": "Dana, the payment API slips by two days...", "to": [PersonRef], "scenario": {"id": "bad_news", "name": "Bad news"}, "channel": "",
+ "text": "Dana, the payment API slips by two days...", "to": [PersonRef], "scenario": null, "channel": "",
  "reasons": [{"rule_id": "boss_approval", "text": "Messages to the boss need your look first", "from": "role:boss"}],
  "decided_by": "", "decided_at": "", "reason": "", "edited": false, "final_text": "", "final_check_id": "",
  "send_text": "Dana, the payment API slips...", "send_check_id": "ck_0012"}
 ```
 
-An edited `text` is checked again against the same people, scenario and channel: if its rules fail the answer is `409 edited_text_fails` with `details.checks`; otherwise the approval keeps `final_text` and `final_check_id`, and the user's approval stands for the tone. A reject needs a `reason` (`400 missing_reason`). Deciding twice is `409 approval_decided`.
+An edited `text` is checked again against the same people and channel (and the signature the check was made with): if its rules fail the answer is `409 edited_text_fails` with `details.checks`; otherwise the approval keeps `final_text` and `final_check_id`, and the user's approval stands for the tone. A reject needs a `reason` (`400 missing_reason`). Deciding twice is `409 approval_decided`.
 
 ## Judge (settings)
 

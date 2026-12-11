@@ -77,7 +77,7 @@ func TestInitLoadsDefaultPack(t *testing.T) {
 	r := run(t, home, "init")
 	out := decode(t, r.stdout)
 	counts := out["policy_pack"].(map[string]any)["counts"].(map[string]any)
-	if counts["roles"].(float64) != 9 || counts["scenarios"].(float64) != 8 || counts["rules"].(float64) < 12 {
+	if counts["roles"].(float64) != 9 || counts["scenarios"].(float64) != 0 || counts["rules"].(float64) < 12 {
 		t.Fatalf("counts %v", counts)
 	}
 	// The stored policy equals the default pack: applying it again changes nothing.
@@ -215,16 +215,16 @@ func TestPolicyCommandsNeedInit(t *testing.T) {
 
 func canonJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
 
-func TestValidateWarnsWhenTemplateCannotFit(t *testing.T) {
+func TestValidateWarnsAboutScenarioLeftovers(t *testing.T) {
 	home := initHome(t)
-	pack := "roles:\n  - id: boss\n    name: 老板\n    extends: manager\n    knobs: {length: {max_lines: 4}, emoji: none}\n"
+	pack := "rules:\n  - id: my_rule\n    scope: scenario:bad_news\n    category: content\n    statement: 先说影响\n    strength: should\n    enforcement: [guide]\n"
 	r := run(t, home, "policy", "validate", "--file", writeFile(t, "p.yaml", pack))
 	if r.code != ExitOK {
 		t.Fatalf("warnings must not fail validation: %d %s", r.code, r.stderr)
 	}
 	out := decode(t, r.stdout)
 	w := canonJSON(out["warnings"])
-	if !strings.Contains(w, "scenario bad_news needs at least 6 lines") || !strings.Contains(w, "role boss allows 4") {
+	if !strings.Contains(w, "scenario_leftovers") || !strings.Contains(w, "my_rule") {
 		t.Fatalf("warnings %s", w)
 	}
 	// The default pack itself is consistent.
@@ -249,7 +249,7 @@ func TestInitEnglish(t *testing.T) {
 		t.Fatalf("English roles expected, got %q", role.Name)
 	}
 	ok(t, home, nil, "contact", "add", "--id", "c_dana", "--name", "Dana Chen", "--role", "boss")
-	r = run(t, home, "draft", "check", "--to", "c_dana", "--scenario", "bad_news", "--file",
+	r = run(t, home, "draft", "check", "--to", "c_dana", "--file",
 		writeFile(t, "d.json", `{"text": "Hi Dana! 🙂 We'll definitely ship Thursday."}`))
 	if r.code != ExitBlocked {
 		t.Fatalf("exit %d: %s", r.code, r.stdout)

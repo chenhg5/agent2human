@@ -88,6 +88,9 @@ func (e *InvalidError) Error() string {
 type Pack struct {
 	Policy *domain.Policy
 	root   *yaml.Node
+	// ScenarioNote says what became of the pack's scenarios (removed in
+	// v0.11), or "" when it has none.
+	ScenarioNote string
 }
 
 var lineRE = regexp.MustCompile(`line (\d+): (.*)`)
@@ -122,6 +125,7 @@ func Parse(data []byte) (*Pack, error) {
 		p.ApplyDefaultRoleClearance()
 	}
 	p.Normalize()
+	pack.ScenarioNote = RetireScenarios(&p)
 	return pack, nil
 }
 
@@ -207,6 +211,7 @@ func Marshal(p *domain.Policy) ([]byte, error) {
 	for i := range cp.Rules {
 		cp.Rules[i].Version = 0
 	}
+	cp.Scenarios = nil // removed in v0.11: never exported
 	var b bytes.Buffer
 	enc := yaml.NewEncoder(&b)
 	enc.SetIndent(2)

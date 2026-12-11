@@ -55,12 +55,16 @@ func (s *Service) approvalView(a *domain.Approval) *ApprovalView {
 		}
 	}
 	v.Channel = ck.Channel
-	if b, err := s.BriefFor(ck.To, ck.Scenario, ck.Channel, identityOf(ck)); err == nil {
+	if b, err := s.BriefFor(ck.To, "", ck.Channel, identityOf(ck)); err == nil {
 		v.Reasons = append(v.Reasons, b.Gate.Reasons...)
-		if ck.Scenario != "" {
-			sc := b.Scenario
-			v.Scenario = &sc
+	}
+	if ck.Scenario != "" {
+		// A check from before v0.11 names its scenario: shown as it was.
+		name := ck.Scenario
+		if sc := p.Scenario(ck.Scenario); sc != nil {
+			name = sc.Name
 		}
+		v.Scenario = &resolve.Ref{ID: ck.Scenario, Name: name}
 	}
 	return v
 }
@@ -228,7 +232,7 @@ func (s *Service) Approve(id string, text *string, by string) (*ApproveResult, e
 		draft, _ := json.Marshal(map[string]string{"text": *text})
 		// The edited text is checked as the original was: with the
 		// signature asked for that message, if any.
-		r, err := s.DraftCheck(DraftCheckInput{To: ck.To, Scenario: ck.Scenario, Channel: ck.Channel, Draft: draft, File: "approval", Record: true, Identity: identityOf(ck)})
+		r, err := s.DraftCheck(DraftCheckInput{To: ck.To, Channel: ck.Channel, Draft: draft, File: "approval", Record: true, Identity: identityOf(ck)})
 		if err != nil {
 			return nil, err
 		}

@@ -23,7 +23,14 @@ type Flag struct {
 	Repeatable  bool     `json:"repeatable,omitempty"` // may be given several times; values collect in order
 	Identity    bool     `json:"identity,omitempty"`   // value is kind:value; echoed masked (phone/email values hidden)
 	Description string   `json:"description"`
+	// Hidden flags are still accepted but left out of help and a2h schema
+	// (kept for older agents).
+	Hidden bool `json:"-"`
 }
+
+// scenarioFlag is accepted from older agents and ignored (scenarios were
+// removed in v0.11); the result carries the warning scenario_ignored.
+var scenarioFlag = Flag{Name: "scenario", Type: FlagString, Hidden: true, Description: "Ignored: scenarios were removed in v0.11 (warning scenario_ignored)"}
 
 // Arg is an optional positional argument. Only a few commands take one
 // (e.g. `a2h schema [command]`); everything else uses long flags.
@@ -54,6 +61,9 @@ type Command struct {
 	ExitCodes []int                       `json:"exit_codes"`
 	Output    string                      `json:"output"`
 	Run       func(*Context) (any, error) `json:"-"`
+	// Hidden commands still run but are left out of help, a2h schema and
+	// suggestions (kept for older agents).
+	Hidden bool `json:"-"`
 }
 
 var dryRunFlag = Flag{

@@ -67,22 +67,22 @@ func TestClearanceFromRolesAndRaise(t *testing.T) {
 
 func TestDisclosureBriefAndDraft(t *testing.T) {
 	home := clearanceHome(t)
-	out := run(t, home, "brief", "get", "--to", "c_wang", "--scenario", "ask_info").stdout
+	out := run(t, home, "brief", "get", "--to", "c_wang").stdout
 	for _, want := range []string{`"clearance": "public"`, `"rule_id": "no_disclosure_above_clearance"`, `"id": "compensation"`, `"type": "disclosure"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("intern brief lacks %s", want)
 		}
 	}
-	r := run(t, home, "draft", "check", "--to", "c_wang", "--scenario", "ask_info", "--file", writeFile(t, "d.json", `{"text": "今年年终奖按两个月发。"}`))
+	r := run(t, home, "draft", "check", "--to", "c_wang", "--file", writeFile(t, "d.json", `{"text": "今年年终奖按两个月发。"}`))
 	if r.code != ExitBlocked || !strings.Contains(r.stdout, "提到「年终奖」（薪酬，机密），小王的级别是公开") {
 		t.Fatalf("draft to intern: %d %s", r.code, r.stdout)
 	}
-	r = run(t, home, "draft", "check", "--to", "c_wang", "--scenario", "ask_info", "--file", writeFile(t, "d2.json", `{"text": "年终奖的安排我这边不方便透露，可以问一下 HR。"}`))
+	r = run(t, home, "draft", "check", "--to", "c_wang", "--file", writeFile(t, "d2.json", `{"text": "年终奖的安排我这边不方便透露，可以问一下 HR。"}`))
 	if strings.Contains(r.stdout, "提到「年终奖」") {
 		t.Errorf("a negated mention was blocked: %s", r.stdout)
 	}
 	// The boss may be told.
-	r = run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "status_update", "--file", writeFile(t, "d3.json", `{"text": "年终奖方案已出。"}`))
+	r = run(t, home, "draft", "check", "--to", "c_zhang", "--file", writeFile(t, "d3.json", `{"text": "年终奖方案已出。"}`))
 	if strings.Contains(r.stdout, "no_disclosure_above_clearance") && strings.Contains(r.stdout, `"pass": false`) && strings.Contains(r.stdout, "年终奖」") {
 		t.Errorf("boss blocked: %s", r.stdout)
 	}
@@ -118,19 +118,19 @@ func TestChatClearance(t *testing.T) {
 			LimitedBy struct{ ID, Via string } `json:"limited_by"`
 		}
 	}
-	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat", "--scenario", "status_update")
+	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat")
 	if b.Disclosure.Clearance != "internal" || b.To[0].Clearance != "internal" || b.Disclosure.LimitedBy.ID != "c_li" || b.Disclosure.LimitedBy.Via != "g_pay_chat" {
 		t.Fatalf("chat with an internal member: %+v", b)
 	}
 	// g_ext has an external customer: a contract amount is blocked, and the
 	// evidence names the chat and the member.
-	r := run(t, home, "draft", "check", "--to", "g_ext", "--scenario", "status_update", "--file", writeFile(t, "d.json", `{"text": "合同金额已经确认，下周签。"}`))
+	r := run(t, home, "draft", "check", "--to", "g_ext", "--file", writeFile(t, "d.json", `{"text": "合同金额已经确认，下周签。"}`))
 	if r.code != ExitBlocked || !strings.Contains(r.stdout, "群「客户对接群」里级别最低的刘总是公开") {
 		t.Fatalf("contract amount to a chat with a customer: %d %s", r.code, r.stdout)
 	}
 	// A group can declare itself public when its members are not all recorded.
 	ok(t, home, nil, "group", "update", "--id", "g_pay_chat", "--clearance", "public")
-	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat", "--scenario", "status_update")
+	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat")
 	if b.Disclosure.Clearance != "public" || b.Disclosure.LimitedBy.ID != "g_pay_chat" {
 		t.Fatalf("group clearance: %+v", b.Disclosure)
 	}
@@ -192,7 +192,7 @@ scenarios:
 // warn, and sensitivity add --defaults brings in the default pack's.
 func TestSensitivityDefaultsAfterUpgrade(t *testing.T) {
 	home := upgradedHome(t, "v0.2.0")
-	r := run(t, home, "brief", "get", "--to", "c_li", "--scenario", "ask_info")
+	r := run(t, home, "brief", "get", "--to", "c_li")
 	if !strings.Contains(r.stdout, "no_sensitivity_categories") || !strings.Contains(r.stdout, "a2h sensitivity add --defaults") {
 		t.Fatalf("brief warning: %s", r.stdout)
 	}
@@ -237,7 +237,7 @@ func TestSensitivityDefaultsAfterUpgrade(t *testing.T) {
 	if out.Changed || len(out.Added) != 0 || len(out.Skipped) != 6 {
 		t.Errorf("second run: %+v", out)
 	}
-	if strings.Contains(run(t, home, "brief", "get", "--to", "c_li", "--scenario", "ask_info").stdout, "no_sensitivity_categories") {
+	if strings.Contains(run(t, home, "brief", "get", "--to", "c_li").stdout, "no_sensitivity_categories") {
 		t.Error("warning stays after adding categories")
 	}
 	assertError(t, run(t, home, "sensitivity", "add", "--defaults", "--id", "x"), ExitUsage, "conflicting_flags")

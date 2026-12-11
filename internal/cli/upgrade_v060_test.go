@@ -152,7 +152,20 @@ func TestUpgradeFromV060KeepsEveryVerdict(t *testing.T) {
 			t.Errorf("contact rules %s changed:\n got: %+v\nwant: %+v", k, g, w)
 		}
 	}
+	// The built-in scenario rules (bad_news_early, ...) were removed in v0.11
+	// with the scenarios; everything else must be exactly as before.
+	retired := map[string]bool{"bad_news_early": true, "follow_up_reference": true, "push_back_alternative": true, "apologize_no_excuses": true}
+	drop := func(ids []string) []string {
+		out := []string{}
+		for _, id := range ids {
+			if !retired[id] {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
 	for k, w := range want.Checks {
+		w.Failed, w.Judge, w.Reasons = drop(w.Failed), drop(w.Judge), drop(w.Reasons)
 		if g := got.Checks[k]; !reflect.DeepEqual(g, w) {
 			t.Errorf("draft check %s changed:\n got: %+v\nwant: %+v", k, g, w)
 		}

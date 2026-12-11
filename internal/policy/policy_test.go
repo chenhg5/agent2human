@@ -28,8 +28,8 @@ func TestDefaultPack(t *testing.T) {
 	if len(want) > 0 {
 		t.Fatalf("default roles missing: %v", want)
 	}
-	if n := len(p.Policy.Scenarios); n != 8 {
-		t.Fatalf("%d scenarios, want 8", n)
+	if n := len(p.Policy.Scenarios); n != 0 {
+		t.Fatalf("%d scenarios: removed in v0.11", n)
 	}
 	global, work, public := 0, 0, 0
 	for _, r := range p.Policy.Rules {

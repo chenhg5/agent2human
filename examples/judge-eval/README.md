@@ -28,9 +28,9 @@ Read `totals` and `rules[]` first: `caught` and `missed` count the labelled prob
 
 ## Adding cases
 
-Each case is `{"id", "lang", "to", "scenario", "text", "fail": [rule ids]}`:
+Each case is `{"id", "lang", "to", "text", "fail": [rule ids]}`:
 
-- `to` is a contact id in the address book you run against (several are separated by commas); `scenario` one of `a2h scenario list`.
+- `to` is a contact id in the address book you run against (several are separated by commas). Sets written before v0.11 may still carry `scenario`: it is ignored, with a warning.
 - `fail` lists every rule the draft breaks, by id (`a2h rule list`); leave it empty for a good draft. Label what a careful reader would say, not what you expect the judge to say.
 - Keep a mix: good drafts catch false alarms, and a draft that breaks one rule is easier to read in the results than one that breaks many.
 - Use made-up people, companies and numbers only (`example.com`, `+86138000000xx`); never paste real messages.

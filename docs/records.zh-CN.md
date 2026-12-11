@@ -21,7 +21,7 @@ a2h message log add --check-id ck_0001 --to c_zhang --platform wechat --account 
 不是每条回复都要重新取简报。skill 把回复分成三档：
 
 1. **纯回应**（「好的」「收到」）可以直接发，前提是不是在答应对方的请求、没有新信息、也不是第一次联系这个人。`draft check` 对这类文本会给出 `ack_only: true`，这只是提示，不改变结论。
-2. **简短回复**，以及这次对话里给同一个人、同一个场景的后续消息，都复用已经拿到的简报：`draft check --brief <brief_etag>` 按当前策略检查，简报变了就给出 `brief_stale` 警告，并且只列出变化的部分 `brief_changes`，agent 照着调整就行，不用整份重取。可以不带 `--scenario`，这时只检查通用规则和这个人自己的规则。简报负责写得好，检查负责安全，检查永远按当前策略跑。
+2. **简短回复**，以及这次对话里给同一个人的后续消息，都复用已经拿到的简报：`draft check --brief <brief_etag>` 按当前策略检查，简报变了就给出 `brief_stale` 警告，并且只列出变化的部分 `brief_changes`，agent 照着调整就行，不用整份重取。简报负责写得好，检查负责安全，检查永远按当前策略跑。
 3. **其余情况**走完整流程：取简报、写草稿、检查、需要时审批、发送、记录。
 
 答应对方请求的「好的」（「好的，周五给你」）属于第三档，不是第一档。
@@ -33,7 +33,7 @@ a2h message log add --check-id ck_0001 --to c_zhang --platform wechat --account 
 | `id`、`created_at` | `ml_0001`；记录时间（UTC） |
 | `actor` | 哪个 Agent 或者人发的（自由文本，`--actor`） |
 | `to[]`、`platform`、`account` | 收件人、平台，以及用的哪个账号（`--account platform.field=value` 存成 `{platform, field, value}`） |
-| `scenario`、`channel` | 默认取检查时的值 |
+| `channel` | 默认取检查时的值（v0.11 之前记录里的 `scenario` 保留，只读） |
 | `text`、`text_sha256` | 最终文本；加 `--no-text` 时只存哈希，`text` 为 `null` |
 | `check_id`、`verdict`、`policy_version` | 发之前那次检查 |
 | `approval`、`approved_by`、`approved_at` | `required` 或 `none`；谁审批的、什么时候（默认为记录时间） |

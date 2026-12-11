@@ -75,9 +75,6 @@ func TestUpgradeFromV070KeepsEveryVerdict(t *testing.T) {
 		if ch != "" {
 			extra = append(extra, "--channel", ch)
 		}
-		if !strings.HasPrefix(to, "g_") {
-			extra = append(extra, "--scenario", "status_update")
-		}
 		for name, d := range drafts {
 			body, _ := json.Marshal(d)
 			r := run(t, home, append([]string{"draft", "check", "--to", to, "--file", writeFile(t, "d.json", string(body))}, extra...)...)

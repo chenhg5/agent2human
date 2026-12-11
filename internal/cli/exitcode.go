@@ -6,7 +6,7 @@ const (
 	ExitOK       = 0  // success / check passed
 	ExitError    = 1  // general error; read the JSON on stderr
 	ExitUsage    = 2  // invalid arguments or flags
-	ExitNotFound = 3  // contact, scenario, rule or command not found
+	ExitNotFound = 3  // contact, rule or command not found
 	ExitConflict = 5  // conflict, e.g. already initialized or identity owned by another contact
 	ExitDryRun   = 10 // --dry-run succeeded; nothing was written
 	ExitPending  = 11 // approval wait: still pending when the wait ended; not an error

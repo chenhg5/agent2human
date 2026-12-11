@@ -36,9 +36,8 @@ import (
 // Input selects what to resolve.
 type Input struct {
 	To            []string // contact ids, in the caller's order
-	Scenario      string
-	Channel       string // optional
-	PolicyVersion string // copied into the brief
+	Channel       string   // optional
+	PolicyVersion string   // copied into the brief
 	// Guessed maps contact ids to the fields whose value setup guessed and
 	// the user has not confirmed; the brief warns about them.
 	Guessed map[string]map[string]string
@@ -58,15 +57,18 @@ type NotFoundError struct {
 
 func (e *NotFoundError) Error() string { return fmt.Sprintf("no %s %q", e.Kind, e.ID) }
 
-// Brief is the effective policy for writing to To in Scenario.
+// Brief is the effective policy for writing to To.
 type Brief struct {
 	// Audience is who the text is for: dm (contacts), group (a chat) or
 	// public (a public place).
-	Audience      string          `json:"audience"`
-	Format        MessageFormat   `json:"format"`
-	Voice         *Voice          `json:"voice,omitempty"` // only when ghostwriting (format.identity as_user)
-	To            []Recipient     `json:"to"`
-	Locale        string          `json:"locale"` // the recipients' locale (the first one's if they differ)
+	Audience string        `json:"audience"`
+	Format   MessageFormat `json:"format"`
+	Voice    *Voice        `json:"voice,omitempty"` // only when ghostwriting (format.identity as_user)
+	To       []Recipient   `json:"to"`
+	Locale   string        `json:"locale"` // the recipients' locale (the first one's if they differ)
+	// Scenario and Template are kept for older clients and always empty:
+	// scenarios were removed in v0.11 (the message format says what a
+	// message looks like).
 	Scenario      Ref             `json:"scenario"`
 	Channel       *Ref            `json:"channel"`
 	PolicyVersion string          `json:"policy_version"`
@@ -392,14 +394,6 @@ type guessedContact struct {
 // Resolve builds the brief.
 func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	var guessedFor []guessedContact
-	// No scenario: only the general and personal layers apply (used by
-	// draft check for short replies).
-	var sc *domain.Scenario
-	if in.Scenario != "" {
-		if sc = p.Scenario(in.Scenario); sc == nil {
-			return nil, &NotFoundError{"scenario", in.Scenario}
-		}
-	}
 	if len(in.To) == 0 {
 		return nil, &NotFoundError{"contact", ""}
 	}
@@ -432,10 +426,11 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	b := &Brief{PolicyVersion: in.PolicyVersion,
 		Must: []Item{}, Should: []Item{}, Avoid: []Item{}, Checks: []Check{}, JudgeItems: []JudgeItem{}, Disabled: []Disabled{}, Warnings: []string{},
 		Gate: Gate{Approval: "none", Reasons: []GateReason{}}}
-	if sc != nil {
-		b.Scenario, b.Template = Ref{sc.ID, sc.Name}, sc.Template
-	} else {
-		b.Warnings = append(b.Warnings, "no_scenario: only general and personal rules were checked")
+	// Scenarios are gone (a2h v0.11): what a message looks like is the
+	// message format's business. Rules and settings still attached to one
+	// no longer apply; say so.
+	if w := ScenarioLeftovers(p); w != "" {
+		b.Warnings = append(b.Warnings, w)
 	}
 	if b.Template == nil {
 		b.Template = []string{}
@@ -492,7 +487,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 				r.Reach = groupAccountsOn(g, ch.Name)
 			}
 			b.To = append(b.To, r)
-			layers = chatLayers(p, g, sc, ch)
+			layers = chatLayers(p, g, ch)
 		} else {
 			c := p.Contact(id)
 			if c == nil {
@@ -530,7 +525,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 			if t.via != nil {
 				audience = domain.AudienceGroup
 			}
-			layers = layersFor(p, c, sc, ch, audience)
+			layers = layersFor(p, c, ch, audience)
 		}
 		for _, l := range layers {
 			if _, ok := order[l.name]; !ok {
@@ -700,14 +695,10 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		b.Warnings = append(b.Warnings, "no_sensitivity_categories: the policy has no sensitivity categories, so nothing is withheld and the disclosure check finds nothing; add the defaults with a2h sensitivity add --defaults --dry-run")
 	}
 	// A rule with a ghostwrite_risk check asks for the user's approval of a
-	// ghostwritten message in one of its scenarios, and of one whose text is
-	// risky (draft check turns the failing hint into gate reasons).
+	// ghostwritten message whose text is risky: bad news, push-back, an
+	// apology, a decision asked for, a commitment, money, personnel or a
+	// sensitive topic (draft check turns the failing hint into gate reasons).
 	for _, r := range riskRules {
-		lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
-		if b.Scenario.ID != "" && domain.Contains(stringList(r.Check["scenarios"]), b.Scenario.ID) {
-			b.Gate.Approval = "required"
-			b.Gate.Reasons = append(b.Gate.Reasons, GateReason{RuleID: r.ID, Text: i18n.T(lang, "ghostwrite.scenario", b.Scenario.Name), From: r.Scope})
-		}
 		params := map[string]any{"categories": categoriesOf(p)}
 		b.Checks = append(b.Checks, Check{RuleID: r.ID, Type: "ghostwrite_risk", Params: params, Strength: "hint", From: r.Scope})
 	}
@@ -761,7 +752,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 }
 
 // layersFor lists a recipient's layers from least to most specific.
-func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *domain.PlatformLayer, audience string) []layer {
+func layersFor(p *domain.Policy, c *domain.Contact, ch *domain.PlatformLayer, audience string) []layer {
 	ls := []layer{{name: "global", knobs: p.Knobs}, audienceLayer(p, audience)}
 	tag := p.EffectiveLocale(c)
 	loc := layer{name: "locale:" + tag}
@@ -799,9 +790,6 @@ func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *dom
 	}
 	ls = append(ls, attrLayers(p, c.Attrs)...)
 	ls = append(ls, tagLayers(p, c.Tags)...)
-	if sc != nil {
-		ls = append(ls, layer{name: "scenario:" + sc.ID, knobs: sc.Knobs, disable: sc.DisableRules})
-	}
 	if ch != nil {
 		ls = append(ls, layer{name: "platform:" + ch.Name, knobs: ch.Knobs, disable: ch.DisableRules})
 	}
@@ -1153,8 +1141,8 @@ func attrLayers(p *domain.Policy, attrs map[string]string) []layer {
 
 // chatLayers lists a chat's (or public place's) own layers: global →
 // audience:group|public → locale → group_kind:<kind> → attributes →
-// scenario → platform → group:<id>.
-func chatLayers(p *domain.Policy, g *domain.Group, sc *domain.Scenario, ch *domain.PlatformLayer) []layer {
+// platform → group:<id>.
+func chatLayers(p *domain.Policy, g *domain.Group, ch *domain.PlatformLayer) []layer {
 	ls := []layer{{name: "global", knobs: p.Knobs}, audienceLayer(p, g.Audience())}
 	tag := chatLocale(p, g)
 	loc := layer{name: "locale:" + tag}
@@ -1163,9 +1151,6 @@ func chatLayers(p *domain.Policy, g *domain.Group, sc *domain.Scenario, ch *doma
 	}
 	ls = append(ls, loc, layer{name: "group_kind:" + g.Kind})
 	ls = append(ls, attrLayers(p, g.Attrs)...)
-	if sc != nil {
-		ls = append(ls, layer{name: "scenario:" + sc.ID, knobs: sc.Knobs, disable: sc.DisableRules})
-	}
 	if ch != nil {
 		ls = append(ls, layer{name: "platform:" + ch.Name, knobs: ch.Knobs, disable: ch.DisableRules})
 	}
@@ -1205,7 +1190,7 @@ const DisclosureRuleID = "no_disclosure_above_clearance"
 // ContactClearance resolves one contact's clearance and the layer that
 // sets it ("default" when none does).
 func ContactClearance(p *domain.Policy, c *domain.Contact) (string, string) {
-	k, ok := resolveKnobs(layersFor(p, c, nil, nil, domain.AudienceDM))["clearance"]
+	k, ok := resolveKnobs(layersFor(p, c, nil, domain.AudienceDM))["clearance"]
 	if !ok {
 		return domain.DefaultClearance, "default"
 	}
@@ -1383,4 +1368,32 @@ func contactNames(p *domain.Policy) []any {
 		out[i] = n
 	}
 	return out
+}
+
+// ScenarioLeftovers is a warning naming the rules and scenario settings
+// that still sit on scenarios (removed in v0.11) and so no longer apply,
+// or "" when there are none.
+func ScenarioLeftovers(p *domain.Policy) string {
+	var rules, scenarios []string
+	for _, r := range p.Rules {
+		if strings.HasPrefix(r.Scope, "scenario:") {
+			rules = append(rules, r.ID)
+		}
+	}
+	for _, sc := range p.Scenarios {
+		if !sc.Knobs.IsZero() || len(sc.DisableRules) > 0 {
+			scenarios = append(scenarios, "scenario:"+sc.ID)
+		}
+	}
+	if len(rules) == 0 && len(scenarios) == 0 {
+		return ""
+	}
+	var parts []string
+	if len(rules) > 0 {
+		parts = append(parts, "rules "+strings.Join(rules, ", "))
+	}
+	if len(scenarios) > 0 {
+		parts = append(parts, "the settings on "+strings.Join(scenarios, ", "))
+	}
+	return "scenario_leftovers: scenarios were removed, so " + strings.Join(parts, " and ") + " no longer apply; move them to a person, chat, tag or message format"
 }

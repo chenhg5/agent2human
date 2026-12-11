@@ -42,7 +42,9 @@ func Merge(current, pack *domain.Policy, prune bool) *domain.Policy {
 		out.Locales = nil
 	}
 	out.Roles = mergeList(cur.Roles, next.Roles, prune, func(r domain.Role) string { return r.ID })
-	out.Scenarios = mergeList(cur.Scenarios, next.Scenarios, prune, func(s domain.Scenario) string { return s.ID })
+	// Scenarios (removed in v0.11) are never pruned: exports leave them
+	// out, and what a user kept stays as it was.
+	out.Scenarios = mergeList(cur.Scenarios, next.Scenarios, false, func(s domain.Scenario) string { return s.ID })
 	out.Platforms = mergeList(cur.Platforms, next.Platforms, prune, func(c domain.PlatformLayer) string { return c.Name })
 	out.Contacts = mergeList(cur.Contacts, next.Contacts, prune, func(c domain.Contact) string { return c.ID })
 	out.Groups = mergeList(cur.Groups, next.Groups, prune, func(g domain.Group) string { return g.ID })

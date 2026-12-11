@@ -9,7 +9,7 @@
 没配判断器，或者判断器失败、超时，`draft check` 会立刻返回 `unjudged`，并附上 `judge_prompt`：一段完整的提示词，包括要求、各项问题、草稿怎么称呼收件人以及他们和本人的关系，还有草稿本身。agent 把它交给一个 **subagent**（没写这份草稿的新上下文，例如 Claude Code 的 Task 或 Agent 工具、Codex 的子会话），再把回答交回来：
 
 ```sh
-a2h draft check --to c_zhang --scenario bad_news --file draft.json      # 退出码 21，check_id 是 ck_0012
+a2h draft check --to c_zhang --file draft.json      # 退出码 21，check_id 是 ck_0012
 # subagent 按 judge_prompt 回答 {"answers": [...]}
 a2h draft judge --check-id ck_0012 --file answers.json                  # 退出码 0、20 或 22
 ```
@@ -104,4 +104,4 @@ Jev 对是非题给出草稿符合规矩的概率 `p`：
 
 ## 衡量判断器：`a2h judge eval`
 
-`a2h judge eval --file <标注集.json> [--lang zh|en] [--cached]` 用当前配置的判断器把一组标注好的草稿都跑一遍。标注集是 `[{"id", "lang", "to", "scenario", "text", "fail": [规矩 id]}]`：`to` 是当前通讯录里的联系人，`fail` 列出这份草稿违反的规矩（正常草稿为空）。每份草稿都按 `draft check` 的方式检查，区别是即使有一定要遵守的规矩被程序判为不通过，也照样问判断器；什么都不记录，除非加 `--cached`，否则不用缓存。输出按规矩和总计统计判断器**抓到**（caught）、**漏掉**（missed）、**误报**（false_positives）、**拿不准**（unsure）和正确**通过**（passed）的数量；每份草稿给出结论、上述清单、`not_asked`（标注了但在这里不是判断项的规矩）、`program_failed` 和耗时；以及每次调用的平均和最长耗时，判断器返回用量时再加上 token 用量。联系人不存在的用例会列出来并带 `skipped`。`examples/judge-eval` 里有 15 份合成草稿可以直接用。
+`a2h judge eval --file <标注集.json> [--lang zh|en] [--cached]` 用当前配置的判断器把一组标注好的草稿都跑一遍。标注集是 `[{"id", "lang", "to", "text", "fail": [规矩 id]}]`（v0.11 之前的标注集里如果还有 `scenario`，会被忽略并给出提示）：`to` 是当前通讯录里的联系人，`fail` 列出这份草稿违反的规矩（正常草稿为空）。每份草稿都按 `draft check` 的方式检查，区别是即使有一定要遵守的规矩被程序判为不通过，也照样问判断器；什么都不记录，除非加 `--cached`，否则不用缓存。输出按规矩和总计统计判断器**抓到**（caught）、**漏掉**（missed）、**误报**（false_positives）、**拿不准**（unsure）和正确**通过**（passed）的数量；每份草稿给出结论、上述清单、`not_asked`（标注了但在这里不是判断项的规矩）、`program_failed` 和耗时；以及每次调用的平均和最长耗时，判断器返回用量时再加上 token 用量。联系人不存在的用例会列出来并带 `skipped`。`examples/judge-eval` 里有 15 份合成草稿可以直接用。

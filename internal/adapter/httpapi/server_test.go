@@ -169,7 +169,7 @@ func TestReadAndCheckEndpoints(t *testing.T) {
 	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	for _, item := range []struct{ path, contains string }{
 		{"contacts", "c_zhang"}, {"contacts/c_zhang", "masked"}, {"roles", "boss"},
-		{"scenarios", "bad_news"}, {"rules", "no_commitment"},
+		{"scenarios", "[]"}, {"rules", "no_commitment"},
 		{"policy/version", "pv_0002"}, {"brief?to=c_zhang,c_li&scenario=bad_news", `"recipient":"c_zhang"`},
 	} {
 		_, result := do(t, client, "GET", base+"/api/"+item.path, "", "", "", 200)
@@ -193,12 +193,13 @@ func TestReadAndCheckEndpoints(t *testing.T) {
 		}
 		body := `{"to":["` + sample.to + `"],"scenario":"` + sample.scenario + `","draft":` + string(draft) + "}"
 		_, result := do(t, client, "POST", base+"/api/draft/check", base, "", body, 200)
-		if !strings.Contains(result, `"verdict":"`+sample.verdict+`"`) {
+		// An older client's scenario is ignored: same verdict, a warning.
+		if !strings.Contains(result, `"verdict":"`+sample.verdict+`"`) || !strings.Contains(result, "scenario_ignored") {
 			t.Errorf("%s: unexpected verdict %s", sample.file, result)
 		}
 	}
 	_, noScenario := do(t, client, "POST", base+"/api/draft/check", base, "", `{"to":["c_zhang"],"draft":{"text":"好的张总"}}`, 200)
-	if !strings.Contains(noScenario, `"scenario":null`) || !strings.Contains(noScenario, `"ack_only":true`) || !strings.Contains(noScenario, "no_scenario") {
+	if !strings.Contains(noScenario, `"scenario":null`) || !strings.Contains(noScenario, `"ack_only":true`) || strings.Contains(noScenario, "scenario_ignored") {
 		t.Errorf("draft check without a scenario: %s", noScenario)
 	}
 	_, fullBrief := do(t, client, "GET", base+"/api/brief?to=c_zhang&scenario=bad_news", "", "", "", 200)

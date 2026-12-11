@@ -21,8 +21,11 @@ import (
 // platform limits on channels. Format 6 replaced channels with platforms:
 // the layer of any platform name (settings and turned-off rules only;
 // rules hang on platform:<name>); a channels list of formats 1 to 5 is read
-// as platform layers, and its limits as rules.
-const PolicyFormat = 7
+// as platform layers, and its limits as rules. Format 7 added message
+// formats. Format 8 removed scenarios: packs no longer carry them; older
+// packs' scenarios are read, the built-in ones dropped and the user's own
+// kept without effect.
+const PolicyFormat = 8
 
 // Policy is a complete or partial policy: what a YAML pack declares and
 // what the database holds.
@@ -821,7 +824,7 @@ func (p *Policy) ValidateRefs() []Problem {
 	for i := range p.Roles {
 		roles[p.Roles[i].ID] = &p.Roles[i]
 	}
-	ids := map[string]map[string]bool{"role": {}, "scenario": {}, "contact": {}, "group": {}, "familiarity": {}, "group_kind": {}, "audience": {}, "pack": {}}
+	ids := map[string]map[string]bool{"role": {}, "contact": {}, "group": {}, "familiarity": {}, "group_kind": {}, "audience": {}, "pack": {}}
 	for _, k := range AudienceKinds {
 		ids["audience"][k] = true
 	}
@@ -840,9 +843,8 @@ func (p *Policy) ValidateRefs() []Problem {
 	for _, r := range p.Roles {
 		ids["role"][r.ID] = true
 	}
-	for _, s := range p.Scenarios {
-		ids["scenario"][s.ID] = true
-	}
+	// Scenario scopes are not checked: scenarios were removed in v0.11 and
+	// what still sits on one is kept but no longer applies.
 	for _, c := range p.Contacts {
 		ids["contact"][c.ID] = true
 	}

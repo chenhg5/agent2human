@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/chenhg5/agent2human/internal/domain"
@@ -71,35 +70,25 @@ func (s *Service) GetRole(id string) (*RoleView, error) {
 	return &RoleView{Role: *r, Chain: p.RoleChain(id), Rules: scopedRules(p, "role:"+id)}, nil
 }
 
-// ListScenarios returns scenarios matching all whitespace-separated query terms.
-func (s *Service) ListScenarios(query string) ([]ScenarioView, error) {
-	p, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-	out := []ScenarioView{}
-	terms := strings.Fields(strings.ToLower(query))
-	for _, sc := range p.Scenarios {
-		searchable := strings.ToLower(sc.ID + "\n" + sc.Name + "\n" + sc.Description)
-		if slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(searchable, term) }) {
-			continue
-		}
-		out = append(out, ScenarioView{Scenario: sc, Rules: scopedRules(p, "scenario:"+sc.ID)})
-	}
-	return out, nil
+// ScenarioGone answers scenario get: scenarios were removed in v0.11.
+type ScenarioGone struct {
+	ID      string `json:"id"`
+	Removed bool   `json:"removed"`
+	Note    string `json:"note"`
 }
 
-// GetScenario returns one scenario.
-func (s *Service) GetScenario(id string) (*ScenarioView, error) {
-	p, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-	sc := p.Scenario(id)
-	if sc == nil {
-		return nil, NotFound("scenario_not_found", "run a2h scenario list to see scenario ids", "no scenario %q", id)
-	}
-	return &ScenarioView{Scenario: *sc, Rules: scopedRules(p, "scenario:"+id)}, nil
+// ScenariosRemoved says what replaced scenarios, for scenario list and get.
+const ScenariosRemoved = "scenarios were removed in a2h v0.11: what a message looks like comes from its message format (a2h format list, brief.format.template); rules go on people, chats or tags"
+
+// ListScenarios is kept for older callers: always an empty list
+// (scenarios were removed in v0.11).
+func (s *Service) ListScenarios(query string) ([]ScenarioView, error) {
+	return []ScenarioView{}, nil
+}
+
+// GetScenario is kept for older callers: it says the scenario is gone.
+func (s *Service) GetScenario(id string) (*ScenarioGone, error) {
+	return &ScenarioGone{ID: id, Removed: true, Note: ScenariosRemoved}, nil
 }
 
 // RuleFilter narrows ListRules; empty fields match everything.
@@ -133,7 +122,7 @@ func (s *Service) ListRules(f RuleFilter) ([]ListedRule, error) {
 	if f.Scope != "" {
 		t, id, _ := strings.Cut(f.Scope, ":")
 		if !domain.Contains(domain.ScopeTypes, t) || (t == "global") != (id == "") {
-			return nil, Invalid("invalid_scope", "use global, role:<id>, tag:<name>, group:<id> or contact:<id> (also platform:<name>, locale:, familiarity:, attr:, scenario:)", "bad scope %q", f.Scope)
+			return nil, Invalid("invalid_scope", "use global, role:<id>, tag:<name>, group:<id> or contact:<id> (also platform:<name>, locale:, familiarity:, attr:)", "bad scope %q", f.Scope)
 		}
 	}
 	if f.Kind != "" && !domain.Contains(domain.RuleKinds, f.Kind) {

@@ -38,7 +38,53 @@ func addDefaultRules(ctx context.Context, st port.Store) error {
 	if err := openPlatforms(ctx, st); err != nil {
 		return err
 	}
-	return addBuiltinFormats(ctx, st)
+	if err := addBuiltinFormats(ctx, st); err != nil {
+		return err
+	}
+	return retireScenarios(ctx, st)
+}
+
+// scenariosMeta marks a database whose scenarios were retired (v0.11).
+const scenariosMeta = "scenarios_removed"
+
+// Statements of as_user_high_risk as shipped before v0.11, which named
+// scenarios; an unchanged one gets the default pack's new wording.
+var oldRiskStatements = []string{
+	"代你发的坏消息、推回、道歉、请对方拍板，以及有承诺、钱、人事或敏感内容的消息，先给你过目",
+	"You see bad news, push-back, apologies and requests for a decision sent as you first, and anything sent as you that makes a commitment or touches money, personnel or something sensitive",
+}
+
+// retireScenarios runs once per database: scenarios were removed in v0.11.
+// Built-in scenarios and scenario rules as shipped are deleted; the
+// user's own (or changed) ones stay but no longer apply, and briefs and
+// policy validate say so. ghostwrite_risk checks drop their scenarios.
+func retireScenarios(ctx context.Context, st port.Store) error {
+	if _, done, err := st.Meta(ctx, scenariosMeta); err != nil || done {
+		return err
+	}
+	cur, err := st.LoadPolicy(ctx)
+	if err != nil {
+		return err
+	}
+	if len(cur.Rules) > 0 || len(cur.Scenarios) > 0 {
+		next := policy.Clone(cur)
+		policy.RetireScenarios(next)
+		if r := next.Rule("as_user_high_risk"); r != nil && domain.Contains(oldRiskStatements, r.Statement) {
+			if pack, err := policy.Parse(policy.DefaultPackFor(policyLang(cur))); err == nil {
+				if d := pack.Policy.Rule("as_user_high_risk"); d != nil {
+					r.Statement = d.Statement
+				}
+			}
+		}
+		next.Normalize()
+		if changes := policy.Diff(cur, next); len(changes) > 0 {
+			_, hash := policy.Snapshot(next)
+			if _, err := st.SavePolicy(ctx, next, port.PolicyRecord{Hash: hash, Source: "migration", Changes: changes}); err != nil {
+				return err
+			}
+		}
+	}
+	return st.SetMeta(ctx, scenariosMeta, "1")
 }
 
 // formatsMeta marks a database as given the built-in message formats.

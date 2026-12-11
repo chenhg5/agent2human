@@ -19,7 +19,7 @@
 ```sh
 export A2H_HOME=$(mktemp -d)      # 临时目录；不设置则使用 ~/.a2h
 
-a2h init                                          # 默认角色、场景和规则（pv_0001）
+a2h init                                          # 默认角色、规矩和消息格式（pv_0001）
 a2h policy apply --file examples/people.yaml --dry-run   # 预览会改什么，退出码 10
 a2h policy apply --file examples/people.yaml      # 创建人物（pv_0002）
 
@@ -33,17 +33,17 @@ a2h contact reach --to c_liu --platform wechat    # 刘总有两个微信，用 
 a2h contact find --account feishu.union_id=on_example_zhang   # 这个飞书账号是谁？c_zhang
 a2h platform list                                 # 已知平台和各自的字段
 
-a2h scenario list                                 # ask_info、status_update、bad_news……
-a2h brief get --to c_zhang --scenario bad_news    # 正式度 4、不用表情、最多 3 行、需要审批
-a2h brief get --to c_li --scenario bad_news       # 随意一些、可以用表情、不需要审批
-a2h brief get --to c_zhang,c_li --scenario status_update   # 多个收件人：取最严
-a2h brief get --to c_zhang --scenario bad_news --if-none-match be_...   # {"unchanged": true, ...}
+a2h format list                                   # weekly_report、announcement、decision……（某一层挂上才用）
+a2h brief get --to c_zhang    # 正式度 4、不用表情、最多 3 行、需要审批
+a2h brief get --to c_li       # 随意一些、可以用表情、不需要审批
+a2h brief get --to c_zhang,c_li   # 多个收件人：取最严
+a2h brief get --to c_zhang --if-none-match be_...   # {"unchanged": true, ...}
 a2h brief get --to c_zhang --plain                # 五到八句人话，每句写明来源
 
-a2h draft check --to c_li --scenario ask_info --file examples/drafts/pass.json          # 退出码 21：交给 subagent 按 judge_prompt 判断
+a2h draft check --to c_li --file examples/drafts/pass.json          # 退出码 21：交给 subagent 按 judge_prompt 判断
 a2h draft judge --check-id ck_0001 --file answers.json                                   # 退出码 0
-a2h draft check --to c_zhang --scenario status_update --file examples/drafts/revise.json # 退出码 20
-a2h draft check --to c_zhang --scenario bad_news --file examples/drafts/blocked.json    # 退出码 22
+a2h draft check --to c_zhang --file examples/drafts/revise.json # 退出码 20
+a2h draft check --to c_zhang --file examples/drafts/blocked.json    # 退出码 22
 echo $?
 
 # 用自己的方式把通过检查的草稿发出去以后，记一笔（check_id 取自上面通过的那次检查）：
@@ -59,13 +59,13 @@ a2h message log list --flag text_changed
 a2h contact find --about "通知支付项目的运维今晚要发版"   # 周工：在支付项目里的组内角色是运维；附汇报对象和对接群
 a2h group get --id g_pay                                  # 成员、组内角色、关键成员、关联的群
 a2h contact reach --to g_pay_chat --platform lark          # 群的 chat_id，以及关键成员（张总）的飞书账号，方便 @
-a2h brief get --to g_pay_chat --scenario status_update --channel lark
+a2h brief get --to g_pay_chat --channel lark
                                                            # 群规 group_no_private；张总是关键成员，3 行上限也约束群消息
-a2h brief get --to g_pay --scenario status_update          # 退出码 3：项目不能收消息，suggestion 给出对接群和成员
+a2h brief get --to g_pay          # 退出码 3：项目不能收消息，suggestion 给出对接群和成员
 a2h contact update --id c_zhang --familiarity close --dry-run   # 只改熟悉程度：语气变，行数上限不变
 a2h contact familiarity suggest --id c_li                  # 按发送记录给建议，不写入
 a2h disclosure check --to c_xu --topic "今年年终奖怎么发"   # 实习生是公开级别：不允许，suggestion 给出婉拒方式
-a2h brief get --to c_xu --scenario ask_info               # disclosure.withheld 列出不能提的类别
+a2h brief get --to c_xu               # disclosure.withheld 列出不能提的类别
 a2h attribute list                                         # customer_tier：说明、取值、谁在用
 a2h contact update --id c_li --attr customerTier=B         # 退出码 2 unknown_attribute，提示 customer_tier
 ```

@@ -202,10 +202,8 @@ func TestSetupAnswerApply(t *testing.T) {
 		t.Fatalf("group: %+v", g)
 	}
 	// The brief warns about guessed values, without blocking.
-	var scenarios []struct{ ID string }
-	ok(t, home, &scenarios, "scenario", "list")
 	var b struct{ Warnings []string }
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", scenarios[0].ID)
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang")
 	if !strings.Contains(strings.Join(b.Warnings, "\n"), "guessed_values: 对张伟的熟悉程度是 setup 推测的") {
 		t.Fatalf("brief warnings: %v", b.Warnings)
 	}
@@ -228,7 +226,7 @@ func TestSetupAnswerApply(t *testing.T) {
 	ok(t, home, nil, "setup", "apply")
 	c = setupContactOut{}
 	ok(t, home, &c, "contact", "get", "--id", "c_zhang")
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", scenarios[0].ID)
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang")
 	if !c.ConfirmedByUser || c.Familiarity != "acquaintance" || strings.Contains(strings.Join(b.Warnings, "\n"), "guessed_values") {
 		t.Fatalf("after confirm: %+v %v", c, b.Warnings)
 	}

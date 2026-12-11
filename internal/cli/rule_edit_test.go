@@ -55,7 +55,7 @@ func TestRuleTagKnobCommands(t *testing.T) {
 	}
 	ok(t, home, nil, "rule", "off", "--id", "boss_approval", "--for", "c_zhang", "--yes")
 	var b struct{ Gate struct{ Approval string } }
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "status_update")
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang")
 	if b.Gate.Approval == "required" {
 		t.Fatalf("boss_approval still gates c_zhang after rule off --yes: %+v", b)
 	}

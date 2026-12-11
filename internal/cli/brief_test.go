@@ -27,28 +27,24 @@ func TestBriefGetEndToEnd(t *testing.T) {
 		}
 		Warnings []string
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "bad_news")
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang")
 	if b.PolicyVersion != "pv_0002" || b.Gate.Approval != "required" || b.Knobs["emoji"].From != "role:boss" || len(b.Must) == 0 {
 		t.Fatalf("brief: %+v", b)
 	}
-	ok(t, home, &b, "brief", "get", "--to", " c_zhang , c_li ", "--scenario", "status_update")
+	ok(t, home, &b, "brief", "get", "--to", " c_zhang , c_li ")
 	if len(b.To) != 2 || !strings.Contains(strings.Join(b.Warnings, ""), "several recipients") {
 		t.Fatalf("multi brief: %+v", b)
 	}
 
-	e := assertError(t, run(t, home, "brief", "get", "--to", "c_nobody", "--scenario", "bad_news"), ExitNotFound, "contact_not_found")
+	e := assertError(t, run(t, home, "brief", "get", "--to", "c_nobody"), ExitNotFound, "contact_not_found")
 	if !strings.Contains(e["suggestion"].(string), "a2h contact find") {
 		t.Fatalf("suggestion %v", e["suggestion"])
 	}
-	e = assertError(t, run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "nope"), ExitNotFound, "scenario_not_found")
-	if !strings.Contains(e["suggestion"].(string), "a2h scenario list") || !strings.Contains(e["suggestion"].(string), "bad_news") {
-		t.Fatalf("suggestion %v", e["suggestion"])
-	}
 	// Any platform name works; only a malformed one is refused.
-	ok(t, home, nil, "brief", "get", "--to", "c_zhang", "--scenario", "bad_news", "--channel", "fax")
-	assertError(t, run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "bad_news", "--channel", "a:b"), ExitUsage, "invalid_platform")
-	assertError(t, run(t, home, "brief", "get", "--to", ",", "--scenario", "bad_news"), ExitUsage, "missing_flag_value")
-	assertError(t, run(t, home, "brief", "get", "--scenario", "bad_news"), ExitUsage, "missing_flag")
+	ok(t, home, nil, "brief", "get", "--to", "c_zhang", "--channel", "fax")
+	assertError(t, run(t, home, "brief", "get", "--to", "c_zhang", "--channel", "a:b"), ExitUsage, "invalid_platform")
+	assertError(t, run(t, home, "brief", "get", "--to", ","), ExitUsage, "missing_flag_value")
+	assertError(t, run(t, home, "brief", "get"), ExitUsage, "missing_flag")
 }
 
 // Any rule can be turned off for someone, must ones too.
@@ -64,7 +60,7 @@ func TestDisablingMustRuleAtApply(t *testing.T) {
 			RuleID string `json:"rule_id"`
 		}
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_x", "--scenario", "status_update")
+	ok(t, home, &b, "brief", "get", "--to", "c_x")
 	for _, it := range b.Must {
 		if it.RuleID == "no_commitment" {
 			t.Fatalf("no_commitment still applies: %+v", b)
@@ -78,5 +74,5 @@ func TestDisablingMustRuleAtApply(t *testing.T) {
 // --if-changed-since was removed in v0.5: it is an unknown flag now.
 func TestBriefIfChangedSinceRemoved(t *testing.T) {
 	home := initHome(t)
-	assertError(t, run(t, home, "brief", "get", "--to", "c_x", "--scenario", "bad_news", "--if-changed-since", "pv_0001"), ExitUsage, "unknown_flag")
+	assertError(t, run(t, home, "brief", "get", "--to", "c_x", "--if-changed-since", "pv_0001"), ExitUsage, "unknown_flag")
 }

@@ -62,7 +62,7 @@ func decodeDraft(t *testing.T, r result) draftOut {
 // Golden: 张总 (boss) × bad news, a 6-line draft with 一定 and an emoji.
 func TestDraftCheckGoldenZhangBadNews(t *testing.T) {
 	home := draftHome(t)
-	r := run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "bad_news", "--file", "testdata/draft_zhang_bad_news.json")
+	r := run(t, home, "draft", "check", "--to", "c_zhang", "--file", "testdata/draft_zhang_bad_news.json")
 	if r.code != ExitBlocked {
 		t.Fatalf("exit %d, want 22\n%s%s", r.code, r.stdout, r.stderr)
 	}
@@ -108,7 +108,7 @@ func TestDraftCheckGoldenZhangBadNews(t *testing.T) {
 func TestDraftCheckVerdictsAndExitCodes(t *testing.T) {
 	home := draftHome(t)
 	// Without a judge, a clean draft is unjudged (21) with a prompt for a subagent.
-	r := run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info", "--file", writeFile(t, "d.json", `{"text": "李工，变更记录在哪里？"}`))
+	r := run(t, home, "draft", "check", "--to", "c_li", "--file", writeFile(t, "d.json", `{"text": "李工，变更记录在哪里？"}`))
 	if d := decodeDraft(t, r); r.code != ExitUnjudged || d.Verdict != "unjudged" {
 		t.Fatalf("no judge: %d %+v", r.code, d)
 	}
@@ -142,7 +142,7 @@ func TestDraftCheckVerdictsAndExitCodes(t *testing.T) {
 		})
 	}
 	// Passing for a boss still needs approval.
-	r = run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "bad_news", "--file", writeFile(t, "d.json", `{"summary": "支付推迟到周二。"}`))
+	r = run(t, home, "draft", "check", "--to", "c_zhang", "--file", writeFile(t, "d.json", `{"summary": "支付推迟到周二。"}`))
 	d := decodeDraft(t, r)
 	if r.code != ExitOK || d.Gate.Approval != "required" || !strings.Contains(d.Next, "本人先过目") {
 		t.Fatalf("boss pass: %d %+v", r.code, d)
@@ -151,15 +151,14 @@ func TestDraftCheckVerdictsAndExitCodes(t *testing.T) {
 
 func TestDraftCheckErrors(t *testing.T) {
 	home := draftHome(t)
-	e := assertError(t, run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info", "--file", writeFile(t, "d.json", `{"body": "x"}`)), ExitUsage, "invalid_draft")
+	e := assertError(t, run(t, home, "draft", "check", "--to", "c_li", "--file", writeFile(t, "d.json", `{"body": "x"}`)), ExitUsage, "invalid_draft")
 	if e["details"] == nil {
 		t.Fatal("invalid draft should list problems")
 	}
-	assertError(t, run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info", "--file", writeFile(t, "d.json", `{"text": "a", "summary": "b"}`)), ExitUsage, "invalid_draft")
-	assertError(t, run(t, home, "draft", "check", "--to", "c_nobody", "--scenario", "ask_info", "--file", writeFile(t, "d.json", `{"text": "a"}`)), ExitNotFound, "contact_not_found")
-	assertError(t, run(t, home, "draft", "check", "--to", "c_li", "--scenario", "nope", "--file", writeFile(t, "d.json", `{"text": "a"}`)), ExitNotFound, "scenario_not_found")
-	assertError(t, run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info", "--file", "/nonexistent.json"), ExitNotFound, "file_not_found")
-	assertError(t, run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info"), ExitUsage, "missing_flag")
+	assertError(t, run(t, home, "draft", "check", "--to", "c_li", "--file", writeFile(t, "d.json", `{"text": "a", "summary": "b"}`)), ExitUsage, "invalid_draft")
+	assertError(t, run(t, home, "draft", "check", "--to", "c_nobody", "--file", writeFile(t, "d.json", `{"text": "a"}`)), ExitNotFound, "contact_not_found")
+	assertError(t, run(t, home, "draft", "check", "--to", "c_li", "--file", "/nonexistent.json"), ExitNotFound, "file_not_found")
+	assertError(t, run(t, home, "draft", "check", "--to", "c_li"), ExitUsage, "missing_flag")
 }
 
 // Synthetic tokens; neither stdout nor stderr may contain them whole.
@@ -174,7 +173,7 @@ func TestDraftCheckNeverEchoesSecrets(t *testing.T) {
 		`{"summary": "ok", "body": "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}`, // invalid draft error path
 	}
 	for i, draft := range drafts {
-		r := run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "bad_news", "--file", writeFile(t, "d.json", draft))
+		r := run(t, home, "draft", "check", "--to", "c_zhang", "--file", writeFile(t, "d.json", draft))
 		for _, tok := range tokens {
 			if strings.Contains(r.stdout, tok) || strings.Contains(r.stderr, tok) {
 				t.Errorf("draft %d: output contains %s\n%s%s", i, tok, r.stdout, r.stderr)

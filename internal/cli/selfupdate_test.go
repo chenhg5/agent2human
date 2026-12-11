@@ -360,7 +360,7 @@ func TestUpdateNotices(t *testing.T) {
 	brief := func(env map[string]string) briefNotices {
 		t.Helper()
 		var b briefNotices
-		r := cmd(env, "brief", "get", "--to", "c_zhang", "--scenario", "push_back")
+		r := cmd(env, "brief", "get", "--to", "c_zhang")
 		if r.code != ExitOK || json.Unmarshal([]byte(r.stdout), &b) != nil {
 			t.Fatalf("brief: %d %s %s", r.code, r.stdout, r.stderr)
 		}
@@ -397,7 +397,7 @@ func TestUpdateNotices(t *testing.T) {
 	if b := brief(nil); len(b.Notices) != 0 {
 		t.Fatalf("notice repeated: %+v", b)
 	}
-	for _, args := range [][]string{{"setup", "status"}, {"draft", "check", "--to", "c_zhang", "--scenario", "push_back", "--file", writeFile(t, "d.json", `{"text": "`+politeBoss+`"}`)}} {
+	for _, args := range [][]string{{"setup", "status"}, {"draft", "check", "--to", "c_zhang", "--file", writeFile(t, "d.json", `{"text": "`+politeBoss+`"}`)}} {
 		if r := cmd(nil, args...); r.stdout == "" || strings.Contains(r.stdout, "notices") {
 			t.Fatalf("%v repeated the notice: %s", args, r.stdout)
 		}
@@ -429,7 +429,7 @@ func TestUpdateNotices(t *testing.T) {
 		t.Fatalf("version with checks off: %s", r.stdout)
 	}
 	// Text output has no notices.
-	if r := cmd(nil, "brief", "get", "--to", "c_zhang", "--scenario", "push_back", "--format", "text"); strings.Contains(r.stdout, "notices") {
+	if r := cmd(nil, "brief", "get", "--to", "c_zhang", "--format", "text"); strings.Contains(r.stdout, "notices") {
 		t.Fatal("text output with notices")
 	}
 }

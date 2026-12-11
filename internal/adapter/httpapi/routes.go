@@ -90,7 +90,7 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/brief", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		to := strings.Split(q.Get("to"), ",")
-		if err := checkSelection(to, q.Get("scenario")); err != nil {
+		if err := checkRecipients(to); err != nil {
 			respond(w, r, nil, err)
 			return
 		}
@@ -343,18 +343,6 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 	return mux
 }
 
-func checkSelection(to []string, scenario string) error {
-	if len(to) == 0 || strings.TrimSpace(scenario) == "" {
-		return app.Invalid("missing_selection", "Select a recipient and a scenario.", "A recipient and scenario are required.")
-	}
-	for _, id := range to {
-		if strings.TrimSpace(id) == "" {
-			return app.Invalid("missing_selection", "Select a recipient and a scenario.", "A recipient is required.")
-		}
-	}
-	return nil
-}
-
 func checkRecipients(to []string) error {
 	if len(to) == 0 {
 		return app.Invalid("missing_selection", "Select a recipient.", "A recipient is required.")
@@ -384,8 +372,8 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 	if !readDraftJSON(w, r, &in) {
 		return
 	}
-	// A draft check may leave the scenario out (a short reply: general and
-	// personal rules only).
+	// scenario (from older clients) is ignored, with the warning
+	// scenario_ignored.
 	if err := checkRecipients(in.To); err != nil {
 		respond(w, r, nil, err)
 		return

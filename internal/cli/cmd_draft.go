@@ -19,14 +19,13 @@ func draftCommands() []*Command {
 		Name:    "draft check",
 		Summary: "Check a draft against the brief's checks: verdict, evidence, suggestions",
 		Examples: []Example{
-			{"a2h draft check --to c_zhang --scenario bad_news --file draft.json", "exit 0 ok, 20 revise, 21 unjudged (tone still to judge), 22 blocked"},
-			{"a2h draft check --to c_zhang,c_li --scenario status_update --file -", "draft on stdin"},
-			{"a2h draft check --to c_zhang --file reply.json", "a short reply: no scenario, only general and personal rules; see ack_only"},
-			{`a2h draft check --to c_li --scenario ask_info --file draft.json --identity as_user --said "这条用我的口吻发"`, "signed as the user asked, for this message only"},
+			{"a2h draft check --to c_zhang --file draft.json", "exit 0 ok, 20 revise, 21 unjudged (tone still to judge), 22 blocked"},
+			{"a2h draft check --to c_zhang,c_li --file -", "draft on stdin"},
+			{`a2h draft check --to c_li --file draft.json --identity as_user --said "这条用我的口吻发"`, "signed as the user asked, for this message only"},
 		},
 		Flags: append([]Flag{
 			{Name: "to", Type: FlagString, Required: true, Description: "Contact id(s), comma-separated"},
-			{Name: "scenario", Type: FlagString, Description: "Scenario id; leave it out for a short reply (general and personal rules only)"},
+			scenarioFlag,
 			{Name: "channel", Type: FlagString, Description: "Platform it goes out on, any name (adds the platform:<name> layer)"},
 			{Name: "brief", Type: FlagString, Description: "brief_etag you wrote from; if the brief changed since, warns brief_stale and lists brief_changes[] (the checks always use the current policy)"},
 			{Name: "file", Type: FlagString, Required: true, Description: `draft.json: {"summary","points","ask","links","facts"} or {"text"}; - reads stdin`},

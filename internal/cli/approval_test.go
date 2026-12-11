@@ -124,7 +124,7 @@ func TestApprovalFlow(t *testing.T) {
 	}
 
 	// A check that needs no approval is not queued.
-	r = run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info", "--file", writeFile(t, "l.json", `{"text": "李工，变更记录在哪个文档？"}`))
+	r = run(t, home, "draft", "check", "--to", "c_li", "--file", writeFile(t, "l.json", `{"text": "李工，变更记录在哪个文档？"}`))
 	var lo judgeOut
 	json.Unmarshal([]byte(r.stdout), &lo)
 	assertError(t, run(t, home, "approval", "request", "--check-id", lo.CheckID), ExitConflict, "approval_not_required")

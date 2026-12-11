@@ -4,7 +4,7 @@
   "summary": {
     "rules": 8,
     "rules_failed": 3,
-    "judgment": 11,
+    "judgment": 10,
     "judged": 0,
     "judgment_failed": 0,
     "judged_by": "none"
@@ -177,14 +177,6 @@
       "strength": "should",
       "from": "role:manager",
       "status": "not_judged"
-    },
-    {
-      "rule_id": "bad_news_early",
-      "question": "草稿是否做到了这条：坏消息开门见山，说清影响范围和补救方案，不淡化？",
-      "text": "坏消息开门见山，说清影响范围和补救方案，不淡化",
-      "strength": "must",
-      "from": "scenario:bad_news",
-      "status": "not_judged"
     }
   ],
   "judged_by": "none",
@@ -202,14 +194,11 @@
       }
     ]
   },
-  "next": "被 must 规则拦截（no_commitment）：不要换个说法绕过；停下来把原因告诉本人。修改内容后可以再检查：a2h draft check --to c_zhang --scenario bad_news --file testdata/draft_zhang_bad_news.json",
+  "next": "被 must 规则拦截（no_commitment）：不要换个说法绕过；停下来把原因告诉本人。修改内容后可以再检查：a2h draft check --to c_zhang --file testdata/draft_zhang_bad_news.json",
   "text": "结论：支付功能推迟到下周二上线，下周二一定能上线\n\n- 原因：支付回调的字段变了，需要和后端再对一次\n- 影响：本周五的 demo 改到下周一\n\ndemo 改到下周一可以吗？😀\n1. 可以\n2. 保留周五，缩小范围",
   "policy_version": "pv_0002",
   "check_id": "ck_0001",
-  "scenario": {
-    "id": "bad_news",
-    "name": "汇报坏消息"
-  },
+  "scenario": null,
   "ack_only": false,
-  "brief_etag": "be_b59792ac6ba84383"
+  "brief_etag": "be_2373993fc9fe6604"
 }

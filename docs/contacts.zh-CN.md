@@ -115,7 +115,7 @@ a2h group account set --id g_pay_chat --platform lark --field chat_id=oc_example
 
 成员的 `role` 是他在这个组里的角色，用自由文本；他本人的职能写在 `responsibilities` 里。只有聊天群能收消息、能有账号；群标识字段（`chat_id`、`chatroom_id`、`channel_id`、`open_conversation_id`、`group_id`）和个人的标识字段一样：在所有组之间唯一，`group get` 默认打码，加 `--reveal` 显示。`--to` 填项目或团队时退出码 3（`not_a_chat`），suggestion 里给出它关联的群和成员。
 
-往群里写：`contact reach --to g_pay_chat` 返回群的账号和每个关键成员的账号（方便 @）；`brief get --to g_pay_chat` 先解析群本身（global → locale → `group_kind:chat` → 场景 → 渠道 → `group:g_pay_chat`），再单独解析每个关键成员，然后按多收件人的规则合并。`to[]` 里先是群，再是带 `mention: true` 的关键成员。其他成员不参与解析，大群不会把限制收得太紧。`draft check` 和 `message log add` 也接受群 id。
+往群里写：`contact reach --to g_pay_chat` 返回群的账号和每个关键成员的账号（方便 @）；`brief get --to g_pay_chat` 先解析群本身（global → locale → `group_kind:chat` → 渠道 → `group:g_pay_chat`），再单独解析每个关键成员，然后按多收件人的规则合并。`to[]` 里先是群，再是带 `mention: true` 的关键成员。其他成员不参与解析，大群不会把限制收得太紧。`draft check` 和 `message log add` 也接受群 id。
 
 ## 这件事该找谁：`contact find --about`
 

@@ -9,6 +9,7 @@ import (
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/policy"
 	"github.com/chenhg5/agent2human/internal/port"
+	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
 // Counts summarizes a policy's size.
@@ -70,6 +71,9 @@ func (s *Service) ValidatePack(data []byte, file string) (*ValidateResult, error
 		return nil, err
 	}
 	warnings := TemplateFitWarnings(merged)
+	if pack.ScenarioNote != "" {
+		warnings = append([]string{pack.ScenarioNote}, warnings...)
+	}
 	if warnings == nil {
 		warnings = []string{}
 	}
@@ -115,6 +119,12 @@ func (s *Service) applyPack(ctx context.Context, st port.Store, pack *policy.Pac
 		return nil, err
 	}
 	res.Warnings, res.StillApprove = g.warnings, g.stillApprove
+	if pack.ScenarioNote != "" {
+		res.Warnings = append(res.Warnings, pack.ScenarioNote)
+	}
+	if w := resolve.ScenarioLeftovers(merged); w != "" {
+		res.Warnings = append(res.Warnings, w)
+	}
 	if dryRun {
 		return res, nil
 	}
@@ -152,7 +162,12 @@ func (s *Service) ExportPolicy(format string) ([]byte, error) {
 		for i := range p.Rules {
 			p.Rules[i].Version = 0
 		}
-		raw, err := json.MarshalIndent(p, "", "  ")
+		// Scenarios (removed in v0.11) are never exported.
+		var m map[string]any
+		raw, _ := json.Marshal(p)
+		json.Unmarshal(raw, &m)
+		delete(m, "scenarios")
+		raw, err := json.MarshalIndent(m, "", "  ")
 		if err != nil {
 			return nil, Internal(err, "")
 		}

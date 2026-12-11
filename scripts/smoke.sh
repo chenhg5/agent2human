@@ -62,7 +62,7 @@ JUDGE
 "$A2H" judge set --type command --command "sh $judge" >/dev/null || fail "judge set"
 "$A2H" contact update --id c_li --identity-mode as_user --yes >/dev/null || fail "as_user"
 printf '{"text": "李工，您好，项目要延期两天，测试环境出了故障，辛苦了。"}' > "$A2H_HOME/d.json"
-check=$("$A2H" draft check --to c_li --scenario bad_news --file "$A2H_HOME/d.json" --format json) || true
+check=$("$A2H" draft check --to c_li --file "$A2H_HOME/d.json" --format json) || true
 ck=$(echo "$check" | sed -n 's/^  "check_id": "\(ck_[0-9]*\)".*/\1/p')
 [ -n "$ck" ] || fail "draft check: $check"
 ap=$("$A2H" approval request --check-id "$ck" --format json | sed -n 's/^  "id": "\(ap_[0-9]*\)".*/\1/p')
@@ -70,15 +70,15 @@ ap=$("$A2H" approval request --check-id "$ck" --format json | sed -n 's/^  "id":
 printf '李工，项目延期两天，测试环境出故障了。' > "$A2H_HOME/e.txt"
 "$A2H" approval approve --id "$ap" --text-file "$A2H_HOME/e.txt" --via chat --said "这样写" >/dev/null || fail "approve with an edit"
 "$A2H" voice list --contact c_li --format json | grep -q '"source": "approval_edit"' || fail "voice list"
-"$A2H" brief get --to c_li --scenario ask_info --format json | grep -q '测试环境出故障了' || fail "brief corrections"
+"$A2H" brief get --to c_li --format json | grep -q '测试环境出故障了' || fail "brief corrections"
 
 # A message format: weekly_report picked for one person; the brief names
 # it, a draft written in its slots passes, and renders as a Lark card.
 "$A2H" contact add --id c_ops --name 运维小组 --role peer >/dev/null || fail "contact add c_ops"
 "$A2H" knob set --scope contact:c_ops --set format.template=weekly_report >/dev/null || fail "knob set format.template"
-"$A2H" brief get --to c_ops --scenario ask_info --format json | grep -q '"id": "weekly_report"' || fail "brief format"
+"$A2H" brief get --to c_ops --format json | grep -q '"id": "weekly_report"' || fail "brief format"
 printf '{"slots": {"title": "支付组周报", "progress": ["回调重试上线"]}}' > "$A2H_HOME/w.json"
-check=$("$A2H" draft check --to c_ops --scenario ask_info --file "$A2H_HOME/w.json" --format json) || fail "format draft: $check"
+check=$("$A2H" draft check --to c_ops --file "$A2H_HOME/w.json" --format json) || fail "format draft: $check"
 ck=$(echo "$check" | sed -n 's/^  "check_id": "\(ck_[0-9]*\)".*/\1/p')
 "$A2H" draft render --check-id "$ck" --channel lark --format json | grep -q '"schema": "2.0"' || fail "lark card"
 

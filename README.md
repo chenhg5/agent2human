@@ -10,7 +10,7 @@
 
 Claude Code and Codex can each draft a message. Put several agents on the same team and one messages the wrong person, another asks the same question for the third time, and a third tells a customer “definitely Thursday.” Soon the boss is reading a wall of text and an internal schedule or API token has gone out. A prompt is a poor place to keep a shared address book, personal preferences, and rules you can actually check.
 
-**a2h is a local CLI backed by a SQLite file.** Store your communication principles, relationship roles, scenarios, contact directory, and each person's preferences. Before the agent writes, `a2h brief get` tells it how to approach this person in this situation. After it writes, `a2h draft check` checks the draft against the same policy.
+**a2h is a local CLI backed by a SQLite file.** Store your communication principles, relationship roles, message formats, contact directory, and each person's preferences. Before the agent writes, `a2h brief get` tells it how to approach this person. After it writes, `a2h draft check` checks the draft against the same policy.
 
 ## A draft a2h blocks
 
@@ -84,10 +84,10 @@ export A2H_HOME="$(mktemp -d)"
 a2h init --lang en
 a2h policy apply --file examples/en/people.yaml
 a2h contact find --query Dana
-a2h brief get --to c_dana --scenario bad_news
+a2h brief get --to c_dana
 ```
 
-The lookup returns `c_dana`. The brief shows the effective policy, including the three-line limit, no emoji, and the approval requirement. Reproduce the two drafts above with the same contact and scenario:
+The lookup returns `c_dana`. The brief shows the effective policy, including the three-line limit, no emoji, and the approval requirement. Reproduce the two drafts above with the same contact:
 
 ```sh
 cat > "$A2H_HOME/before.json" <<'JSON'
@@ -98,9 +98,9 @@ cat > "$A2H_HOME/after.json" <<'JSON'
 JSON
 
 rc=0
-a2h draft check --to c_dana --scenario bad_news --file "$A2H_HOME/before.json" --format json || rc=$?
+a2h draft check --to c_dana --file "$A2H_HOME/before.json" --format json || rc=$?
 test "$rc" -eq 22
-a2h draft check --to c_dana --scenario bad_news --file "$A2H_HOME/after.json" --format json
+a2h draft check --to c_dana --file "$A2H_HOME/after.json" --format json
 ```
 
 **Installing for an agent?** Follow [INSTALL.md](INSTALL.md) for both build options, skill setup, and verification. See the [five-minute walkthrough](docs/quickstart.md) and [examples](examples/README.md) for more sample runs.
@@ -109,7 +109,7 @@ a2h draft check --to c_dana --scenario bad_news --file "$A2H_HOME/after.json" --
 
 ```mermaid
 flowchart LR
-    A["Principles"] --> B["Roles"] --> C["Scenario"] --> D["Channel"] --> E["Contact"]
+    A["Principles"] --> B["Roles"] --> D["Channel"] --> E["Contact"]
     E --> F["a2h brief get"] --> G["Agent drafts"] --> H["a2h draft check"]
 ```
 
@@ -131,8 +131,8 @@ The resolver combines the relevant layers into a brief with source information, 
 | `a2h contact find\|get\|list` | Look up people and their relationships; `find --about` proposes who handles a matter; `find --account` finds who a platform account belongs to. Use `a2h contact` for contact and account management. |
 | `a2h group …` · `a2h attribute …` | Projects, teams and chats with each member's role in them; custom attributes such as a customer tier. A chat can be a recipient. |
 | `a2h contact reach` · `a2h platform list` | How to find a person on a platform (accounts unmasked, quiet hours); the known platforms and their fields. |
-| `a2h role\|scenario\|rule list\|get` | Inspect the policy catalog. |
-| `a2h brief get` | Resolve policy for a recipient, scenario, and optional channel. |
+| `a2h role\|rule\|format list\|get` | Inspect the policy catalog. |
+| `a2h brief get` | Resolve policy for a recipient and optional channel, with the message format to use. |
 | `a2h draft check` | Run deterministic checks on a draft; returns a `check_id`. |
 | `a2h message log add\|list\|get\|prune` | Record what was sent by any means, and review it. |
 | `a2h schema [command]` · `a2h version` | Discover commands or verify the installed CLI. |

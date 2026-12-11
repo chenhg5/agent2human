@@ -20,80 +20,71 @@ func defaultPolicyFor(t *testing.T, lang string) *domain.Policy {
 	return policy.Merge(&domain.Policy{}, pack.Policy, false)
 }
 
-// The default pack must be self-consistent: a well-formed draft that follows
-// a scenario's template passes draft check for a contact with any single
-// default role (the gate may still require approval). If this fails, the
-// pack's limits contradict its own templates.
-func TestDefaultPackTemplatesPassForEveryRole(t *testing.T) {
+// The default pack must be self-consistent: a short well-formed draft
+// (conclusion, two points, an ask) passes draft check for a contact with
+// any single default role (the gate may still require approval), and
+// policy validate has nothing to warn about.
+func TestDefaultPackDraftsPassForEveryRole(t *testing.T) {
 	for _, lang := range policy.DefaultLanguages {
-		t.Run(lang, func(t *testing.T) { templatesPassForEveryRole(t, lang) })
+		t.Run(lang, func(t *testing.T) { draftsPassForEveryRole(t, lang) })
 	}
 }
 
-func templatesPassForEveryRole(t *testing.T, lang string) {
+func draftsPassForEveryRole(t *testing.T, lang string) {
 	p := defaultPolicyFor(t, lang)
-	if len(p.Roles) != 9 || len(p.Scenarios) != 8 {
-		t.Fatalf("expected 9 roles and 8 scenarios, got %d and %d", len(p.Roles), len(p.Scenarios))
+	if len(p.Roles) != 9 || len(p.Scenarios) != 0 {
+		t.Fatalf("expected 9 roles and no scenarios, got %d and %d", len(p.Roles), len(p.Scenarios))
 	}
+	d := domain.CanonicalDraft([]string{"summary", "impact", "plan", "ask"}, lang)
 	for _, r := range p.Roles {
-		for _, sc := range p.Scenarios {
-			b, err := ProbeBrief(p, r.ID, sc.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			d := domain.CanonicalDraft(sc.Template, lang)
-			specs := make([]check.Spec, 0, len(b.Checks))
-			for _, c := range b.Checks {
-				specs = append(specs, check.Spec{RuleID: c.RuleID, Type: c.Type, Params: c.Params, Strength: c.Strength, From: c.From})
-			}
-			results, err := check.Run(specs, d.Render(lang), d.FactTexts(), lang, b.Locale)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if v := check.Verdict(results); v != check.OK {
-				var failed []string
-				for _, res := range results {
-					if !res.Pass {
-						failed = append(failed, res.RuleID+" ("+res.Suggestion+")")
-					}
+		b, err := ProbeBrief(p, r.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		specs := make([]check.Spec, 0, len(b.Checks))
+		for _, c := range b.Checks {
+			specs = append(specs, check.Spec{RuleID: c.RuleID, Type: c.Type, Params: c.Params, Strength: c.Strength, From: c.From})
+		}
+		results, err := check.Run(specs, d.Render(lang), d.FactTexts(), lang, b.Locale)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v := check.Verdict(results); v != check.OK {
+			var failed []string
+			for _, res := range results {
+				if !res.Pass {
+					failed = append(failed, res.RuleID+" ("+res.Suggestion+")")
 				}
-				t.Errorf("%s × %s: %s; failed %s\n%s", r.ID, sc.ID, v, strings.Join(failed, "; "), d.Render(lang))
 			}
+			t.Errorf("%s: %s; failed %s\n%s", r.ID, v, strings.Join(failed, "; "), d.Render(lang))
 		}
 	}
 	if w := TemplateFitWarnings(p); len(w) > 0 {
-		t.Errorf("default pack has template/limit conflicts:\n%s", strings.Join(w, "\n"))
+		t.Errorf("default pack has warnings:\n%s", strings.Join(w, "\n"))
 	}
 }
 
-func TestTemplateFitWarnings(t *testing.T) {
+// Rules and settings still on a scenario no longer apply, and validation
+// says which.
+func TestScenarioLeftoverWarnings(t *testing.T) {
 	p := defaultPolicy(t)
-	four := 4
-	for i := range p.Roles {
-		if p.Roles[i].ID == "boss" {
-			p.Roles[i].Knobs.Length.MaxLines = &four
-		}
-	}
+	three := 3
+	p.Scenarios = append(p.Scenarios, domain.Scenario{ID: "client_reply", Name: "回客户", Knobs: &domain.Knobs{Warmth: &three}})
+	p.Rules = append(p.Rules, domain.Rule{ID: "my_bad_news", Scope: "scenario:bad_news", Statement: "先说影响", Strength: "should", Enforcement: []string{"guide"}})
 	w := strings.Join(TemplateFitWarnings(p), "\n")
-	if !strings.Contains(w, "scenario bad_news needs at least 6 lines") || !strings.Contains(w, "role boss allows 4 (length.max_lines from role:boss)") {
+	if !strings.Contains(w, "scenario_leftovers") || !strings.Contains(w, "my_bad_news") || !strings.Contains(w, "scenario:client_reply") {
 		t.Fatalf("warnings:\n%s", w)
 	}
-	if strings.Contains(w, "role peer") {
-		t.Fatalf("peer has no line limit: %s", w)
-	}
 }
 
-// The English pack mirrors the Chinese one: same roles, scenarios, rule
-// ids, templates and enforcement, and no CJK text.
+// The English pack mirrors the Chinese one: same roles, rule ids and
+// enforcement, and no CJK text.
 func TestEnglishPackMirrorsChinese(t *testing.T) {
 	zh, en := defaultPolicyFor(t, "zh"), defaultPolicyFor(t, "en")
 	ids := func(p *domain.Policy) string {
 		var out []string
 		for _, r := range p.Roles {
 			out = append(out, "role:"+r.ID+"<"+r.Extends)
-		}
-		for _, s := range p.Scenarios {
-			out = append(out, "scenario:"+s.ID+strings.Join(s.Template, ","))
 		}
 		for _, r := range p.Rules {
 			if r.ScopeType() == "locale" {
@@ -112,7 +103,7 @@ func TestEnglishPackMirrorsChinese(t *testing.T) {
 			global++
 		}
 	}
-	if len(en.Roles) != 9 || len(en.Scenarios) != 8 || global != 10 {
+	if len(en.Roles) != 9 || len(en.Scenarios) != 0 || global != 10 {
 		t.Fatalf("en pack: %d roles, %d scenarios, %d principles", len(en.Roles), len(en.Scenarios), global)
 	}
 	for _, r := range string(policy.DefaultPackFor("en")) {

@@ -115,7 +115,7 @@ a2h group account set --id g_pay_chat --platform slack --field channel_id=C0EXAM
 
 A member's `role` is their role in that group, in free text; their job, in `responsibilities`, belongs to the person. Only a chat receives messages and has accounts; group chat fields (`chat_id`, `chatroom_id`, `channel_id`, `open_conversation_id`, `group_id`) are identifiers: unique across groups and masked in `group get` unless `--reveal`. A project or team given as `--to` is exit 3 `not_a_chat`, whose suggestion names its chats and members.
 
-Writing to a chat: `contact reach --to g_pay_chat` returns the chat's accounts and each key member's account (to @ them); `brief get --to g_pay_chat` resolves the chat (global → locale → `group_kind:chat` → scenario → channel → `group:g_pay_chat`) and each key member on their own, then combines them as for several recipients. `to[]` lists the chat first, then the key members with `mention: true`. Other members are not resolved, so a large chat does not tighten everything. `draft check` and `message log add` take the chat id too.
+Writing to a chat: `contact reach --to g_pay_chat` returns the chat's accounts and each key member's account (to @ them); `brief get --to g_pay_chat` resolves the chat (global → locale → `group_kind:chat` → channel → `group:g_pay_chat`) and each key member on their own, then combines them as for several recipients. `to[]` lists the chat first, then the key members with `mention: true`. Other members are not resolved, so a large chat does not tighten everything. `draft check` and `message log add` take the chat id too.
 
 ## Who handles this? `contact find --about`
 

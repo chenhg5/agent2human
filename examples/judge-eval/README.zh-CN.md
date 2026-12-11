@@ -28,9 +28,9 @@ a2h judge eval --file examples/judge-eval/cases.json --lang en
 
 ## 怎么扩充
 
-每个用例是 `{"id", "lang", "to", "scenario", "text", "fail": [规矩 id]}`：
+每个用例是 `{"id", "lang", "to", "text", "fail": [规矩 id]}`：
 
-- `to` 是你要跑的那个通讯录里的联系人 id（多个用逗号隔开）；`scenario` 取自 `a2h scenario list`。
+- `to` 是你要跑的那个通讯录里的联系人 id（多个用逗号隔开）。v0.11 之前写的标注集里如果还有 `scenario`，会被忽略并给出提示。
 - `fail` 列出草稿违反的所有规矩的 id（`a2h rule list`）；正常草稿留空。按一个认真的读者会怎么判来标，而不是按你猜判断器会怎么判。
 - 保持搭配：正常草稿能测出误报；只违反一条规矩的草稿，结果比违反很多条的好读。
 - 只用编造的人、公司和数字（`example.com`、`+86138000000xx`），不要粘贴真实消息。

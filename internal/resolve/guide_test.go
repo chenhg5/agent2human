@@ -20,7 +20,7 @@ func TestGuide(t *testing.T) {
 	emoji := rule("no_emoji_rule", "role:boss", "should", "check")
 	emoji.Check = map[string]any{"type": "emoji_max", "value": 0}
 	p.Rules = []domain.Rule{nt, appr, mine, emoji, rule("g1", "global", "should"), rule("g2", "global", "avoid")}
-	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"c_boss"}})
 	lines := Guide(p, b)
 	if len(lines) < 5 || len(lines) > 8 {
 		t.Fatalf("%d lines", len(lines))
@@ -42,7 +42,7 @@ func TestGuide(t *testing.T) {
 		t.Errorf("the emoji rule restates the emoji setting:\n%s", all)
 	}
 	// Deterministic.
-	again := Guide(p, mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"}))
+	again := Guide(p, mustResolve(t, p, Input{To: []string{"c_boss"}}))
 	for i := range lines {
 		if again[i].Text != lines[i].Text {
 			t.Fatal("guide is not deterministic")
@@ -53,27 +53,16 @@ func TestGuide(t *testing.T) {
 	}
 }
 
-// What the message is about adds that scenario's rules, ahead of the person's own.
-func TestGuideSaysWhatTheMessageIsAbout(t *testing.T) {
+// A rule left on a scenario (removed in v0.11) is never said.
+func TestGuideSkipsScenarioRules(t *testing.T) {
 	p := base()
 	early := rule("early", "scenario:s", "must", "guide", "judge")
 	early.Statement = "坏消息开门见山"
-	mine := rule("weekend", "contact:c_boss", "should")
-	mine.Statement = "周末不发非紧急消息"
-	p.Rules = []domain.Rule{early, mine}
-	text := func(scenario string) string {
-		var texts []string
-		for _, l := range Guide(p, mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: scenario})) {
-			texts = append(texts, l.Text)
+	p.Rules = []domain.Rule{early}
+	for _, l := range Guide(p, mustResolve(t, p, Input{To: []string{"c_boss"}})) {
+		if strings.Contains(l.Text, "坏消息开门见山") {
+			t.Fatalf("a scenario rule in the guide: %s", l.Text)
 		}
-		return strings.Join(texts, "\n")
-	}
-	with, without := text("s"), text("")
-	if !strings.Contains(with, "坏消息开门见山") || strings.Index(with, "坏消息开门见山") > strings.Index(with, "周末不发非紧急消息") {
-		t.Errorf("the scenario's rule should come before the person's:\n%s", with)
-	}
-	if strings.Contains(without, "坏消息开门见山") {
-		t.Errorf("a scenario rule without the scenario:\n%s", without)
 	}
 }
 
@@ -89,7 +78,7 @@ func TestGuideLinesStartWithACapital(t *testing.T) {
 func TestGuideGroupWording(t *testing.T) {
 	p := v3()
 	p.Rules = append(p.Rules, rule("boss_ok", "role:boss", "must", "approval"))
-	b := mustResolve(t, p, Input{To: []string{"g_chat"}, Scenario: "s"})
+	b := mustResolve(t, p, Input{To: []string{"g_chat"}})
 	all := ""
 	for _, l := range Guide(p, b) {
 		all += l.Text + "\n"
@@ -98,7 +87,7 @@ func TestGuideGroupWording(t *testing.T) {
 		t.Fatalf("group guide:\n%s", all)
 	}
 	// One to one it stays "to them".
-	b = mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
+	b = mustResolve(t, p, Input{To: []string{"c_boss"}})
 	all = ""
 	for _, l := range Guide(p, b) {
 		all += l.Text + "\n"

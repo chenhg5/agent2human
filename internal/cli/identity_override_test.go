@@ -74,18 +74,18 @@ func TestIdentityOverrideToAsUser(t *testing.T) {
 	home := ghostHome(t)
 	ok(t, home, nil, "knob", "set", "--scope", "contact:c_wang", "--set", "format.template=weekly_report")
 	var plain overrideBrief
-	ok(t, home, &plain, "brief", "get", "--to", "c_wang", "--scenario", "ask_info")
+	ok(t, home, &plain, "brief", "get", "--to", "c_wang")
 	if plain.Format.Identity != "agent" || plain.Format.IdentityFrom != "" || plain.Format.IdentityConfigured != nil || plain.Format.Template == nil {
 		t.Fatalf("without a request: %+v", plain.Format)
 	}
 
-	assertError(t, run(t, home, "brief", "get", "--to", "c_wang", "--scenario", "ask_info", "--identity", "as_user"), ExitUsage, "said_required")
-	assertError(t, run(t, home, "brief", "get", "--to", "c_wang", "--scenario", "ask_info", "--identity", "as_user_direct", "--said", "直接发"), ExitUsage, "identity_override_limit")
-	assertError(t, run(t, home, "brief", "get", "--to", "c_wang", "--scenario", "ask_info", "--identity", "boss"), ExitUsage, "invalid_identity")
+	assertError(t, run(t, home, "brief", "get", "--to", "c_wang", "--identity", "as_user"), ExitUsage, "said_required")
+	assertError(t, run(t, home, "brief", "get", "--to", "c_wang", "--identity", "as_user_direct", "--said", "直接发"), ExitUsage, "identity_override_limit")
+	assertError(t, run(t, home, "brief", "get", "--to", "c_wang", "--identity", "boss"), ExitUsage, "invalid_identity")
 
 	said := []string{"--identity", "as_user", "--said", "这条用我的口吻发"}
 	var b overrideBrief
-	ok(t, home, &b, append([]string{"brief", "get", "--to", "c_wang", "--scenario", "ask_info"}, said...)...)
+	ok(t, home, &b, append([]string{"brief", "get", "--to", "c_wang"}, said...)...)
 	f := b.Format
 	if f.Identity != "as_user" || f.IdentityFrom != "request" || f.IdentityConfigured == nil || f.IdentityConfigured.Mode != "agent" || f.Footer != "" {
 		t.Fatalf("as_user brief: %+v", f)
@@ -106,8 +106,8 @@ func TestIdentityOverrideToAsUser(t *testing.T) {
 
 	// The check: needs the words too, keeps the request, risky text still
 	// goes to the user first.
-	assertError(t, run(t, home, "draft", "check", "--file", writeFile(t, "d0.json", `{"text": "王总，好的"}`), "--to", "c_wang", "--scenario", "ask_info", "--identity", "as_user"), ExitUsage, "said_required")
-	d, r := overrideCheckRun(t, home, "王总，报价我晚点发您", append([]string{"--to", "c_wang", "--scenario", "ask_info", "--brief", b.BriefEtag}, said...)...)
+	assertError(t, run(t, home, "draft", "check", "--file", writeFile(t, "d0.json", `{"text": "王总，好的"}`), "--to", "c_wang", "--identity", "as_user"), ExitUsage, "said_required")
+	d, r := overrideCheckRun(t, home, "王总，报价我晚点发您", append([]string{"--to", "c_wang", "--brief", b.BriefEtag}, said...)...)
 	o := d.IdentityOverride
 	if o == nil || o.Mode != "as_user" || o.Configured != "agent" || o.ConfiguredFrom != "default" || o.Said != "这条用我的口吻发" || o.Via != "cli" {
 		t.Fatalf("override: %s", r.stdout)
@@ -171,7 +171,7 @@ func TestIdentityOverrideToAgent(t *testing.T) {
 	enableAsUser(t, home, "c_wang")
 	ok(t, home, nil, "knob", "set", "--scope", "contact:c_wang", "--set", "format.template=weekly_report")
 	var b overrideBrief
-	ok(t, home, &b, "brief", "get", "--to", "c_wang", "--scenario", "ask_info", "--identity", "agent")
+	ok(t, home, &b, "brief", "get", "--to", "c_wang", "--identity", "agent")
 	if b.Format.Identity != "agent" || b.Format.Footer == "" || b.Format.Template == nil || b.Format.IdentityConfigured == nil || b.Format.IdentityConfigured.Mode != "as_user" || b.Format.IdentityConfigured.From != "contact:c_wang" {
 		t.Fatalf("agent brief: %+v", b.Format)
 	}
@@ -182,13 +182,13 @@ func TestIdentityOverrideToAgent(t *testing.T) {
 	if d.IdentityOverride == nil || d.IdentityOverride.Said != "" || d.IdentityOverride.Configured != "as_user" {
 		t.Fatalf("agent check: %s %s", r.stdout, r.stderr)
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_wang", "--scenario", "ask_info", "--identity", "as_user")
+	ok(t, home, &b, "brief", "get", "--to", "c_wang", "--identity", "as_user")
 	if b.Format.Identity != "as_user" {
 		t.Fatalf("as_user again without words: %+v", b.Format)
 	}
 	// as_user_direct turns into as_user: the user sees important ones again.
 	setIdentity(t, home, "c_wang", "as_user_direct")
-	d, _ = overrideCheckRun(t, home, "王总，周五一定上线", "--to", "c_wang", "--scenario", "ask_info", "--identity", "as_user")
+	d, _ = overrideCheckRun(t, home, "王总，周五一定上线", "--to", "c_wang", "--identity", "as_user")
 	if d.Gate.Approval != "required" {
 		t.Fatalf("direct → as_user must ask the user: %+v", d.Gate)
 	}
@@ -199,18 +199,18 @@ func TestIdentityOverrideExternalAndMixed(t *testing.T) {
 	home := ghostHome(t)
 	said := []string{"--identity", "as_user", "--said", "这条你用我的名义回"}
 	var b overrideBrief
-	ok(t, home, &b, append([]string{"brief", "get", "--to", "c_cust", "--scenario", "ask_info"}, said...)...)
+	ok(t, home, &b, append([]string{"brief", "get", "--to", "c_cust"}, said...)...)
 	w := strings.Join(b.Warnings, "\n")
 	if b.Format.Identity != "as_user" || !strings.Contains(w, "as_user_external: c_cust") || strings.Contains(w, "as_user_blocked_external") {
 		t.Fatalf("external: %+v %v", b.Format, b.Warnings)
 	}
 	enableAsUser(t, home, "c_wang")
-	ok(t, home, &b, append([]string{"brief", "get", "--to", "c_wang,c_li", "--scenario", "ask_info"}, said...)...)
+	ok(t, home, &b, append([]string{"brief", "get", "--to", "c_wang,c_li"}, said...)...)
 	w = strings.Join(b.Warnings, "\n")
 	if b.Format.Identity != "as_user" || strings.Contains(w, "as_user_mixed") || !strings.Contains(w, "identity_override") {
 		t.Fatalf("mixed as_user: %+v %v", b.Format, b.Warnings)
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_wang,c_li", "--scenario", "ask_info", "--identity", "agent")
+	ok(t, home, &b, "brief", "get", "--to", "c_wang,c_li", "--identity", "agent")
 	if b.Format.Identity != "agent" || strings.Contains(strings.Join(b.Warnings, "\n"), "as_user_mixed") {
 		t.Fatalf("mixed agent: %+v %v", b.Format, b.Warnings)
 	}

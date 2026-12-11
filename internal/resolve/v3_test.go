@@ -63,9 +63,9 @@ func TestFamiliarityAdjusts(t *testing.T) {
 	boss := p.Contact("c_boss")
 	boss.Knobs = nil
 	boss.Familiarity = "close"
-	closeB := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "plain"})
+	closeB := mustResolve(t, p, Input{To: []string{"c_boss"}})
 	boss.Familiarity = "stranger"
-	strangerB := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "plain"})
+	strangerB := mustResolve(t, p, Input{To: []string{"c_boss"}})
 
 	if got := knob(closeB, "formality"); got != "3@role:manager + familiarity:close" {
 		t.Errorf("close formality %s", got)
@@ -84,9 +84,14 @@ func TestFamiliarityAdjusts(t *testing.T) {
 	if ruleIDs(closeB) != "no_small_talk" || ruleIDs(strangerB) != "intro" {
 		t.Errorf("rules close=%s stranger=%s", ruleIDs(closeB), ruleIDs(strangerB))
 	}
-	// Scenario s sets warmth 4 outright after the familiarity layer: it wins.
-	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
-	if got := knob(b, "warmth"); got != "4@scenario:s" {
+	// The contact sets warmth 4 outright after the familiarity layer: it wins.
+	if c := p.Contact("c_boss"); c.Knobs == nil {
+		c.Knobs = &domain.Knobs{Warmth: ip(4)}
+	} else {
+		c.Knobs.Warmth = ip(4)
+	}
+	b := mustResolve(t, p, Input{To: []string{"c_boss"}})
+	if got := knob(b, "warmth"); got != "4@contact:c_boss" {
 		t.Errorf("later layer wins: %s", got)
 	}
 	if len(b.To) != 1 || b.To[0].Familiarity != "stranger" {
@@ -95,7 +100,7 @@ func TestFamiliarityAdjusts(t *testing.T) {
 }
 
 func TestFamiliarityMissingWarns(t *testing.T) {
-	b := mustResolve(t, v3(), Input{To: []string{"c_peer"}, Scenario: "s"})
+	b := mustResolve(t, v3(), Input{To: []string{"c_peer"}})
 	found := false
 	for _, w := range b.Warnings {
 		found = found || strings.Contains(w, "c_peer has no familiarity")
@@ -107,7 +112,7 @@ func TestFamiliarityMissingWarns(t *testing.T) {
 
 // An attribute value is a layer: its knobs apply, attr rules apply.
 func TestAttributeLayer(t *testing.T) {
-	b := mustResolve(t, v3(), Input{To: []string{"c_client"}, Scenario: "s"})
+	b := mustResolve(t, v3(), Input{To: []string{"c_client"}})
 	if got := knob(b, "emoji"); got != `"none"@attr:customer_tier=A` {
 		t.Errorf("emoji %s", got)
 	}
@@ -119,7 +124,7 @@ func TestAttributeLayer(t *testing.T) {
 // A chat brief: the chat first, then each key member resolved alone and
 // combined; the boss's line limit applies to the chat message.
 func TestChatBrief(t *testing.T) {
-	b := mustResolve(t, v3(), Input{To: []string{"g_chat"}, Scenario: "s", Channel: "lark"})
+	b := mustResolve(t, v3(), Input{To: []string{"g_chat"}, Channel: "lark"})
 	if len(b.To) != 2 || b.To[0].ID != "g_chat" || b.To[0].Kind != "chat" || b.To[1].ID != "c_boss" {
 		t.Fatalf("to: %+v", b.To)
 	}
@@ -154,7 +159,7 @@ func TestChatBrief(t *testing.T) {
 }
 
 func TestProjectIsNotARecipient(t *testing.T) {
-	_, err := Resolve(v3(), Input{To: []string{"g_proj"}, Scenario: "s"})
+	_, err := Resolve(v3(), Input{To: []string{"g_proj"}})
 	var nf *NotFoundError
 	if !errors.As(err, &nf) || nf.Kind != "chat" || nf.ID != "g_proj" {
 		t.Fatalf("err %v", err)

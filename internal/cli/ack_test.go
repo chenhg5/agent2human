@@ -27,7 +27,7 @@ func TestDraftCheckWithoutScenario(t *testing.T) {
 		return o, r.code
 	}
 	o, code := check("c_zhang", "好的张总")
-	if code != ExitUnjudged || o.Scenario != nil || !o.AckOnly || o.CheckID == "" || len(o.Warnings) != 1 || !strings.HasPrefix(o.Warnings[0], "no_scenario") {
+	if code != ExitUnjudged || o.Scenario != nil || !o.AckOnly || o.CheckID == "" || len(o.Warnings) != 0 {
 		t.Fatalf("ack without scenario: %d %+v", code, o)
 	}
 	if strings.Contains(o.Next, "--scenario") {
@@ -43,12 +43,14 @@ func TestDraftCheckWithoutScenario(t *testing.T) {
 	if code != ExitBlocked || o.AckOnly {
 		t.Errorf("promise without scenario: %d %+v", code, o)
 	}
-	// With a scenario: scenario set, ack_only still computed, no warning.
+	// An older agent's --scenario is ignored: the same verdict, scenario
+	// still null, and the warning scenario_ignored.
+	plain, plainCode := check("c_li", "收到，谢谢")
 	r := run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info", "--file", writeFile(t, "r.json", `{"text": "收到，谢谢"}`))
 	var w ackOut
 	decodeInto(t, r.stdout, &w)
-	if w.Scenario == nil || w.Scenario.ID != "ask_info" || !w.AckOnly || len(w.Warnings) != 0 {
-		t.Errorf("with scenario: %+v", w)
+	if r.code != plainCode || w.Verdict != plain.Verdict || w.Scenario != nil || !w.AckOnly || len(w.Warnings) != 1 || !strings.HasPrefix(w.Warnings[0], "scenario_ignored") {
+		t.Errorf("with scenario: %d %+v", r.code, w)
 	}
 	// The check record logs without a scenario.
 	var logged logOut

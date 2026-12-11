@@ -75,15 +75,15 @@ func TestPublicAudience(t *testing.T) {
 	if b.Audience != "public" || b.Format.Identity != "as_user" || b.To[0].Clearance != "public" || b.Channel.ID != "twitter" || b.Format.MaxChars != 280 || b.Format.Layout != "plain" {
 		t.Fatalf("public brief: %+v", b)
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_wang", "--scenario", "status_update")
+	ok(t, home, &b, "brief", "get", "--to", "c_wang")
 	if b.Audience != "dm" {
 		t.Fatalf("dm brief: %+v", b)
 	}
-	ok(t, home, &b, "brief", "get", "--to", "g_dev", "--scenario", "status_update")
+	ok(t, home, &b, "brief", "get", "--to", "g_dev")
 	if b.Audience != "group" {
 		t.Fatalf("group brief: %+v", b)
 	}
-	assertError(t, run(t, home, "brief", "get", "--to", "p_twitter,c_wang", "--scenario", "status_update"), ExitUsage, "public_alone")
+	assertError(t, run(t, home, "brief", "get", "--to", "p_twitter,c_wang"), ExitUsage, "public_alone")
 
 	text := "新版本发布了！感谢老王帮忙测试，文档在 https://example.feishu.cn/docx/AbC123 ，演示 http://10.0.0.5:8080/demo 。" + strings.Repeat("这次主要改进了性能和稳定性。", 20)
 	d, code := checkDraft(t, home, "p_twitter", map[string]string{"text": text})
@@ -221,7 +221,7 @@ func TestPacks(t *testing.T) {
 			From  string
 		}
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_liu", "--scenario", "status_update")
+	ok(t, home, &b, "brief", "get", "--to", "c_liu")
 	if k := b.Knobs["length.max_chars"]; k.From != "audience:dm" {
 		t.Fatalf("pack knob: %+v", k)
 	}
@@ -273,7 +273,7 @@ func TestAnyPlatformName(t *testing.T) {
 	var b struct {
 		Knobs map[string]struct{ Value any }
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_li", "--scenario", "status_update", "--channel", "推特")
+	ok(t, home, &b, "brief", "get", "--to", "c_li", "--channel", "推特")
 	if b.Knobs["emoji"].Value != "none" {
 		t.Fatalf("platform knob: %+v", b.Knobs["emoji"])
 	}

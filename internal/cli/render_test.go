@@ -9,7 +9,7 @@ import (
 
 func saveRenderCheck(t *testing.T, home, contents string, want int) string {
 	t.Helper()
-	r := run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "status_update", "--file", writeFile(t, "render-draft.json", contents))
+	r := run(t, home, "draft", "check", "--to", "c_zhang", "--file", writeFile(t, "render-draft.json", contents))
 	var report struct {
 		ID string `json:"check_id"`
 	}
@@ -102,7 +102,7 @@ func TestLayeredLengthsAndLog(t *testing.T) {
 		{`{"summary":"本次回归测试已经覆盖所有配置和多个独立测试环境并全部验证完成可以归档。"}`, "conclusion", "max_chars", ExitRevise},
 		{`{"summary":"完成。","points":["第一项。","第二项。"],"facts":[{"text":"私下记录。","source":"确认"}]}`, "details", "max_lines", ExitBlocked},
 	} {
-		r := run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "status_update", "--file", writeFile(t, "over.json", tc.draft))
+		r := run(t, home, "draft", "check", "--to", "c_zhang", "--file", writeFile(t, "over.json", tc.draft))
 		var checked struct {
 			Checks []struct {
 				Type     string
@@ -125,7 +125,7 @@ func TestLayeredLengthsAndLog(t *testing.T) {
 
 func TestFormatPolicyRoundTripAndBriefEtag(t *testing.T) {
 	home := draftHome(t)
-	args := []string{"brief", "get", "--to", "c_zhang", "--scenario", "status_update", "--channel", "lark", "--compact"}
+	args := []string{"brief", "get", "--to", "c_zhang", "--channel", "lark", "--compact"}
 	type brief struct {
 		Etag   string `json:"brief_etag"`
 		Format struct {

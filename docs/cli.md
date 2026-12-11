@@ -30,7 +30,7 @@ The authoritative, always-current description is `a2h schema` (JSON) and `a2h <c
 | 0 | ok | success; for `draft check`: good to send (rules and tone checked) |
 | 1 | error | general error; read the JSON error on stderr |
 | 2 | usage | invalid arguments or flags |
-| 3 | not_found | contact, scenario, rule or command not found |
+| 3 | not_found | contact, rule or command not found |
 | 5 | conflict | conflicts with existing state (already initialized, identity owned by another contact) |
 | 10 | dry_run | dry run succeeded; nothing was written |
 | 11 | pending | `approval wait`: the user has not decided yet; not an error |
@@ -64,7 +64,7 @@ Policy versions, newest first: `[{id, created_at, snapshot_hash, source, via, sa
 
 ### `a2h init [--lang zh|en]`
 
-Creates `$A2H_HOME` (default `~/.a2h`, mode 0700) and `a2h.db`, applies migrations and loads the default policy pack for `--lang` (`zh` by default, `en` for English; the packs have the same roles, scenarios and rule ids) (8 roles, 8 scenarios, 12 general principles plus role and scenario rules), recording policy version `pv_0001`.
+Creates `$A2H_HOME` (default `~/.a2h`, mode 0700) and `a2h.db`, applies migrations and loads the default policy pack for `--lang` (`zh` by default, `en` for English; the packs have the same roles, rule ids and message formats) (9 roles, 10 general principles plus audience, pack and role rules, 6 message formats), recording policy version `pv_0001`.
 
 - Already initialized: exit 5 `already_initialized`.
 - `--force`: delete and recreate the database.
@@ -72,7 +72,7 @@ Creates `$A2H_HOME` (default `~/.a2h`, mode 0700) and `a2h.db`, applies migratio
 
 ### `a2h policy validate --file <pack>`
 
-Checks a pack without writing. When a database exists, references are also checked against it. Output `{valid, file, sha256, counts, warnings[]}`; `warnings` flags role × scenario pairs whose resolved `length.max_lines` is smaller than the lines a well-formed draft for the scenario's template needs (a warning, not an error); problems are exit 2 with `details.problems[{line, column, path, message}]`; an identity claimed by two contacts is exit 5. See [policy.md](policy.md).
+Checks a pack without writing. When a database exists, references are also checked against it. Output `{valid, file, sha256, counts, warnings[]}`; `warnings` flags message formats whose required slots cannot fit a rule's character limit where they are used, rules and settings still on a scenario (`scenario_leftovers`: they no longer apply) and, for a file written before v0.11, what became of its scenarios (`scenarios_removed`); warnings never fail validation; problems are exit 2 with `details.problems[{line, column, path, message}]`; an identity claimed by two contacts is exit 5. See [policy.md](policy.md).
 
 ### `a2h policy apply --file <pack> [--prune] [--dry-run]`
 
@@ -82,10 +82,10 @@ Declarative, idempotent load. Output `{changed, changes[], summary{create,update
 
 Prints the stored policy as a pack. This command's `--format` (yaml by default) replaces the global one.
 
-### Roles, scenarios, rules
+### Roles, rules
 
 - `a2h role list`, `a2h role get --id <role>`: each role with `chain` (ancestors, root first) and `rules` (ids scoped to it).
-- `a2h scenario list [--query <text>]`, `a2h scenario get --id <scenario>`: with `template` and `rules`. Quote a multi-word query, such as `a2h scenario list --query "decline request"`. Every term must appear as a case-insensitive substring in the id, name, or description. Terms can match different fields. No matches returns `[]` and exit 0.
+- Scenarios were removed in v0.11. `a2h scenario list` (always `[]`) and `a2h scenario get --id <id>` (`{id, removed: true, note}`) still answer for older agents but are not in help or `a2h schema`; nothing new can be put on a `scenario:<id>` scope (exit 2 `scope_removed`).
 - `a2h rule list [--scope global|role:<id>|tag:<name>|group:<id>|contact:<id>|...] [--kind must|should|avoid|no_topic|approve] [--strength must|should|avoid] [--enforcement guide|check|judge|approval]`, `a2h rule get --id <rule>` (includes `version`). Each rule also carries `kind`, `exception_of` (the wider rule it is an exception to, or empty) and `excepted_by: [{rule_id, scope}]` (its exceptions). `--strength` is the stored strength: no_topic and approve rules are `must`; filter them with `--kind`.
 - `a2h rule add --scope <scope> --kind must|should|avoid|no_topic|approve --text "..." [--why "..."] [--id <id>] [--check <type>:<value>]`: one sentence, where it hangs and its kind (docs/policy.md, Rules). `--check` adds a programmatic check: `max_chars:280`, `title_max_chars:20`, `max_lines:5`, `emoji_max:0`, `forbid_terms:a|b` (exit 2 `invalid_check` for an unknown type or bad value); over HTTP, `check: {type, value}` in `POST /api/rules`. Scopes include `platform:<any name>` (`channel:<id>` is the same): `a2h rule add --scope platform:twitter --kind must --text "At most 280 characters" --check max_chars:280`. Output `{rule: {id, scope, source, text, kind, why, auto_check, can_turn_off, affects}, changes[], policy_version}`. Same text in the same scope exits 5 (`duplicate_rule`); an unknown tag exits 3.
 - `a2h rule update --id <rule> [--text] [--kind] [--scope] [--why]`, `a2h rule remove --id <rule>` (also takes it off every `disable_rules`; output lists them as `turned_off_for`).
@@ -102,7 +102,7 @@ Prints the stored policy as a pack. This command's `--format` (yaml by default) 
 
 Every write here supports `--dry-run` (exit 10).
 
-Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
+Unknown ids exit 3 (`role_not_found`, `rule_not_found`).
 
 ### Contacts
 
@@ -163,24 +163,26 @@ Briefs carry `to[].clearance` and `disclosure: {clearance, limited_by, withheld[
 
 A chat id works as `--to` in `brief get`, `draft check`, `contact reach` and `message log add`. Its brief lists the chat first in `to[]` (`kind: chat`), then each key member (`mention: true`, `via`, `group_role`), each resolved on their own and combined like several recipients.
 
-### `a2h brief get --to <c>[,<c>...] --scenario <id> [--channel <platform>]`
+### `a2h brief get --to <c>[,<c>...] [--channel <platform>]`
 
-`brief_etag` identifies what the brief says: equal for equal content, and unchanged by policy edits that do not touch these recipients, scenario and platform (unlike `policy_version`). `--if-none-match <brief_etag>` returns `{unchanged: true, brief_etag}` while it still matches, else the full brief.
+**Scenarios were removed in v0.11.** `--scenario` (here, in `draft check`, `message log add`, `voice correct` and HTTP's `scenario` field or parameter) is still accepted from older agents and ignored: the result is the same as without it, plus the warning `scenario_ignored`. It is left out of help and `a2h schema`.
 
-`--plain` (one recipient; `--scenario` optional) returns what to keep in mind for people to read: `{person|group, about, abouts[], lines[{text, why[{source, rule_id, knob}]}]}`, five to eight sentences built from templates in the brief's language (how to address them, structure and length, tone and emoji, what needs the user's look first, what not to bring up, quiet hours, then their own rules), each with the rules or settings it comes from. It is deterministic and uses no model. Over HTTP: `GET /api/people/{id}/guide?about=<scenario>` and `GET /api/groups/{id}/guide`. `--compact` returns the short form `{to[], locale, scenario, channel, knobs{path: value}, must[], avoid[], withheld[], format, approval, warnings[], brief_etag, policy_version}`, about half the size or less. Over HTTP: `GET /api/brief?...&if_none_match=<etag>&compact=1`.
+`brief_etag` identifies what the brief says: equal for equal content, and unchanged by policy edits that do not touch these recipients and platform (unlike `policy_version`). `--if-none-match <brief_etag>` returns `{unchanged: true, brief_etag}` while it still matches, else the full brief.
 
-The effective policy for writing to these people in this scenario. Every item says where it came from.
+`--plain` (one recipient) returns what to keep in mind for people to read: `{person|group, about, abouts[], lines[{text, why[{source, rule_id, knob}]}], warnings[]}` (`about` is always null and `abouts` empty, kept for older clients), five to eight sentences built from templates in the brief's language (how to address them, structure and length, tone and emoji, what needs the user's look first, what not to bring up, quiet hours, then their own rules), each with the rules or settings it comes from. It is deterministic and uses no model. Over HTTP: `GET /api/people/{id}/guide` and `GET /api/groups/{id}/guide`. `--compact` returns the short form `{to[], locale, scenario, channel, knobs{path: value}, must[], avoid[], withheld[], format, approval, warnings[], brief_etag, policy_version}`, about half the size or less. Over HTTP: `GET /api/brief?...&if_none_match=<etag>&compact=1`.
+
+The effective policy for writing to these people. Every item says where it came from.
 
 | Field | Content |
 |---|---|
 | `audience` | who the text is for: `dm` (contacts), `group` (a chat) or `public` (a public place); see [policy.md](policy.md#audiences) |
 | `locale` | the recipients' BCP 47 locale (the first recipient's if they differ, with a warning) |
 | `to[]` | `{id, name, roles[], primary_role, locale, honorific, reach[]}`: the honorific is per recipient and never merged. `reach` is present with `--channel <platform>` and lists the recipient's accounts on that platform, unmasked |
-| `scenario`, `channel` | `{id, name}`; `channel` is the platform (`id` its canonical name, `name` a known platform's display name or the name itself), `null` without `--channel` |
+| `scenario`, `channel` | `{id, name}`; `scenario` is always empty (kept for older clients); `channel` is the platform (`id` its canonical name, `name` a known platform's display name or the name itself), `null` without `--channel` |
 | `policy_version` | the stored policy version the brief was built from |
 | `knobs` | dotted path → `{value, from, recipient?, sources?}`, e.g. `"length.max_lines": {"value": 3, "from": "contact:c_zhang"}` |
 | `must[]`, `should[]`, `avoid[]` | the active rules grouped by strength: `{rule_id, rule_version, text, from, enforcement[]}` |
-| `template` | the scenario's sections, in order |
+| `template` | always `[]` (kept for older clients): a message's structure comes from `format.template` |
 | `checks[]` | `{rule_id, type, params, strength, from, covers[]}`: what `draft check` will run. Knob limits become checks too (`rule_id: "knob:length.max_lines"`, strength `should`; `emoji: none` → `emoji_max 0`) |
 | `judge_items[]` | items of tone and judgment: `{rule_id, text, question, strength, from}`; `question` is what a judge answers (yes = the draft meets it). With the default packs, every brief has `no_insults` |
 | `gate` | `{approval: required\|none, reasons[{rule_id, text, from}]}` from rules with `approval` enforcement (those rules are not repeated in must/should/avoid) |
@@ -189,21 +191,21 @@ The effective policy for writing to these people in this scenario. Every item sa
 
 How layers merge:
 
-1. **Knobs** (all but `honorific`, which stays on each recipient in `to[]`): global → audience (`audience:dm|group|public`) → locale (`locale:<tag>`, see [policy.md](policy.md#locale)) → role chain (parent → child; secondary roles first, the primary role last so it wins) → scenario → platform (`platform:<name>`) → contact. The most specific layer that sets a knob wins.
+1. **Knobs** (all but `honorific`, which stays on each recipient in `to[]`): global → audience (`audience:dm|group|public`) → locale (`locale:<tag>`, see [policy.md](policy.md#locale)) → role chain (parent → child; secondary roles first, the primary role last so it wins) → platform (`platform:<name>`) → contact. The most specific layer that sets a knob wins.
 2. **Rules**: union of every layer's enabled rules. `disable_rules` on a layer turns off any rule defined on the same or a less specific layer. No rule is built in: a brief holds only the policy's rules.
 3. **Limits only tighten**: `length.max_chars` and `length.max_lines` take the smallest value across layers, `timing.cooldown_minutes` the largest; `from` names the deciding layer. Numeric checks of one type (`max_chars`, `max_lines`, `emoji_max`, `question_max`, `mention_max`) fold to the tightest; a looser one stays only if it is stronger (should ≤300 and must ≤600 both stay). Folded rule ids are in `covers`.
 4. **Several recipients**: each is resolved alone; knobs combine to the strictest (smallest limits, highest formality, most conservative emoji, shortest length level, remaining knobs from the most formal recipient), and rules and approval requirements are unioned. Quiet hours use the union of the configured clock times without time zone conversion. Overlapping or touching windows merge, including across midnight. Disjoint windows are comma-separated, and full-day coverage is `00:00-24:00`. A merge of different windows reports a warning, sets `from` to `merged`, and lists each contributing `{from, recipient}` in `sources`. A setting selected from one recipient uses `recipient` directly.
 5. **Order** is deterministic: layer type, then layer position (role chain parent → child, recipients in `--to` order), then rule id.
 
-Unknown contact or scenario: exit 3 (`contact_not_found` suggests `a2h contact find`, `scenario_not_found` lists the scenario ids). Any platform name is accepted; one with a space, colon or comma is exit 2 `invalid_platform`.
+Unknown contact: exit 3 (`contact_not_found` suggests `a2h contact find`). Any platform name is accepted; one with a space, colon or comma is exit 2 `invalid_platform`.
 
 **For one message only:** `--identity agent|as_user [--said "<the user's words>"] [--via cli|web|chat]` signs this message as the user asked, whatever the settings give: `format.identity_from` is `request` and `format.identity_configured` `{mode, from}` holds the setting. Switching to `as_user` where the settings do not ghostwrite needs `--said` (exit 2 `said_required`); `as_user_direct` is never accepted (exit 2 `identity_override_limit`). `--plain` takes it too. Details: docs/policy.md, "Ghostwriting". Pass the same to `draft check`.
 
-### `a2h draft check --to <c>[,<c>...] [--scenario <id>] [--channel <platform>] --file <draft.json>`
+### `a2h draft check --to <c>[,<c>...] [--channel <platform>] --file <draft.json>`
 
 `--identity`, `--said` and `--via` work as in `brief get`; the output and the check record carry `identity_override {mode, configured, configured_from, said, via}`, and `draft render`, approvals and `message log add` follow it (a different `--identity` on the log warns `identity_differs_from_check`).
 
-Resolves the same brief as `brief get` and runs exactly its `checks` (rule checks plus knob limits), so brief and check always agree. `--brief <brief_etag>` names the brief the draft was written from: the checks always run against the current policy, and when the brief has changed since, the output warns `brief_stale` and lists `brief_changes[{field, change, from, to, source, rule_id}]` (knob values, added and removed rules, withheld categories, clearance, gate, recipients); for an etag a2h does not know it returns the current brief in compact form as `brief` instead. `POST /api/draft/check` takes `brief` too. The output reports `audience` (dm, group or public). A public place (`--to <public place>`, on its own) uses its platform: the rules on `platform:<name>` apply (a `max_chars` or `title_max_chars` check there limits the text or the draft's optional `title`). Without `--scenario` (a short reply) the scenario layer is left out: only global, audience, locale, role, familiarity, attribute and contact (or chat) rules apply; the output has `scenario: null` and the warning `no_scenario: only general and personal rules were checked`, and the check is still recorded. `ack_only: true` hints that the text is a bare acknowledgement ("Thanks!", "Got it, Dana"): only acknowledgement words, honorifics and particles, no digits, dates or times, no promise word, at most 12 Chinese characters or 6 English words. It never changes the verdict. A locale layer's `acknowledgements` replaces the default word list.
+Resolves the same brief as `brief get` and runs exactly its `checks` (rule checks plus knob limits), so brief and check always agree. `--brief <brief_etag>` names the brief the draft was written from: the checks always run against the current policy, and when the brief has changed since, the output warns `brief_stale` and lists `brief_changes[{field, change, from, to, source, rule_id}]` (knob values, added and removed rules, withheld categories, clearance, gate, recipients); for an etag a2h does not know it returns the current brief in compact form as `brief` instead. `POST /api/draft/check` takes `brief` too. The output reports `audience` (dm, group or public). A public place (`--to <public place>`, on its own) uses its platform: the rules on `platform:<name>` apply (a `max_chars` or `title_max_chars` check there limits the text or the draft's optional `title`). The output's `scenario` is always null (kept for older clients). `ack_only: true` hints that the text is a bare acknowledgement ("Thanks!", "Got it, Dana"): only acknowledgement words, honorifics and particles, no digits, dates or times, no promise word, at most 12 Chinese characters or 6 English words. It never changes the verdict. A locale layer's `acknowledgements` replaces the default word list.
 
 Two kinds of checks run. The **rules** are checked by program (`checks[]`). The **items of tone and judgment** (`judge[]`, from rules with `judge` enforcement, such as the default `no_insults`) are answered by a judge: the one set up with `a2h judge set` (docs/judge.md), asked once with an 8-second limit, or, without one or when it fails or times out, a subagent of the agent through `judge_prompt` and `a2h draft judge`. Only a draft whose rules pass and whose items are all judged is `ok`.
 
@@ -274,7 +276,7 @@ Checkers (one file each in `internal/check`, registered by name):
 | `format_slots` | `format`, `slots`, `mode` (filled in by a2h) | added by a2h when a layer picks a message format (`format.template`), strength should (revise, never blocked): required slots, `max_chars`, `max_items`, kinds, unknown slots; a draft in plain text where a format is picked fails it too. With a format, the `length.*` knobs give way to the slots' limits; rules with their own `max_chars`/`max_lines` still check the shown text |
 | `card_valid` | `card`, `format`, `ghostwrite` (filled in by a2h) | added by a2h for a card the agent wrote (draft `card`), strength should (revise): Lark card JSON 2.0 or 1.0 with `header.title`, known elements, at most 30 KB; Slack at most 50 known blocks, header 150 and section 3000 characters, 10 fields; with a format, each required slot in the card (the title as the header, the others by label); in the user's voice it fails |
 | `agent_style` | none | from a rule with this check (the default packs' `as_user_no_agent_style`, should, only when ghostwriting): list markers, headings, numbered items, bold, or stock agent phrases from a Chinese and an English list ("I hope this helps", "Feel free to reach out", and their Chinese counterparts) |
-| `ghostwrite_risk` | optional `scenarios`; `categories` filled in by the brief | from a rule with this check (the default packs' `as_user_high_risk`): never blocks (strength `hint` in briefs); a ghostwritten draft in one of `scenarios`, or one that makes a commitment or touches money, personnel or a sensitivity category, needs approval (gate reasons). Off for `as_user_direct` |
+| `ghostwrite_risk` | `categories` filled in by the brief (a `scenarios` param from before v0.11 is ignored) | from a rule with this check (the default packs' `as_user_high_risk`): never blocks (strength `hint` in briefs); a ghostwritten draft whose text brings bad news (delays, outages, over budget, ...), pushes back (can't, have to decline, later), apologizes, asks the other side to decide, makes a commitment or touches money, personnel or a sensitivity category needs approval, with a gate reason in words ("Bad news sent as you: you see it first"). A word right after a negation in the same clause does not count ("no delay"). Keywords only: a rephrasing they miss is not held. Off for `as_user_direct` |
 | `no_agent_denial` | none | from a rule with this check (the default packs' `no_denying_agent`, must), in every identity mode: blocks a draft that denies being an agent or claims to be the user in person ("I'm not a bot", "I'm a real person", "a bot? No", and the Chinese equivalents, also with the denial after the question). Talking about bots, or saying you are the user's agent, passes |
 | `secret_patterns` | `patterns` (optional, added to the built-ins) | private key headers, AWS keys, GitHub/Slack tokens, `sk-…` keys, `Bearer …`, `password=`/`token:`/`api_key=` assignments; scans the text and the facts. Matches are masked (`ghp_****`, `password=****`) everywhere in the output |
 | `language_is` | `value` (`zh`/`en`) | heuristic: share of CJK characters among CJK characters plus Latin words; ≥70% zh, ≤30% en, otherwise mixed (which passes neither) |
@@ -340,7 +342,7 @@ What the agent wrote and how the user would have said it, for writing in their v
 | Command | Notes |
 |---|---|
 | `voice correct --message <ml> --text <t>` | after sending: the message's text is the original (`source: after_send`); a message with several recipients or logged without text is refused (exit 2, exit 5) |
-| `voice correct --to <c> --original <o> --text <t>` | from the conversation (`source: chat`). Both take `--reason too_formal\|too_long\|too_short\|not_me\|address\|wording\|content\|other`, `--note`, `--kind voice\|content` (default: content for reason content, voice otherwise), `--scenario`, `--channel`, `--via`, `--said`, `--dry-run`. `{changed, changes[], correction{id, contact\|group, message_id, approval_id, original, text, reason, note, kind, source, via, said, created_at}}` |
+| `voice correct --to <c> --original <o> --text <t>` | from the conversation (`source: chat`). Both take `--reason too_formal\|too_long\|too_short\|not_me\|address\|wording\|content\|other`, `--note`, `--kind voice\|content` (default: content for reason content, voice otherwise), `--channel`, `--via`, `--said`, `--dry-run`. `{changed, changes[], correction{id, contact\|group, message_id, approval_id, original, text, reason, note, kind, source, via, said, created_at}}` |
 | `voice list [--contact <c>] [--kind voice\|content] [--limit n]` | newest first |
 | (merging) | recording the same `original` and `text` again for the same contact or group (any source, including an edited approval) updates that correction's reason, note, via, said and time instead of adding one; the result says `merged: true` |
 | `voice update --id <vc> [--kind ...] [--reason ...]` | a new reason sets its kind unless `--kind` is given; unknown id: exit 3 `correction_not_found` |

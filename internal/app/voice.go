@@ -36,8 +36,9 @@ type VoiceResult struct {
 	Removed    int                     `json:"removed,omitempty"`
 	// Merged: the same original and text were already recorded for this
 	// person; that correction was updated instead of adding another.
-	Merged bool `json:"merged,omitempty"`
-	DryRun bool `json:"dry_run,omitempty"`
+	Merged   bool     `json:"merged,omitempty"`
+	Warnings []string `json:"warnings,omitempty"` // scenario_ignored
+	DryRun   bool     `json:"dry_run,omitempty"`
 }
 
 func voiceNotFound(id string) *Error {
@@ -68,7 +69,7 @@ func (s *Service) CorrectVoice(in VoiceCorrectInput, dryRun bool) (*VoiceResult,
 	if err != nil {
 		return nil, err
 	}
-	v := domain.VoiceCorrection{Scenario: in.Scenario, Channel: in.Channel, Reason: in.Reason, Note: strings.TrimSpace(in.Note), Text: in.Text,
+	v := domain.VoiceCorrection{Channel: in.Channel, Reason: in.Reason, Note: strings.TrimSpace(in.Note), Text: in.Text,
 		Kind: in.Kind, Via: s.via(), Said: s.said(), CreatedAt: time.Now().UTC().Format(time.RFC3339)}
 	if v.Kind == "" {
 		v.Kind = domain.VoiceKindFor(in.Reason)
@@ -95,9 +96,6 @@ func (s *Service) CorrectVoice(in VoiceCorrectInput, dryRun bool) (*VoiceResult,
 			return nil, Invalid("several_recipients", "record it for one person: a2h voice correct --to <id> --original ...", "message %s went to %d recipients", in.Message, len(m.To))
 		}
 		v.Original, v.MessageID, v.ApprovalID, v.Source = *m.Text, m.ID, m.ApprovalID, "after_send"
-		if v.Scenario == "" {
-			v.Scenario = m.Scenario
-		}
 		if v.Channel == "" {
 			v.Channel = m.Channel
 		}
@@ -124,6 +122,9 @@ func (s *Service) CorrectVoice(in VoiceCorrectInput, dryRun bool) (*VoiceResult,
 		}
 	}
 	res := &VoiceResult{Changed: true, DryRun: dryRun, Changes: []Change{{Op: "create", Kind: "voice_correction", Target: v.Target(), Detail: v.Kind + "; kept on this machine only"}}}
+	if strings.TrimSpace(in.Scenario) != "" {
+		res.Warnings = []string{ScenarioIgnored}
+	}
 	same, err := sameCorrection(ctx, st, v)
 	if err != nil {
 		return nil, Internal(err, "")
@@ -182,7 +183,7 @@ func (s *Service) recordApprovalEdit(a *domain.Approval, ck *domain.CheckRecord)
 	if err != nil {
 		return
 	}
-	v := domain.VoiceCorrection{ApprovalID: a.ID, Scenario: ck.Scenario, Channel: ck.Channel, Original: a.Text, Text: a.FinalText,
+	v := domain.VoiceCorrection{ApprovalID: a.ID, Channel: ck.Channel, Original: a.Text, Text: a.FinalText,
 		Kind: "voice", Source: "approval_edit", Via: a.DecidedVia, Said: a.Said, CreatedAt: a.DecidedAt}
 	switch id := ck.To[0]; {
 	case p.Contact(id) != nil:

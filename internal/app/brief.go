@@ -11,8 +11,13 @@ import (
 	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
-// Brief resolves the communication brief for writing to contacts `to` in a
-// scenario (and optionally on a channel), from the stored policy.
+// ScenarioIgnored is the warning for a request that still names a scenario.
+const ScenarioIgnored = "scenario_ignored: scenarios were removed in a2h v0.11 and the scenario given is ignored (the result is the same as without one); what a message looks like comes from its message format, brief.format.template"
+
+// Brief resolves the communication brief for writing to contacts `to`
+// (and optionally on a channel), from the stored policy. scenario is
+// accepted from older callers and ignored, with the warning
+// scenario_ignored.
 func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, error) {
 	return s.BriefFor(to, scenario, channel, nil)
 }
@@ -84,7 +89,7 @@ func (s *Service) BriefFor(to []string, scenario, channel string, id *IdentityRe
 	if err != nil {
 		return nil, Internal(err, "")
 	}
-	in := resolve.Input{To: to, Scenario: scenario, Channel: channel, Guessed: map[string]map[string]string{}}
+	in := resolve.Input{To: to, Channel: channel, Guessed: map[string]map[string]string{}}
 	in.Voice = loadVoice(ctx, st, p, to)
 	if marks, err := st.GuessMarks(ctx); err == nil {
 		for _, m := range marks {
@@ -106,6 +111,9 @@ func (s *Service) BriefFor(to []string, scenario, channel string, id *IdentityRe
 		if _, err := id.override(b); err != nil {
 			return nil, err
 		}
+		if strings.TrimSpace(scenario) != "" {
+			b.Warnings = append(b.Warnings, ScenarioIgnored)
+		}
 		// Keep what the brief said under its etag, for draft check --brief.
 		raw, _ := json.Marshal(resolve.Snapshot(b))
 		if err := st.SaveBriefSnapshot(ctx, b.BriefEtag, raw); err != nil {
@@ -121,12 +129,6 @@ func (s *Service) BriefFor(to []string, scenario, channel string, id *IdentityRe
 			return nil, Invalid("public_alone", "write to the public place "+nf.ID+" on its own: --to "+nf.ID, "a public place cannot share a draft with other recipients")
 		case "contact":
 			return nil, NotFound("contact_not_found", "find the contact id with a2h contact find --query <name> or --role <role>, or a chat with a2h group list --kind chat", "%s", nf.Error())
-		case "scenario":
-			ids := []string{}
-			for _, sc := range p.Scenarios {
-				ids = append(ids, sc.ID)
-			}
-			return nil, NotFound("scenario_not_found", "run a2h scenario list; ids: "+strings.Join(ids, ", "), "%s", nf.Error())
 		default:
 			return nil, Invalid("invalid_platform", "a platform is any name without spaces, colons or commas, e.g. --channel mastodon", "%s", nf.Error())
 		}

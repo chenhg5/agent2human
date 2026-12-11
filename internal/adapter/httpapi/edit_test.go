@@ -465,7 +465,7 @@ func TestApprovalEndpoints(t *testing.T) {
 	signInTest(t, c, entry, base, base, http.StatusSeeOther)
 	newApproval := func(text string) string {
 		t.Helper()
-		r, err := svc.DraftCheck(app.DraftCheckInput{To: []string{"c_zhang"}, Scenario: "status_update", Draft: []byte(`{"text":"` + text + `"}`), File: "d.json", Record: true})
+		r, err := svc.DraftCheck(app.DraftCheckInput{To: []string{"c_zhang"}, Draft: []byte(`{"text":"` + text + `"}`), File: "d.json", Record: true})
 		if err != nil || r.CheckID == "" || r.Gate.Approval != "required" {
 			t.Fatalf("check: %+v %v", r, err)
 		}

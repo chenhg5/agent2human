@@ -6,17 +6,17 @@ From zero to a checked draft, using synthetic people. [Chinese version](quicksta
 make build && export PATH=$PWD/bin:$PATH     # or: go install ./cmd/a2h
 export A2H_HOME=$(mktemp -d)                 # try it in a scratch home (default ~/.a2h)
 
-a2h init --lang en                           # English default roles, scenarios and rules
+a2h init --lang en                           # English default roles, rules and message formats
 a2h policy apply --file examples/en/people.yaml   # synthetic people: Dana, Sam, Alex, Riley, Jordan
 
 a2h contact find --query Dana                # -> c_dana (never guess ids)
-a2h brief get --to c_dana --scenario bad_news
+a2h brief get --to c_dana
 #   how to write to Dana about bad news: tone, at most 3 lines, no emoji,
 #   must/should rules, template, the checks that will run, and that she must approve first
 
-a2h draft check --to c_dana --scenario bad_news --file examples/en/drafts/blocked.json
+a2h draft check --to c_dana --file examples/en/drafts/blocked.json
 echo $?                                      # 22: blocked, it promises "definitely"; see evidence and suggestions
-a2h draft check --to c_alex --scenario ask_info --file examples/en/drafts/pass.json   # 0
+a2h draft check --to c_alex --file examples/en/drafts/pass.json   # 0
 ```
 
 The workbench, when you want it (the agent starts it in the background and gives you one link):

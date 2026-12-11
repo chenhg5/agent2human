@@ -111,7 +111,7 @@ func TestFormatLength(t *testing.T) {
 		}
 		Checks []struct{ RuleID, Type string }
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "ask_info")
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang")
 	if b.Format.Template == nil || !strings.Contains(b.Format.Template.LengthNote, "length.max_lines") || b.Format.MaxLines != 0 {
 		t.Fatalf("brief: %+v", b.Format)
 	}
@@ -120,7 +120,7 @@ func TestFormatLength(t *testing.T) {
 			t.Fatalf("length knob still checked: %+v", b.Checks)
 		}
 	}
-	if g := run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "ask_info", "--plain"); g.code != 0 || !strings.Contains(g.stdout, "让位") {
+	if g := run(t, home, "brief", "get", "--to", "c_zhang", "--plain"); g.code != 0 || !strings.Contains(g.stdout, "让位") {
 		t.Errorf("guide does not say the length knobs give way: %s", g.stdout)
 	}
 	d := fcheck(t, home, "c_zhang", report)
@@ -166,7 +166,7 @@ func TestFormatMounting(t *testing.T) {
 		Checks []struct{ Type, Strength string }
 	}
 	var b tb
-	ok(t, home, &b, "brief", "get", "--to", "c_li", "--scenario", "ask_info")
+	ok(t, home, &b, "brief", "get", "--to", "c_li")
 	if b.Format.Template == nil || b.Format.Template.ID != "weekly_report" || b.Format.Template.From != "contact:c_li" || b.Format.Template.How == "" {
 		t.Fatalf("contact layer: %+v", b.Format)
 	}
@@ -177,7 +177,7 @@ func TestFormatMounting(t *testing.T) {
 	if !hasCheck {
 		t.Fatal("no format_slots check")
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "ask_info")
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang")
 	if b.Format.Template == nil || b.Format.Template.ID != "announcement" || b.Format.Template.From != "global" {
 		t.Fatalf("global: %+v", b.Format)
 	}
@@ -186,11 +186,11 @@ func TestFormatMounting(t *testing.T) {
 	// In the user's voice: no format, and why.
 	ok(t, home, nil, "contact", "update", "--id", "c_li", "--identity-mode", "as_user", "--yes")
 	b = tb{}
-	ok(t, home, &b, "brief", "get", "--to", "c_li", "--scenario", "ask_info")
+	ok(t, home, &b, "brief", "get", "--to", "c_li")
 	if b.Format.Template != nil || !strings.Contains(b.Format.TemplateNote, "口吻") {
 		t.Fatalf("as_user: %+v", b.Format)
 	}
-	r := run(t, home, "draft", "check", "--to", "c_li", "--scenario", "ask_info", "--file", writeFile(t, "s.json", `{"slots": {"title": "x"}}`))
+	r := run(t, home, "draft", "check", "--to", "c_li", "--file", writeFile(t, "s.json", `{"slots": {"title": "x"}}`))
 	assertError(t, r, ExitUsage, "no_format")
 }
 
@@ -207,7 +207,7 @@ type fdraft struct {
 
 func fcheck(t *testing.T, home, to, draft string) fdraft {
 	t.Helper()
-	r := run(t, home, "draft", "check", "--to", to, "--scenario", "ask_info", "--file", writeFile(t, "d.json", draft))
+	r := run(t, home, "draft", "check", "--to", to, "--file", writeFile(t, "d.json", draft))
 	var d fdraft
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
 		t.Fatalf("draft check: %d %s %s", r.code, r.stdout, r.stderr)
@@ -371,7 +371,7 @@ example:
 
 	// Export and apply round-trip with formats and the setting.
 	export := run(t, home, "policy", "export").stdout
-	if !strings.HasPrefix(export, "version: 7\n") || !strings.Contains(export, "formats:") || !strings.Contains(export, "template: hotfix_note") {
+	if !strings.HasPrefix(export, "version: 8\n") || !strings.Contains(export, "formats:") || !strings.Contains(export, "template: hotfix_note") {
 		t.Fatalf("export:\n%.200s", export)
 	}
 	var a applyOut

@@ -184,7 +184,7 @@ The address book contains synthetic people only. Use the scratch database from s
 a2h policy validate --file "$A2H_SRC/examples/en/people.yaml" --format json
 a2h policy apply --file "$A2H_SRC/examples/en/people.yaml" --format json
 a2h contact find --query Dana --format json
-a2h brief get --to c_dana --scenario bad_news --format json
+a2h brief get --to c_dana --format json
 ```
 
 Expect exit `0` from each command, `"valid": true` from validation, `c_dana` in the contact results, and a brief with a three-line limit and required approval.
@@ -193,17 +193,16 @@ Expect exit `0` from each command, `"valid": true` from validation, `c_dana` in 
 check_example() {
   expected=$1
   contact=$2
-  scenario=$3
-  example=$4
+  example=$3
   rc=0
-  a2h draft check --to "$contact" --scenario "$scenario" \
+  a2h draft check --to "$contact" \
     --file "$A2H_SRC/examples/en/drafts/$example.json" --format json || rc=$?
   printf '%s: exit %s (expected %s)\n' "$example" "$rc" "$expected"
   test "$rc" -eq "$expected"
 }
-check_example 0 c_alex ask_info pass &&
-  check_example 20 c_dana status_update revise &&
-  check_example 22 c_dana bad_news blocked
+check_example 0 c_alex pass &&
+  check_example 20 c_dana revise &&
+  check_example 22 c_dana blocked
 ```
 
 The JSON verdicts should be `pass` (0), `revise` (20), and `blocked` (22). The function captures expected nonzero statuses so it works in scripts with `set -e`. CLI errors such as invalid arguments use separate exit codes and JSON on stderr. [Complete exit code reference](docs/cli.md#exit-codes)

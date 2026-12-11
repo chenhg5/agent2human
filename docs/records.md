@@ -21,7 +21,7 @@ The `next` field of a passing `draft check` prints this command with the check i
 Not every reply needs a fresh brief. The skill sorts replies into three tiers:
 
 1. **A bare acknowledgement** ("Thanks!", "Got it") can be sent directly, as long as it does not agree to a request, adds no new information and is not the first message to that person. `draft check` reports `ack_only: true` for such text; it is a hint, not a verdict.
-2. **A short reply**, or a later message to the same person in the same scenario, reuses the brief already fetched in this conversation: `draft check --brief <brief_etag>` checks against the current policy and, if the brief changed, warns `brief_stale` with only the `brief_changes`, so the agent adjusts without fetching the whole brief again. `--scenario` can be left out, which checks the general and personal rules only. The brief is for writing well; the check is for safety and always uses the current policy.
+2. **A short reply**, or a later message to the same person, reuses the brief already fetched in this conversation: `draft check --brief <brief_etag>` checks against the current policy and, if the brief changed, warns `brief_stale` with only the `brief_changes`, so the agent adjusts without fetching the whole brief again. The brief is for writing well; the check is for safety and always uses the current policy.
 3. **Everything else** goes through the full flow: brief, draft, check, approval if required, send, log.
 
 An "OK" that agrees to a request ("OK, I'll send it Friday") is tier 3, not tier 1.
@@ -33,7 +33,7 @@ An "OK" that agrees to a request ("OK, I'll send it Friday") is tier 3, not tier
 | `id`, `created_at` | `ml_0001`, UTC time of recording |
 | `actor` | which agent or person sent it (free text, `--actor`) |
 | `to[]`, `platform`, `account` | recipients, the platform, and the account used (`{platform, field, value}` from `--account platform.field=value`) |
-| `scenario`, `channel` | default to the check's |
+| `channel` | defaults to the check's (`scenario` is kept on entries from before v0.11, read only) |
 | `text`, `text_sha256` | the final text; with `--no-text` only the hash is kept and `text` is `null` |
 | `check_id`, `verdict`, `policy_version` | the check before sending |
 | `approval`, `approved_by`, `approved_at` | `required` or `none`; who approved and when (default: now) |

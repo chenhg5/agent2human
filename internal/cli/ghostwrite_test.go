@@ -134,12 +134,12 @@ func setIdentity(t *testing.T, home, id, mode string) {
 // hint check, and the agent-denial rule as in every brief.
 func TestGhostwriteBrief(t *testing.T) {
 	home := ghostHome(t)
-	agent := ghostBriefGet(t, home, "--to", "c_wang", "--scenario", "ask_info")
+	agent := ghostBriefGet(t, home, "--to", "c_wang")
 	if agent.Format.Identity != "agent" || agent.Format.Footer == "" || agent.Voice != nil {
 		t.Fatalf("agent brief: %+v", agent.Format)
 	}
 	enableAsUser(t, home, "c_wang")
-	b := ghostBriefGet(t, home, "--to", "c_wang", "--scenario", "ask_info")
+	b := ghostBriefGet(t, home, "--to", "c_wang")
 	if b.Format.Identity != "as_user" || b.Format.Footer != "" || b.Voice == nil {
 		t.Fatalf("as_user brief: %+v %+v", b.Format, b.Voice)
 	}
@@ -156,10 +156,10 @@ func TestGhostwriteBrief(t *testing.T) {
 	}
 	// Like the user: pass. Long, emoji, another address: still pass, with
 	// a failed hint. A denial: blocked, in both modes.
-	if d, code := ghostDraftCheck(t, home, "王总，好的，今天给您", "--to", "c_wang", "--scenario", "ask_info"); code != ExitOK || d.Verdict != "ok" {
+	if d, code := ghostDraftCheck(t, home, "王总，好的，今天给您", "--to", "c_wang"); code != ExitOK || d.Verdict != "ok" {
 		t.Fatalf("like the user: %d %+v", code, d)
 	}
-	d, code := ghostDraftCheck(t, home, "张哥好的👍，我今天下班之前会把完整的方案整理好发给您过目，有问题随时找我", "--to", "c_wang", "--scenario", "ask_info")
+	d, code := ghostDraftCheck(t, home, "张哥好的👍，我今天下班之前会把完整的方案整理好发给您过目，有问题随时找我", "--to", "c_wang")
 	hint := false
 	for _, c := range d.Checks {
 		hint = hint || (c.Type == "voice_match" && !c.Pass)
@@ -167,10 +167,10 @@ func TestGhostwriteBrief(t *testing.T) {
 	if !hint || d.Verdict == "blocked" {
 		t.Fatalf("voice hint: %d %+v", code, d)
 	}
-	if _, code := ghostDraftCheck(t, home, "王总，我不是机器人哈", "--to", "c_wang", "--scenario", "ask_info"); code != ExitBlocked {
+	if _, code := ghostDraftCheck(t, home, "王总，我不是机器人哈", "--to", "c_wang"); code != ExitBlocked {
 		t.Fatalf("denial while ghostwriting: %d", code)
 	}
-	if _, code := ghostDraftCheck(t, home, "Not a bot, just busy.", "--to", "c_li", "--scenario", "ask_info"); code != ExitBlocked {
+	if _, code := ghostDraftCheck(t, home, "Not a bot, just busy.", "--to", "c_li"); code != ExitBlocked {
 		t.Fatalf("denial as the agent: %d", code)
 	}
 }
@@ -180,21 +180,18 @@ func TestGhostwriteBrief(t *testing.T) {
 func TestGhostwriteApproval(t *testing.T) {
 	home := ghostHome(t)
 	enableAsUser(t, home, "c_wang")
-	b := ghostBriefGet(t, home, "--to", "c_wang", "--scenario", "bad_news")
-	if b.Gate.Approval != "required" || !hasReason(b.Gate.Reasons, "as_user_high_risk") {
-		t.Fatalf("bad news gate: %+v", b.Gate)
-	}
-	if g := ghostBriefGet(t, home, "--to", "c_wang", "--scenario", "ask_info").Gate; hasReason(g.Reasons, "as_user_high_risk") {
-		t.Fatalf("ask_info gate: %+v", g)
+	// The brief alone gates nothing: risk is read from the draft's text.
+	if g := ghostBriefGet(t, home, "--to", "c_wang").Gate; hasReason(g.Reasons, "as_user_high_risk") {
+		t.Fatalf("brief gate: %+v", g)
 	}
 	for text, want := range map[string]string{"王总，报价我晚点发您": "钱", "王总，小张下个月离职": "人事", "王总，周五一定上线": "承诺"} {
-		d, _ := ghostDraftCheck(t, home, text, "--to", "c_wang", "--scenario", "ask_info")
+		d, _ := ghostDraftCheck(t, home, text, "--to", "c_wang")
 		if d.Gate.Approval != "required" || !strings.Contains(reasonTexts(d.Gate.Reasons), want) {
 			t.Errorf("%s: gate %+v", text, d.Gate)
 		}
 	}
 	// The same draft written as the agent needs no extra approval.
-	d, _ := ghostDraftCheck(t, home, "李工，报价我晚点发", "--to", "c_li", "--scenario", "ask_info")
+	d, _ := ghostDraftCheck(t, home, "李工，报价我晚点发", "--to", "c_li")
 	if hasReason(d.Gate.Reasons, "as_user_high_risk") {
 		t.Errorf("agent draft gated as ghostwriting: %+v", d.Gate)
 	}
@@ -241,7 +238,7 @@ func TestGhostwriteExternalAndMixed(t *testing.T) {
 	}
 	assertError(t, run(t, home, "policy", "apply", "--file", f), ExitUsage, "confirmation_required")
 	ok(t, home, nil, "policy", "apply", "--file", f, "--yes")
-	b := ghostBriefGet(t, home, "--to", "c_cust", "--scenario", "ask_info")
+	b := ghostBriefGet(t, home, "--to", "c_cust")
 	if b.Format.Identity != "agent" || !strings.Contains(strings.Join(b.Warnings, "\n"), "as_user_blocked_external") {
 		t.Fatalf("external via role: %+v %v", b.Format, b.Warnings)
 	}
@@ -250,12 +247,12 @@ func TestGhostwriteExternalAndMixed(t *testing.T) {
 		t.Fatalf("dry run without the external warning: %d %s", r.code, r.stdout)
 	}
 	enableAsUser(t, home, "c_cust")
-	b = ghostBriefGet(t, home, "--to", "c_cust", "--scenario", "ask_info")
+	b = ghostBriefGet(t, home, "--to", "c_cust")
 	if b.Format.Identity != "as_user" || !strings.Contains(strings.Join(b.Warnings, "\n"), "as_user_external") {
 		t.Fatalf("external via contact: %+v %v", b.Format, b.Warnings)
 	}
 	enableAsUser(t, home, "c_wang")
-	b = ghostBriefGet(t, home, "--to", "c_wang,c_li", "--scenario", "ask_info")
+	b = ghostBriefGet(t, home, "--to", "c_wang,c_li")
 	if b.Format.Identity != "agent" || !strings.Contains(strings.Join(b.Warnings, "\n"), "as_user_mixed") {
 		t.Fatalf("mixed: %+v %v", b.Format, b.Warnings)
 	}
@@ -321,23 +318,23 @@ func TestStyleCommands(t *testing.T) {
 func TestGhostwriteDirect(t *testing.T) {
 	home := ghostHome(t)
 	ok(t, home, nil, "contact", "add", "--id", "c_boss", "--name", "张总", "--role", "boss")
-	const bad = "王总，接口周四才能上，回调签名有问题，今天修完"
+	const bad = "王总，接口要延期到周四，回调签名出了问题，今天修完"
 
-	d, _ := ghostDraftCheck(t, home, bad, "--to", "c_wang", "--scenario", "bad_news")
+	d, _ := ghostDraftCheck(t, home, bad, "--to", "c_wang")
 	if hasReason(d.Gate.Reasons, "as_user_high_risk") {
 		t.Fatalf("agent: %+v", d.Gate)
 	}
 	setIdentity(t, home, "c_wang", "as_user")
-	d, _ = ghostDraftCheck(t, home, bad, "--to", "c_wang", "--scenario", "bad_news")
+	d, _ = ghostDraftCheck(t, home, bad, "--to", "c_wang")
 	if d.Gate.Approval != "required" || !hasReason(d.Gate.Reasons, "as_user_high_risk") {
 		t.Fatalf("as_user: %+v", d.Gate)
 	}
 	setIdentity(t, home, "c_wang", "as_user_direct")
-	b := ghostBriefGet(t, home, "--to", "c_wang", "--scenario", "bad_news")
+	b := ghostBriefGet(t, home, "--to", "c_wang")
 	if b.Format.Identity != "as_user_direct" || b.Format.Footer != "" {
 		t.Fatalf("direct brief: %+v", b.Format)
 	}
-	d, code := ghostDraftCheck(t, home, bad, "--to", "c_wang", "--scenario", "bad_news")
+	d, code := ghostDraftCheck(t, home, bad, "--to", "c_wang")
 	if d.Gate.Approval == "required" || code != ExitOK {
 		t.Fatalf("as_user_direct: %d %+v", code, d)
 	}
@@ -348,7 +345,7 @@ func TestGhostwriteDirect(t *testing.T) {
 		t.Fatalf("direct dry run for the boss: %d %s", r.code, r.stdout)
 	}
 	ok(t, home, nil, "contact", "update", "--id", "c_boss", "--identity-mode", "as_user_direct", "--yes")
-	b = ghostBriefGet(t, home, "--to", "c_boss", "--scenario", "status_update")
+	b = ghostBriefGet(t, home, "--to", "c_boss")
 	if b.Gate.Approval != "required" || !hasReason(b.Gate.Reasons, "boss_approval") || hasReason(b.Gate.Reasons, "as_user_high_risk") {
 		t.Fatalf("boss gate: %+v", b.Gate)
 	}
@@ -367,14 +364,14 @@ func TestGhostwritePlainText(t *testing.T) {
 		}
 		Voice struct{ Examples []struct{ Source string } }
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_wang", "--scenario", "ask_info", "--channel", "lark")
+	ok(t, home, &b, "brief", "get", "--to", "c_wang", "--channel", "lark")
 	if b.Format.Layout != "plain" || b.Format.Capabilities.Markdown || b.Format.Capabilities.Card {
 		t.Fatalf("format: %+v", b.Format)
 	}
 	if len(b.Voice.Examples) != 2 || b.Voice.Examples[0].Source != "contact:c_wang" || b.Voice.Examples[1].Source != "overall" {
 		t.Fatalf("examples, the person's first: %+v", b.Voice.Examples)
 	}
-	d, code := ghostDraftCheck(t, home, "王总：\\n- 接口延期\\n- **今天**修完\\n希望对你有帮助", "--to", "c_wang", "--scenario", "ask_info", "--channel", "lark")
+	d, code := ghostDraftCheck(t, home, "王总：\\n- 接口延期\\n- **今天**修完\\n希望对你有帮助", "--to", "c_wang", "--channel", "lark")
 	failed := false
 	for _, c := range d.Checks {
 		failed = failed || (c.Type == "agent_style" && !c.Pass)
@@ -382,7 +379,7 @@ func TestGhostwritePlainText(t *testing.T) {
 	if !failed || code != ExitRevise {
 		t.Fatalf("agent style: %d %+v", code, d)
 	}
-	d, code = ghostDraftCheck(t, home, "王总，好的，今天给您", "--to", "c_wang", "--scenario", "ask_info", "--channel", "lark")
+	d, code = ghostDraftCheck(t, home, "王总，好的，今天给您", "--to", "c_wang", "--channel", "lark")
 	if code != ExitOK {
 		t.Fatalf("plain draft: %d %+v", code, d)
 	}

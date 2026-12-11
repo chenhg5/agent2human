@@ -29,13 +29,16 @@ func (a *App) rootHelp() string {
 	// lists them with summaries.
 	groups := map[string][]string{}
 	for _, c := range a.Commands() {
+		if c.Hidden {
+			continue
+		}
 		if noun, verb, ok := strings.Cut(c.Name, " "); ok {
 			groups[noun] = append(groups[noun], verb)
 		}
 	}
 	done := map[string]bool{}
 	for _, c := range a.Commands() {
-		if c.Name == "help" {
+		if c.Name == "help" || c.Hidden {
 			continue // the --help line below says a2h help <command>
 		}
 		noun, _, _ := strings.Cut(c.Name, " ")
@@ -60,7 +63,7 @@ func (a *App) groupHelp(group string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "a2h %s — commands:\n\n", group)
 	for _, c := range a.Commands() {
-		if strings.HasPrefix(c.Name, group+" ") {
+		if strings.HasPrefix(c.Name, group+" ") && !c.Hidden {
 			fmt.Fprintf(&b, "  %-22s %s\n", c.Name, c.Summary)
 		}
 	}
@@ -117,6 +120,9 @@ func writeExamples(b *strings.Builder, examples []Example) {
 func writeFlags(b *strings.Builder, title string, flags []Flag) {
 	b.WriteString(title + ":\n")
 	for _, f := range flags {
+		if f.Hidden {
+			continue
+		}
 		name := "--" + f.Name
 		switch {
 		case len(f.Enum) > 0:

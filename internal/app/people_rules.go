@@ -225,7 +225,7 @@ func checkScopeExists(p *domain.Policy, scope string) error {
 	case "contact":
 		found = p.Contact(id) != nil
 	case "scenario":
-		found = p.Scenario(id) != nil
+		return scopeRemoved(scope)
 	case "platform":
 		found = domain.ValidatePlatformName(id) == nil // any platform name is a layer
 	}
@@ -277,9 +277,7 @@ func layerKnobs(p *domain.Policy, scope string) (**domain.Knobs, error) {
 			return &c.Knobs, nil
 		}
 	case "scenario":
-		if sc := p.Scenario(id); sc != nil {
-			return &sc.Knobs, nil
-		}
+		return nil, scopeRemoved(scope)
 	case "platform":
 		if domain.ValidatePlatformName(id) == nil {
 			return &p.PlatformLayerFor(id).Knobs, nil
@@ -313,7 +311,7 @@ func layerKnobs(p *domain.Policy, scope string) (**domain.Knobs, error) {
 		}
 		return &p.Locales[tag].Knobs, nil
 	default:
-		return nil, Invalid("invalid_scope", "settings hang on global, role:<id>, tag:<name>, group:<id>, contact:<id>, locale:<tag>, scenario:<id> or platform:<name>", "%q has no settings", scope)
+		return nil, Invalid("invalid_scope", "settings hang on global, role:<id>, tag:<name>, group:<id>, contact:<id>, locale:<tag> or platform:<name>", "%q has no settings", scope)
 	}
 	return nil, NotFound("scope_not_found", "check the id with a2h "+t+" list", "no %s %q", t, id)
 }
@@ -388,4 +386,11 @@ func mergePatch(target, patch map[string]any) map[string]any {
 		target[k] = v
 	}
 	return target
+}
+
+// scopeRemoved refuses new rules and settings on a scenario (removed in
+// v0.11).
+func scopeRemoved(scope string) *Error {
+	return Invalid("scope_removed", "put it on a person (contact:<id>), a chat (group:<id>), a tag (tag:<name>) or a message format (format.template) instead",
+		"%s: scenarios were removed in a2h v0.11; nothing new can be put on one", scope)
 }

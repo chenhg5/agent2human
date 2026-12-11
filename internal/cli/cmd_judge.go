@@ -92,7 +92,7 @@ func judgeCommands() []*Command {
 				{"a2h judge eval --file cases.json --cached", "reuse cached answers"},
 			},
 			Flags: []Flag{
-				{Name: "file", Type: FlagString, Required: true, Description: `JSON array of {"id","lang","to","scenario","text","fail":[rule ids]}; - reads stdin`},
+				{Name: "file", Type: FlagString, Required: true, Description: `JSON array of {"id","lang","to","text","fail":[rule ids]}; - reads stdin`},
 				{Name: "lang", Type: FlagString, Enum: []string{"zh", "en"}, Description: "Only the cases in this language"},
 				{Name: "cached", Type: FlagBool, Description: "Use cached answers (default: ask the judge every time)"},
 			},

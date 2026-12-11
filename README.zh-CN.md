@@ -10,7 +10,7 @@
 
 Claude Code 和 Codex 都能替你起草消息。一群 Agent 一起干活，一个找错人，一个把同一件事问了三遍，另一个跟客户说「周四一定交」。老板收到长篇汇报，客户收到随手写的消息，内部排期或 token 还可能被发出去。通讯录、个人偏好和可执行的规则，靠一段提示词很难管住。
 
-**a2h 是一个本地 CLI，数据存在一个 SQLite 文件里。** 你可以配置通用原则、关系角色、场景、通讯录和每个人的偏好。Agent 写之前用 `a2h brief get` 查「对这个人、这个场景该怎么说」，写完用 `a2h draft check` 按同一份策略逐条检查。
+**a2h 是一个本地 CLI，数据存在一个 SQLite 文件里。** 你可以配置通用原则、关系角色、消息格式、通讯录和每个人的偏好。Agent 写之前用 `a2h brief get` 查「对这个人该怎么说」，写完用 `a2h draft check` 按同一份策略逐条检查。
 
 ## 一条被 a2h 拦截的草稿
 
@@ -84,10 +84,10 @@ export A2H_HOME="$(mktemp -d)"
 a2h init
 a2h policy apply --file examples/people.yaml
 a2h contact find --query '张'
-a2h brief get --to c_zhang --scenario bad_news
+a2h brief get --to c_zhang
 ```
 
-查询会返回 `c_zhang`。简报会列出三行上限、禁止表情和审批要求。用同一个联系人和场景复现上面的两份草稿：
+查询会返回 `c_zhang`。简报会列出三行上限、禁止表情和审批要求。用同一个联系人复现上面的两份草稿：
 
 ```sh
 cat > "$A2H_HOME/before.json" <<'JSON'
@@ -98,9 +98,9 @@ cat > "$A2H_HOME/after.json" <<'JSON'
 JSON
 
 rc=0
-a2h draft check --to c_zhang --scenario bad_news --file "$A2H_HOME/before.json" --format json || rc=$?
+a2h draft check --to c_zhang --file "$A2H_HOME/before.json" --format json || rc=$?
 test "$rc" -eq 22
-a2h draft check --to c_zhang --scenario bad_news --file "$A2H_HOME/after.json" --format json
+a2h draft check --to c_zhang --file "$A2H_HOME/after.json" --format json
 ```
 
 **给 Agent 安装请看 [INSTALL.zh-CN.md](INSTALL.zh-CN.md)。** 里面有两种安装方式、Skill 安装和验证步骤。更多可运行案例见[上手教程](docs/quickstart.zh-CN.md)和[示例](examples/README.zh-CN.md)。
@@ -109,7 +109,7 @@ a2h draft check --to c_zhang --scenario bad_news --file "$A2H_HOME/after.json" -
 
 ```mermaid
 flowchart LR
-    A["原则"] --> B["角色"] --> C["场景"] --> D["渠道"] --> E["联系人"]
+    A["原则"] --> B["角色"] --> D["渠道"] --> E["联系人"]
     E --> F["a2h brief get"] --> G["Agent 起草"] --> H["a2h draft check"]
 ```
 
@@ -131,8 +131,8 @@ a2h 合成各层策略，生成带来源的简报、对成稿执行的检查项�
 | `a2h contact find\|get\|list` | 查找联系人和关系；`find --about` 给出某件事该找谁；`find --account` 查出某个平台账号是谁。联系人和账号管理见 `a2h contact`。 |
 | `a2h group …` · `a2h attribute …` | 项目、团队和群，以及每个成员在里面担任什么；客户等级这类自定义属性。群可以作为收件对象。 |
 | `a2h contact reach` · `a2h platform list` | 在某个平台上怎么找到这个人（账号不打码、免打扰时段）；已知平台及其字段。 |
-| `a2h role\|scenario\|rule list\|get` | 查询策略目录。 |
-| `a2h brief get` | 按收件人、场景和可选渠道生成简报。 |
+| `a2h role\|rule\|format list\|get` | 查询策略目录。 |
+| `a2h brief get` | 按收件人和可选渠道生成简报，并给出要用的消息格式。 |
 | `a2h draft check` | 对草稿执行程序化检查，返回 `check_id`。 |
 | `a2h message log add\|list\|get\|prune` | 记录用任何方式发出的消息，并查看记录。 |
 | `a2h schema [command]` · `a2h version` | 发现命令或验证当前 CLI。 |

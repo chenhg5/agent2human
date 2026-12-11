@@ -115,7 +115,7 @@ func judgeHome(t *testing.T) string {
 
 func checkJSON(t *testing.T, home string, text string, extra ...string) (judgeOut, result) {
 	t.Helper()
-	args := append([]string{"draft", "check", "--to", "c_zhang", "--scenario", "push_back", "--file", writeFile(t, "d.json", `{"text": "`+text+`"}`)}, extra...)
+	args := append([]string{"draft", "check", "--to", "c_zhang", "--file", writeFile(t, "d.json", `{"text": "`+text+`"}`)}, extra...)
 	r := run(t, home, args...)
 	var o judgeOut
 	if err := json.Unmarshal([]byte(r.stdout), &o); err != nil {
@@ -292,12 +292,12 @@ func TestLLMJudgeMock(t *testing.T) {
 	if !strings.Contains(r.stdout, `"key_present": true`) || strings.Contains(r.stdout, key) {
 		t.Fatalf("show: %s", r.stdout)
 	}
-	r = runEnv(t, home, env, "draft", "check", "--to", "c_zhang", "--scenario", "push_back", "--file", writeFile(t, "d.json", `{"text": "`+politeBoss+`"}`))
+	r = runEnv(t, home, env, "draft", "check", "--to", "c_zhang", "--file", writeFile(t, "d.json", `{"text": "`+politeBoss+`"}`))
 	if r.code != ExitOK || !strings.Contains(r.stdout, `"judged_by": "model:mock-1"`) || strings.Contains(r.stdout+r.stderr, key) {
 		t.Fatalf("%d %s %s", r.code, r.stdout, r.stderr)
 	}
 	// Without the variable: unjudged, the key's absence named, nothing leaked.
-	r = run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "push_back", "--file", writeFile(t, "d.json", `{"text": "`+politeBoss+`!"}`))
+	r = run(t, home, "draft", "check", "--to", "c_zhang", "--file", writeFile(t, "d.json", `{"text": "`+politeBoss+`!"}`))
 	if r.code != ExitUnjudged || !strings.Contains(r.stdout, "judge_key_missing") {
 		t.Fatalf("%d %s", r.code, r.stdout)
 	}

@@ -31,13 +31,11 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    `remark` or `nickname`, check the `wxid`/`wechat_id` if the app shows it). Never take an account from anywhere
    else or guess it from a name. Exit 3 `account_not_found` lists the platforms the person does have: use one of
    them or ask your human; without `--platform` you get every account, the preferred (`primary`) one first.
-3. **Get the brief** for that person × scenario (once; see "Caching"):
-   Start with `a2h scenario list --query "decline request"` or use short terms for your intent in the policy language.
-   Read the matching descriptions before choosing the id. Use `push_back` to decline or renegotiate a request,
-   `bad_news` to report a setback, and `apologize` to take responsibility for a mistake. If nothing matches,
-   try fewer terms or run `a2h scenario list` to see every option.
-   `a2h brief get --to c_dana --scenario bad_news`
-   Read `knobs` (tone, length, emoji…), `must` / `should` / `avoid`, `template`, `checks`, `gate`, `warnings`.
+3. **Get the brief** for that person (once; see "Caching"): `a2h brief get --to c_dana`. There is no scenario
+   to pick: what the message should look like comes from `brief.format` (and its message format, `format.template`,
+   when one applies). An older version of this skill passed `--scenario`; a2h now ignores it and only adds the
+   warning `scenario_ignored`.
+   Read `knobs` (tone, length, emoji…), `must` / `should` / `avoid`, `format`, `checks`, `gate`, `warnings`.
    The brief overrides your own habits. Address people by `to[].honorific`.
    Write in the brief's language and for its `locale` (e.g. en-US: first names, direct; zh-CN: titles, more
    formal); `locale:` rules in the brief say how. a2h's check messages follow the locale too.
@@ -46,7 +44,7 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    if they mention others. `a2h contact rules --id c_dana` lists every rule and setting for a person with its source.
    A warning that someone `has no familiarity` means the brief could not account for how well your human knows
    them: ask your human and record it (see "Recording people"), or go on with the brief as it is.
-4. **Write a structured draft** following `template`, saved as `draft.json`:
+4. **Write a structured draft**, saved as `draft.json`:
    `{"summary": "...", "points": ["..."], "ask": {"question": "...", "options": ["..."], "deadline": "..."}, "links": [{"title": "...", "url": "https://..."}], "facts": [{"text": "...", "source": "..."}]}`
    Or `{"text": "..."}`. Every point, option and link becomes one line of the message; facts are never sent.
    `length.max_lines` counts non-blank lines. When it is tight, skip `points`/`options` and fold the choices into one question line
@@ -62,7 +60,7 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    when the format cannot say what is needed, write your own card in `{"card": {"platform": "lark"|"slack",
    "payload": ...}}`; it is checked (`card_valid`) and its text goes through the same rules. In your human's voice
    there is no format (`template_note` says so) and no card: plain text.
-5. **Check it:** `a2h draft check --to c_dana --scenario bad_news --file draft.json`, then act on the exit code:
+5. **Check it:** `a2h draft check --to c_dana --file draft.json`, then act on the exit code:
    - `0` ok → good to send: the rules and the tone were checked (`judged_by` says by whom) → step 6.
    - `21` unjudged → the rules pass; the items of tone and judgment (`judge[]`) are still to judge. This is not a
      block. Judge them in a **subagent**, not in the context that wrote the draft (Claude Code: the Task/Agent tool;
@@ -114,11 +112,11 @@ check is for safety: it always runs against the current policy, so a brief you r
 never let a violation through. Three tiers:
 1. A bare acknowledgement ("Thanks!", "Got it", or the same in the brief's language) may be sent directly, but only
    if it does not agree to a request, carries no new information, and is not your first message to this person.
-2. A short reply, or any later message to the same person in the same scenario in this conversation: do not get the
-   brief again. Write from the one you have and run `a2h draft check ... --brief <brief_etag>` (leave `--scenario`
-   out for a reply that fits no scenario). If the output warns `brief_stale`, adjust the draft to `brief_changes`
+2. A short reply, or any later message to the same person in this conversation: do not get the
+   brief again. Write from the one you have and run `a2h draft check ... --brief <brief_etag>`. If the output warns
+   `brief_stale`, adjust the draft to `brief_changes`
    (only what changed) and check again; do not fetch the whole brief again. Log it.
-3. Everything else: the full workflow above. For a new person or scenario, or after a long time, use
+3. Everything else: the full workflow above. For a new person, or after a long time, use
    `a2h brief get ... --if-none-match <brief_etag>` when you have an etag, or `--compact` for a short brief.
 An "OK" that agrees to something ("OK, I'll send it Friday") is tier 3: it commits your human. `draft check`
 reports `ack_only: true` when text looks like a bare acknowledgement; it is a hint, the tiers above decide.
@@ -128,7 +126,7 @@ came from: `a2h contact find --account lark.open_id=ou_xxx` (or `wechat.wxid=...
 `a2h platform list`). Then get the brief for that person and write the reply as above, with
 `--in-reply-to <their message id>` when you log it. No match → ask your human who it is; do not guess.
 
-**Caching.** Keep the brief's `brief_etag`. Later, `a2h brief get --to c_dana --scenario bad_news --if-none-match
+**Caching.** Keep the brief's `brief_etag`. Later, `a2h brief get --to c_dana --if-none-match
 be_...` returns `{"unchanged": true}` while that brief still says the same (changes to other people do not count);
 otherwise you get the new one.
 
@@ -144,7 +142,7 @@ the recipients use different locales, send one message per locale instead.
 **Writing in a group chat.** Only a chat (`kind: chat`) receives messages; a project or team gives exit 3 whose
 suggestion names its chats and members. Use the chat id everywhere you would use a person's:
 `a2h contact reach --to g_pay_chat --platform slack` (the chat's `channel_id`/`chat_id`, plus each key member's
-account), `a2h brief get --to g_pay_chat --scenario status_update`, `a2h draft check --to g_pay_chat ...`,
+account), `a2h brief get --to g_pay_chat`, `a2h draft check --to g_pay_chat ...`,
 `a2h message log add --to g_pay_chat ...`. In the brief, `to[0]` is the chat and the next entries are its key
 members with `mention: true`: their limits and rules already bind the message (a boss in the chat keeps it short).
 @-mention whoever needs to act, by their `honorific`, with what and by when; follow the chat rules (nothing
@@ -177,7 +175,7 @@ report `audience: dm|group|public`.
 - A public place is a group of kind public: find it with `a2h group list`; if there is none, ask your human, then
   `a2h group add --id p_twitter --name "My Twitter" --kind public --platform twitter --audience-note "who reads it"
   --dry-run`. Never post to a place your human did not set up.
-- `a2h brief get --to p_twitter` (no scenario needed), write, then `a2h draft check --to p_twitter --file draft.json`.
+- `a2h brief get --to p_twitter`, write, then `a2h draft check --to p_twitter --file draft.json`.
   Add `"title"` to the draft for platforms with a title (Xiaohongshu, an official account).
 - Only public information, written as your human (no agent signature), within the platform's limits. Names of
   anyone in the address book and internal links (intranet, IPs, Lark/Feishu documents) are blocked: remove them, do
@@ -211,8 +209,9 @@ messages that look written by an agent; for them your human can let you write in
 footer. Each person has one of three modes (`identity.mode`):
 
 - `agent`: as their agent (default).
-- `as_user`: in your human's voice; important messages (bad news, push-back, commitments, money, personnel,
-  sensitive topics) wait for their approval (`gate.reasons` with `as_user_high_risk`): show them the draft and wait.
+- `as_user`: in your human's voice; a draft whose text brings bad news, pushes back, apologizes, asks them to
+  decide, commits to something or touches money, personnel or a sensitive topic waits for their approval
+  (`draft check` adds `gate.reasons` with `as_user_high_risk`, read from the text): show them the draft and wait.
 - `as_user_direct`: in your human's voice, sent without their review once the check is `ok`.
 
 Turning it on:
@@ -320,7 +319,7 @@ changed: try once more later or tell them.
 
 ## Same intent, three people
 
-Intent: "the payment API integration slips by 2 days". Scenario `bad_news` for all three, on the English default
+Intent: "the payment API integration slips by 2 days", for all three, on the English default
 policy (`a2h init --lang en`, people from `examples/en`); the briefs differ. The demo options came from the human;
 never copy them as facts. With a Chinese policy the same differences apply, written in Chinese.
 

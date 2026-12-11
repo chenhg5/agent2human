@@ -178,7 +178,7 @@ func ruleEditCommands() []*Command {
 				{"a2h knob set --scope tag:key_account --unset emoji", "back to the wider layers' value"},
 			},
 			Flags: []Flag{
-				{Name: "scope", Type: FlagString, Required: true, Description: "global, role:<id>, tag:<name>, group:<id>, contact:<id>, locale:<tag>, scenario:<id> or platform:<name>"},
+				{Name: "scope", Type: FlagString, Required: true, Description: "global, role:<id>, tag:<name>, group:<id>, contact:<id>, locale:<tag> or platform:<name>"},
 				{Name: "set", Type: FlagString, Repeatable: true, Description: "path=value, e.g. formality=4 or length.max_lines=3 (see docs/policy.md)"},
 				{Name: "unset", Type: FlagString, Repeatable: true, Description: "Setting path to clear"},
 				{Name: "yes", Type: FlagBool, Default: false, Description: "Confirm turning on ghostwriting (identity.mode) after the user agreed"},

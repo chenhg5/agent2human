@@ -344,7 +344,7 @@ func TestChatBriefCLI(t *testing.T) {
 	home := groupHome(t)
 	ok(t, home, nil, "group", "update", "--id", "g_pay_chat", "--locale", "zh-CN")
 	var b briefOut
-	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat", "--scenario", "status_update")
+	ok(t, home, &b, "brief", "get", "--to", "g_pay_chat")
 	if len(b.To) != 2 || b.To[0].Kind != "chat" || b.To[1].ID != "c_zhang" || !b.To[1].Mention || b.To[1].Via != "g_pay_chat" {
 		t.Fatalf("to: %+v", b.To)
 	}
@@ -356,7 +356,7 @@ func TestChatBriefCLI(t *testing.T) {
 	if k := b.Knobs["length.max_lines"]; k.Value != float64(6) || k.From != "role:boss" {
 		t.Errorf("max_lines %+v", k)
 	}
-	e := assertError(t, run(t, home, "brief", "get", "--to", "g_pay", "--scenario", "status_update"), ExitNotFound, "not_a_chat")
+	e := assertError(t, run(t, home, "brief", "get", "--to", "g_pay"), ExitNotFound, "not_a_chat")
 	if !strings.Contains(e["suggestion"].(string), "g_pay_chat") {
 		t.Errorf("suggestion %v", e["suggestion"])
 	}
@@ -369,7 +369,7 @@ func TestFamiliarityBriefCLI(t *testing.T) {
 	get := func(level string) briefOut {
 		ok(t, home, nil, "contact", "update", "--id", "c_zhang", "--familiarity", level)
 		var b briefOut
-		ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "status_update")
+		ok(t, home, &b, "brief", "get", "--to", "c_zhang")
 		return b
 	}
 	closeB, strangerB := get("close"), get("stranger")

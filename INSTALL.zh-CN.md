@@ -184,7 +184,7 @@ test -f "$A2H_SRC/examples/en/people.yaml"
 a2h policy validate --file "$A2H_SRC/examples/people.yaml" --format json
 a2h policy apply --file "$A2H_SRC/examples/people.yaml" --format json
 a2h contact find --query '张' --format json
-a2h brief get --to c_zhang --scenario bad_news --format json
+a2h brief get --to c_zhang --format json
 ```
 
 每条命令都应该返回 `0`：校验结果为 `"valid": true`，查找结果里有 `c_zhang`，简报里有三行上限和需要审批。
@@ -193,17 +193,16 @@ a2h brief get --to c_zhang --scenario bad_news --format json
 check_example() {
   expected=$1
   contact=$2
-  scenario=$3
-  example=$4
+  example=$3
   rc=0
-  a2h draft check --to "$contact" --scenario "$scenario" \
+  a2h draft check --to "$contact" \
     --file "$A2H_SRC/examples/drafts/$example.json" --format json || rc=$?
   printf '%s: exit %s (expected %s)\n' "$example" "$rc" "$expected"
   test "$rc" -eq "$expected"
 }
-check_example 0 c_li ask_info pass &&
-  check_example 20 c_zhang status_update revise &&
-  check_example 22 c_zhang bad_news blocked
+check_example 0 c_li pass &&
+  check_example 20 c_zhang revise &&
+  check_example 22 c_zhang blocked
 ```
 
 三份草稿的结论应该分别是 `pass`（0）、`revise`（20）和 `blocked`（22）。函数里先接住预期的非零退出码，所以在开了 `set -e` 的脚本里也能用。参数错误等 CLI 错误使用其他退出码，并在 stderr 输出 JSON。完整的退出码见 [CLI 参考](docs/cli.md#exit-codes)。

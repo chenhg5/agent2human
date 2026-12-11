@@ -44,7 +44,7 @@ func voiceCommands() []*Command {
 				{Name: "reason", Type: FlagString, Enum: domain.VoiceReasons, Description: reasons},
 				{Name: "note", Type: FlagString, Description: "One sentence on why"},
 				{Name: "kind", Type: FlagString, Enum: domain.VoiceKinds, Description: "voice (how it is said) or content (what is said); from --reason by default"},
-				{Name: "scenario", Type: FlagString, Description: "Scenario id, when known"},
+				scenarioFlag,
 				{Name: "channel", Type: FlagString, Description: "Platform, when known"},
 			},
 			Mutates: true, Decides: true, ExitCodes: write,

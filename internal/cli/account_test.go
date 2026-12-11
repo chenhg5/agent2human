@@ -263,11 +263,11 @@ func TestBriefChannelReach(t *testing.T) {
 			Reach []map[string]any
 		}
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "push_back", "--channel", "wechat")
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--channel", "wechat")
 	if len(b.To) != 1 || len(b.To[0].Reach) != 1 || b.To[0].Reach[0]["wxid"] != "wxid_zhang" {
 		t.Fatalf("brief reach on wechat: %+v", b.To)
 	}
-	r := run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "push_back", "--channel", "email")
+	r := run(t, home, "brief", "get", "--to", "c_zhang", "--channel", "email")
 	if strings.Contains(r.stdout, `"reach"`) {
 		t.Fatalf("no reach for a channel that is not a platform the contact uses: %s", r.stdout)
 	}

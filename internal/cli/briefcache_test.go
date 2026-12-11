@@ -11,12 +11,12 @@ func TestBriefEtagCache(t *testing.T) {
 		BriefEtag string `json:"brief_etag"`
 		Unchanged bool
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "status_update")
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang")
 	etag := b.BriefEtag
 	if !strings.HasPrefix(etag, "be_") {
 		t.Fatalf("etag %q", etag)
 	}
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "status_update", "--if-none-match", etag)
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--if-none-match", etag)
 	if !b.Unchanged || b.BriefEtag != etag {
 		t.Fatalf("if-none-match unchanged: %+v", b)
 	}
@@ -26,13 +26,13 @@ func TestBriefEtagCache(t *testing.T) {
 		BriefEtag string `json:"brief_etag"`
 		Unchanged bool
 	}{}
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "status_update", "--if-none-match", etag)
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--if-none-match", etag)
 	if !b.Unchanged {
 		t.Fatal("unrelated change invalidated the brief")
 	}
 	// Compact is less than half.
-	full := run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "status_update").stdout
-	short := run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "status_update", "--compact").stdout
+	full := run(t, home, "brief", "get", "--to", "c_zhang").stdout
+	short := run(t, home, "brief", "get", "--to", "c_zhang", "--compact").stdout
 	if len(short)*2 > len(full) || !strings.Contains(short, etag) {
 		t.Errorf("compact %d bytes vs full %d", len(short), len(full))
 	}
@@ -40,7 +40,7 @@ func TestBriefEtagCache(t *testing.T) {
 	// The boss's limit tightens: --if-none-match returns the full brief, and
 	// draft check --brief warns brief_stale with just the change.
 	ok(t, home, nil, "contact", "update", "--id", "c_zhang", "--familiarity", "close")
-	r := run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "status_update", "--if-none-match", etag)
+	r := run(t, home, "brief", "get", "--to", "c_zhang", "--if-none-match", etag)
 	if strings.Contains(r.stdout, `"unchanged"`) || !strings.Contains(r.stdout, `"must"`) {
 		t.Fatalf("changed brief: %s", r.stdout)
 	}
@@ -53,7 +53,7 @@ func TestBriefEtagCache(t *testing.T) {
 		} `json:"brief_changes"`
 		Brief *struct{} `json:"brief"`
 	}
-	r = run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "status_update", "--brief", etag, "--file", writeFile(t, "d.json", `{"text": "张总，支付接口今晚 22:00 发版。"}`))
+	r = run(t, home, "draft", "check", "--to", "c_zhang", "--brief", etag, "--file", writeFile(t, "d.json", `{"text": "张总，支付接口今晚 22:00 发版。"}`))
 	decodeInto(t, r.stdout, &d)
 	fields := map[string]bool{}
 	for _, c := range d.BriefChanges {
@@ -63,7 +63,7 @@ func TestBriefEtagCache(t *testing.T) {
 		t.Fatalf("stale check: %s", r.stdout)
 	}
 	// The current etag: no warning, no changes.
-	r = run(t, home, "draft", "check", "--to", "c_zhang", "--scenario", "status_update", "--brief", d.BriefEtag, "--file", writeFile(t, "d.json", `{"text": "收到"}`))
+	r = run(t, home, "draft", "check", "--to", "c_zhang", "--brief", d.BriefEtag, "--file", writeFile(t, "d.json", `{"text": "收到"}`))
 	if strings.Contains(r.stdout, "brief_stale") {
 		t.Errorf("fresh etag warned: %s", r.stdout)
 	}

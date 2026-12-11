@@ -46,9 +46,11 @@ var CheckTypes = map[string]map[string]string{
 	// public_post pack's public_no_internal_links rule.
 	"internal_links": {},
 	// ghostwrite_risk: a rule with it asks for approval (never blocks) when
-	// a ghostwritten draft is in one of scenarios, or makes a commitment or
-	// touches money, personnel or a sensitivity category (the default packs'
-	// as_user_high_risk rule). categories is filled in by the brief.
+	// a ghostwritten draft brings bad news, pushes back, apologizes, asks for
+	// a decision, makes a commitment or touches money, personnel or a
+	// sensitivity category (the default packs' as_user_high_risk rule).
+	// categories is filled in by the brief; scenarios (before v0.11) is
+	// read and ignored.
 	"ghostwrite_risk": {"scenarios": "strings?", "categories": "categories?"},
 	// voice_match is added by a2h to ghostwriting (as_user) briefs as a
 	// hint that never changes the verdict.

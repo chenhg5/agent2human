@@ -12,7 +12,7 @@ locale: en-US
 
 # A locale layer holds ways of writing (how people are addressed, how
 # directly you say no, which words read as promises), not translations.
-# Order: global, then locale, role chain, scenario, channel, contact.
+# Order: global, then locale, role chain, channel, contact.
 locales:
   en-US:
     description: US workplace habits
@@ -29,10 +29,10 @@ locales:
         strength: should
         enforcement: [guide]
 
-# Line limits leave room for every scenario template (a bad_news draft with
-# two options needs 6 lines; see the consistency test); length is mainly
-# limited by max_chars. Global defaults. More specific layers (role chain →
-# scenario → channel → contact) override these; numeric limits only tighten.
+# Line limits leave room for a short structured draft; length is mainly
+# limited by max_chars (a message format's slots carry their own limits).
+# Global defaults. More specific layers (role chain → channel → contact)
+# override these; numeric limits only tighten.
 knobs:
   formality: 3
   directness: 3
@@ -67,7 +67,7 @@ packs:
     scopes: [audience:public]
 
 # Familiarity: independent of role, and only relative: it shifts what the
-# earlier layers produced, clamped to 1-5. A scenario, channel or contact
+# earlier layers produced, clamped to 1-5. A channel or contact
 # that sets a tone knob outright wins.
 familiarity:
   stranger:
@@ -158,43 +158,6 @@ sensitivity:
     terms: [roadmap, unreleased, beta program, launch plan, upcoming feature, product plan]
     description: Product plans and launch dates not yet announced
 
-scenarios:
-  - id: ask_info
-    name: Ask for information
-    description: You need a fact, a file or an answer
-    template: [context, question, deadline]
-  - id: status_update
-    name: Status update
-    description: Share progress; no decision needed
-    template: [summary, progress, risks, next_steps]
-  - id: request_decision
-    name: Request a decision
-    description: The reader has to choose between options
-    template: [summary, options, recommendation, deadline]
-  - id: bad_news
-    name: Deliver bad news
-    description: Flag a setback such as a missed milestone, an outage, or an overspend, and explain the impact and recovery plan
-    template: [summary, impact, plan, ask]
-  - id: follow_up
-    name: Follow up
-    description: An earlier request has not been answered
-    template: [reference, ask, deadline]
-    knobs: {length: {level: very_short}}
-  - id: push_back
-    name: Push back
-    description: Decline a new request or renegotiate its scope or timing, and offer a workable alternative when you can
-    template: [summary, reason, alternative]
-  - id: apologize
-    name: Apologize
-    description: Own a mistake your team made, acknowledge who it affected, and explain what you will do to make it right
-    template: [acknowledge, impact, fix, prevention]
-  - id: thanks
-    name: Say thanks
-    description: Thank someone for specific help
-    template: [specific_help, impact]
-    knobs: {warmth: 5}
-
-
 rules:
   # --- 3 rules every message is checked against (global; change, turn off or remove them like any other) ---
   - id: no_insults
@@ -229,11 +192,11 @@ rules:
     scope: global
     when: as_user
     category: approval
-    statement: You see bad news, push-back, apologies and requests for a decision sent as you first, and anything sent as you that makes a commitment or touches money, personnel or something sensitive
+    statement: You see a message sent as you first when its text brings bad news, pushes back, apologizes, asks for a decision, makes a commitment, or touches money, personnel or something sensitive
     why: Words sent in your voice cannot be taken back; people set to "send as me without review" skip this
     strength: must
     enforcement: [approval, check]
-    check: {type: ghostwrite_risk, scenarios: [bad_news, push_back, apologize, request_decision]}
+    check: {type: ghostwrite_risk}
   - id: as_user_sounds_like_you
     scope: global
     when: as_user
@@ -405,32 +368,6 @@ rules:
     statement: Make praise specific; say what they did and what it changed
     strength: should
     enforcement: [guide]
-
-  # --- scenario rules ---
-  - id: bad_news_early
-    scope: scenario:bad_news
-    category: content
-    statement: Deliver bad news up front, with the scope of the impact and the recovery plan; do not downplay it
-    strength: must
-    enforcement: [guide, judge]
-  - id: follow_up_reference
-    scope: scenario:follow_up
-    category: content
-    statement: When following up, point to the original request (date or link) and stay polite and blame-free
-    strength: should
-    enforcement: [guide, judge]
-  - id: push_back_alternative
-    scope: scenario:push_back
-    category: content
-    statement: When pushing back, decline clearly, give a short reason and offer a workable alternative
-    strength: should
-    enforcement: [guide, judge]
-  - id: apologize_no_excuses
-    scope: scenario:apologize
-    category: tone
-    statement: Start an apology by owning the problem, not by explaining it away
-    strength: should
-    enforcement: [guide, judge]
 
   # --- familiarity rules ---
   - id: familiarity_stranger_intro
