@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/policy"
@@ -124,7 +125,11 @@ func (s *Service) applyPack(ctx context.Context, st port.Store, pack *policy.Pac
 		return res, nil
 	}
 	_, hash := policy.Snapshot(merged)
-	if res.PolicyVersion, err = st.SavePolicy(ctx, merged, port.PolicyRecord{Hash: hash, Source: source, Changes: changes}); err != nil {
+	rec := s.record(port.PolicyRecord{Hash: hash, Source: source, Changes: changes})
+	if confirm && len(g.warnings) > 0 {
+		rec.Consent = strings.Join(g.warnings, "\n")
+	}
+	if res.PolicyVersion, err = st.SavePolicy(ctx, merged, rec); err != nil {
 		return nil, Internal(err, "nothing was changed; report this as a bug")
 	}
 	return res, nil

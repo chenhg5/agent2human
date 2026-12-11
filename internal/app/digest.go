@@ -1,0 +1,209 @@
+package app
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/i18n"
+)
+
+// Digest is a look back over a stretch of time (a week by default) that an
+// agent can send the user: what went out in their name, what went wrong,
+// what waits for them, and what risky changes they agreed to, and where.
+type Digest struct {
+	Since string `json:"since"` // RFC 3339
+	Until string `json:"until"`
+	Lang  string `json:"lang"`
+	Sent  struct {
+		Total  int `json:"total"`
+		Agent  int `json:"agent"`   // signed as the agent
+		AsUser int `json:"as_user"` // written as the user (either ghostwriting mode)
+	} `json:"sent"`
+	// Problems are sent messages with a flag: sent without a check, without
+	// a required approval, or changed after the check.
+	Problems struct {
+		Unchecked       int             `json:"unchecked"`
+		ApprovalMissing int             `json:"approval_missing"`
+		TextChanged     int             `json:"text_changed_after_check"`
+		Messages        []DigestMessage `json:"messages"`
+	} `json:"problems"`
+	Approvals struct {
+		Pending []DigestApproval `json:"pending"` // waiting now, whenever asked
+		Decided []DigestApproval `json:"decided"` // decided in the window
+	} `json:"approvals"`
+	PeopleToConfirm int `json:"people_to_confirm"`
+	// RiskyChanges are policy versions in the window that needed the
+	// user's confirmation.
+	RiskyChanges []domain.PolicyVersion `json:"risky_changes"`
+	// Link is a sign-in link that opens To do (a2h ui ensure); the CLI fills
+	// it in when it can start the workbench.
+	Link string `json:"link,omitempty"`
+	// Text is the digest as a few lines to send the user, problems first.
+	Text string `json:"text"`
+}
+
+// DigestMessage is one sent message with a problem.
+type DigestMessage struct {
+	ID      string   `json:"id"`
+	At      string   `json:"created_at"`
+	To      []string `json:"to"`
+	Flags   []string `json:"flags"`
+	Preview string   `json:"preview,omitempty"`
+}
+
+// DigestApproval is one draft that waits for, or was decided by, the user.
+type DigestApproval struct {
+	ID         string `json:"id"`
+	Status     string `json:"status"`
+	CreatedAt  string `json:"created_at"`
+	DecidedAt  string `json:"decided_at,omitempty"`
+	DecidedVia string `json:"decided_via,omitempty"`
+	Said       string `json:"said,omitempty"`
+}
+
+// Digest summarizes the time since (a date, RFC 3339 time or a span such as
+// 7d; default 7d). It reads only; a2h never sends it by itself.
+func (s *Service) Digest(since string) (*Digest, error) {
+	if since == "" {
+		since = "7d"
+	}
+	from, err := parseTimeArg("since", since)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	d := &Digest{Since: from, Until: time.Now().UTC().Format(time.RFC3339), Lang: policyLang(p), RiskyChanges: []domain.PolicyVersion{}}
+	d.Problems.Messages = []DigestMessage{}
+	d.Approvals.Pending, d.Approvals.Decided = []DigestApproval{}, []DigestApproval{}
+
+	msgs, err := s.ListMessages(domain.MessageFilter{Since: from})
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range msgs {
+		if m.Status != "sent" {
+			continue
+		}
+		d.Sent.Total++
+		if domain.IsGhostwrite(m.Identity) {
+			d.Sent.AsUser++
+		} else {
+			d.Sent.Agent++
+		}
+		if m.Unchecked {
+			d.Problems.Unchecked++
+		}
+		if m.ApprovalMissing {
+			d.Problems.ApprovalMissing++
+		}
+		if m.TextChangedAfterCheck {
+			d.Problems.TextChanged++
+		}
+		if len(m.Flags()) > 0 {
+			d.Problems.Messages = append(d.Problems.Messages, DigestMessage{ID: m.ID, At: m.CreatedAt, To: m.To, Flags: m.Flags(), Preview: m.Preview})
+		}
+	}
+
+	st, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	ctx := context.Background()
+	aps, err := st.ListApprovals(ctx, "")
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	for _, a := range aps {
+		da := DigestApproval{ID: a.ID, Status: a.Status, CreatedAt: a.CreatedAt, DecidedAt: a.DecidedAt, DecidedVia: a.DecidedVia, Said: a.Said}
+		switch {
+		case a.Status == "pending":
+			d.Approvals.Pending = append(d.Approvals.Pending, da)
+		case a.DecidedAt >= from:
+			d.Approvals.Decided = append(d.Approvals.Decided, da)
+		}
+	}
+	if v, err := s.GetSetup(); err == nil && !v.Done {
+		d.PeopleToConfirm = v.Progress.Guessed + v.Progress.Pending
+	}
+	vs, err := st.ListPolicyVersions(ctx, from, 0)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	for _, v := range vs {
+		if v.Consent != "" {
+			d.RiskyChanges = append(d.RiskyChanges, v)
+		}
+	}
+	d.Text = d.render("")
+	return d, nil
+}
+
+// SetLink adds the sign-in link to the digest and its text.
+func (d *Digest) SetLink(link string) {
+	d.Link = link
+	d.Text = d.render(link)
+}
+
+// render writes the digest as a few lines for the user: problems first,
+// then what waits, then what went out; "all fine" when nothing needs them.
+func (d *Digest) render(link string) string {
+	t := func(key string, args ...any) string { return i18n.T(d.Lang, key, args...) }
+	var lines []string
+	pr := d.Problems
+	if n := pr.Unchecked + pr.ApprovalMissing + pr.TextChanged; n > 0 {
+		var parts []string
+		if pr.ApprovalMissing > 0 {
+			parts = append(parts, t("digest.approval_missing", pr.ApprovalMissing))
+		}
+		if pr.Unchecked > 0 {
+			parts = append(parts, t("digest.unchecked", pr.Unchecked))
+		}
+		if pr.TextChanged > 0 {
+			parts = append(parts, t("digest.text_changed", pr.TextChanged))
+		}
+		lines = append(lines, t("digest.problems", len(pr.Messages), strings.Join(parts, t("digest.sep"))))
+	}
+	if n := len(d.Approvals.Pending); n > 0 {
+		lines = append(lines, t("digest.pending", n))
+	}
+	if d.PeopleToConfirm > 0 {
+		lines = append(lines, t("digest.people", d.PeopleToConfirm))
+	}
+	for _, v := range d.RiskyChanges {
+		line := t("digest.risky", v.CreatedAt[:10], firstLine(v.Consent), viaName(d.Lang, v.Via))
+		if v.Said != "" {
+			line += t("digest.said", v.Said)
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		lines = append(lines, t("digest.all_fine"))
+	}
+	sent := t("digest.sent", d.Sent.Total, d.Sent.Agent, d.Sent.AsUser)
+	if n := len(d.Approvals.Decided); n > 0 {
+		sent += t("digest.decided", n)
+	}
+	lines = append(lines, sent)
+	if link != "" {
+		lines = append(lines, t("digest.link", link))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func firstLine(s string) string {
+	s, _, _ = strings.Cut(s, "\n")
+	return strings.TrimPrefix(s, "still_approve: ")
+}
+
+func viaName(lang, via string) string {
+	if via == "" {
+		via = domain.ViaCLI
+	}
+	return i18n.T(lang, "via."+via)
+}

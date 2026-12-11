@@ -9,7 +9,25 @@ type PolicyVersion struct {
 	CreatedAt    string `json:"created_at"`
 	SnapshotHash string `json:"snapshot_hash"`
 	Source       string `json:"source"`
+	// Via is where the change was made: cli, web or chat ("" before v0.8).
+	Via string `json:"via,omitempty"`
+	// Said is the user's own words when they agreed in a conversation.
+	Said string `json:"said,omitempty"`
+	// Consent is what the user confirmed when the change needed it (the
+	// warning they agreed to); empty for ordinary changes.
+	Consent string `json:"consent,omitempty"`
 }
+
+// Decision channels: where the user made a decision. This is a trail,
+// not proof.
+const (
+	ViaCLI  = "cli"
+	ViaWeb  = "web"
+	ViaChat = "chat"
+)
+
+// DecisionVias are the places a decision can be recorded as made.
+var DecisionVias = []string{ViaCLI, ViaWeb, ViaChat}
 
 // PolicyVersionID formats a policy version sequence number as pv_0001.
 func PolicyVersionID(seq int64) string { return fmt.Sprintf("pv_%04d", seq) }

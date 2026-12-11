@@ -9,7 +9,7 @@ LDFLAGS := -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).Dat
 # Release targets: GOOS/GOARCH pairs built by `make cross`.
 PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 
-.PHONY: build vet test all cross dist clean eval-build eval eval-pilot
+.PHONY: build vet test smoke all cross dist clean eval-build eval eval-pilot
 all: vet test build
 
 build:
@@ -22,6 +22,11 @@ vet:
 
 test:
 	go test ./...
+
+# smoke builds a2h and runs it for real: the background workbench is
+# started detached, reused, signed into and stopped (scripts/smoke.sh).
+smoke: build
+	scripts/smoke.sh $(BIN)
 
 # cross builds static binaries (no cgo: modernc.org/sqlite is pure Go) for
 # every platform into $(DIST)/bin/a2h_<os>_<arch>/.

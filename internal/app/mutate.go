@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/policy"
@@ -43,22 +44,29 @@ type edit func(p *domain.Policy) (*domain.MergeEvent, error)
 // validate the result as a whole, diff, and save atomically with a policy
 // version whose source is "cli:<command>".
 func (s *Service) mutate(command string, dryRun bool, fn edit) (*MutationResult, *domain.Policy, error) {
-	return s.mutateWith("cli:"+command, dryRun, false, fn)
+	return s.mutateWith("cli:"+command, dryRun, false, nil, fn)
+}
+
+// mutateConsent is mutate for a change that may need the user's
+// confirmation: *consent is the warning fn set when it did (the user
+// agreed to it), recorded with the policy version.
+func (s *Service) mutateConsent(command string, dryRun bool, consent *string, fn edit) (*MutationResult, *domain.Policy, error) {
+	return s.mutateWith("cli:"+command, dryRun, false, consent, fn)
 }
 
 // mutateConfirmed is mutate for a command that can carry the user's
 // confirmation (--yes), which turning on ghostwriting needs.
 func (s *Service) mutateConfirmed(command string, dryRun, confirm bool, fn edit) (*MutationResult, *domain.Policy, error) {
-	return s.mutateWith("cli:"+command, dryRun, confirm, fn)
+	return s.mutateWith("cli:"+command, dryRun, confirm, nil, fn)
 }
 
 // mutateFrom is mutate with the policy version's source given in full
 // (e.g. "setup").
 func (s *Service) mutateFrom(source string, dryRun bool, fn edit) (*MutationResult, *domain.Policy, error) {
-	return s.mutateWith(source, dryRun, false, fn)
+	return s.mutateWith(source, dryRun, false, nil, fn)
 }
 
-func (s *Service) mutateWith(source string, dryRun, confirm bool, fn edit) (*MutationResult, *domain.Policy, error) {
+func (s *Service) mutateWith(source string, dryRun, confirm bool, consent *string, fn edit) (*MutationResult, *domain.Policy, error) {
 	st, err := s.open()
 	if err != nil {
 		return nil, nil, err
@@ -106,7 +114,15 @@ func (s *Service) mutateWith(source string, dryRun, confirm bool, fn edit) (*Mut
 		ev.Actor = "cli"
 	}
 	_, hash := policy.Snapshot(merged)
-	res.PolicyVersion, err = st.SavePolicy(ctx, merged, port.PolicyRecord{Hash: hash, Source: source, Changes: changes, Event: ev})
+	rec := s.record(port.PolicyRecord{Hash: hash, Source: source, Changes: changes, Event: ev})
+	if consent != nil && *consent != "" {
+		rec.Consent = *consent
+	}
+	if confirm && len(g.warnings) > 0 {
+		rec.Consent = strings.Join(append([]string{rec.Consent}, g.warnings...), "\n")
+		rec.Consent = strings.TrimPrefix(rec.Consent, "\n")
+	}
+	res.PolicyVersion, err = st.SavePolicy(ctx, merged, rec)
 	if err != nil {
 		return nil, nil, Internal(err, "nothing was changed; report this as a bug")
 	}
@@ -132,4 +148,70 @@ func identityConflict(id domain.Identity, contacts []string) *Error {
 		"identity %s already belongs to %v", masked, contacts)
 	e.Details = map[string]any{"identity": masked, "contact_ids": contacts}
 	return e
+}
+
+// As is a copy of the service whose decisions are recorded as made via
+// (web for the workbench's HTTP API), without words of the user.
+func (s *Service) As(via string) *Service {
+	c := *s
+	c.Via, c.Said = via, ""
+	return &c
+}
+
+// record fills in where the change was made and what the user said.
+func (s *Service) record(r port.PolicyRecord) port.PolicyRecord {
+	r.Via, r.Said = s.via(), s.said()
+	return r
+}
+
+// maxSaid is how much of the user's words a record keeps.
+const maxSaid = 500
+
+// via is where this session's decisions are made: cli unless set.
+func (s *Service) via() string {
+	if s.Via == "" {
+		return domain.ViaCLI
+	}
+	return s.Via
+}
+
+// said is the user's words for this session's decision, trimmed and cut
+// to maxSaid characters.
+func (s *Service) said() string {
+	r := []rune(strings.TrimSpace(s.Said))
+	if len(r) > maxSaid {
+		r = r[:maxSaid]
+	}
+	return string(r)
+}
+
+// CheckVia validates a --via value.
+func CheckVia(via string) error {
+	if via != "" && !domain.Contains(domain.DecisionVias, via) {
+		return Invalid("invalid_via", "use --via cli, web or chat", "unknown place %q", via)
+	}
+	return nil
+}
+
+// PolicyHistory lists policy versions made at or after since (a date or
+// RFC 3339 time; "" for all), newest first, at most limit (0: all), each
+// with where it was made, what the user said and what they consented to.
+func (s *Service) PolicyHistory(since string, limit int) ([]domain.PolicyVersion, error) {
+	if since != "" {
+		t, err := parseTimeArg("since", since)
+		if err != nil {
+			return nil, err
+		}
+		since = t
+	}
+	st, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	defer st.Close()
+	out, err := st.ListPolicyVersions(context.Background(), since, limit)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	return out, nil
 }

@@ -117,6 +117,11 @@ type SetupSession struct {
 	UpdatedAt      string     `json:"updated_at"`
 	AppliedVersion string     `json:"applied_version,omitempty"`
 	UserStyle      *UserStyle `json:"user_style,omitempty"` // overall, from the file
+	// ConfirmedAt, ConfirmedVia and ConfirmedSaid record the user's
+	// confirmation: when, where (cli, web, chat) and their words.
+	ConfirmedAt   string `json:"confirmed_at,omitempty"`
+	ConfirmedVia  string `json:"confirmed_via,omitempty"`
+	ConfirmedSaid string `json:"confirmed_said,omitempty"`
 }
 
 // SetupCandidate is a person or group setup proposes, with what a2h

@@ -290,7 +290,7 @@ func TestSignInPreservesSetupDestination(t *testing.T) {
 		t.Fatal("sign-in form dropped the setup destination")
 	}
 	res, _ := signInTest(t, client, entry, base, base, http.StatusSeeOther)
-	if got := res.Header.Get("Location"); got != "/?page=setup" {
+	if got := res.Header.Get("Location"); got != "/?page=setup#setup" {
 		t.Fatalf("sign-in redirected to %q", got)
 	}
 }

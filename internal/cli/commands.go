@@ -9,7 +9,9 @@ func commandTable(a *App) []*Command {
 		initCommand(),
 		uiCommand(),
 		helpCommand(a),
+		digestCommand(),
 	}
+	cmds = append(cmds, uiControlCommands()...)
 	cmds = append(cmds, policyCommands()...)
 	cmds = append(cmds, catalogCommands()...)
 	cmds = append(cmds, ruleEditCommands()...)

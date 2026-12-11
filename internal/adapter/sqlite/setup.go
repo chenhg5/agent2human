@@ -29,8 +29,9 @@ func (s *Store) SaveSetup(ctx context.Context, ss *domain.SetupSession, cands []
 		}
 		style = string(raw)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO setup_sessions(id, status, sources_json, exclude_json, style_json, created_at, updated_at, applied_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		ss.ID, ss.Status, jsonList(ss.Sources), jsonList(ss.Exclude), style, ss.CreatedAt, ss.UpdatedAt, ss.AppliedVersion); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO setup_sessions(id, status, sources_json, exclude_json, style_json, created_at, updated_at, applied_version, confirmed_at, confirmed_via, confirmed_said)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		ss.ID, ss.Status, jsonList(ss.Sources), jsonList(ss.Exclude), style, ss.CreatedAt, ss.UpdatedAt, ss.AppliedVersion, ss.ConfirmedAt, ss.ConfirmedVia, ss.ConfirmedSaid); err != nil {
 		return err
 	}
 	for i, c := range cands {
@@ -50,8 +51,9 @@ func (s *Store) SaveSetup(ctx context.Context, ss *domain.SetupSession, cands []
 func (s *Store) LoadSetup(ctx context.Context) (*domain.SetupSession, []domain.SetupCandidate, error) {
 	var ss domain.SetupSession
 	var sources, exclude, style string
-	err := s.DB.QueryRowContext(ctx, `SELECT id, status, sources_json, exclude_json, style_json, created_at, updated_at, applied_version FROM setup_sessions ORDER BY created_at DESC LIMIT 1`).
-		Scan(&ss.ID, &ss.Status, &sources, &exclude, &style, &ss.CreatedAt, &ss.UpdatedAt, &ss.AppliedVersion)
+	err := s.DB.QueryRowContext(ctx, `SELECT id, status, sources_json, exclude_json, style_json, created_at, updated_at, applied_version, confirmed_at, confirmed_via, confirmed_said
+		FROM setup_sessions ORDER BY created_at DESC LIMIT 1`).
+		Scan(&ss.ID, &ss.Status, &sources, &exclude, &style, &ss.CreatedAt, &ss.UpdatedAt, &ss.AppliedVersion, &ss.ConfirmedAt, &ss.ConfirmedVia, &ss.ConfirmedSaid)
 	if err == sql.ErrNoRows {
 		return nil, nil, nil
 	}

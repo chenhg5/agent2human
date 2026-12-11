@@ -76,6 +76,16 @@ a2h message log prune --before 2026-01-01
 
 `list` 按时间倒序，默认最多 50 条（`--limit 0` 列出全部）。`prune` 删除该日期之前的记录，以及没有被剩余记录引用的检查。
 
+## 决定是在哪儿做的
+
+每个决定都会记下是在哪儿做的；用户在和 agent 的对话里做决定时，还会记下用户的原话。这只是留痕，不能防伪造：agent 有 shell，什么都写得进去，所以它记的是 agent 报告的情况，不是签名。
+
+- **审批。** `a2h approval approve|reject --via chat --said "发吧"` 会记下 `decided_via`（命令行默认 `cli`，网页是 `web`，对话里是 `chat`）和 `said`。引用这次检查记下的消息，在 `message log get` 里显示为 `approval_via` 和 `approval_said`。
+- **风险改动。** 所有需要 `--yes` 的命令（关掉一定要遵守的规矩、代你发且不用审核、给外部的人代发、拿下或关掉含这类规矩的包）同样接受 `--via` 和 `--said`。那次策略版本会记下 `via`、`said` 和 `consent`（用户同意的那段提示）。其他策略版本也会记下 `via`。
+- **导入确认。** `a2h setup confirm --via chat --said "……"`（或在网页上点“全部确认”，记为 `web`）会在导入会话上记下 `confirmed_at`、`confirmed_via` 和 `confirmed_said`。
+
+`a2h policy history [--since 7d] [--limit n]` 列出带这些字段的策略版本（HTTP：`GET /api/policy/versions`）。`a2h digest [--since 7d] [--format text]` 给用户汇总一周：替他发了多少（署名 agent 和用他的口吻分开）、有问题的消息、等过目和已处理的草稿（以及在哪儿处理的）、待确认的人、他同意过的风险改动，再附一个去“待处理”的链接。a2h 不会自己发出去。
+
 ## 隐私
 
 记录只存在本机的数据库里，文件权限是 0600（仅属主可读写）。用 `--no-text` 可以只存哈希，用 `prune` 删除旧记录。错误信息里 `--text` 的值回显为 `***`。

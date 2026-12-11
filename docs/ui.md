@@ -14,12 +14,24 @@ The example directory contains fictional contacts. If you already use a2h, run `
 
 ## Start and stop
 
+You do not need to keep the workbench open: most things get done in the conversation with your agent. The workbench is there when you want it, at the start (to confirm the people setup found) and when you look back.
+
+**On demand (agents).** `a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]` makes sure the workbench runs and returns `{url, login_url, pid, port, started}`.
+
+- **Background.** If the workbench is not running, `ensure` starts it in the background, detached from the terminal that asked: closing the agent's terminal does not stop it. If it is running, `ensure` reuses it (`started: false`).
+- **One port.** The port is chosen once and kept in `A2H_HOME/ui.json` (mode 0600, with the control secret), so links keep the same address. If another program has taken it, a new port is chosen and recorded.
+- **Sign-in link.** `login_url` signs one browser in. It works once and for 15 minutes, so it does no harm if it stays in a chat log. The browser then stays signed in for 30 days (sessions are kept in `A2H_HOME/ui_sessions.json`, as hashes only): opening `url` again, even after the workbench restarted, needs no link. A browser that is already signed in can open a new link too; the link is then simply not used. When the session has expired, or in another browser, the page says to ask your agent for a new sign-in link.
+- **Deep links.** `url` points at the page: `#todo`, `#setup`, `#messages`, `#people/c_li`, and `#todo/ap_0003` for one draft waiting for you.
+- **Stopping.** The background workbench stops by itself after 60 minutes without a request. While drafts wait for your look or setup left people to confirm, it stays up to 24 hours. `a2h ui status` says whether it runs, its port and pid and when it was last used; `a2h ui stop` stops it.
+
+**In a terminal.** `a2h ui` runs the workbench in the foreground, as before:
+
 - `a2h ui` opens a browser on a free IPv4 loopback port.
 - `a2h ui --no-open` prints the entry URL without opening a browser. With non-terminal stdout or `--format json`, the startup response is an object with `url` and `pid`.
 - `a2h ui --port 8080` requests port 8080. The default `0` selects a free port.
 - Press Ctrl+C to stop the server. `a2h ui --help` and `a2h schema ui` describe the command.
 
-Treat the URL printed at startup as a temporary credential. Select **Open workbench** to exchange the token for an HttpOnly session cookie and go to the workbench. Link previews can load the entry page without using the token. Reload the resulting address in the same browser. Restart a2h to get a new entry URL. The server binds only to `127.0.0.1`, checks the request Host, and requires its own Origin on every write.
+Treat any sign-in link as a temporary credential. Select **Open workbench** to exchange the token for an HttpOnly session cookie and go to the workbench. Link previews can load the entry page without using the token. Either way, the workbench binds only to `127.0.0.1`, checks the request Host, and requires its own Origin on every write.
 
 ## Pages
 
@@ -112,7 +124,9 @@ When a rule says a message needs your look first (messages to your boss, say), t
 - **Edit, then approve** lets you change the text first. The edited text is checked again against the same rules; if it fails (an insult, a limit, something they may not know), the card shows what failed, marked in the text, and the draft keeps waiting. Your approval counts as the tone check of your own edit.
 - **Send back** needs a sentence on why, so the agent knows what to change.
 
-Decided lists what you already handled: approved, approved after editing (with the old and the new text), or sent back (with your reason), and who decided when. In Messages, a message sent after approval shows who approved it, when, and whether the text was edited.
+Decided lists what you already handled: approved, approved after editing (with the old and the new text), or sent back (with your reason), who decided when, and where: here on the page, on the command line, or in the conversation with your agent (with your words, when the agent recorded them). In Messages, a message sent after approval shows who approved it, when, where, and whether the text was edited.
+
+You can also decide in the conversation: the agent shows you the whole draft and why it needs your look, with a link to it; "send it", "change it to …" or "no, because …" is enough, and the agent records your answer as made in the conversation.
 
 The workbench never sends anything itself; the agent waits for your answer (`a2h approval wait`) and sends.
 

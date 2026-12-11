@@ -8,6 +8,7 @@ Read this before changing code. Scope for the current milestone is the M0 plan (
 make vet     # gofmt check + go vet; fails on unformatted files
 make test    # go test ./...
 make build   # bin/a2h
+make smoke   # builds a2h and runs it for real (background workbench start, reuse, sign-in, stop)
 ```
 
 Golden files (e.g. `internal/resolve/testdata/golden/*.json`) are regenerated with `go test ./internal/resolve -update`; review the diff before committing.
@@ -33,7 +34,7 @@ Tests must not touch the real home directory: construct `cli.App` with an inject
 | `internal/setup` | core (pure) | guided setup: merges candidates across platforms, matches existing contacts, ranks, guesses with evidence, plans questions, builds the policy changes |
 | `internal/i18n` | core (pure) | message catalog (zh, en); renders `domain.Message` in the brief's language |
 | `internal/judge` | core (pure) | the judge prompt, checking answers and the verdict; the `judge.Types` registry |
-| `internal/adapter/<kind>/<name>` | adapter | implementations of ports: `adapter/sqlite` (modernc.org/sqlite, numbered migrations in `migrations/NNNN_name.sql`), `adapter/fetch/httpsfetch` (avatar downloads, only on `--fetch-avatars`), `adapter/judge/{llm,decision,command}` (judge types; tests use mock servers and a fake command, never a real model) |
+| `internal/adapter/<kind>/<name>` | adapter | implementations of ports: `adapter/sqlite` (modernc.org/sqlite, numbered migrations in `migrations/NNNN_name.sql`), `adapter/fetch/httpsfetch` (avatar downloads, only on `--fetch-avatars`), `adapter/judge/{llm,decision,command,typesafe}` (judge types; tests use mock servers and a fake command, never a real model), `adapter/uictl` (starts, finds and stops the background workbench, `port.UIControl`; OS-specific detach in `detach_unix.go` / `detach_windows.go`) |
 | `internal/web` | assets | embedded frontend built from `web/` |
 | `internal/archtest` | test | the architecture test |
 | `evals/harness` | tool | `a2h-eval`, the A/B eval (`evals/README.md`); drives the a2h binary, imports no a2h package; never in CI |

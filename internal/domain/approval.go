@@ -19,6 +19,8 @@ type Approval struct {
 	Reason       string `json:"reason,omitempty"`         // why it was rejected
 	FinalText    string `json:"final_text,omitempty"`     // the text to send, when the user edited it
 	FinalCheckID string `json:"final_check_id,omitempty"` // the check of the edited text
+	DecidedVia   string `json:"decided_via,omitempty"`    // cli, web or chat
+	Said         string `json:"said,omitempty"`           // the user's words, when they decided in a conversation
 }
 
 // ApprovalStatuses are the states of an approval.

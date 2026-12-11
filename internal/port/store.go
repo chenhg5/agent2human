@@ -78,6 +78,9 @@ type Store interface {
 	// decided_by, decided_at, reason, final_text, final_check_id); false
 	// when it is no longer pending.
 	DecideApproval(ctx context.Context, a *domain.Approval) (bool, error)
+	// ListPolicyVersions returns the policy versions made at or after since
+	// (RFC 3339; "" for all), newest first, at most limit (0: all).
+	ListPolicyVersions(ctx context.Context, since string, limit int) ([]domain.PolicyVersion, error)
 	// SaveJudgeCache keeps a judge's answers under key.
 	SaveJudgeCache(ctx context.Context, key, judgedBy string, items []domain.JudgeRecord) error
 	// AddMessage records a message log entry, filling in ID and CreatedAt.
@@ -126,4 +129,7 @@ type PolicyRecord struct {
 	Source  string             // who changed it: "init:default", "apply:<file>", "cli:contact merge"
 	Changes any                // the diff; nil records no version
 	Event   *domain.MergeEvent // optional; its ID, Seq and PolicyVersion are filled in
+	Via     string             // where the change was made: cli, web, chat
+	Said    string             // the user's words, when they agreed in a conversation
+	Consent string             // what the user confirmed, for a change that needed it
 }

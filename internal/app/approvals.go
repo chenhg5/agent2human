@@ -209,6 +209,7 @@ func (s *Service) Approve(id string, text *string, by string) (*ApproveResult, e
 		return nil, err
 	}
 	a.Status, a.DecidedBy, a.DecidedAt = "approved", decider(by), time.Now().UTC().Format(time.RFC3339)
+	a.DecidedVia, a.Said = s.via(), s.said()
 	out := &ApproveResult{}
 	if text != nil && domain.NormalizeText(*text) != domain.NormalizeText(a.Text) {
 		if strings.TrimSpace(*text) == "" {
@@ -266,6 +267,7 @@ func (s *Service) Reject(id, reason, by string) (*ApprovalView, error) {
 		return nil, err
 	}
 	a.Status, a.DecidedBy, a.DecidedAt, a.Reason = "rejected", decider(by), time.Now().UTC().Format(time.RFC3339), strings.TrimSpace(reason)
+	a.DecidedVia, a.Said = s.via(), s.said()
 	return s.decide(a)
 }
 

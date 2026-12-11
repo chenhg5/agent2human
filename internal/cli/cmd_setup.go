@@ -137,6 +137,21 @@ func setupCommands() []*Command {
 			},
 		},
 		{
+			Name: "setup confirm", Summary: "Record that the user confirmed setup (when they did so in the conversation, not on the review page)",
+			Examples: []Example{
+				{`a2h setup confirm --via chat --said "Looks right, go ahead"`, "the user agreed in the conversation"},
+				{"a2h setup confirm --dry-run", ""},
+			},
+			Mutates: true, Decides: true, ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitDryRun},
+			Output: "{session{id, status, confirmed_at, confirmed_via, confirmed_said, ...}, candidates[], progress}",
+			Run: func(ctx *Context) (any, error) {
+				if ctx.DryRun {
+					return &DryRun{DryRun: true, Command: ctx.Command.Name, Changes: []app.Change{{Op: "update", Kind: "setup", Target: "confirm"}}}, nil
+				}
+				return withService(ctx, func(s svc) (any, error) { return s.ConfirmSetup() })
+			},
+		},
+		{
 			Name: "setup review", Summary: "Open the setup review page in the browser for the user to check and confirm",
 			Examples: []Example{
 				{"a2h setup review", "same as a2h ui --open --page setup"},
@@ -149,7 +164,7 @@ func setupCommands() []*Command {
 			ExitCodes: []int{ExitOK, ExitUsage, ExitError},
 			Output:    "{url, pid} on startup; serves until interrupted",
 			Run: func(ctx *Context) (any, error) {
-				return runUI(ctx, ctx.Int("port"), ctx.Bool("no-open"), "setup")
+				return runUI(ctx, UIOptions{Port: ctx.Int("port"), NoOpen: ctx.Bool("no-open"), Page: "setup"})
 			},
 		},
 		{

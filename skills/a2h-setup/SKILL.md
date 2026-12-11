@@ -112,12 +112,18 @@ always lists them. Delete the answers files when done. Do not ask about the gues
 ```sh
 a2h setup apply --dry-run
 a2h setup apply                           # one policy version, source "setup"; guesses are marked as guesses
-a2h setup review                          # serves the review page until stopped: start it in the background
-a2h setup status --wait 600               # returns when the user clicks "confirm all" (done: true); then stop review
+a2h ui ensure --page setup                # the workbench, in the background; login_url opens the review page
+a2h setup status --wait 600               # returns when the user clicks "confirm all" (done: true)
 ```
 
-Tell the user what to do on the page: guesses carry a "guessed" mark with the evidence; one click changes a value;
-"confirm all" makes the rest theirs. Timed out (`timed_out: true`) → remind the user once; the page stays usable.
+Send the user **one link**, the `login_url`, with one sentence: "I sorted out N people; M of them need a look from
+you" (N = `progress.total`, M = guessed plus pending). Nothing else to read. The link works once, for 15 minutes;
+after that the same browser stays signed in for 30 days, and `a2h ui ensure` gives a new link when they need one.
+Wait for the setup to be confirmed before you go on. On the page: guesses carry a "guessed" mark with the evidence;
+one click changes a value; "confirm all" makes the rest theirs. Timed out (`timed_out: true`) → remind the user once;
+the page stays usable. If they say in the conversation that it is all right, record that:
+`a2h setup confirm --via chat --said "<their words>"`. Give the link only to the user, never to a group chat or
+another agent.
 Until a value is confirmed, briefs warn `guessed_values` for that person: mention it when it matters, never block.
 
 ## Rules

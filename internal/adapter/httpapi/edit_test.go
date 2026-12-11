@@ -480,7 +480,7 @@ func TestApprovalEndpoints(t *testing.T) {
 	do(t, c, "GET", base+"/api/approvals?status=maybe", "", "", "", 400)
 	do(t, c, "POST", base+"/api/approvals/"+id+"/reject", base, "", `{"reason":""}`, 400)
 	_, body = do(t, c, "POST", base+"/api/approvals/"+id+"/approve", base, "", `{"text":"张总，验收已完成，报告见附件。"}`, 200)
-	if !strings.Contains(body, `"status":"approved"`) || !strings.Contains(body, `"edited":true`) || !strings.Contains(body, `"recheck"`) {
+	if !strings.Contains(body, `"status":"approved"`) || !strings.Contains(body, `"edited":true`) || !strings.Contains(body, `"recheck"`) || !strings.Contains(body, `"decided_via":"web"`) {
 		t.Fatalf("approve: %s", body)
 	}
 	do(t, c, "POST", base+"/api/approvals/"+id+"/approve", base, "", `{}`, 409)
@@ -679,5 +679,22 @@ func TestMessagesSearchText(t *testing.T) {
 	}
 	if p := []rune(list[0].Preview); len(p) != 141 || p[140] != '…' {
 		t.Errorf("preview: %d runes, want 140 and an ellipsis: %q", len(p), list[0].Preview)
+	}
+}
+
+// Changes made in the workbench are recorded as made on the web, and the
+// policy versions list them.
+func TestPolicyVersionsRecordWeb(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	do(t, c, "PATCH", base+"/api/layers/"+url.PathEscape("contact:c_li")+"/knobs", base, "", `{"emoji":"none"}`, 200)
+	_, body := do(t, c, "GET", base+"/api/policy/versions?limit=1", "", "", "", 200)
+	if !strings.Contains(body, `"via":"web"`) {
+		t.Fatalf("versions: %s", body)
+	}
+	_, body = do(t, c, "GET", base+"/api/policy/versions?since=7d", "", "", "", 200)
+	if strings.Count(body, `"id":"pv_`) < 2 {
+		t.Fatalf("since 7d: %s", body)
 	}
 }

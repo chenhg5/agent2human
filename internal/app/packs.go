@@ -175,7 +175,7 @@ func (s *Service) UpdatePack(in PackInput, dryRun bool) (*PackResult, error) {
 	}
 	var warning string
 	var offScopes []string // where a pack turned off stops applying
-	res, p, err := s.mutate("pack update", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+	res, p, err := s.mutateConsent("pack update", dryRun, &warning, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		pk := p.Pack(in.ID)
 		if pk == nil {
 			return nil, packNotFound(in.ID)
@@ -233,7 +233,7 @@ func (s *Service) peopleOfScopes(p *domain.Policy, scopes []string) []PersonRef 
 func (s *Service) RemovePack(id string, confirm, dryRun bool) (*PackResult, error) {
 	var warning string
 	var reached []PersonRef
-	res, _, err := s.mutate("pack remove", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+	res, _, err := s.mutateConsent("pack remove", dryRun, &warning, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		pk := p.Pack(id)
 		if pk == nil {
 			return nil, packNotFound(id)
@@ -307,7 +307,7 @@ func (s *Service) AttachPack(id, scope string, dryRun bool) (*PackResult, error)
 func (s *Service) DetachPack(id, scope string, confirm, dryRun bool) (*PackResult, error) {
 	scope = domain.CanonicalScope(scope)
 	var warning string
-	res, p, err := s.mutate("pack detach", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
+	res, p, err := s.mutateConsent("pack detach", dryRun, &warning, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		pk := p.Pack(id)
 		if pk == nil {
 			return nil, packNotFound(id)

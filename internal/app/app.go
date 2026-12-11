@@ -24,6 +24,11 @@ type Service struct {
 	Fetch   port.Fetcher // downloads avatars when asked; nil: none
 	// Getenv reads the environment (a judge's key); nil: nothing is set.
 	Getenv func(string) string
+	// Via is where the user's decisions in this session are made: cli
+	// (the default), web or chat. Said is the user's own words when they
+	// agreed in a conversation. Both go into the records of what is
+	// decided (policy versions, approvals): a trail, not proof.
+	Via, Said string
 }
 
 // DBPath is the database file of this home.

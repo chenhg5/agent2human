@@ -23,7 +23,8 @@ func TestUICommand(t *testing.T) {
 			}
 			return ""
 		},
-		UI: func(svc *app.Service, port int, noOpen bool, page string, announce func(string, int) error) error {
+		UI: func(svc *app.Service, o UIOptions, announce func(string, int) error) error {
+			port, noOpen, page := o.Port, o.NoOpen, o.Page
 			calls++
 			pages = append(pages, page)
 			if svc == nil || port != 8080 || !noOpen {

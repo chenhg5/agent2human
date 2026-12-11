@@ -19,6 +19,14 @@ echo $?                                      # 22：被拦截，因为写了「�
 a2h draft check --to c_li --scenario ask_info --file examples/drafts/pass.json   # 0
 ```
 
+需要时打开工作台（agent 会在后台启动它，只给你一个链接）：
+
+```sh
+a2h ui ensure --page todo                    # {url, login_url, ...}：login_url 打开一次即可，之后这个浏览器保持登录
+a2h digest --format text                     # 用几行话回看这一周，有问题的放前面
+a2h ui stop
+```
+
 更多见 [examples/README.zh-CN.md](../examples/README.zh-CN.md)。给 Agent 用时，安装 [skills/a2h-communicate](../skills/a2h-communicate/SKILL.md)：它教 Agent 走「找人、拿简报、写草稿、检查、交给本人」的流程。
 
 随时可用：`a2h --help`、`a2h <noun> --help`、`a2h schema`。

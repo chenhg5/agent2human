@@ -739,6 +739,7 @@ func (s *Service) ConfirmSetup() (*SetupView, error) {
 		return nil, err
 	}
 	ss.Status = domain.SetupConfirmed
+	ss.ConfirmedAt, ss.ConfirmedVia, ss.ConfirmedSaid = time.Now().UTC().Format(time.RFC3339), s.via(), s.said()
 	if err := s.saveSetup(ss, cands); err != nil {
 		return nil, err
 	}

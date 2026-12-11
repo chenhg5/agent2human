@@ -15,6 +15,7 @@ func withService(ctx *Context, fn func(svc) (any, error)) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.Via, s.Said = ctx.String("via"), ctx.String("said")
 	return fn(s)
 }
 

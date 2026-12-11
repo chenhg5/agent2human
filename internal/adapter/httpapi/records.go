@@ -74,10 +74,13 @@ func getMessage(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 		ApprovedAt    string  `json:"approved_at,omitempty"`
 		ApprovalID    string  `json:"approval_id,omitempty"`
 		Edited        bool    `json:"approval_edited,omitempty"` // the user edited the text when approving
+		ApprovalVia   string  `json:"approval_via,omitempty"`    // where the user decided: cli, web or chat
+		ApprovalSaid  string  `json:"approval_said,omitempty"`   // what they said, when they decided in a conversation
 	}{
 		messageSummary: summarizeMessage(*record),
 		Text:           record.Text, CheckID: record.CheckID, Verdict: record.Verdict, PolicyVersion: record.PolicyVersion,
 		JudgedBy: svc.MessageJudgedBy(record), ApprovedBy: record.ApprovedBy, ApprovedAt: record.ApprovedAt, ApprovalID: record.ApprovalID,
+		ApprovalVia: record.ApprovalVia, ApprovalSaid: record.ApprovalSaid,
 	}
 	if record.ApprovalID != "" {
 		if a, err := svc.GetApproval(record.ApprovalID); err == nil {

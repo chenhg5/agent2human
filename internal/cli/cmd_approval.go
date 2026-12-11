@@ -65,8 +65,10 @@ func approvalCommands() []*Command {
 		},
 		{
 			Name: "approval approve", Summary: "Approve a draft as the user, optionally with an edited text",
+			Decides: true,
 			Examples: []Example{
 				{"a2h approval approve --id ap_0003", ""},
+				{`a2h approval approve --id ap_0003 --via chat --said "Send it"`, "the user agreed in the conversation"},
 				{"a2h approval approve --id ap_0003 --text-file edited.txt", "the edited text is checked again"},
 			},
 			Flags: []Flag{idf,
@@ -88,6 +90,7 @@ func approvalCommands() []*Command {
 		},
 		{
 			Name: "approval reject", Summary: "Send a draft back to the agent, with a reason",
+			Decides: true,
 			Examples: []Example{
 				{`a2h approval reject --id ap_0003 --reason "Don't promise Thursday yet"`, ""},
 				{`a2h approval reject --id ap_0003 --reason "Too long" --by Sam`, ""},

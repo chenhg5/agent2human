@@ -19,6 +19,14 @@ echo $?                                      # 22: blocked, it promises "definit
 a2h draft check --to c_alex --scenario ask_info --file examples/en/drafts/pass.json   # 0
 ```
 
+The workbench, when you want it (the agent starts it in the background and gives you one link):
+
+```sh
+a2h ui ensure --page todo                    # {url, login_url, ...}: open login_url once; the browser stays signed in
+a2h digest --format text                     # the week in a few lines, problems first
+a2h ui stop
+```
+
 More in [examples/README.md](../examples/README.md). For agents, install the skill in [skills/a2h-communicate](../skills/a2h-communicate/SKILL.md): it teaches find, brief, draft, check, hand over.
 
 Useful anytime: `a2h --help`, `a2h <noun> --help`, `a2h schema`.

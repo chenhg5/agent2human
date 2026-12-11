@@ -75,6 +75,11 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		v, err := svc.PolicyInfo()
 		respond(w, r, v, err)
 	})
+	mux.HandleFunc("GET /api/policy/versions", func(w http.ResponseWriter, r *http.Request) {
+		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+		v, err := svc.PolicyHistory(r.URL.Query().Get("since"), limit)
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("GET /api/brief", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		to := strings.Split(q.Get("to"), ",")

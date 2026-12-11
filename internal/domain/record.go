@@ -103,6 +103,11 @@ type MessageRecord struct {
 	Unchecked             bool `json:"unchecked"`
 	ApprovalMissing       bool `json:"approval_missing"`
 
+	// ApprovalVia and ApprovalSaid tell where the linked approval was
+	// decided and what the user said (from the approval; not stored here).
+	ApprovalVia  string `json:"approval_via,omitempty"`
+	ApprovalSaid string `json:"approval_said,omitempty"`
+
 	// Preview is the start of the text, set on list results only (not stored).
 	Preview string `json:"preview,omitempty"`
 }

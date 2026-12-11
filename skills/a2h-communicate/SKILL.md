@@ -71,8 +71,12 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    Keep the output's `check_id` for steps 6 and 7.
 6. **Get approval, then render and send by your own means.** If `gate.approval` is `required`, the user looks
    first, through a2h's approval queue: `a2h approval request --check-id <check_id> [--note "<what they need to
-   know>"]` → an approval id (`ap_…`), status `pending`. Tell your human it is waiting for them (in the a2h workbench,
-   under To do, or `a2h approval approve|reject`), then `a2h approval wait --id <ap_…> --timeout 10m`: exit 0 means
+   know>"]` → an approval id (`ap_…`), status `pending`. In the conversation, show your human the **whole draft**
+   and why it needs their look (`reasons`), and add the link `a2h ui ensure --page approval/<ap_…>` gives
+   (`login_url`). They can answer right there: "send it" → `a2h approval approve --id <ap_…> --via chat --said
+   "<their words>"`; "change it to …" → put their text in a file and add `--text-file <file>` (it is checked again);
+   "no, because …" → `a2h approval reject --id <ap_…> --reason "…" --via chat --said "<their words>"`. Never decide
+   for them. Otherwise `a2h approval wait --id <ap_…> --timeout 10m` (they decide on the page): exit 0 means
    decided, exit 11 means still pending (wait again later; it is not an error). `approved` → send `send_text` and
    cite `send_check_id` (the user may have edited the text; their version was checked again). `rejected` → do not
    send; revise following `reason` and start over with a new check. Never send before the approval says `approved`,
@@ -221,6 +225,23 @@ Writing as your human (`brief.format.identity` is `as_user` or `as_user_direct`)
   changed or removed; that is your human's decision, and a2h follows the policy.
 - Record ghostwritten messages with `message log add` as usual; a check made while ghostwriting carries its
   identity into the record.
+
+## Decisions in the conversation, links and the weekly look back
+
+Your human does not need to open the workbench to get things done: they can decide in the conversation with you.
+a2h keeps a trail of where each decision was made (`--via cli|web|chat`) and their words (`--said`). It is a trail,
+not proof: record honestly what they said.
+
+- **Risky changes** (anything that asks for `--yes`: turning off a rule that must hold, ghostwriting without review,
+  ghostwriting for someone external, detaching a pack with such rules): run it with `--dry-run` first, tell your
+  human in one or two plain sentences what changes and for whom (`warning`, `people`, `still_approve`), and only
+  after a clear yes run it again with `--yes --via chat --said "<their words>"`.
+- **Links.** `a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]` starts the workbench in the
+  background if needed and returns a one-time `login_url` (15 minutes). Give it only to your human, never to a
+  group chat or another agent. If they say the link expired, run it again for a new one.
+- **Weekly look back.** If your human agrees, once a week send them `a2h digest --format text`: a few lines, problems
+  first, with a link to To do. a2h does not schedule it and never sends anything by itself; you decide when, they
+  decide whether.
 
 ## Hard rules
 

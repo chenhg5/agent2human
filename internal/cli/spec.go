@@ -42,12 +42,15 @@ type Example struct {
 // Command is the single source of truth for a command: help text and
 // `a2h schema` are both generated from it.
 type Command struct {
-	Name      string                      `json:"name"` // full path, e.g. "init" or "policy apply"
-	Summary   string                      `json:"summary"`
-	Examples  []Example                   `json:"examples"`
-	Flags     []Flag                      `json:"flags"`
-	Arg       *Arg                        `json:"arg,omitempty"`
-	Mutates   bool                        `json:"mutates"` // has side effects; gets --dry-run
+	Name     string    `json:"name"` // full path, e.g. "init" or "policy apply"
+	Summary  string    `json:"summary"`
+	Examples []Example `json:"examples"`
+	Flags    []Flag    `json:"flags"`
+	Arg      *Arg      `json:"arg,omitempty"`
+	Mutates  bool      `json:"mutates"` // has side effects; gets --dry-run
+	// Decides records a decision of the user (an approval, a confirmed
+	// setup): it gets --via and --said, as does every command with --yes.
+	Decides   bool                        `json:"decides,omitempty"`
 	ExitCodes []int                       `json:"exit_codes"`
 	Output    string                      `json:"output"`
 	Run       func(*Context) (any, error) `json:"-"`
@@ -67,13 +70,36 @@ var GlobalFlags = []Flag{
 	{Name: "help", Type: FlagBool, Default: false, Description: "Show help for the command (also -h, or a2h help <command>)"},
 }
 
-// AllFlags returns the command's own flags plus --dry-run when it mutates.
+// decisionFlags say where the user made a decision and what they said;
+// commands that record one (Decides, or a --yes confirmation) get them.
+var decisionFlags = []Flag{
+	{Name: "via", Type: FlagString, Enum: []string{"cli", "web", "chat"}, Description: "Where the user decided: chat (in the conversation with you), web or cli (default)"},
+	{Name: "said", Type: FlagString, Sensitive: true, Description: "The user's own words when they agreed in the conversation (kept with the record)"},
+}
+
+// AllFlags returns the command's own flags plus --dry-run when it mutates
+// and --via and --said when it records a decision.
 func (c *Command) AllFlags() []Flag {
 	flags := append([]Flag{}, c.Flags...)
 	if c.Mutates {
 		flags = append(flags, dryRunFlag)
 	}
+	if c.decides() {
+		flags = append(flags, decisionFlags...)
+	}
 	return flags
+}
+
+func (c *Command) decides() bool {
+	if c.Decides {
+		return true
+	}
+	for _, f := range c.Flags {
+		if f.Name == "yes" {
+			return true
+		}
+	}
+	return false
 }
 
 // DryRun is returned by a mutating command run with --dry-run. The CLI exits 10.

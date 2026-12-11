@@ -7,12 +7,12 @@ import (
 	"github.com/chenhg5/agent2human/internal/domain"
 )
 
-const approvalColumns = `id, check_id, created_at, note, text, status, decided_by, decided_at, reason, final_text, COALESCE(final_check_id, 0)`
+const approvalColumns = `id, check_id, created_at, note, text, status, decided_by, decided_at, reason, final_text, COALESCE(final_check_id, 0), decided_via, said`
 
 func scanApproval(row interface{ Scan(...any) error }) (*domain.Approval, error) {
 	var a domain.Approval
 	var check, final int64
-	err := row.Scan(&a.Seq, &check, &a.CreatedAt, &a.Note, &a.Text, &a.Status, &a.DecidedBy, &a.DecidedAt, &a.Reason, &a.FinalText, &final)
+	err := row.Scan(&a.Seq, &check, &a.CreatedAt, &a.Note, &a.Text, &a.Status, &a.DecidedBy, &a.DecidedAt, &a.Reason, &a.FinalText, &final, &a.DecidedVia, &a.Said)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -87,8 +87,8 @@ func (s *Store) DecideApproval(ctx context.Context, a *domain.Approval) (bool, e
 	if seq, ok := domain.ParseSeq("ck", a.FinalCheckID); ok {
 		final = seq
 	}
-	res, err := s.DB.ExecContext(ctx, `UPDATE approvals SET status = ?, decided_by = ?, decided_at = ?, reason = ?, final_text = ?, final_check_id = ?
-		WHERE id = ? AND status = 'pending'`, a.Status, a.DecidedBy, a.DecidedAt, a.Reason, a.FinalText, final, a.Seq)
+	res, err := s.DB.ExecContext(ctx, `UPDATE approvals SET status = ?, decided_by = ?, decided_at = ?, reason = ?, final_text = ?, final_check_id = ?, decided_via = ?, said = ?
+		WHERE id = ? AND status = 'pending'`, a.Status, a.DecidedBy, a.DecidedAt, a.Reason, a.FinalText, final, a.DecidedVia, a.Said, a.Seq)
 	if err != nil {
 		return false, err
 	}

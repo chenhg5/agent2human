@@ -20,21 +20,28 @@ import (
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/llm"      // judge type llm
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/typesafe" // decision provider typesafe
 	"github.com/chenhg5/agent2human/internal/adapter/sqlite"
+	"github.com/chenhg5/agent2human/internal/adapter/uictl"
 	"github.com/chenhg5/agent2human/internal/app"
 	"github.com/chenhg5/agent2human/internal/cli"
 	"github.com/chenhg5/agent2human/internal/web"
 )
 
-func main() { os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, runUI)) }
+func main() {
+	os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, runUI, uictl.Controller{}))
+}
 
-func runUI(svc *app.Service, port int, noOpen bool, page string, announce func(string, int) error) error {
+func runUI(svc *app.Service, o cli.UIOptions, announce func(string, int) error) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	return httpapi.Serve(ctx, svc, web.Assets(), port, page, func(url string, pid int) error {
+	opts := httpapi.Options{Port: o.Port, Page: o.Page}
+	if o.Background {
+		opts.ControlSecret, opts.SessionFile, opts.IdleExit, opts.BusyIdleExit = o.ControlSecret, o.SessionFile, o.IdleExit, o.BusyIdleExit
+	}
+	return httpapi.ServeOptions(ctx, svc, web.Assets(), opts, func(url string, pid int) error {
 		if err := announce(url, pid); err != nil {
 			return err
 		}
-		if !noOpen {
+		if !o.NoOpen {
 			openBrowser(url)
 		}
 		return nil

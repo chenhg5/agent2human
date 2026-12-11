@@ -42,9 +42,25 @@ Codes 4, 6, 7 and 21 are reserved for later milestones (permission, wait timeout
 
 ## Commands
 
-### `a2h ui [--no-open] [--port <n>] [--page setup]`
+### `a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]`, `a2h ui status`, `a2h ui stop`
 
-Starts the [local web interface](ui.md). It listens on IPv4 loopback and opens the one-time URL in the default browser. Use `--no-open` to print the URL without opening a browser; `--page setup` lands on the setup review page. JSON output includes `url` and `pid`. The command stays running until stopped.
+The [workbench](ui.md) on demand, for agents. `ui ensure` starts it in the background when it is not running (detached: closing the terminal does not stop it) and returns `{running, url, login_url, pid, port, started, started_at, last_request, waiting}`; `--format text` prints only `login_url`. `login_url` signs one browser in: it works once and for 15 minutes; the browser then stays signed in for 30 days. `url` points at the page: `#todo`, `#setup`, `#messages`, `#people/<id>`, `#todo/<ap>` for an approval. The port is chosen once and kept in `A2H_HOME/ui.json` (with the control secret, mode 0600); a taken port is replaced and recorded. The background workbench exits after 60 minutes without requests, or after 24 hours while drafts or people wait for the user (`waiting`). `ui status` → the same fields without a link; `ui stop` → `{running: false, port, pid}`. Unknown page: exit 2 `invalid_page`; a start that fails: exit 1 with `A2H_HOME/ui.log` named. Give `login_url` only to the user.
+
+### `a2h ui [--no-open] [--port <n>] [--page <page>]`
+
+Runs the [local web interface](ui.md) in this terminal. It listens on IPv4 loopback and opens the one-time URL in the default browser. Use `--no-open` to print the URL without opening a browser; `--page` lands on a page (as above). JSON output includes `url` and `pid`. The command stays running until stopped. `--background` and `--idle-exit` are what `ui ensure` starts it with (it needs `A2H_UI_CONTROL`; exit 2 `missing_control` otherwise).
+
+### `a2h digest [--since 7d] [--no-link]`
+
+A look back for the user, by default over the last 7 days: `{since, until, lang, sent{total, agent, as_user}, problems{unchecked, approval_missing, text_changed_after_check, messages[{id, created_at, to[], flags[], preview}]}, approvals{pending[], decided[{id, status, decided_at, decided_via, said}]}, people_to_confirm, risky_changes[{id, created_at, source, via, said, consent}], link, text}`. `text` (and `--format text`) is a few lines in the policy's language to send as is: problems first, then drafts waiting, people to confirm and risky changes (when, what, where, their words), then how many messages went out; "All fine this week." when nothing needs the user. `link` is a sign-in link to To do from `ui ensure` (none with `--no-link`). a2h never sends it by itself.
+
+### `--via` and `--said`: where the user decided
+
+Commands that record a decision of the user take `--via cli|web|chat` (default `cli`) and `--said "<the user's words>"` (kept, at most 500 characters; never echoed in errors): `approval approve|reject`, `setup confirm`, and every command with `--yes` (`rule off`, `rule add|update --exception-of`, `knob set`, `contact update` and `group update` with `--identity-mode`, `pack update|remove|detach`, `policy apply`). Approvals record `decided_via` and `said`; setup records `confirmed_via`, `confirmed_said`, `confirmed_at`; each policy version records `via`, `said` and, when the change needed confirmation, `consent` (the warning the user agreed to). The workbench's HTTP API records `via: web`. This is a trail, not proof: an agent with a shell can write anything.
+
+### `a2h policy history [--since <date|7d>] [--limit 50]`
+
+Policy versions, newest first: `[{id, created_at, snapshot_hash, source, via, said, consent}]`. Over HTTP: `GET /api/policy/versions?since=&limit=`.
 
 ### `a2h init [--lang zh|en]`
 
@@ -229,7 +245,7 @@ Records the answers to an `unjudged` check's open items: `{"answers": [{"rule_id
 
 The queue of drafts the user looks at before they are sent. `approval request --check-id <ck> [--note]` takes an `ok` check whose gate requires approval (exit 5 `approval_not_required` or `check_not_ok` otherwise) and returns `{id: ap_NNNN, check_id, status: pending, note, text, to[], scenario, channel, reasons[], created_at, ...}`; asking again for the same check returns the same approval. `approval list [--status pending|approved|rejected]`, `approval get --id`. `approval wait --id <ap> [--timeout 10m]` (at most 1h) returns once the user decided (exit 0) or when the timeout passes with the approval still pending (exit **11**, not an error).
 
-The user decides: `approval approve --id <ap> [--text-file edited.txt] [--by <who>]`, or `approval reject --id <ap> --reason "..." [--by]` (a reason is required). An edited text is checked again against the same people, scenario and channel (`recheck`); its rules must pass (exit 5 `edited_text_fails` with the checks otherwise), and the user's approval stands for its tone (`judged_by: user`). After the decision the approval carries `decided_by`, `decided_at`, `reason`, and for an edit `final_text` and `final_check_id`; `send_text` and `send_check_id` say what to send and cite. A decided approval cannot be decided again (exit 5 `approval_decided`). `message log add --check-id` links the approval (`approval_id`) and takes `approved_by` and `approved_at` from it; sending a pending or rejected draft, or the original after an edit, adds a warning. Over HTTP: `GET /api/approvals?status=`, `GET /api/approvals/{id}`, `POST /api/approvals/{id}/approve` (`{text?, by?}`), `POST /api/approvals/{id}/reject` (`{reason, by?}`).
+The user decides: `approval approve --id <ap> [--text-file edited.txt] [--by <who>] [--via chat --said "..."]`, or `approval reject --id <ap> --reason "..." [--by] [--via] [--said]` (a reason is required); `decided_via` and `said` say where and in what words (see `--via` above). An edited text is checked again against the same people, scenario and channel (`recheck`); its rules must pass (exit 5 `edited_text_fails` with the checks otherwise), and the user's approval stands for its tone (`judged_by: user`). After the decision the approval carries `decided_by`, `decided_at`, `reason`, and for an edit `final_text` and `final_check_id`; `send_text` and `send_check_id` say what to send and cite. A decided approval cannot be decided again (exit 5 `approval_decided`). `message log add --check-id` links the approval (`approval_id`) and takes `approved_by` and `approved_at` from it (`message log get` adds `approval_via` and `approval_said`); sending a pending or rejected draft, or the original after an edit, adds a warning. Over HTTP: `GET /api/approvals?status=`, `GET /api/approvals/{id}`, `POST /api/approvals/{id}/approve` (`{text?, by?}`), `POST /api/approvals/{id}/reject` (`{reason, by?}`).
 
 ### `a2h judge set|show|test|eval|clear`
 
@@ -281,7 +297,8 @@ Fills the address book from the user's chats; the agent follows the `a2h-setup` 
 | `setup answer (--file <f> \| --id <cand> [--role] [--familiarity] [--clearance] [--alias]... [--skip] [--merge-into <cand>] [--confirm] ...)` | `{updated[], added[], progress, plan}`. Unknown candidate: exit 3 `candidate_not_found`; bad value: exit 2 `invalid_answer` |
 | `setup status [--wait <seconds>]` | `{session, progress{total, pending, guessed, confirmed, skipped, merged}, done, plan, timed_out, next}`; `--wait` (up to 600) returns when the user confirms on the review page. No session: exit 3 `no_setup` |
 | `setup apply` | writes guessed and confirmed candidates as one policy version with source `setup`: `{changed, changes[], policy_version, created[], updated[], skipped, pending, added_sensitivity[]}`. Supports `--dry-run` |
-| `setup review [--no-open] [--port <n>]` | `a2h ui --page setup` |
+| `setup review [--no-open] [--port <n>]` | `a2h ui --page setup` (agents: `a2h ui ensure --page setup` and send the user `login_url`) |
+| `setup confirm [--via chat --said "..."]` | the user confirmed in the conversation rather than with "confirm all" on the page: same effect, and the session records `confirmed_at`, `confirmed_via`, `confirmed_said`. Supports `--dry-run` |
 | `setup reset` | deletes the session and imported avatars; written contacts stay. Supports `--dry-run` |
 
 ### Style

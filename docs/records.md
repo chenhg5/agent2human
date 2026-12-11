@@ -76,6 +76,16 @@ a2h message log prune --before 2026-01-01
 
 `list` is newest first, 50 entries by default (`--limit 0` for all). `prune` deletes entries created before the date and the checks no remaining entry cites.
 
+## Where decisions were made
+
+Each decision keeps where it was made and, when the user decided in the conversation with the agent, their own words. It is a trail, not proof: an agent with a shell could write anything, so read it as a record of what the agent reported, not as a signature.
+
+- **Approvals.** `a2h approval approve|reject --via chat --said "Send it"` records `decided_via` (`cli` by default, `web` from the workbench, `chat` in the conversation) and `said`. A message logged with that check shows them as `approval_via` and `approval_said` (`message log get`).
+- **Risky changes.** Every command that needs `--yes` (turning off a rule that must hold, ghostwriting without review or for someone external, detaching or turning off a pack with such rules) also takes `--via` and `--said`. The policy version records `via`, `said` and `consent`, the warning the user agreed to. Every other policy version records `via` too.
+- **Setup.** `a2h setup confirm --via chat --said "..."` (or "confirm all" on the page, `via: web`) records `confirmed_at`, `confirmed_via` and `confirmed_said` on the setup session.
+
+`a2h policy history [--since 7d] [--limit n]` lists policy versions with these fields (HTTP `GET /api/policy/versions`). `a2h digest [--since 7d] [--format text]` sums up a week for the user: what went out (signed by the agent or written as the user), messages with a problem, drafts waiting and decided (with where), people to confirm, the risky changes they agreed to, and a link to To do. a2h never sends it by itself.
+
 ## Privacy
 
 The log lives only in your local database, which is owner-only (0600). Use `--no-text` to keep only a hash of what was sent, and `prune` to drop old entries. `--text` is echoed as `***` in errors.

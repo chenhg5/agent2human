@@ -11,6 +11,22 @@ func policyCommands() []*Command {
 	fileFlag := Flag{Name: "file", Type: FlagString, Required: true, Description: "Policy pack YAML file; - reads stdin"}
 	return []*Command{
 		{
+			Name: "policy history", Summary: "List policy versions: what changed when, where it was decided and what the user agreed to",
+			Examples: []Example{
+				{"a2h policy history --since 7d", "the last week"},
+				{"a2h policy history --limit 5 --format text", ""},
+			},
+			Flags: []Flag{
+				{Name: "since", Type: FlagString, Description: "Date (2026-05-01), RFC 3339 time, or a span back from now (7d, 36h)"},
+				{Name: "limit", Type: FlagInt, Default: 50, Description: "At most this many (0: all)"},
+			},
+			ExitCodes: []int{ExitOK, ExitUsage},
+			Output:    "[{id, created_at, snapshot_hash, source, via, said, consent}]",
+			Run: func(ctx *Context) (any, error) {
+				return withService(ctx, func(s svc) (any, error) { return s.PolicyHistory(ctx.String("since"), ctx.Int("limit")) })
+			},
+		},
+		{
 			Name:    "policy validate",
 			Summary: "Check a policy pack without changing anything",
 			Examples: []Example{

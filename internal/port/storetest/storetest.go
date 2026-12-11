@@ -31,6 +31,7 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("GuessMarks", func(t *testing.T) { guessMarks(t, f) })
 	t.Run("StyleObserved", func(t *testing.T) { styleObserved(t, f) })
 	t.Run("StyleExamples", func(t *testing.T) { styleExamples(t, f) })
+	t.Run("PolicyHistory", func(t *testing.T) { policyHistory(t, f) })
 }
 
 func open(t *testing.T, f port.StoreFactory) port.Store {
@@ -657,5 +658,37 @@ func styleExamples(t *testing.T, f port.StoreFactory) {
 	l, _ := s.StyleExamples(ctx)
 	if c.ID != "se_0003" || len(l) != 2 || l[0].Contact != "c_wang" || l[1].Text != "ok" {
 		t.Fatalf("list %+v (new id %s)", l, c.ID)
+	}
+}
+
+// policyHistory: a policy version keeps where it was decided, what the user
+// said and what they consented to; the list is newest first, by time and
+// limit.
+func policyHistory(t *testing.T, f port.StoreFactory) {
+	s := migrated(t, f)
+	ctx := context.Background()
+	p := &domain.Policy{}
+	if _, err := s.SavePolicy(ctx, p, port.PolicyRecord{Hash: "h1", Source: "cli:a", Changes: []string{"x"}}); err != nil {
+		t.Fatal(err)
+	}
+	pv, err := s.SavePolicy(ctx, p, port.PolicyRecord{Hash: "h2", Source: "cli:rule off", Changes: []string{"y"}, Via: "chat", Said: "好的", Consent: "turns off a must rule"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pv.Via != "chat" || pv.Said != "好的" || pv.Consent == "" {
+		t.Fatalf("saved %+v", pv)
+	}
+	all, err := s.ListPolicyVersions(ctx, "", 0)
+	if err != nil || len(all) != 2 || all[0].ID != pv.ID || all[0].Via != "chat" || all[0].Said != "好的" || all[1].Via != "" {
+		t.Fatalf("list %+v %v", all, err)
+	}
+	if one, _ := s.ListPolicyVersions(ctx, "", 1); len(one) != 1 {
+		t.Fatalf("limit: %+v", one)
+	}
+	if none, _ := s.ListPolicyVersions(ctx, "2999-01-01T00:00:00Z", 0); len(none) != 0 {
+		t.Fatalf("since: %+v", none)
+	}
+	if got, _ := s.GetPolicyVersion(ctx, pv.ID); got == nil || got.Consent != pv.Consent {
+		t.Fatalf("get %+v", got)
 	}
 }
