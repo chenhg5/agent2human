@@ -82,6 +82,7 @@ func messageCommands() []*Command {
 			Examples: []Example{
 				{"a2h message log list --to c_zhang --since 2026-05-01", ""},
 				{"a2h message log list --flag text_changed", "sent text differs from the checked text"},
+				{"a2h message log list --text rollback --to c_zhang", "messages whose text contains rollback, any case"},
 			},
 			Flags: []Flag{
 				{Name: "to", Type: FlagString, Description: "Only messages to this contact or chat"},
@@ -90,14 +91,15 @@ func messageCommands() []*Command {
 				{Name: "flag", Type: FlagString, Description: "text_changed|unchecked|approval_missing"},
 				{Name: "identity", Type: FlagString, Description: "agent|as_user|as_user_direct|ghostwritten: who the message was sent as; ghostwritten is either ghostwriting mode"},
 				{Name: "since", Type: FlagString, Description: "Date (2026-05-01) or RFC 3339 time"},
-				{Name: "limit", Type: FlagInt, Default: 50, Description: "At most this many (0: all)"},
+				{Name: "text", Type: FlagString, Description: "Only messages whose text contains this, ignoring case; entries kept without text never match"},
+				{Name: "limit", Type: FlagInt, Default: 50, Description: "At most this many matches (0: all)"},
 			},
 			ExitCodes: []int{ExitOK, ExitUsage},
-			Output:    "[{id, created_at, to[], platform, account, method, status, check_id, verdict, text, text_sha256, text_changed_after_check, unchecked, approval_missing, ...}]",
+			Output:    "[{id, created_at, to[], platform, account, method, status, check_id, verdict, text, text_sha256, text_changed_after_check, unchecked, approval_missing, preview, ...}]",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) {
 					return s.ListMessages(domain.MessageFilter{To: ctx.String("to"), Platform: ctx.String("platform"), Status: ctx.String("status"),
-						Flag: ctx.String("flag"), Identity: ctx.String("identity"), Since: ctx.String("since"), Limit: ctx.Int("limit")})
+						Flag: ctx.String("flag"), Identity: ctx.String("identity"), Since: ctx.String("since"), Text: ctx.String("text"), Limit: ctx.Int("limit")})
 				})
 			},
 		},

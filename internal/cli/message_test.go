@@ -252,3 +252,68 @@ func TestMessageLogListGetPruneAndErrors(t *testing.T) {
 	}
 	assertError(t, run(t, home, "message", "log", "prune", "--before", "soon"), ExitUsage, "invalid_time")
 }
+
+// --text matches like GET /api/messages?q=: ignoring case, Chinese
+// substrings, combined with the other filters, and --limit counts matches.
+func TestMessageLogListText(t *testing.T) {
+	home := messageHome(t)
+	long := "张总，" + strings.Repeat("支付迁移", 50)
+	for _, m := range []struct{ to, text string }{
+		{"c_zhang", "Rollback plan is in the doc"},
+		{"c_li", "rollback drill done"},
+		{"c_zhang", "张总，周五发布"},
+		{"c_zhang", long},
+		{"c_li", "ROLLBACK again\n\n  tonight"},
+	} {
+		logAdd(t, home, "--to", m.to, "--method", "human", "--status", "sent", "--text", m.text)
+	}
+	logAdd(t, home, "--to", "c_zhang", "--method", "human", "--status", "sent", "--text", "rollback hidden", "--no-text")
+	type entry struct {
+		ID      string
+		To      []string
+		Preview string
+	}
+	list := func(args ...string) []entry {
+		t.Helper()
+		var out []entry
+		ok(t, home, &out, append([]string{"message", "log", "list"}, args...)...)
+		return out
+	}
+	if n := len(list("--text", "rollback")); n != 3 {
+		t.Errorf("--text rollback: %d, want 3 (no-text entries never match)", n)
+	}
+	if n := len(list("--text", "RollBack")); n != 3 {
+		t.Errorf("--text RollBack: %d, want 3", n)
+	}
+	if n := len(list("--text", "周五")); n != 1 {
+		t.Errorf("--text 周五: %d, want 1", n)
+	}
+	if n := len(list("--text", "张总")); n != 2 {
+		t.Errorf("--text 张总: %d, want 2", n)
+	}
+	if got := list("--text", "rollback", "--to", "c_li"); len(got) != 2 || got[0].To[0] != "c_li" || got[1].To[0] != "c_li" {
+		t.Errorf("--text rollback --to c_li: %+v", got)
+	}
+	if n := len(list("--text", "rollback", "--to", "c_zhang", "--status", "sent")); n != 1 {
+		t.Errorf("--text rollback --to c_zhang: %d, want 1", n)
+	}
+	// Five entries are newer than the first rollback match; the limit still
+	// returns matches, newest first.
+	if got := list("--text", "rollback", "--limit", "2"); len(got) != 2 || !strings.HasPrefix(got[0].Preview, "ROLLBACK again") || got[1].Preview != "rollback drill done" {
+		t.Errorf("--text rollback --limit 2: %+v", got)
+	}
+	if n := len(list("--text", "nothing-like-this")); n != 0 {
+		t.Errorf("--text nothing-like-this: %d, want 0", n)
+	}
+	got := list("--text", "迁移")
+	if len(got) != 1 {
+		t.Fatalf("--text 迁移: %+v", got)
+	}
+	if p := []rune(got[0].Preview); len(p) != 141 || p[140] != '…' || !strings.HasPrefix(got[0].Preview, "张总，支付迁移") {
+		t.Errorf("preview: %d runes: %q", len(p), got[0].Preview)
+	}
+	all := list()
+	if all[1].Preview != "ROLLBACK again tonight" || all[0].Preview != "" {
+		t.Errorf("previews without --text: %q, %q", all[0].Preview, all[1].Preview)
+	}
+}

@@ -271,6 +271,9 @@ func (s *Service) ListMessages(f domain.MessageFilter) ([]domain.MessageRecord, 
 	if f.Text != "" {
 		out = matchText(out, f.Text, limit)
 	}
+	for i := range out {
+		out[i].Preview = domain.MessagePreview(out[i].Text)
+	}
 	return out, nil
 }
 

@@ -102,6 +102,25 @@ type MessageRecord struct {
 	TextChangedAfterCheck bool `json:"text_changed_after_check"`
 	Unchecked             bool `json:"unchecked"`
 	ApprovalMissing       bool `json:"approval_missing"`
+
+	// Preview is the start of the text, set on list results only (not stored).
+	Preview string `json:"preview,omitempty"`
+}
+
+// PreviewRunes is how much of a message text a list shows.
+const PreviewRunes = 140
+
+// MessagePreview is the start of a message text for lists: whitespace
+// collapsed, at most PreviewRunes runes and an ellipsis; empty without text.
+func MessagePreview(text *string) string {
+	if text == nil {
+		return ""
+	}
+	runes := []rune(strings.Join(strings.Fields(*text), " "))
+	if len(runes) <= PreviewRunes {
+		return string(runes)
+	}
+	return string(runes[:PreviewRunes]) + "…"
 }
 
 // Flags returns the names of the flags set on the record.

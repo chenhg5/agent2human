@@ -3,7 +3,6 @@ package httpapi
 import (
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/chenhg5/agent2human/internal/app"
 	"github.com/chenhg5/agent2human/internal/domain"
@@ -29,22 +28,8 @@ func summarizeMessage(record domain.MessageRecord) messageSummary {
 	return messageSummary{
 		ID: record.ID, CreatedAt: record.CreatedAt, To: record.To,
 		Platform: record.Platform, Scenario: record.Scenario, Method: record.Method, Status: record.Status,
-		Flags: append([]string{}, record.Flags()...), Identity: record.Identity, Preview: preview(record.Text),
+		Flags: append([]string{}, record.Flags()...), Identity: record.Identity, Preview: domain.MessagePreview(record.Text),
 	}
-}
-
-// previewRunes is how much of a message the list shows.
-const previewRunes = 140
-
-func preview(text *string) string {
-	if text == nil {
-		return ""
-	}
-	runes := []rune(strings.Join(strings.Fields(*text), " "))
-	if len(runes) <= previewRunes {
-		return string(runes)
-	}
-	return string(runes[:previewRunes]) + "…"
 }
 
 func listMessages(w http.ResponseWriter, r *http.Request, svc *app.Service) {
