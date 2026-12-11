@@ -12,7 +12,7 @@ func digestCommand() *Command {
 			{Name: "no-link", Type: FlagBool, Default: false, Description: "Do not start the workbench for a sign-in link"},
 		},
 		ExitCodes: []int{ExitOK, ExitUsage},
-		Output:    "{since, until, lang, sent{total, agent, as_user}, problems{unchecked, approval_missing, text_changed_after_check, messages[]}, approvals{pending[], decided[{id, status, decided_via, said}]}, people_to_confirm, risky_changes[{id, created_at, source, via, said, consent}], link, text}",
+		Output:    "{since, until, lang, sent{total, agent, as_user}, problems{unchecked, approval_missing, text_changed_after_check, messages[]}, approvals{pending[], decided[{id, status, decided_via, said}]}, people_to_confirm, risky_changes[{id, created_at, via, said, consent, action, rule_id, rule_text, scope, scope_name, summary}], link, text}",
 		Run: func(ctx *Context) (any, error) {
 			return withService(ctx, func(s svc) (any, error) {
 				d, err := s.Digest(ctx.String("since"))

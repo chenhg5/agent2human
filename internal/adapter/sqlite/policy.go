@@ -310,13 +310,13 @@ func (s *Store) SavePolicy(ctx context.Context, p *domain.Policy, rec port.Polic
 	if rec.Changes != nil {
 		raw, _ := json.Marshal(rec.Changes)
 		now := time.Now().UTC().Format(time.RFC3339)
-		res, err := tx.ExecContext(ctx, `INSERT INTO policy_versions(created_at, snapshot_hash, source, changes_json, via, said, consent) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			now, rec.Hash, rec.Source, string(raw), rec.Via, rec.Said, rec.Consent)
+		res, err := tx.ExecContext(ctx, `INSERT INTO policy_versions(created_at, snapshot_hash, source, changes_json, via, said, consent, action, rule_id, rule_text, scope, pack_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			now, rec.Hash, rec.Source, string(raw), rec.Via, rec.Said, rec.Consent, rec.Action, rec.RuleID, rec.RuleText, rec.Scope, rec.PackID)
 		if err != nil {
 			return nil, err
 		}
 		id, _ := res.LastInsertId()
-		pv = &domain.PolicyVersion{Seq: id, ID: domain.PolicyVersionID(id), CreatedAt: now, SnapshotHash: rec.Hash, Source: rec.Source, Via: rec.Via, Said: rec.Said, Consent: rec.Consent}
+		pv = &domain.PolicyVersion{Seq: id, ID: domain.PolicyVersionID(id), CreatedAt: now, SnapshotHash: rec.Hash, Source: rec.Source, Via: rec.Via, Said: rec.Said, Consent: rec.Consent, Decision: rec.Decision}
 		if ev := rec.Event; ev != nil {
 			res, err := tx.ExecContext(ctx, `INSERT INTO merge_events(kind, contact_ids_json, identities_json, snapshot_json, actor, created_at, policy_version_id)
 				VALUES (?, ?, ?, ?, ?, ?, ?)`, ev.Kind, jsonList(ev.ContactIDs), jsonStr(nonNil(ev.Identities)), string(ev.Snapshot), ev.Actor, now, id)
@@ -537,7 +537,7 @@ func putContact(ctx context.Context, tx *sql.Tx, c domain.Contact) error {
 func (s *Store) LatestPolicyVersion(ctx context.Context) (*domain.PolicyVersion, error) {
 	var pv domain.PolicyVersion
 	err := s.DB.QueryRowContext(ctx, `SELECT `+versionColumns+` FROM policy_versions ORDER BY id DESC LIMIT 1`).
-		Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &pv.Via, &pv.Said, &pv.Consent)
+		Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &pv.Via, &pv.Said, &pv.Consent, &pv.Action, &pv.RuleID, &pv.RuleText, &pv.Scope, &pv.PackID)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -556,7 +556,7 @@ func (s *Store) GetPolicyVersion(ctx context.Context, id string) (*domain.Policy
 	}
 	var pv domain.PolicyVersion
 	err := s.DB.QueryRowContext(ctx, `SELECT `+versionColumns+` FROM policy_versions WHERE id = ?`, seq).
-		Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &pv.Via, &pv.Said, &pv.Consent)
+		Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &pv.Via, &pv.Said, &pv.Consent, &pv.Action, &pv.RuleID, &pv.RuleText, &pv.Scope, &pv.PackID)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -626,7 +626,7 @@ func storedScopeType(t string) string {
 	return t
 }
 
-const versionColumns = `id, created_at, snapshot_hash, source, via, said, consent`
+const versionColumns = `id, created_at, snapshot_hash, source, via, said, consent, action, rule_id, rule_text, scope, pack_id`
 
 // ListPolicyVersions returns the policy versions made at or after since
 // (RFC 3339; "" for all), newest first, at most limit (0: all).
@@ -640,7 +640,7 @@ func (s *Store) ListPolicyVersions(ctx context.Context, since string, limit int)
 	out := []domain.PolicyVersion{}
 	err := each(ctx, s.DB, q, func(rows *sql.Rows) error {
 		var pv domain.PolicyVersion
-		if err := rows.Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &pv.Via, &pv.Said, &pv.Consent); err != nil {
+		if err := rows.Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &pv.Via, &pv.Said, &pv.Consent, &pv.Action, &pv.RuleID, &pv.RuleText, &pv.Scope, &pv.PackID); err != nil {
 			return err
 		}
 		pv.ID = domain.PolicyVersionID(pv.Seq)

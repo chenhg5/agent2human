@@ -253,7 +253,7 @@ func (s *Service) AddRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 	scope := domain.CanonicalScope(*in.Scope)
 	in.Scope = &scope
 	var id, warning string
-	res, p, err := s.mutateConsent("rule add", dryRun, &warning, func(p *domain.Policy) (*domain.MergeEvent, error) {
+	res, p, err := s.mutateConsent("rule add", dryRun, &warning, nil, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		if err := checkRuleScope(p, *in.Scope); err != nil {
 			return nil, err
 		}
@@ -335,7 +335,7 @@ func (s *Service) UpdateRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 		in.Scope = &scope
 	}
 	var warning string
-	res, p, err := s.mutateConsent("rule update", dryRun, &warning, func(p *domain.Policy) (*domain.MergeEvent, error) {
+	res, p, err := s.mutateConsent("rule update", dryRun, &warning, nil, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		r := p.Rule(in.ID)
 		if r == nil {
 			return nil, ruleNotFound(in.ID)

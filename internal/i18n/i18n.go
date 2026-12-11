@@ -58,6 +58,12 @@ func T(lang, key string, args ...any) string {
 	return fmt.Sprintf(tmpl, formatted...)
 }
 
+// Has reports whether lang has a template for key.
+func Has(lang, key string) bool {
+	_, ok := catalog[Lang(lang)][key]
+	return ok
+}
+
 // Render renders a domain.Message.
 func Render(lang string, m domain.Message) string {
 	if m.IsZero() {

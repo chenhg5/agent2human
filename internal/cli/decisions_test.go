@@ -6,7 +6,10 @@ import (
 )
 
 type versionOut struct {
-	ID, Source, Via, Said, Consent string
+	ID, Source, Via, Said, Consent, Action, Scope string
+	RuleID                                        string `json:"rule_id"`
+	RuleText                                      string `json:"rule_text"`
+	PackID                                        string `json:"pack_id"`
 }
 
 // Every decision records where it was made, what the user said, and for a
@@ -16,15 +19,22 @@ func TestDecisionsAreRecorded(t *testing.T) {
 	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工", "--role", "peer")
 	var h []versionOut
 	ok(t, home, &h, "policy", "history", "--limit", "1")
-	if len(h) != 1 || h[0].Via != "cli" || h[0].Consent != "" || h[0].Said != "" {
+	if len(h) != 1 || h[0].Via != "cli" || h[0].Consent != "" || h[0].Said != "" || h[0].Action != "contact_add" || h[0].RuleID != "" {
 		t.Fatalf("an ordinary change: %+v", h)
+	}
+	// A rule change names the rule, its text and its scope.
+	ok(t, home, nil, "rule", "add", "--id", "weekly", "--scope", "contact:c_li", "--kind", "should", "--text", "每周五同步进度")
+	ok(t, home, &h, "policy", "history", "--limit", "1")
+	if h[0].Action != "rule_add" || h[0].RuleID != "weekly" || h[0].RuleText != "每周五同步进度" || h[0].Scope != "contact:c_li" {
+		t.Fatalf("rule add fields: %+v", h[0])
 	}
 
 	// A risky change, agreed in the conversation.
 	assertError(t, run(t, home, "rule", "off", "--id", "no_insults", "--for", "c_li"), ExitUsage, "confirmation_required")
 	ok(t, home, nil, "rule", "off", "--id", "no_insults", "--for", "c_li", "--yes", "--via", "chat", "--said", "好的，对李工关掉吧")
 	ok(t, home, &h, "policy", "history", "--since", "1d")
-	if len(h) < 2 || h[0].Via != "chat" || h[0].Said != "好的，对李工关掉吧" || h[0].Consent == "" || h[0].Source != "cli:rule off" {
+	if len(h) < 2 || h[0].Via != "chat" || h[0].Said != "好的，对李工关掉吧" || h[0].Consent == "" || h[0].Source != "cli:rule off" ||
+		h[0].Action != "rule_off" || h[0].RuleID != "no_insults" || h[0].RuleText == "" || h[0].Scope != "contact:c_li" {
 		t.Fatalf("a confirmed change: %+v", h[0])
 	}
 	// Turning ghostwriting on (the as_user guard) records its warnings too.

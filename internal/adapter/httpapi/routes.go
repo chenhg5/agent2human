@@ -80,6 +80,10 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		v, err := svc.PolicyHistory(r.URL.Query().Get("since"), limit)
 		respond(w, r, v, err)
 	})
+	mux.HandleFunc("GET /api/digest", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.Digest(r.URL.Query().Get("since"))
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("GET /api/brief", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		to := strings.Split(q.Get("to"), ",")

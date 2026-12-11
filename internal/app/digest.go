@@ -36,7 +36,7 @@ type Digest struct {
 	PeopleToConfirm int `json:"people_to_confirm"`
 	// RiskyChanges are policy versions in the window that needed the
 	// user's confirmation.
-	RiskyChanges []domain.PolicyVersion `json:"risky_changes"`
+	RiskyChanges []DigestChange `json:"risky_changes"`
 	// Link is a sign-in link that opens To do (a2h ui ensure); the CLI fills
 	// it in when it can start the workbench.
 	Link string `json:"link,omitempty"`
@@ -51,6 +51,17 @@ type DigestMessage struct {
 	To      []string `json:"to"`
 	Flags   []string `json:"flags"`
 	Preview string   `json:"preview,omitempty"`
+}
+
+// DigestChange is a risky change the user agreed to: the policy version
+// with the names of its scope and pack, and a line saying what it did.
+type DigestChange struct {
+	domain.PolicyVersion
+	ScopeName string `json:"scope_name,omitempty"`
+	PackName  string `json:"pack_name,omitempty"`
+	// Summary says what was done, to what and for whom ("turned off
+	// \"No insults\" (for 李工)"); the agreed warning when a2h cannot tell.
+	Summary string `json:"summary"`
 }
 
 // DigestApproval is one draft that waits for, or was decided by, the user.
@@ -77,7 +88,7 @@ func (s *Service) Digest(since string) (*Digest, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &Digest{Since: from, Until: time.Now().UTC().Format(time.RFC3339), Lang: policyLang(p), RiskyChanges: []domain.PolicyVersion{}}
+	d := &Digest{Since: from, Until: time.Now().UTC().Format(time.RFC3339), Lang: policyLang(p), RiskyChanges: []DigestChange{}}
 	d.Problems.Messages = []DigestMessage{}
 	d.Approvals.Pending, d.Approvals.Decided = []DigestApproval{}, []DigestApproval{}
 
@@ -137,7 +148,7 @@ func (s *Service) Digest(since string) (*Digest, error) {
 	}
 	for _, v := range vs {
 		if v.Consent != "" {
-			d.RiskyChanges = append(d.RiskyChanges, v)
+			d.RiskyChanges = append(d.RiskyChanges, digestChange(p, v, d.Lang))
 		}
 	}
 	d.Text = d.render("")
@@ -176,7 +187,7 @@ func (d *Digest) render(link string) string {
 		lines = append(lines, t("digest.people", d.PeopleToConfirm))
 	}
 	for _, v := range d.RiskyChanges {
-		line := t("digest.risky", v.CreatedAt[:10], firstLine(v.Consent), viaName(d.Lang, v.Via))
+		line := t("digest.risky", v.CreatedAt[:10], v.Summary, viaName(d.Lang, v.Via))
 		if v.Said != "" {
 			line += t("digest.said", v.Said)
 		}
@@ -194,6 +205,31 @@ func (d *Digest) render(link string) string {
 		lines = append(lines, t("digest.link", link))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// digestChange names what a risky change did. Names come from the policy as
+// it is now; a rule's text is the one recorded with the change.
+func digestChange(p *domain.Policy, v domain.PolicyVersion, lang string) DigestChange {
+	c := DigestChange{PolicyVersion: v}
+	if v.Scope != "" {
+		c.ScopeName = sourceOf(p, v.Scope, lang).Name
+	}
+	if v.PackID != "" {
+		c.PackName = v.PackID
+		if pk := p.Pack(v.PackID); pk != nil {
+			c.PackName = pk.Name
+		}
+	}
+	key := "decision." + v.Action
+	switch {
+	case v.RuleText != "" && i18n.Has(lang, key):
+		c.Summary = i18n.T(lang, key, v.RuleText, c.ScopeName)
+	case v.PackID != "" && i18n.Has(lang, key):
+		c.Summary = i18n.T(lang, key, c.PackName, c.ScopeName)
+	default:
+		c.Summary = i18n.T(lang, "decision.agreed", firstLine(v.Consent))
+	}
+	return c
 }
 
 func firstLine(s string) string {

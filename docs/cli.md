@@ -52,7 +52,7 @@ Runs the [local web interface](ui.md) in this terminal. It listens on IPv4 loopb
 
 ### `a2h digest [--since 7d] [--no-link]`
 
-A look back for the user, by default over the last 7 days: `{since, until, lang, sent{total, agent, as_user}, problems{unchecked, approval_missing, text_changed_after_check, messages[{id, created_at, to[], flags[], preview}]}, approvals{pending[], decided[{id, status, decided_at, decided_via, said}]}, people_to_confirm, risky_changes[{id, created_at, source, via, said, consent}], link, text}`. `text` (and `--format text`) is a few lines in the policy's language to send as is: problems first, then drafts waiting, people to confirm and risky changes (when, what, where, their words), then how many messages went out; "All fine this week." when nothing needs the user. `link` is a sign-in link to To do from `ui ensure` (none with `--no-link`). a2h never sends it by itself.
+A look back for the user, by default over the last 7 days: `{since, until, lang, sent{total, agent, as_user}, problems{unchecked, approval_missing, text_changed_after_check, messages[{id, created_at, to[], flags[], preview}]}, approvals{pending[], decided[{id, status, decided_at, decided_via, said}]}, people_to_confirm, risky_changes[{id, created_at, source, via, said, consent, action, rule_id, rule_text, scope, pack_id, scope_name, pack_name, summary}], link, text}`. `text` (and `--format text`) is a few lines in the policy's language to send as is: problems first, then drafts waiting, people to confirm and risky changes (when, what was done to which rule or pack and for whom, where they agreed, their words: `summary` holds the "what" part), then how many messages went out; "All fine this week." when nothing needs the user. `link` is a sign-in link to To do from `ui ensure` (none with `--no-link`). a2h never sends it by itself. Over HTTP: `GET /api/digest?since=7d`, the same content without `link`.
 
 ### `--via` and `--said`: where the user decided
 
@@ -60,7 +60,7 @@ Commands that record a decision of the user take `--via cli|web|chat` (default `
 
 ### `a2h policy history [--since <date|7d>] [--limit 50]`
 
-Policy versions, newest first: `[{id, created_at, snapshot_hash, source, via, said, consent}]`. Over HTTP: `GET /api/policy/versions?since=&limit=`.
+Policy versions, newest first: `[{id, created_at, snapshot_hash, source, via, said, consent, action, rule_id, rule_text, scope, pack_id}]`. `action` comes from the command (`rule_off`, `rule_add`, `pack_detach`, `contact_add`, `apply`, ...); `rule_id` and `rule_text` (the text at the time) name the rule when the change touched one, `scope` says for whom or which layer, `pack_id` the pack; each is left out when the change has no such target. Over HTTP: `GET /api/policy/versions?since=&limit=`.
 
 ### `a2h init [--lang zh|en]`
 

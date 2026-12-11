@@ -4,6 +4,8 @@ All notable changes for users of a2h. Each version has the English notes first, 
 
 ## Unreleased
 
+- **Digest lines say what changed.** A risky change in `a2h digest` now reads like "turned off \"No insults\" (for Li), agreed in the conversation, saying ...": which rule or pack, for whom, what was done. `policy history` entries (and `GET /api/policy/versions`) carry `action`, `rule_id`, `rule_text`, `scope` and `pack_id` (migration 0019, schema 19). New `GET /api/digest?since=7d` returns the same content as `a2h digest --format json`, for the To do page.
+
 - **Fewer false conflict hints.** `maybe_conflicts` now reports only conflicts that may be real: a permission ("may", "allowed") against a wider restriction on the same check, words or category; a requirement against a prohibition over shared words; or a numeric limit looser than a wider one, which will not take effect (`looser_limit:<check>`, with a `note` naming the stricter rule). Two restrictions pointing the same way, such as two character limits or forbidding "guarantee" next to "make no promises", are no longer reported.
 
 - **The workbench when you need it.** `a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]` starts the workbench in the background if it is not running, detached from the agent's terminal, and returns `{url, login_url, pid, port, started}`. The port is chosen once and kept in `A2H_HOME/ui.json`. `login_url` works once and for 15 minutes; the browser then stays signed in for 30 days, across restarts. An expired session gets a plain page that says to ask the agent for a new link. Links land on the page (`#todo/ap_0003`, `#people/c_li`). The workbench exits after 60 minutes without requests, or after 24 hours while drafts or people wait for the user. `a2h ui status` and `a2h ui stop` look after it; `a2h ui` in a terminal works as before. Works on Linux, macOS and Windows.
@@ -26,6 +28,8 @@ All notable changes for users of a2h. Each version has the English notes first, 
 - **`a2h judge eval --file <set.json> [--lang zh|en] [--cached]`** runs the judge over labelled drafts and counts, per rule and in total, what it caught, missed, raised wrongly and left open, with each draft's verdict, the average and largest time per call and the token usage. `examples/judge-eval` has 15 synthetic drafts and how to extend them.
 
 **中文**
+
+- **周报里写清改了什么。** `a2h digest` 里的风险改动现在写成「关掉了「不骂人」（对李工），在对话里同意，你说：「…」」：哪条规矩或哪个规矩包、对谁、做了什么。`policy history` 每条（以及 `GET /api/policy/versions`）带上 `action`、`rule_id`、`rule_text`、`scope`、`pack_id`（迁移 0019，schema 19）。新增 `GET /api/digest?since=7d`，内容和 `a2h digest --format json` 一样，给网页的待处理用。
 
 - **冲突提示更少误报。** `maybe_conflicts` 只在可能真有冲突时提示：新规矩是放宽的说法（可以、允许）且和一条更宽的限制涉及同一种检查、同样的引号词或同一个敏感类别；要求和禁止方向相反且有相同关键词；或者数值限制比一条同样生效的更宽松，取最小值后这条不会生效（`looser_limit:<检查>`，`note` 里写明是哪条更严）。两条都是限制、方向一致的（比如两个字数上限，或禁止说「保证」和「不乱承诺」）不再提示。
 

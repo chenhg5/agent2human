@@ -126,6 +126,7 @@ func (s *Service) applyPack(ctx context.Context, st port.Store, pack *policy.Pac
 	}
 	_, hash := policy.Snapshot(merged)
 	rec := s.record(port.PolicyRecord{Hash: hash, Source: source, Changes: changes})
+	rec.Decision = decisionOf(source, cur, merged, changes, nil)
 	if confirm && len(g.warnings) > 0 {
 		rec.Consent = strings.Join(g.warnings, "\n")
 	}

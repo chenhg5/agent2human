@@ -125,11 +125,12 @@ type Store interface {
 
 // PolicyRecord describes a policy change for SavePolicy.
 type PolicyRecord struct {
-	Hash    string             // snapshot hash of the new policy
-	Source  string             // who changed it: "init:default", "apply:<file>", "cli:contact merge"
-	Changes any                // the diff; nil records no version
-	Event   *domain.MergeEvent // optional; its ID, Seq and PolicyVersion are filled in
-	Via     string             // where the change was made: cli, web, chat
-	Said    string             // the user's words, when they agreed in a conversation
-	Consent string             // what the user confirmed, for a change that needed it
+	Hash            string             // snapshot hash of the new policy
+	Source          string             // who changed it: "init:default", "apply:<file>", "cli:contact merge"
+	Changes         any                // the diff; nil records no version
+	Event           *domain.MergeEvent // optional; its ID, Seq and PolicyVersion are filled in
+	Via             string             // where the change was made: cli, web, chat
+	Said            string             // the user's words, when they agreed in a conversation
+	Consent         string             // what the user confirmed, for a change that needed it
+	domain.Decision                    // what the change did (action, rule, scope, pack)
 }

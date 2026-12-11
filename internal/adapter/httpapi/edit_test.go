@@ -698,3 +698,30 @@ func TestPolicyVersionsRecordWeb(t *testing.T) {
 		t.Fatalf("since 7d: %s", body)
 	}
 }
+
+// GET /api/digest is the same look back as a2h digest; a rule turned off
+// with confirmation shows what was done, to which rule and for whom.
+func TestDigestRoute(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	do(t, c, "POST", base+"/api/people/c_zhang/rules/boss_approval/off?confirm=1", base, "", "", 200)
+	_, body := do(t, c, "GET", base+"/api/digest?since=7d", "", "", "", 200)
+	var d struct {
+		Since string
+		Text  string
+		Risky []map[string]any `json:"risky_changes"`
+	}
+	if err := json.Unmarshal([]byte(body), &d); err != nil || d.Since == "" || len(d.Risky) != 1 {
+		t.Fatalf("digest: %s", body)
+	}
+	r := map[string]string{}
+	for k, v := range d.Risky[0] {
+		r[k], _ = v.(string)
+	}
+	if r["action"] != "rule_off" || r["rule_id"] != "boss_approval" || r["scope"] != "contact:c_zhang" || r["via"] != "web" ||
+		r["rule_text"] == "" || r["scope_name"] == "" || !strings.Contains(r["summary"], r["rule_text"]) || !strings.Contains(d.Text, r["summary"]) {
+		t.Fatalf("risky change: %v\n%s", r, d.Text)
+	}
+	do(t, c, "GET", base+"/api/digest?since=lately", "", "", "", 400)
+}

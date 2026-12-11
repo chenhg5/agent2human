@@ -115,11 +115,16 @@ type LayerRuleResult struct {
 func (s *Service) TurnRuleIn(scope, ruleID string, off, confirm, dryRun bool) (*LayerRuleResult, error) {
 	scope = domain.CanonicalScope(scope)
 	var warning string
-	res, p, err := s.mutateConsent("rule off", dryRun, &warning, func(p *domain.Policy) (*domain.MergeEvent, error) {
+	dec := &domain.Decision{Action: "rule_on", RuleID: ruleID, Scope: scope}
+	if off {
+		dec.Action = "rule_off"
+	}
+	res, p, err := s.mutateConsent("rule off", dryRun, &warning, dec, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		r := p.Rule(ruleID)
 		if r == nil {
 			return nil, ruleNotFound(ruleID)
 		}
+		dec.RuleText = r.Statement
 		if !off {
 			return nil, turnOnIn(p, scope, ruleID)
 		}

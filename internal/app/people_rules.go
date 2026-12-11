@@ -122,7 +122,8 @@ func (s *Service) TurnRule(personID, ruleID string, off, confirm, dryRun bool) (
 	if off {
 		cmd = "rule off"
 	}
-	res, p, err := s.mutateConsent(cmd, dryRun, &warning, func(p *domain.Policy) (*domain.MergeEvent, error) {
+	dec := &domain.Decision{RuleID: ruleID, Scope: "contact:" + personID}
+	res, p, err := s.mutateConsent(cmd, dryRun, &warning, dec, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		c := p.Contact(personID)
 		if c == nil {
 			return nil, contactNotFound(personID)
@@ -131,6 +132,7 @@ func (s *Service) TurnRule(personID, ruleID string, off, confirm, dryRun bool) (
 		if r == nil {
 			return nil, ruleNotFound(ruleID)
 		}
+		dec.RuleText = r.Statement
 		if !off {
 			c.DisableRules = filter(c.DisableRules, func(id string) bool { return id != ruleID })
 			return nil, nil

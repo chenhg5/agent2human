@@ -44,29 +44,31 @@ type edit func(p *domain.Policy) (*domain.MergeEvent, error)
 // validate the result as a whole, diff, and save atomically with a policy
 // version whose source is "cli:<command>".
 func (s *Service) mutate(command string, dryRun bool, fn edit) (*MutationResult, *domain.Policy, error) {
-	return s.mutateWith("cli:"+command, dryRun, false, nil, fn)
+	return s.mutateWith("cli:"+command, dryRun, false, nil, nil, fn)
 }
 
 // mutateConsent is mutate for a change that may need the user's
 // confirmation: *consent is the warning fn set when it did (the user
 // agreed to it), recorded with the policy version.
-func (s *Service) mutateConsent(command string, dryRun bool, consent *string, fn edit) (*MutationResult, *domain.Policy, error) {
-	return s.mutateWith("cli:"+command, dryRun, false, consent, fn)
+// dec, when not nil, is filled in by fn with what the change did beyond
+// what the diff shows (the rule turned off and for whom, the pack).
+func (s *Service) mutateConsent(command string, dryRun bool, consent *string, dec *domain.Decision, fn edit) (*MutationResult, *domain.Policy, error) {
+	return s.mutateWith("cli:"+command, dryRun, false, consent, dec, fn)
 }
 
 // mutateConfirmed is mutate for a command that can carry the user's
 // confirmation (--yes), which turning on ghostwriting needs.
 func (s *Service) mutateConfirmed(command string, dryRun, confirm bool, fn edit) (*MutationResult, *domain.Policy, error) {
-	return s.mutateWith("cli:"+command, dryRun, confirm, nil, fn)
+	return s.mutateWith("cli:"+command, dryRun, confirm, nil, nil, fn)
 }
 
 // mutateFrom is mutate with the policy version's source given in full
 // (e.g. "setup").
 func (s *Service) mutateFrom(source string, dryRun bool, fn edit) (*MutationResult, *domain.Policy, error) {
-	return s.mutateWith(source, dryRun, false, nil, fn)
+	return s.mutateWith(source, dryRun, false, nil, nil, fn)
 }
 
-func (s *Service) mutateWith(source string, dryRun, confirm bool, consent *string, fn edit) (*MutationResult, *domain.Policy, error) {
+func (s *Service) mutateWith(source string, dryRun, confirm bool, consent *string, dec *domain.Decision, fn edit) (*MutationResult, *domain.Policy, error) {
 	st, err := s.open()
 	if err != nil {
 		return nil, nil, err
@@ -115,6 +117,7 @@ func (s *Service) mutateWith(source string, dryRun, confirm bool, consent *strin
 	}
 	_, hash := policy.Snapshot(merged)
 	rec := s.record(port.PolicyRecord{Hash: hash, Source: source, Changes: changes, Event: ev})
+	rec.Decision = decisionOf(source, cur, merged, changes, dec)
 	if consent != nil && *consent != "" {
 		rec.Consent = *consent
 	}
@@ -214,4 +217,43 @@ func (s *Service) PolicyHistory(since string, limit int) ([]domain.PolicyVersion
 		return nil, Internal(err, "")
 	}
 	return out, nil
+}
+
+// decisionOf says what a change did, for the history and the digest: the
+// action from the source ("cli:rule off" -> rule_off, "apply:x" -> apply),
+// the rule when the change touched exactly one, and whatever the command
+// filled in itself (extra), which wins.
+func decisionOf(source string, cur, next *domain.Policy, changes []policy.Change, extra *domain.Decision) domain.Decision {
+	var d domain.Decision
+	if cmd, ok := strings.CutPrefix(source, "cli:"); ok {
+		d.Action = strings.ReplaceAll(cmd, " ", "_")
+	} else {
+		d.Action, _, _ = strings.Cut(source, ":")
+	}
+	var rules []policy.Change
+	for _, c := range changes {
+		if c.Kind == "rule" {
+			rules = append(rules, c)
+		}
+	}
+	if len(rules) == 1 {
+		r := next.Rule(rules[0].Target)
+		if r == nil {
+			r = cur.Rule(rules[0].Target)
+		}
+		if r != nil {
+			d.RuleID, d.RuleText, d.Scope = r.ID, r.Statement, r.Scope
+		}
+	}
+	if extra != nil {
+		for _, f := range []struct {
+			dst *string
+			v   string
+		}{{&d.Action, extra.Action}, {&d.RuleID, extra.RuleID}, {&d.RuleText, extra.RuleText}, {&d.Scope, extra.Scope}, {&d.PackID, extra.PackID}} {
+			if f.v != "" {
+				*f.dst = f.v
+			}
+		}
+	}
+	return d
 }

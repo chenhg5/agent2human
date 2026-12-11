@@ -16,6 +16,19 @@ type PolicyVersion struct {
 	// Consent is what the user confirmed when the change needed it (the
 	// warning they agreed to); empty for ordinary changes.
 	Consent string `json:"consent,omitempty"`
+	Decision
+}
+
+// Decision is what a policy change did, for people to read: the action
+// (rule_off, rule_add, pack_detach, ...; from the command), the rule it
+// touched with its text at the time, the scope (who or which layer) and
+// the pack. Fields are empty when the change has no such target.
+type Decision struct {
+	Action   string `json:"action,omitempty"`
+	RuleID   string `json:"rule_id,omitempty"`
+	RuleText string `json:"rule_text,omitempty"`
+	Scope    string `json:"scope,omitempty"`
+	PackID   string `json:"pack_id,omitempty"`
 }
 
 // Decision channels: where the user made a decision. This is a trail,

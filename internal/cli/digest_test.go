@@ -103,9 +103,15 @@ func TestDigest(t *testing.T) {
 		Approvals struct {
 			Pending []struct{ ID string }
 		}
-		RiskyChanges []struct{ Via, Said, Consent string } `json:"risky_changes"`
-		Link         string
-		Text         string
+		RiskyChanges []struct {
+			Via, Said, Consent, Action, Summary string
+			RuleID                              string `json:"rule_id"`
+			RuleText                            string `json:"rule_text"`
+			Scope                               string
+			ScopeName                           string `json:"scope_name"`
+		} `json:"risky_changes"`
+		Link string
+		Text string
 	}
 	r = runUICtl(t, home, ui, "digest", "--since", "7d", "--no-link")
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
@@ -114,6 +120,14 @@ func TestDigest(t *testing.T) {
 	if d.Sent.Total != 1 || d.Problems.Unchecked != 1 || len(d.Problems.Messages) != 1 || len(d.Approvals.Pending) != 1 ||
 		len(d.RiskyChanges) != 1 || d.RiskyChanges[0].Via != "chat" || d.RiskyChanges[0].Said != "行，关掉" || d.Link != "" {
 		t.Fatalf("digest: %+v", d)
+	}
+	rc := d.RiskyChanges[0]
+	if rc.Action != "rule_off" || rc.RuleID != "no_insults" || rc.RuleText == "" || rc.Scope != "contact:c_li" || rc.ScopeName != "李工" {
+		t.Fatalf("risky change fields: %+v", rc)
+	}
+	// Which rule, for whom, what was done, where, and the user's words.
+	if want := "关掉了「" + rc.RuleText + "」（对李工），在对话里同意，你说：「行，关掉」"; !strings.Contains(d.Text, want) || rc.Summary == "" {
+		t.Fatalf("risky line, want %q in:\n%s", want, d.Text)
 	}
 	lines := strings.Split(d.Text, "\n")
 	if !strings.Contains(lines[0], "1 条消息需要你看一眼") || !strings.Contains(lines[0], "没检查就发了") ||
