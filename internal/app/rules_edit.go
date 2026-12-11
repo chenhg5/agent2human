@@ -36,7 +36,11 @@ type RuleView struct {
 	AutoCheck  bool   `json:"auto_check"`
 	CanTurnOff bool   `json:"can_turn_off"`
 	When       string `json:"when,omitempty"` // as_user: only messages sent in the user's voice
-	Affects    int    `json:"affects"`
+	// ExceptionOf is the wider rule this rule is an exception to (turned
+	// off in this rule's layer); ExceptedBy lists this rule's exceptions.
+	ExceptionOf string    `json:"exception_of,omitempty"`
+	ExceptedBy  []RuleRef `json:"excepted_by,omitempty"`
+	Affects     int       `json:"affects"`
 }
 
 // policyLang is the language of the policy's own text: its language knob,
@@ -124,7 +128,7 @@ func (s *Service) personRef(g *viewCtx, c *domain.Contact) PersonRef {
 }
 
 func ruleView(p *domain.Policy, r *domain.Rule, lang string) RuleView {
-	return RuleView{ID: r.ID, Scope: r.Scope, Source: sourceOf(p, r.Scope, lang), Text: r.Statement, Kind: r.Kind(), Why: r.Why, When: r.When,
+	return RuleView{ID: r.ID, Scope: r.Scope, Source: sourceOf(p, r.Scope, lang), Text: r.Statement, Kind: r.Kind(), Why: r.Why, When: r.When, ExceptionOf: r.ExceptionOf, ExceptedBy: exceptionsTo(p, r.ID),
 		AutoCheck: r.Has("check"), CanTurnOff: r.CanTurnOff(), Affects: len(membersOf(p, r.Scope))}
 }
 
@@ -136,6 +140,11 @@ type RuleInput struct {
 	Text  *string
 	Kind  *string
 	Why   *string
+	// ExceptionOf makes the rule an exception to a wider rule, which is
+	// turned off in the rule's layer in the same change ("" on update
+	// clears the mark and leaves the wider rule as it is).
+	ExceptionOf *string
+	Confirm     bool // the user agreed to turn off a must, no_topic or approve rule
 }
 
 // RuleResult is a rule after a change.
@@ -144,6 +153,12 @@ type RuleResult struct {
 	Changes       []Change              `json:"changes"`
 	PolicyVersion *domain.PolicyVersion `json:"policy_version"`
 	DryRun        bool                  `json:"dry_run,omitempty"`
+	// Warning is set when the change turns off a must, no_topic or approve
+	// rule (exception_of).
+	Warning string `json:"warning,omitempty"`
+	// MaybeConflicts are wider rules still on in this layer that look
+	// related; the user may want to turn them off here.
+	MaybeConflicts []MaybeConflict `json:"maybe_conflicts"`
 }
 
 // ListRuleViews returns the rules of one scope, or all, as people see them.
@@ -199,7 +214,7 @@ func (s *Service) AddRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 	if in.Scope == nil || in.Text == nil || in.Kind == nil || strings.TrimSpace(*in.Text) == "" {
 		return nil, Invalid("missing_field", "pass scope, text and kind", "a rule needs a scope, a text and a kind")
 	}
-	var id string
+	var id, warning string
 	res, p, err := s.mutate("rule add", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		if err := checkRuleScope(p, *in.Scope); err != nil {
 			return nil, err
@@ -219,6 +234,13 @@ func (s *Service) AddRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 		if err := checkDuplicate(p, &r); err != nil {
 			return nil, err
 		}
+		if in.ExceptionOf != nil && *in.ExceptionOf != "" {
+			w, err := markException(p, &r, *in.ExceptionOf, in.Confirm, dryRun)
+			if err != nil {
+				return nil, err
+			}
+			warning = w
+		}
 		id = r.ID
 		p.Rules = append(p.Rules, r)
 		return nil, nil
@@ -226,23 +248,42 @@ func (s *Service) AddRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ruleResult(res, p, id), nil
+	out := ruleResult(res, p, id)
+	out.Warning = warning
+	return out, nil
+}
+
+// markException makes r an exception to the wider rule id: r names it,
+// and it is turned off in r's layer.
+func markException(p *domain.Policy, r *domain.Rule, id string, confirm, dryRun bool) (string, error) {
+	w := p.Rule(id)
+	if w == nil {
+		return "", ruleNotFound(id)
+	}
+	warning, err := turnOffIn(p, r.Scope, w, confirm, dryRun)
+	if err != nil {
+		return "", err
+	}
+	r.ExceptionOf = id
+	return warning, nil
 }
 
 func ruleResult(res *MutationResult, p *domain.Policy, id string) *RuleResult {
-	out := &RuleResult{Changes: res.Changes, PolicyVersion: res.PolicyVersion, DryRun: res.DryRun}
+	out := &RuleResult{Changes: res.Changes, PolicyVersion: res.PolicyVersion, DryRun: res.DryRun, MaybeConflicts: []MaybeConflict{}}
 	if r := p.Rule(id); r != nil {
 		v := ruleView(p, r, policyLang(p))
 		out.Rule = &v
+		out.MaybeConflicts = maybeConflicts(p, r)
 	}
 	return out
 }
 
 // UpdateRule changes a rule's text, kind, scope or why.
 func (s *Service) UpdateRule(in RuleInput, dryRun bool) (*RuleResult, error) {
-	if in.Scope == nil && in.Text == nil && in.Kind == nil && in.Why == nil {
-		return nil, Invalid("nothing_to_update", "pass --text, --kind, --scope or --why", "no change given")
+	if in.Scope == nil && in.Text == nil && in.Kind == nil && in.Why == nil && in.ExceptionOf == nil {
+		return nil, Invalid("nothing_to_update", "pass --text, --kind, --scope, --why or --exception-of", "no change given")
 	}
+	var warning string
 	res, p, err := s.mutate("rule update", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
 		r := p.Rule(in.ID)
 		if r == nil {
@@ -278,12 +319,24 @@ func (s *Service) UpdateRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 		if in.Why != nil {
 			r.Why = strings.TrimSpace(*in.Why)
 		}
+		if in.ExceptionOf != nil {
+			r.ExceptionOf = ""
+			if *in.ExceptionOf != "" {
+				w, err := markException(p, r, *in.ExceptionOf, in.Confirm, dryRun)
+				if err != nil {
+					return nil, err
+				}
+				warning = w
+			}
+		}
 		return nil, checkDuplicate(p, r)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return ruleResult(res, p, in.ID), nil
+	out := ruleResult(res, p, in.ID)
+	out.Warning = warning
+	return out, nil
 }
 
 // RuleRemoval is the result of rule remove.
@@ -293,17 +346,41 @@ type RuleRemoval struct {
 	Changes       []Change              `json:"changes"`
 	PolicyVersion *domain.PolicyVersion `json:"policy_version"`
 	DryRun        bool                  `json:"dry_run,omitempty"`
+	// ExceptionOf is the wider rule the removed rule was an exception to;
+	// Reopened says whether it was turned back on in the layer (reopen),
+	// and Hint asks the user whether to when it was not.
+	ExceptionOf string `json:"exception_of,omitempty"`
+	Reopened    bool   `json:"reopened,omitempty"`
+	Hint        string `json:"hint,omitempty"`
 }
 
-// RemoveRule deletes a rule and every disable_rules entry naming it.
-func (s *Service) RemoveRule(id string, dryRun bool) (*RuleRemoval, error) {
+// RemoveRule deletes a rule and every disable_rules entry naming it. A
+// rule that was an exception leaves the wider rule off in its layer
+// unless reopen turns it back on there.
+func (s *Service) RemoveRule(id string, reopen, dryRun bool) (*RuleRemoval, error) {
 	out := &RuleRemoval{Removed: id, TurnedOffFor: []string{}}
 	res, _, err := s.mutate("rule remove", dryRun, func(p *domain.Policy) (*domain.MergeEvent, error) {
-		if p.Rule(id) == nil {
+		r := p.Rule(id)
+		if r == nil {
 			return nil, ruleNotFound(id)
 		}
+		if out.ExceptionOf = r.ExceptionOf; out.ExceptionOf != "" && reopen {
+			if err := turnOnIn(p, r.Scope, r.ExceptionOf); err != nil {
+				return nil, err
+			}
+			out.Reopened = true
+		}
+		scope := r.Scope
 		p.Rules = filter(p.Rules, func(r domain.Rule) bool { return r.ID != id })
+		for i := range p.Rules {
+			if p.Rules[i].ExceptionOf == id {
+				p.Rules[i].ExceptionOf = ""
+			}
+		}
 		out.TurnedOffFor = append(out.TurnedOffFor, removeDisables(p, id)...)
+		if out.ExceptionOf != "" && !reopen {
+			out.Hint = i18n.T(policyLang(p), "rule.exception_removed", out.ExceptionOf, sourceOf(p, scope, policyLang(p)).Name)
+		}
 		return nil, nil
 	})
 	if err != nil {

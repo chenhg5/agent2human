@@ -169,7 +169,7 @@ func TestUpgradeFromV010(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 15 || v.PolicyFormat != 4 {
+	if v.SchemaVersion != 16 || v.PolicyFormat != 4 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 }
@@ -273,7 +273,7 @@ func TestUpgradeFromV020(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 15 || v.PolicyFormat != 4 {
+	if v.SchemaVersion != 16 || v.PolicyFormat != 4 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 
@@ -316,7 +316,7 @@ func TestUpgradeFromV030(t *testing.T) {
 		SchemaVersion int `json:"schema_version"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 15 {
+	if v.SchemaVersion != 16 {
 		t.Fatalf("schema after upgrade: %d", v.SchemaVersion)
 	}
 	// Setup runs on the upgraded store: the existing contacts are matched

@@ -2,6 +2,14 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## Unreleased
+
+- **Conflicts and exceptions.** Rules add up and never cancel by meaning; an exception is written down in the narrow layer. `a2h rule off|on --id <rule> --scope role:<id>|tag:<name>|group:<id>|contact:<id>` (HTTP `POST`/`DELETE /api/layers/{scope}/rules/{rule}/off`) turns a wider rule off for a whole layer; must, no_topic and approve rules need `--yes` (`?confirm=1`), and the dry run shows the warning and the people it affects. Only wider rules can be turned off (`invalid_scope` otherwise). `a2h rule add|update --exception-of <rule>` (`exception_of`) marks a rule as the exception and turns the wider one off in its layer in the same change; rule views carry `exception_of` and `excepted_by`; `rule remove --reopen` turns the wider rule back on. Adding or changing a rule returns `maybe_conflicts` (same check, quoted words, sensitivity category or opposite kinds over shared words; deterministic, a hint only). Policy rules gain the field `exception_of` (migration 0016, schema 16).
+
+**中文**
+
+- **冲突与例外。** 规矩是叠加的，不会因为意思相反就自动抵消；例外要写在窄的那一层。`a2h rule off|on --id <规矩> --scope role:<id>|tag:<名字>|group:<id>|contact:<id>`（HTTP：`POST`/`DELETE /api/layers/{scope}/rules/{rule}/off`）可以对一整层关掉一条更宽的规矩；一定要遵守、不能提和要本人过目的规矩要加 `--yes`（`?confirm=1`），试运行会给出提示和受影响的人。只能关比这一层更宽的规矩（否则是 `invalid_scope`）。`a2h rule add|update --exception-of <规矩>`（字段 `exception_of`）标明这条是哪条的例外，并在同一次修改里在本层关掉那条；规矩视图带 `exception_of` 和 `excepted_by`；`rule remove --reopen` 会把那条宽规矩重新打开。新增或修改规矩时返回 `maybe_conflicts`（同一种程序检查、引号里的词重叠、同一个敏感类别，或意思相反且有相同的词；规则是确定的，只提示不拦）。策略里的规矩新增字段 `exception_of`（迁移 0016，schema 16）。
+
 ## v0.6.0
 
 Released 2026-12-11. Every rule is now yours: the rules that used to be built into a2h (no insults, never deny being an agent, nothing beyond what someone may know) are ordinary rules in the default packs that you can change, turn off for one person, remove and restore. And a2h can now write as you: for people who ignore messages that look written by an agent, each contact or chat can be set to send in your voice, with important messages shown to you first or without your review, written as plain text the way you usually type.

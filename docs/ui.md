@@ -60,6 +60,10 @@ Some people skip anything that reads like an agent wrote it. For them, choose Si
 
 Both ways of sending as you are confirmed first, with what changes. For "without review", the dialog also lists the rules that would still send their messages to you first (for example one on their role), each with a box to turn it off for them too. Rules marked "only when sending as you" on the Rules page apply only then.
 
+## Conflicts and exceptions
+
+Rules add up. When a group of people needs the opposite of a rule for everyone (everyone must not get passwords, the on-call engineers may), write the exception where it belongs: on their tag, role or chat, add the rule and mark which wider rule it is an exception to, or turn the wider rule off for that layer alone. When you add a rule that looks related to a wider rule still on there, the form asks whether to turn that one off for this layer. Deleting an exception asks whether to turn the wider rule back on. Rules that must hold ask before they are turned off, and say how many people it affects.
+
 ## Trying a message
 
 The answer comes in two steps, so you are never kept waiting:

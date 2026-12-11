@@ -243,6 +243,8 @@ The registry decides for known platforms. For any other field, and on unknown pl
 | `examples` | `{good: [...], bad: [...]}` |
 | `enabled` | default `true` |
 | `why` | the reason a person gave for the rule (optional; shown with it) |
+| `when` | `as_user`: the rule applies only to ghostwritten messages (optional) |
+| `exception_of` | the wider rule this one is an exception to; it must hang on a wider layer; `rule add|update --exception-of` also turns it off in this rule's layer (optional; see Conflicts and exceptions) |
 
 People write rules with `a2h rule add --scope <scope> --kind <kind> --text "..."` (or the workbench) instead of choosing strength, category and enforcement. The kind sets them:
 
@@ -278,6 +280,28 @@ rules:
 Layers apply from wide to narrow: global, locale, roles, familiarity, attributes, tags (by name), scenario, channel, then the contact (or, in a group brief, the group). Rules add up; a narrower layer's knob overrides a wider one's; a narrower layer's `disable_rules` turns off any rule of a wider layer. `a2h contact rules --id <c>` lists every rule and knob that applies to a person with its source and status: `active`, `off` (their own `disable_rules`) or `overridden` (a narrower shared layer's, such as a tag). Rules of groups the person is in are listed with `only_in`. `a2h tag update --name <t> --to <new>` renames a tag on contacts, rule scopes and its layer; `a2h tag remove` takes it off everyone and deletes its rules.
 
 Rule versions are not part of the pack: a2h starts each rule at version 1 and bumps it whenever an apply changes it.
+
+### Conflicts and exceptions
+
+Rules add up; they never cancel each other by meaning. When a narrower layer needs the opposite of a wider rule (everyone must not send passwords, but people tagged `may_receive_passwords` may get them), the exception is written down: the narrow layer turns the wide rule off.
+
+- **Turn a wide rule off for a whole layer.** `a2h rule off --id <rule> --scope role:<id>|tag:<name>|group:<id>|contact:<id>` (and `rule on`; `--for <c>` is `--scope contact:<c>`), or `POST`/`DELETE /api/layers/{scope}/rules/{rule}/off`. It writes the rule into the layer's `disable_rules`. Only a rule from a wider layer can be turned off (everyone, or a role the layer's role extends, ...); a rule of the same or a narrower layer is exit 2 `invalid_scope`. A `must`, `no_topic` or `approve` rule needs `--yes` (HTTP `?confirm=1`); the dry run returns `warning`, `affects` and `people[]`. The people in the layer see the rule as `overridden`, with `by` naming the layer, in `a2h contact rules` and `GET /api/people/{id}/rules`.
+- **Say which rule a rule is the exception to.** `a2h rule add|update ... --exception-of <rule>` (HTTP field `exception_of`) stores `exception_of` on the new rule and turns the wide rule off in the rule's layer in the same change, with the same confirmation. Rule views carry `exception_of`, and the wide rule's view lists `excepted_by: [{rule_id, scope}]`. Removing the exception leaves the wide rule off in that layer and says so (`hint`); `rule remove --reopen` (HTTP `?reopen=1`) turns it back on there.
+- **Conflict hints.** Adding or changing a rule returns `maybe_conflicts: [{rule_id, text, reason}]` (in a dry run's `details` too): wider rules still on in the rule's layer that look related. The test is deterministic, no model: the same program check, or a text about that check (`same_check:secret_patterns` for a rule about passwords next to one checked by `secret_patterns`); overlapping quoted words (`quoted_terms:<word>`); the same sensitivity category (`sensitivity:<id>`); or opposite kinds over a shared word (`opposite_kind:<word>`: one rule forbids, as `avoid`, `no_topic` or a must worded as a prohibition, and the other says "can", "may" or "allowed"). It is only a hint: nothing is blocked, and the workbench asks whether to turn the wider rule off in that layer.
+
+```yaml
+tags:
+  - name: may_receive_passwords
+    disable_rules: [no_secrets]
+rules:
+  - id: ops_passwords
+    scope: tag:may_receive_passwords
+    category: content
+    statement: You can send test environment passwords to them directly
+    strength: should
+    enforcement: [guide, judge]
+    exception_of: no_secrets
+```
 
 ### Check types
 

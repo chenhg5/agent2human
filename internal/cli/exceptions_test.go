@@ -1,0 +1,164 @@
+package cli
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+type exceptionOut struct {
+	Rule struct {
+		ID          string
+		ExceptionOf string `json:"exception_of"`
+	}
+	Warning        string
+	MaybeConflicts []struct {
+		RuleID string `json:"rule_id"`
+		Reason string
+	} `json:"maybe_conflicts"`
+}
+
+func secretDraft(t *testing.T, home, to string) (int, bool) {
+	t.Helper()
+	r := run(t, home, "draft", "check", "--to", to, "--file", writeFile(t, "d.json", `{"text": "测试环境账号 ops，password=Hunter2pass9"}`))
+	var o struct {
+		Checks []struct {
+			RuleID string `json:"rule_id"`
+			Pass   bool
+		}
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &o); err != nil {
+		t.Fatalf("draft check: %d %s %s", r.code, r.stdout, r.stderr)
+	}
+	failed := false
+	for _, c := range o.Checks {
+		failed = failed || (c.RuleID == "no_secrets" && !c.Pass)
+	}
+	return r.code, failed
+}
+
+func personRuleStatus(t *testing.T, home, contact, rule string) (string, string) {
+	t.Helper()
+	var pr struct {
+		Rules []struct {
+			Rule   struct{ ID string }
+			Status string
+			By     *struct{ Scope string }
+		}
+	}
+	ok(t, home, &pr, "contact", "rules", "--id", contact)
+	for _, r := range pr.Rules {
+		if r.Rule.ID == rule {
+			by := ""
+			if r.By != nil {
+				by = r.By.Scope
+			}
+			return r.Status, by
+		}
+	}
+	return "", ""
+}
+
+// glenn's example: everyone must not send passwords, but people tagged
+// 可以收密码 may receive them. The exception is written in the narrow
+// layer, which turns the wide rule off there.
+func TestPasswordException(t *testing.T) {
+	home := initHome(t)
+	ok(t, home, nil, "tag", "add", "--name", "可以收密码", "--description", "运维值班，可以直接收测试环境密码")
+	ok(t, home, nil, "contact", "add", "--id", "c_ops", "--name", "运维小周", "--role", "peer", "--tag", "可以收密码")
+	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工", "--role", "peer")
+	text := "可以直接给 TA 发测试环境的密码"
+
+	// Without marking it, the new rule is flagged as maybe conflicting.
+	var o struct {
+		Details exceptionOut
+	}
+	r := run(t, home, "rule", "add", "--scope", "tag:可以收密码", "--kind", "should", "--text", text, "--dry-run")
+	if r.code != ExitDryRun || json.Unmarshal([]byte(r.stdout), &o) != nil {
+		t.Fatalf("dry run: %d %s", r.code, r.stdout)
+	}
+	if len(o.Details.MaybeConflicts) == 0 || o.Details.MaybeConflicts[0].RuleID != "no_secrets" || o.Details.MaybeConflicts[0].Reason != "same_check:secret_patterns" {
+		t.Fatalf("maybe_conflicts: %+v", o.Details.MaybeConflicts)
+	}
+
+	// As an exception: no_secrets is a must rule, so it needs --yes.
+	assertError(t, run(t, home, "rule", "add", "--scope", "tag:可以收密码", "--kind", "should", "--text", text, "--exception-of", "no_secrets"), ExitUsage, "confirmation_required")
+	r = run(t, home, "rule", "add", "--scope", "tag:可以收密码", "--kind", "should", "--text", text, "--exception-of", "no_secrets", "--dry-run")
+	if r.code != ExitDryRun || !strings.Contains(r.stdout, "关掉后") {
+		t.Fatalf("exception dry run: %d %s", r.code, r.stdout)
+	}
+	var added exceptionOut
+	ok(t, home, &added, "rule", "add", "--scope", "tag:可以收密码", "--kind", "should", "--text", text, "--exception-of", "no_secrets", "--id", "ops_passwords", "--yes")
+	if added.Rule.ExceptionOf != "no_secrets" || len(added.MaybeConflicts) != 0 {
+		t.Fatalf("exception: %+v", added)
+	}
+	var rules []struct {
+		ID          string
+		ExceptionOf string `json:"exception_of"`
+	}
+	ok(t, home, &rules, "rule", "list", "--scope", "tag:可以收密码")
+	if len(rules) != 1 || rules[0].ExceptionOf != "no_secrets" {
+		t.Fatalf("stored exception: %+v", rules)
+	}
+
+	// Tagged: the password goes through; untagged: still blocked.
+	if code, failed := secretDraft(t, home, "c_ops"); failed || code == ExitBlocked {
+		t.Fatalf("tagged person still blocked: %d", code)
+	}
+	if code, failed := secretDraft(t, home, "c_li"); !failed || code != ExitBlocked {
+		t.Fatalf("untagged person not blocked: %d", code)
+	}
+	if st, by := personRuleStatus(t, home, "c_ops", "no_secrets"); st != "overridden" || by != "tag:可以收密码" {
+		t.Fatalf("c_ops no_secrets: %s by %s", st, by)
+	}
+	if st, _ := personRuleStatus(t, home, "c_li", "no_secrets"); st != "active" {
+		t.Fatalf("c_li no_secrets: %s", st)
+	}
+
+	// Removing the exception asks whether to turn the wide rule back on.
+	r = run(t, home, "rule", "remove", "--id", "ops_passwords", "--dry-run")
+	if r.code != ExitDryRun || !strings.Contains(r.stdout, "--reopen") {
+		t.Fatalf("remove dry run: %d %s", r.code, r.stdout)
+	}
+	ok(t, home, nil, "rule", "remove", "--id", "ops_passwords", "--reopen")
+	if code, failed := secretDraft(t, home, "c_ops"); !failed || code != ExitBlocked {
+		t.Fatalf("after --reopen the tagged person should be blocked again: %d", code)
+	}
+}
+
+// Turning a rule off for a whole layer: confirmation for must rules, the
+// people it affects, and only wider rules.
+func TestRuleOffForLayer(t *testing.T) {
+	home := initHome(t)
+	ok(t, home, nil, "tag", "add", "--name", "可以收密码")
+	ok(t, home, nil, "contact", "add", "--id", "c_ops", "--name", "运维小周", "--role", "peer", "--tag", "可以收密码")
+	assertError(t, run(t, home, "rule", "off", "--id", "no_secrets", "--scope", "tag:可以收密码"), ExitUsage, "confirmation_required")
+	var o struct {
+		Details struct {
+			Warning string
+			Affects int
+			People  []struct{ ID string }
+		}
+	}
+	r := run(t, home, "rule", "off", "--id", "no_secrets", "--scope", "tag:可以收密码", "--dry-run")
+	if r.code != ExitDryRun || json.Unmarshal([]byte(r.stdout), &o) != nil || o.Details.Warning == "" || o.Details.Affects != 1 || o.Details.People[0].ID != "c_ops" {
+		t.Fatalf("layer dry run: %d %s", r.code, r.stdout)
+	}
+	ok(t, home, nil, "rule", "off", "--id", "no_secrets", "--scope", "tag:可以收密码", "--yes")
+	if st, by := personRuleStatus(t, home, "c_ops", "no_secrets"); st != "overridden" || by != "tag:可以收密码" {
+		t.Fatalf("overridden: %s by %s", st, by)
+	}
+	ok(t, home, nil, "rule", "on", "--id", "no_secrets", "--scope", "tag:可以收密码")
+	if st, _ := personRuleStatus(t, home, "c_ops", "no_secrets"); st != "active" {
+		t.Fatalf("back on: %s", st)
+	}
+	// A should rule needs no confirmation; --for is --scope contact:.
+	ok(t, home, nil, "rule", "off", "--id", "conclusion_first", "--scope", "role:peer")
+	ok(t, home, nil, "rule", "off", "--id", "conclusion_first", "--scope", "contact:c_ops")
+	// Only wider rules.
+	ok(t, home, nil, "rule", "add", "--scope", "contact:c_ops", "--kind", "should", "--text", "称呼周工", "--id", "ops_name")
+	assertError(t, run(t, home, "rule", "off", "--id", "ops_name", "--scope", "tag:可以收密码"), ExitUsage, "invalid_scope")
+	ok(t, home, nil, "rule", "add", "--scope", "tag:可以收密码", "--kind", "should", "--text", "先说环境", "--id", "env_first")
+	assertError(t, run(t, home, "rule", "off", "--id", "env_first", "--scope", "tag:可以收密码"), ExitUsage, "invalid_scope")
+	assertError(t, run(t, home, "rule", "off", "--id", "no_secrets"), ExitUsage, "missing_flag")
+}

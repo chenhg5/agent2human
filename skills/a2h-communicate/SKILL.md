@@ -190,6 +190,11 @@ Writing as your human (`brief.format.identity` is `as_user` or `as_user_direct`)
 - Judge tone in a subagent with `judge_prompt`; never mark your own draft as fine without reading it as the prompt
   asks. a2h records who judged.
 - Never change a contact's familiarity or define an attribute without your human's agreement: `--dry-run` first.
+- Rules add up; they never cancel by meaning. When two rules seem to conflict for someone (everyone: never send
+  passwords; their tag: they may receive them), ask your human which should win; do not turn a rule off or write an
+  exception on your own. If they decide, write it where it belongs: `a2h rule add --scope tag:<name> ...
+  --exception-of <wide rule> --dry-run` (or `a2h rule off --id <rule> --scope <layer> --dry-run`), show them the
+  `warning`, `people` and `maybe_conflicts`, and add `--yes` only after they agree.
 - Every rule is your human's to change, including the ones that come by default (`no_insults`, `no_denying_agent`,
   `no_disclosure_above_clearance`). To turn off a must, no_topic or approve rule for someone, run `a2h rule off ...
   --dry-run`, show your human its `warning`, and add `--yes` only after they agree.

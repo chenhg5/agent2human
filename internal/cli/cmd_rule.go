@@ -15,7 +15,13 @@ func ruleEditCommands() []*Command {
 	read := []int{ExitOK, ExitUsage, ExitNotFound}
 	scopeHelp := "Where it hangs: global, role:<id>, tag:<name>, group:<id> or contact:<id>"
 	kindHelp := "must, should (better to), avoid (try not to), no_topic (never bring up) or approve (the user checks it first)"
-	ruleOut := "{rule: {id, scope, source, text, kind, why, when, auto_check, can_turn_off, affects}, changes[], policy_version}"
+	ruleOut := "{rule: {id, scope, source, text, kind, why, when, exception_of, excepted_by[], auto_check, can_turn_off, affects}, warning, maybe_conflicts[{rule_id, text, reason}], changes[], policy_version}"
+	forFlag := Flag{Name: "for", Type: FlagString, Description: "Contact id (same as --scope contact:<id>)"}
+	layerFlag := Flag{Name: "scope", Type: FlagString, Description: "Layer: role:<id>, tag:<name>, group:<id> or contact:<id>"}
+	exceptionFlags := []Flag{
+		{Name: "exception-of", Type: FlagString, Description: "Wider rule this one is an exception to; it is turned off in this rule's layer"},
+		{Name: "yes", Type: FlagBool, Default: false, Description: "Confirm turning off a must, no_topic or approve rule (after the user agreed)"},
+	}
 	return []*Command{
 		{
 			Name: "rule add", Summary: "Add a rule in one sentence: where it hangs and what kind",
@@ -30,11 +36,13 @@ func ruleEditCommands() []*Command {
 				{Name: "kind", Type: FlagString, Required: true, Enum: domain.RuleKinds, Description: kindHelp},
 				{Name: "why", Type: FlagString, Description: "Why the rule exists (optional)"},
 				{Name: "id", Type: FlagString, Description: "Rule id (default: r_NNNN)"},
+				exceptionFlags[0], exceptionFlags[1],
 			},
 			Mutates: true, ExitCodes: write, Output: ruleOut,
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) {
-					res, err := s.AddRule(app.RuleInput{ID: ctx.String("id"), Scope: ctx.Optional("scope"), Text: ctx.Optional("text"), Kind: ctx.Optional("kind"), Why: ctx.Optional("why")}, ctx.DryRun)
+					res, err := s.AddRule(app.RuleInput{ID: ctx.String("id"), Scope: ctx.Optional("scope"), Text: ctx.Optional("text"), Kind: ctx.Optional("kind"), Why: ctx.Optional("why"),
+						ExceptionOf: ctx.Optional("exception-of"), Confirm: ctx.Bool("yes")}, ctx.DryRun)
 					return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
 				})
 			},
@@ -50,11 +58,13 @@ func ruleEditCommands() []*Command {
 				{Name: "text", Type: FlagString, Description: "New text"},
 				{Name: "kind", Type: FlagString, Enum: domain.RuleKinds, Description: kindHelp},
 				{Name: "why", Type: FlagString, Description: "New reason (\"\" clears)"},
+				exceptionFlags[0], exceptionFlags[1],
 			},
 			Mutates: true, ExitCodes: write, Output: ruleOut,
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) {
-					res, err := s.UpdateRule(app.RuleInput{ID: ctx.String("id"), Scope: ctx.Optional("scope"), Text: ctx.Optional("text"), Kind: ctx.Optional("kind"), Why: ctx.Optional("why")}, ctx.DryRun)
+					res, err := s.UpdateRule(app.RuleInput{ID: ctx.String("id"), Scope: ctx.Optional("scope"), Text: ctx.Optional("text"), Kind: ctx.Optional("kind"), Why: ctx.Optional("why"),
+						ExceptionOf: ctx.Optional("exception-of"), Confirm: ctx.Bool("yes")}, ctx.DryRun)
 					return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
 				})
 			},
@@ -65,11 +75,12 @@ func ruleEditCommands() []*Command {
 				{"a2h rule remove --id r_0007 --dry-run", "see what changes"},
 				{"a2h rule remove --id r_0007", ""},
 			},
-			Flags:   []Flag{idFlag("Rule")},
-			Mutates: true, ExitCodes: write, Output: "{removed, turned_off_for[], changes[], policy_version}",
+			Flags: []Flag{idFlag("Rule"),
+				{Name: "reopen", Type: FlagBool, Default: false, Description: "For an exception: turn the wider rule back on in its layer"}},
+			Mutates: true, ExitCodes: write, Output: "{removed, turned_off_for[], exception_of, reopened, hint, changes[], policy_version}",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) {
-					res, err := s.RemoveRule(ctx.String("id"), ctx.DryRun)
+					res, err := s.RemoveRule(ctx.String("id"), ctx.Bool("reopen"), ctx.DryRun)
 					return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
 				})
 			},
@@ -97,14 +108,14 @@ func ruleEditCommands() []*Command {
 			},
 		},
 		{
-			Name: "rule off", Summary: "Turn an inherited rule off for one person",
+			Name: "rule off", Summary: "Turn a wider rule off for one person or a whole layer (an exception)",
 			Examples: []Example{
 				{"a2h rule off --id boss_no_emoji --for c_zhang", ""},
-				{"a2h rule off --id no_insults --for c_li --dry-run", "a must, no_topic or approve rule: the dry run shows a warning; tell the user, then rerun with --yes"},
+				{"a2h rule off --id no_secrets --scope tag:may_receive_passwords --dry-run", "a must, no_topic or approve rule: the dry run shows a warning and who it affects; ask the user, then rerun with --yes"},
 			},
-			Flags: []Flag{idFlag("Rule"), {Name: "for", Type: FlagString, Required: true, Description: "Contact id"},
+			Flags: []Flag{idFlag("Rule"), forFlag, layerFlag,
 				{Name: "yes", Type: FlagBool, Default: false, Description: "Confirm turning off a must, no_topic or approve rule (after the user agreed)"}},
-			Mutates: true, ExitCodes: write, Output: "the person's rules (see contact rules)",
+			Mutates: true, ExitCodes: write, Output: "--for: the person's rules (see contact rules); --scope: {scope, source, rule_id, off, affects, people[], warning, changes[], policy_version}",
 			Run: func(ctx *Context) (any, error) { return turnRule(ctx, true) },
 		},
 		{
@@ -113,8 +124,8 @@ func ruleEditCommands() []*Command {
 				{"a2h rule on --id boss_no_emoji --for c_zhang", ""},
 				{"a2h rule on --id r_0007 --for c_li --dry-run", ""},
 			},
-			Flags:   []Flag{idFlag("Rule"), {Name: "for", Type: FlagString, Required: true, Description: "Contact id"}},
-			Mutates: true, ExitCodes: write, Output: "the person's rules (see contact rules)",
+			Flags:   []Flag{idFlag("Rule"), forFlag, layerFlag},
+			Mutates: true, ExitCodes: write, Output: "as rule off",
 			Run: func(ctx *Context) (any, error) { return turnRule(ctx, false) },
 		},
 		{
@@ -240,8 +251,19 @@ func dryRunResult[T any](ctx *Context, res *T, err error, changes func() []app.C
 }
 
 func turnRule(ctx *Context, off bool) (any, error) {
+	person, scope := ctx.String("for"), ctx.String("scope")
+	if id, ok := strings.CutPrefix(scope, "contact:"); ok && person == "" {
+		person, scope = id, ""
+	}
+	if (person == "") == (scope == "") {
+		return nil, usageError("missing_flag", "pass --for <contact> or --scope role:<id>|tag:<name>|group:<id>|contact:<id>", "rule off/on needs exactly one of --for and --scope")
+	}
 	return withService(ctx, func(s svc) (any, error) {
-		res, err := s.TurnRule(ctx.String("for"), ctx.String("id"), off, ctx.Bool("yes"), ctx.DryRun)
+		if scope != "" {
+			res, err := s.TurnRuleIn(scope, ctx.String("id"), off, ctx.Bool("yes"), ctx.DryRun)
+			return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
+		}
+		res, err := s.TurnRule(person, ctx.String("id"), off, ctx.Bool("yes"), ctx.DryRun)
 		return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
 	})
 }

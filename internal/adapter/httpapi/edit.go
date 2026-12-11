@@ -56,11 +56,12 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		var in struct {
 			Scope, Text, Kind *string
 			Why               *string
+			ExceptionOf       *string `json:"exception_of"`
 		}
-		if !readJSON(w, r, &in, "Send a JSON object with scope, text, kind and optionally why.") {
+		if !readJSON(w, r, &in, "Send a JSON object with scope, text, kind and optionally why and exception_of.") {
 			return
 		}
-		v, err := svc.AddRule(app.RuleInput{Scope: in.Scope, Text: in.Text, Kind: in.Kind, Why: in.Why}, dryRun(r))
+		v, err := svc.AddRule(app.RuleInput{Scope: in.Scope, Text: in.Text, Kind: in.Kind, Why: in.Why, ExceptionOf: in.ExceptionOf, Confirm: flag(r, "confirm")}, dryRun(r))
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("GET /api/rules/defaults", func(w http.ResponseWriter, r *http.Request) {
@@ -79,15 +80,24 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		var in struct {
 			Scope, Text, Kind *string
 			Why               *string
+			ExceptionOf       *string `json:"exception_of"`
 		}
-		if !readJSON(w, r, &in, "Send a JSON object with any of scope, text, kind and why.") {
+		if !readJSON(w, r, &in, "Send a JSON object with any of scope, text, kind, why and exception_of.") {
 			return
 		}
-		v, err := svc.UpdateRule(app.RuleInput{ID: r.PathValue("id"), Scope: in.Scope, Text: in.Text, Kind: in.Kind, Why: in.Why}, dryRun(r))
+		v, err := svc.UpdateRule(app.RuleInput{ID: r.PathValue("id"), Scope: in.Scope, Text: in.Text, Kind: in.Kind, Why: in.Why, ExceptionOf: in.ExceptionOf, Confirm: flag(r, "confirm")}, dryRun(r))
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("DELETE /api/rules/{id}", func(w http.ResponseWriter, r *http.Request) {
-		v, err := svc.RemoveRule(r.PathValue("id"), dryRun(r))
+		v, err := svc.RemoveRule(r.PathValue("id"), flag(r, "reopen"), dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/layers/{scope}/rules/{rule}/off", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.TurnRuleIn(r.PathValue("scope"), r.PathValue("rule"), true, flag(r, "confirm"), dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("DELETE /api/layers/{scope}/rules/{rule}/off", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.TurnRuleIn(r.PathValue("scope"), r.PathValue("rule"), false, false, dryRun(r))
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("PATCH /api/layers/{scope}/knobs", func(w http.ResponseWriter, r *http.Request) {

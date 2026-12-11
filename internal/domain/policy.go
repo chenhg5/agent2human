@@ -147,6 +147,9 @@ type Rule struct {
 	// When limits the rule to some messages: "as_user" applies it only to
 	// ghostwritten ones (identity.mode as_user or as_user_direct); "" always.
 	When string `yaml:"when,omitempty" json:"when,omitempty"`
+	// ExceptionOf names the wider rule this one is an exception to; that
+	// rule is turned off in this rule's layer (its disable_rules).
+	ExceptionOf string `yaml:"exception_of,omitempty" json:"exception_of,omitempty"`
 }
 
 // Examples are good and bad sample sentences (synthetic or anonymized).
@@ -811,6 +814,18 @@ func (p *Policy) ValidateRefs() []Problem {
 			}
 		}
 	}
+	for i := range p.Rules {
+		r := &p.Rules[i]
+		if r.ExceptionOf == "" {
+			continue
+		}
+		switch w := rules[r.ExceptionOf]; {
+		case w == nil:
+			add("rules["+r.ID+"].exception_of", "unknown rule %q", r.ExceptionOf)
+		case !p.ScopeWider(w.Scope, r.Scope):
+			add("rules["+r.ID+"].exception_of", "rule %q (%s) is not wider than %s", w.ID, w.Scope, r.Scope)
+		}
+	}
 	for tag, l := range p.Locales {
 		if l != nil {
 			checkDisables("locales."+tag+".disable_rules", l.DisableRules)
@@ -887,3 +902,23 @@ func (p *Policy) IdentityConflicts() []IdentityConflict {
 }
 
 func boolPtr(b bool) *bool { return &b }
+
+// scopeRank orders layer types from wide to narrow, as briefs apply them.
+var scopeRank = map[string]int{"global": 0, "locale": 1, "role": 2, "familiarity": 3, "attr": 4, "group_kind": 4,
+	"tag": 5, "scenario": 6, "channel": 7, "group": 8, "contact": 9}
+
+// ScopeWider reports whether scope a is a wider layer than scope b: a
+// wider layer type, or, between roles, a role b extends.
+func (p *Policy) ScopeWider(a, b string) bool {
+	ta, ida, _ := strings.Cut(a, ":")
+	tb, idb, _ := strings.Cut(b, ":")
+	if ta == tb {
+		if ta == "role" && ida != idb {
+			return Contains(p.RoleChain(idb), ida)
+		}
+		return false
+	}
+	ra, oka := scopeRank[ta]
+	rb, okb := scopeRank[tb]
+	return oka && okb && ra < rb
+}

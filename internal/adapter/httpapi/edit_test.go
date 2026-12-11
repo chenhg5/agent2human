@@ -516,3 +516,69 @@ func TestMessagesFilterGhostwritten(t *testing.T) {
 	}
 	do(t, c, "GET", base+"/api/messages?identity=nobody", "", "", "", 400)
 }
+
+// Exceptions over HTTP: a layer turns a wider rule off, a rule marks itself
+// as the exception, and the person's rules show the wide rule overridden.
+func TestLayerExceptions(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	post := func(method, path, body string, status int) string {
+		t.Helper()
+		_, b := do(t, c, method, base+pathEscape(path), base, "", body, status)
+		return b
+	}
+	post("POST", "/api/tags", `{"name":"可以收密码"}`, 200)
+	post("POST", "/api/contacts/batch", `{"ids":["c_li"],"add_tags":["可以收密码"]}`, 200)
+
+	// Turning a must rule off for a layer: dry run warns and lists who.
+	post("POST", "/api/layers/tag:可以收密码/rules/no_secrets/off", "", 400)
+	b := post("POST", "/api/layers/tag:可以收密码/rules/no_secrets/off?dry_run=1", "", 200)
+	if !strings.Contains(b, `"warning"`) || !strings.Contains(b, `"affects":1`) || !strings.Contains(b, `"c_li"`) {
+		t.Fatalf("layer off dry run: %s", b)
+	}
+	post("POST", "/api/layers/tag:可以收密码/rules/no_secrets/off?confirm=1", "", 200)
+	var pr struct {
+		Rules []struct {
+			Rule   struct{ ID string }
+			Status string
+			By     *struct{ Scope string }
+		}
+	}
+	json.Unmarshal([]byte(post("GET", "/api/people/c_li/rules", "", 200)), &pr)
+	found := false
+	for _, r := range pr.Rules {
+		found = found || (r.Rule.ID == "no_secrets" && r.Status == "overridden" && r.By != nil && r.By.Scope == "tag:可以收密码")
+	}
+	if !found {
+		t.Fatalf("no_secrets not overridden by the tag: %+v", pr)
+	}
+	post("DELETE", "/api/layers/tag:可以收密码/rules/no_secrets/off", "", 200)
+	post("POST", "/api/layers/global/rules/no_secrets/off", "", 400)
+
+	// The same as an exception rule, with the conflict hint before it.
+	b = post("POST", "/api/rules?dry_run=1", `{"scope":"tag:可以收密码","text":"可以直接发测试环境密码","kind":"should"}`, 200)
+	if !strings.Contains(b, `"maybe_conflicts":[{"rule_id":"no_secrets"`) {
+		t.Fatalf("maybe_conflicts: %s", b)
+	}
+	post("POST", "/api/rules", `{"scope":"tag:可以收密码","text":"可以直接发测试环境密码","kind":"should","exception_of":"no_secrets"}`, 400)
+	var r struct {
+		Rule struct {
+			ID          string
+			ExceptionOf string `json:"exception_of"`
+		}
+	}
+	json.Unmarshal([]byte(post("POST", "/api/rules?confirm=1", `{"scope":"tag:可以收密码","text":"可以直接发测试环境密码","kind":"should","exception_of":"no_secrets"}`, 200)), &r)
+	if r.Rule.ExceptionOf != "no_secrets" {
+		t.Fatalf("exception: %+v", r)
+	}
+	if b := post("GET", "/api/rules?scope=global", "", 200); !strings.Contains(b, `"excepted_by":[{"rule_id":"`+r.Rule.ID+`","scope":"tag:可以收密码"}]`) {
+		t.Fatalf("excepted_by: %s", b)
+	}
+	if b := post("DELETE", "/api/rules/"+r.Rule.ID+"?dry_run=1", "", 200); !strings.Contains(b, `"hint"`) {
+		t.Fatalf("remove hint: %s", b)
+	}
+	if b := post("DELETE", "/api/rules/"+r.Rule.ID+"?reopen=1", "", 200); !strings.Contains(b, `"reopened":true`) {
+		t.Fatalf("reopen: %s", b)
+	}
+}
