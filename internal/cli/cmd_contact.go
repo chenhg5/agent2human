@@ -45,11 +45,15 @@ func parseRoles(values []string, flag string) ([]domain.ContactRole, error) {
 
 // warningDetails puts write warnings (e.g. clearance_raised) into a dry
 // run's details so the preview shows them.
-func warningDetails(w []string) any {
-	if len(w) == 0 {
+func warningDetails(w []string, still ...app.ApproveRule) any {
+	if len(w) == 0 && len(still) == 0 {
 		return nil
 	}
-	return map[string]any{"warnings": w}
+	d := map[string]any{"warnings": w}
+	if len(still) > 0 {
+		d["still_approve"] = still
+	}
+	return d
 }
 
 var revealFlag = Flag{Name: "reveal", Type: FlagBool, Default: false, Description: "Show phone numbers and emails unmasked"}
@@ -202,7 +206,7 @@ func contactCommands() []*Command {
 					if err != nil {
 						return nil, err
 					}
-					return dryRunOr(ctx, res.MutationResult, res, warningDetails(res.Warnings))
+					return dryRunOr(ctx, res.MutationResult, res, warningDetails(res.Warnings, res.StillApprove...))
 				})
 			},
 		},

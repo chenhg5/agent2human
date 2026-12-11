@@ -151,6 +151,18 @@ func TestRulesTagsAndPersonRules(t *testing.T) {
 	if b := post("PATCH", "/api/contacts/c_zhang?dry_run=1", `{"identity_mode":"as_user_direct"}`, 200); !strings.Contains(b, "不经你过目") || !strings.Contains(b, `"still_approve"`) || !strings.Contains(b, "boss_approval") {
 		t.Fatalf("as_user_direct dry run: %s", b)
 	}
+	var dr struct {
+		Warnings     []string
+		StillApprove []struct {
+			Person, Kind, Text string
+			RuleID             string `json:"rule_id"`
+			Source             struct{ Layer, ID, Name string }
+		} `json:"still_approve"`
+	}
+	json.Unmarshal([]byte(post("PATCH", "/api/contacts/c_zhang?dry_run=1", `{"identity_mode":"as_user_direct"}`, 200)), &dr)
+	if len(dr.StillApprove) == 0 || dr.StillApprove[0].RuleID != "boss_approval" || dr.StillApprove[0].Kind != "approve" || dr.StillApprove[0].Source.Layer != "role" || dr.StillApprove[0].Person != "c_zhang" || len(dr.Warnings) == 0 {
+		t.Fatalf("structured still_approve: %+v", dr)
+	}
 	post("PATCH", "/api/contacts/c_zhang?confirm=1", `{"identity_mode":"as_user_direct"}`, 200)
 	post("PATCH", "/api/contacts/c_zhang", `{"identity_mode":"agent"}`, 200)
 

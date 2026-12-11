@@ -392,3 +392,44 @@ func TestGhostwritePlainText(t *testing.T) {
 		t.Fatalf("render: %+v", out)
 	}
 }
+
+// The dry run of as_user_direct lists the approve rules that stay on, as
+// data the workbench can offer to turn off: for a person and for a chat.
+func TestStillApproveDetails(t *testing.T) {
+	home := ghostHome(t)
+	ok(t, home, nil, "contact", "add", "--id", "c_boss", "--name", "张总", "--role", "boss")
+	type still struct {
+		Person, Group, Kind, Text string
+		RuleID                    string `json:"rule_id"`
+		Source                    struct{ Layer, ID, Name string }
+	}
+	var out struct {
+		Details struct {
+			Warnings     []string
+			StillApprove []still `json:"still_approve"`
+		}
+	}
+	r := run(t, home, "contact", "update", "--id", "c_boss", "--identity-mode", "as_user_direct", "--dry-run")
+	if r.code != ExitDryRun || json.Unmarshal([]byte(r.stdout), &out) != nil {
+		t.Fatalf("dry run: %d %s", r.code, r.stdout)
+	}
+	s := out.Details.StillApprove
+	if len(s) != 1 || s[0].RuleID != "boss_approval" || s[0].Kind != "approve" || s[0].Person != "c_boss" || s[0].Text == "" ||
+		s[0].Source.Layer != "role" || s[0].Source.ID != "boss" || s[0].Source.Name == "" || len(out.Details.Warnings) != 2 {
+		t.Fatalf("still_approve: %+v", out.Details)
+	}
+
+	ok(t, home, nil, "group", "add", "--id", "g_chat", "--name", "项目群", "--kind", "chat")
+	ok(t, home, nil, "rule", "add", "--scope", "group:g_chat", "--kind", "approve", "--text", "群里发的先给我看", "--id", "chat_review")
+	out.Details.StillApprove = nil
+	r = run(t, home, "group", "update", "--id", "g_chat", "--identity-mode", "as_user_direct", "--dry-run")
+	if r.code != ExitDryRun || json.Unmarshal([]byte(r.stdout), &out) != nil {
+		t.Fatalf("group dry run: %d %s", r.code, r.stdout)
+	}
+	s = out.Details.StillApprove
+	if len(s) != 1 || s[0].RuleID != "chat_review" || s[0].Group != "g_chat" || s[0].Source.Layer != "group" || s[0].Source.Name != "项目群" {
+		t.Fatalf("group still_approve: %+v", out.Details)
+	}
+	assertError(t, run(t, home, "group", "update", "--id", "g_chat", "--identity-mode", "as_user_direct"), ExitUsage, "confirmation_required")
+	ok(t, home, nil, "group", "update", "--id", "g_chat", "--identity-mode", "as_user_direct", "--yes")
+}

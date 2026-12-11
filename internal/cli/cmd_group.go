@@ -21,7 +21,7 @@ func groupCommands() []*Command {
 			if err != nil {
 				return nil, err
 			}
-			return dryRunOr(ctx, res.MutationResult, res, nil)
+			return dryRunOr(ctx, res.MutationResult, res, warningDetails(res.Warnings, res.StillApprove...))
 		})
 	}
 	return []*Command{

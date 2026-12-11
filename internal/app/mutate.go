@@ -24,11 +24,14 @@ type MutationResult struct {
 	StillApprove []ApproveRule `json:"still_approve,omitempty"`
 }
 
-// ApproveRule is an approve rule that applies to someone.
+// ApproveRule is an approve rule that still applies to a person or chat
+// set to as_user_direct.
 type ApproveRule struct {
-	Person string `json:"person"`
+	Person string `json:"person,omitempty"` // contact id
+	Group  string `json:"group,omitempty"`  // group id
 	RuleID string `json:"rule_id"`
 	Text   string `json:"text"`
+	Kind   string `json:"kind"`
 	Source Source `json:"source"`
 }
 

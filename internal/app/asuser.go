@@ -40,19 +40,7 @@ func guardAsUser(cur, next *domain.Policy, dryRun, confirm bool) (asUserGuard, e
 		if after[layer] != "as_user_direct" {
 			continue
 		}
-		for _, id := range peopleOf(next, layer) {
-			e, err := resolve.Explain(next, id)
-			if err != nil {
-				continue
-			}
-			for _, st := range e.Rules {
-				r := st.Rule
-				if st.Status != "active" || r.Kind() != "approve" || r.Check != nil && r.Check["type"] == "ghostwrite_risk" {
-					continue
-				}
-				g.stillApprove = append(g.stillApprove, ApproveRule{Person: id, RuleID: r.ID, Text: r.Statement, Source: sourceOf(next, r.Scope, lang)})
-			}
-		}
+		g.stillApprove = append(g.stillApprove, approveRulesOn(next, layer, lang)...)
 	}
 	if len(g.stillApprove) > 0 {
 		var names []string
@@ -71,12 +59,41 @@ func guardAsUser(cur, next *domain.Policy, dryRun, confirm bool) (asUserGuard, e
 	return g, e
 }
 
-// peopleOf is the contacts a ghostwriting layer reaches directly: the
-// contact itself; for other layers, none (their approve rules are listed
-// per person when that person is set).
-func peopleOf(p *domain.Policy, layer string) []string {
-	if id, ok := strings.CutPrefix(layer, "contact:"); ok && p.Contact(id) != nil {
-		return []string{id}
+// approveRulesOn lists the approve rules, other than ghostwriting's own,
+// that apply to a contact or chat layer.
+func approveRulesOn(p *domain.Policy, layer, lang string) []ApproveRule {
+	var out []ApproveRule
+	add := func(r *domain.Rule, person, group string) {
+		if r == nil || r.Kind() != "approve" || r.Check != nil && r.Check["type"] == "ghostwrite_risk" {
+			return
+		}
+		for _, a := range out {
+			if a.RuleID == r.ID {
+				return
+			}
+		}
+		out = append(out, ApproveRule{Person: person, Group: group, RuleID: r.ID, Text: r.Statement, Kind: r.Kind(), Source: sourceOf(p, r.Scope, lang)})
 	}
-	return nil
+	t, id, _ := strings.Cut(layer, ":")
+	switch t {
+	case "contact":
+		e, err := resolve.Explain(p, id)
+		if err != nil {
+			return nil
+		}
+		for _, st := range e.Rules {
+			if st.Status == "active" && st.OnlyIn == "" {
+				add(st.Rule, id, "")
+			}
+		}
+	case "group":
+		b, err := resolve.Resolve(p, resolve.Input{To: []string{id}})
+		if err != nil {
+			return nil
+		}
+		for _, r := range b.Gate.Reasons {
+			add(p.Rule(r.RuleID), "", id)
+		}
+	}
+	return out
 }
