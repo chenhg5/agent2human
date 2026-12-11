@@ -1094,7 +1094,7 @@ html[lang^="en"] .judge-tag { min-width: 5.8em; }
 .contact-list { border-right-color: var(--line); }
 .list-footer { background: var(--bg); }
 .editor-actions { margin: 0 calc(-1 * var(--page-x)) -40px; padding: 10px var(--page-x) 12px; }
-svg.lucide { stroke-width: 1.75; }
+svg.lucide { stroke-width: 1.5; }
 .dash-hero { padding-top: 0; }
 
 /* Open platforms: a free-text name with common names as hints; a platform's rules on a public place */
@@ -1234,3 +1234,11 @@ input[aria-invalid="true"] { border-color: var(--block); }
 .week-items small { color: var(--muted); font-size: 12px; }
 .week-items .link-button { flex: none; color: var(--accent); font-size: 12.5px; }
 .todo-page .todo-empty { padding-top: 6vh; }
+
+/* Top bar: the sidebar toggle and the arrows sit on one even rhythm */
+.toolbar .nav-arrows { margin-left: -6px; gap: 2px; }
+.toolbar .plain-icon svg { display: block; }
+.navigation .a2h-icon { flex: none; color: var(--muted); }
+.navigation[aria-current="page"] .a2h-icon, .navigation:hover .a2h-icon { color: var(--text); }
+.quick-search .a2h-icon { color: var(--muted); flex: none; }
+.theme-switch .a2h-icon { display: block; }

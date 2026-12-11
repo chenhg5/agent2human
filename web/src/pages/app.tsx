@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { BookText, House, Inbox, MessageSquare, Monitor, Moon, Search, Settings, Sun, Users } from "lucide-react"
 import { api, type MessageFlag, type Platform, type Policy, type SetupView, type Sensitivity } from "../api"
 import { useStrings } from "../strings"
 import { LanguageMenu, type Language } from "../components/language"
 import { Button } from "../components/ui"
 import { BackForward } from "../components/history"
-import { IconSidebar } from "../components/icons"
+import { IconHome, IconMessage, IconMoon, IconPeople, IconRules, IconSearch, IconSettings, IconSidebar, IconSun, IconSystem, IconTray } from "../components/icons"
 import { ExpiredPage, useSessionExpired } from "../components/expired"
 import { useRemembered } from "../components/split"
 import { Modal } from "./manage"
@@ -24,12 +23,12 @@ import { usePendingApprovals } from "./approvals"
 type Page = "home" | "inbox" | "people" | "rules" | "messages"
 type Theme = "system" | "light" | "dark"
 const pages = ["home", "inbox", "people", "rules", "messages"] as const
-const nav: { id: Page; icon: typeof Inbox; label: [string, string] }[] = [
-  { id: "home", icon: House, label: ["Home", "首页"] },
-  { id: "inbox", icon: Inbox, label: ["To do", "待处理"] },
-  { id: "people", icon: Users, label: ["People", "人"] },
-  { id: "rules", icon: BookText, label: ["Rules", "规矩"] },
-  { id: "messages", icon: MessageSquare, label: ["Messages", "消息"] },
+const nav: { id: Page; icon: typeof IconHome; label: [string, string] }[] = [
+  { id: "home", icon: IconHome, label: ["Home", "首页"] },
+  { id: "inbox", icon: IconTray, label: ["To do", "待处理"] },
+  { id: "people", icon: IconPeople, label: ["People", "人"] },
+  { id: "rules", icon: IconRules, label: ["Rules", "规矩"] },
+  { id: "messages", icon: IconMessage, label: ["Messages", "消息"] },
 ]
 
 function readPage(): Page {
@@ -101,7 +100,7 @@ export function App({ language, changeLanguage, theme, setTheme }: {
       </nav>
       <div className="sidebar-bottom one-line">
         <button type="button" className="navigation" aria-haspopup="dialog" onClick={() => setSettings(true)} title={folded ? phrasing("Settings", "设置") : undefined}>
-          <Settings size={16} /><span className="nav-label">{phrasing("Settings", "设置")}</span></button>
+          <IconSettings /><span className="nav-label">{phrasing("Settings", "设置")}</span></button>
       </div>
     </aside>
     <main id="main-content" tabIndex={-1}>
@@ -111,7 +110,7 @@ export function App({ language, changeLanguage, theme, setTheme }: {
         <BackForward />
         {/* The sidebar shows where you are; the page title stays for screen readers and the window title. */}
         <h1 className="sr-only">{title}</h1>
-        <Button className="quick-search" onClick={() => setSearching(true)} aria-keyshortcuts="Meta+K Control+K"><Search size={15} /><span>{phrasing("Search people and rules", "搜索人和规矩")}</span><kbd>⌘K</kbd></Button>
+        <Button className="quick-search" onClick={() => setSearching(true)} aria-keyshortcuts="Meta+K Control+K"><IconSearch size={15} /><span>{phrasing("Search people and rules", "搜索人和规矩")}</span><kbd>⌘K</kbd></Button>
         <ThemeSwitch theme={theme} setTheme={setTheme} />
       </header>
       <div className="page-content">
@@ -149,8 +148,8 @@ function useWaitingCount() {
 function ThemeSwitch({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => void }) {
   const { t } = useStrings()
   return <div className="theme-switch" role="group" aria-label={t("theme")}>
-    {([["system", Monitor], ["light", Sun], ["dark", Moon]] as const).map(([id, Icon]) =>
-      <button type="button" key={id} aria-pressed={theme === id} aria-label={t(id)} title={t(id)} onClick={() => setTheme(id)}><Icon size={15} aria-hidden="true" /></button>)}
+    {([["system", IconSystem], ["light", IconSun], ["dark", IconMoon]] as const).map(([id, Icon]) =>
+      <button type="button" key={id} aria-pressed={theme === id} aria-label={t(id)} title={t(id)} onClick={() => setTheme(id)}><Icon size={15} /></button>)}
   </div>
 }
 
