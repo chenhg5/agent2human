@@ -191,7 +191,7 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
     aria-label={phrasing(`${label}: ${value || "—"}. Edit`, `${label}：${value || "—"}，点击修改`)}><span>{label}</span><b>{value || "—"}</b>
     {field && guessed[field] && <GuessMark evidence={contact.evidence} />}<Pencil size={11} className="fact-edit" aria-hidden="true" /></button>
   return <article className="contact-detail person-page">
-    {editing ? <EditingHeader contact={contact} /> : <header className="contact-header">
+    {editing ? <EditingHeader contact={contact} /> : <header className={`contact-header ${contact.title || contact.org || contact.tags.length ? "" : "name-only"}`}>
       <Avatar name={contact.name} large src={avatarURL(contact.id, contact.has_avatar)} />
       <div><h2>{contact.name}</h2><p>{[contact.title, contact.org].filter(Boolean).join(" · ")}</p>
         <div className="contact-tags">{contact.tags.map((tag) => <span className="chip" key={tag}><TagIcon size={11} />{tag}</span>)}</div></div>
@@ -209,6 +209,7 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
       </div>
       {Object.keys(guessed).length > 0 && <div className="guess-banner"><div><b>{phrasing("Some of this was guessed by setup", "部分信息是 setup 推测的")}</b>
         <ul>{contact.evidence?.map((e) => <li key={e}>{e}</li>)}</ul></div><Button onClick={() => void confirm()}><Check size={14} />{phrasing("Looks right", "没问题")}</Button></div>}
+      <AboutPerson contact={contact} onEdit={() => setEditing(true)} />
       <AllRulesLive id={contact.id} name={contact.name} />
       <VoiceExamples id={contact.id} name={contact.name} ghost={mode !== "agent"} />
       <VoiceCorrections id={contact.id} name={contact.name} ghost={mode !== "agent"} />
@@ -225,6 +226,20 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
       targets={[{ scope: `contact:${contact.id}`, label: phrasing(`Only for ${contact.name}`, `只对${contact.name}`) },
         ...(fmtKnob && fmtKnob.source.layer !== "contact" ? [{ scope: fmtKnob.source.scope, label: scopeName(fmtKnob.source.scope) }] : [])]} />}
   </article>
+}
+
+/** What the edit form keeps that the facts do not show: other names, responsibilities and notes. */
+function AboutPerson({ contact, onEdit }: { contact: Contact; onEdit: () => void }) {
+  const { phrasing, t } = useStrings()
+  const aliases = contact.aliases ?? [], duties = contact.responsibilities ?? [], notes = contact.notes?.trim()
+  if (!aliases.length && !duties.length && !notes) return null
+  return <section className="panel about-person" aria-labelledby="about-person">
+    <h3 id="about-person">{phrasing(`About ${contact.name}`, `关于${contact.name}`)}
+      <Button className="subtle ml-auto" onClick={onEdit}><Pencil size={13} />{phrasing("Change", "修改")}</Button></h3>
+    {aliases.length > 0 && <div className="kv about-row"><span>{t("aliases")}</span><span className="about-chips">{aliases.map((a) => <span key={a} className="chip static">{a}</span>)}</span></div>}
+    {duties.length > 0 && <div className="kv about-row"><span>{t("responsibilities")}</span><span className="about-chips">{duties.map((d) => <span key={d} className="chip static">{d}</span>)}</span></div>}
+    {notes && <div className="kv about-row"><span>{t("notes")}</span><p className="about-notes">{notes}</p></div>}
+  </section>
 }
 
 /** The header while editing: the photo is a button, and a picture can be dropped or pasted onto it. */

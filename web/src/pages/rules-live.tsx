@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "../api"
-import { ArrowUpRight, BadgeCheck, Globe, Hash, HeartHandshake, Languages, History, LayoutTemplate, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
+import { ArrowUpRight, BadgeCheck, ChevronRight, Globe, Hash, HeartHandshake, Languages, History, LayoutTemplate, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
 import { familiarityName, useStrings } from "../strings"
 import { SplitView } from "../components/split"
 import { onPlatform, PlatformInput, platformProblem, usedPlatforms, usePlatformLabel } from "./platforms"
@@ -77,6 +77,9 @@ export function AllRulesLive({ id, name }: { id: string; name: string }) {
   const [editing, setEditing] = useState<RuleView>()
   const [confirming, setConfirming] = useState<{ rule: RuleView; warning: string }>()
   const [error, setError] = useState<unknown>()
+  // The whole block folds; the choice is remembered on this browser for every person.
+  const [open, setOpenState] = useState(() => { try { return localStorage.getItem("a2h-person-rules") !== "closed" } catch { return true } })
+  const setOpen = (o: boolean) => { setOpenState(o); try { localStorage.setItem("a2h-person-rules", o ? "open" : "closed") } catch { /* private mode */ } }
   if (data.error) return <ErrorNotice error={data.error} />
   if (!data.data) return null
   const { rules, sources } = data.data
@@ -130,9 +133,13 @@ export function AllRulesLive({ id, name }: { id: string; name: string }) {
     </div>
   }
   return <>
-    <section className="panel all-rules" aria-labelledby="all-rules">
-      <h3 id="all-rules">{phrasing(`Rules for ${name}`, `${name}的规矩`)}<span className="muted">{phrasing("by where they come from; click one to change it", "按来源；点一条去改")}</span></h3>
-      {scopes.map(block)}
+    <section className={`panel all-rules ${open ? "" : "folded"}`} aria-labelledby="all-rules">
+      <h3><button type="button" id="all-rules" className="fold-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <ChevronRight size={14} className="fold-chevron" aria-hidden="true" />{phrasing(`Rules for ${name}`, `${name}的规矩`)}</button>
+        <span className="muted">{open ? phrasing("by where they come from; click one to change it", "按来源；点一条去改")
+          : phrasing(`${rules.filter((r) => r.status === "active").length} in effect, from ${scopes.length} places${rules.some((r) => r.status === "off") ? ` · ${rules.filter((r) => r.status === "off").length} turned off for them` : ""}`,
+            `生效 ${rules.filter((r) => r.status === "active").length} 条，来自 ${scopes.length} 处${rules.some((r) => r.status === "off") ? ` · 对 TA 关掉 ${rules.filter((r) => r.status === "off").length} 条` : ""}`)}</span></h3>
+      {open && scopes.map(block)}
       {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
     </section>
     <HowToWrite id={id} name={name} knobs={data.data.knobs} />

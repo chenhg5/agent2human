@@ -383,6 +383,28 @@ test.describe("workbench zh light", () => {
     await expect(page.locator(".contact-list").getByRole("button", { name: /王经理/ }).locator(".avatar img")).toBeVisible()
   })
 
+  test("folds the rules block, shows notes and responsibilities, and centres a lone name", async ({ page }) => {
+    a2h("contact", "add", "--id", "c_yao", "--name", "姚安琪", "--role", "cross_team")
+    a2h("contact", "update", "--id", "c_li", "--notes", "周二下午在客户现场，消息晚点回。")
+    await open(page, "people/c_li")
+    const about = page.getByRole("region", { name: "关于李工" })
+    await expect(about).toContainText("支付接口")
+    await expect(about).toContainText("周二下午在客户现场")
+    const rules = page.getByRole("region", { name: "李工的规矩" })
+    const toggle = rules.getByRole("button", { name: "李工的规矩" })
+    await expect(toggle).toHaveAttribute("aria-expanded", "true")
+    await toggle.click()
+    await expect(toggle).toHaveAttribute("aria-expanded", "false")
+    await expect(rules.locator(".rule-row")).toHaveCount(0)
+    await expect(rules).toContainText(/生效 \d+ 条/)
+    await page.reload()
+    await expect(page.getByRole("button", { name: "李工的规矩" })).toHaveAttribute("aria-expanded", "false")
+    await noAxeViolations(page)
+    await page.goto(page.url().replace(/#.*$/, "") + "#people/c_yao")
+    await expect(page.locator(".contact-header")).toHaveClass(/name-only/)
+    await expect(page.getByRole("region", { name: "关于姚安琪" })).toHaveCount(0)
+  })
+
   test("takes a large photo dropped on the header, crops and shrinks it, and removes it again", async ({ page }) => {
     await open(page, "people/c_li")
     const detail = page.locator(".person-page")

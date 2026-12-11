@@ -1456,3 +1456,19 @@ input[aria-invalid="true"] { border-color: var(--block); }
 [data-theme="dark"] .lark-panel > button { color: #ebebeb; }
 [data-theme="dark"] .lark-button { background: #2b2b2e; color: #ebebeb; border-color: #4a4a4e; }
 [data-theme="dark"] .chat-name { color: #a6a6a9; }
+
+/* Person page: the rules block folds; a lone name sits level with the photo; what the edit form keeps */
+.all-rules h3 { display: flex; align-items: baseline; gap: 10px; }
+.fold-toggle { display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; padding: 0 4px 0 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.fold-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.fold-chevron { color: var(--muted); transition: transform .15s var(--ease); }
+.fold-toggle[aria-expanded="true"] .fold-chevron { transform: rotate(90deg); }
+.all-rules.folded h3 { border-bottom: 0; }
+.contact-header.name-only { align-items: center; }
+.contact-header.name-only > .avatar.big { margin-top: 0; }
+.contact-header.name-only .contact-edit-button { align-self: center; }
+.about-person { margin-top: 16px; }
+.about-person h3 { display: flex; align-items: center; gap: 8px; }
+.about-row { align-items: start; }
+.about-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.about-notes { margin: 0; white-space: pre-wrap; color: var(--text); line-height: 1.6; }
