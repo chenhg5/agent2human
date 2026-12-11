@@ -229,14 +229,14 @@ export function JudgeSettingsLive() {
   </section>
 }
 
-type MessageSummary = { id: string; created_at: string; to: string[]; platform: string; scenario: string; method: string; status: string; flags: MessageFlag[]; identity?: string }
-type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; judged_by?: string
-  approved_by?: string; approved_at?: string; approval_id?: string; approval_edited?: boolean }
-const flagNames: Record<MessageFlag, [string, string]> = {
+export type MessageSummary = { id: string; created_at: string; to: string[]; platform: string; scenario: string; method: string; status: string; flags: MessageFlag[]; identity?: string }
+export type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; judged_by?: string
+  approved_by?: string; approved_at?: string; approval_id?: string; approval_edited?: boolean; policy_version?: string }
+export const flagNames: Record<MessageFlag, [string, string]> = {
   approval_missing: ["Sent without your check", "没经你过目就发了"], unchecked: ["Sent without a check", "没检查就发了"], text_changed_after_check: ["Changed after the check", "检查后又改过"],
 }
 
-function useNames() {
+export function useNames() {
   const contacts = useContacts(), groups = useGroups()
   return (id: string) => contacts.data?.find((c) => c.id === id)?.name ?? groups.data?.find((g) => g.id === id)?.name ?? id
 }
@@ -276,50 +276,3 @@ export function InboxLive({ go }: { go: (hash: string) => void }) {
   </div>
 }
 
-/** Messages: the log, filtered, with the linked check and who judged it. */
-export function MessagesLive({ current, onSelect, platforms }: { current: string; onSelect: (id: string) => void; platforms: Platform[] }) {
-  const { phrasing, locale } = useStrings()
-  const name = useNames()
-  const [filter, setFilter] = useState({ flag: "", identity: "" })
-  const q = new URLSearchParams({ limit: "200", ...(filter.flag && { flag: filter.flag }), ...(filter.identity && { identity: filter.identity }) })
-  const list = useQuery({ queryKey: [`messages?${q}`], queryFn: ({ signal }) => api<MessageSummary[]>(`messages?${q}`, signal) })
-  const active = list.data?.find((m) => m.id === current) ?? list.data?.[0]
-  const detail = useQuery({ queryKey: [`messages/${active?.id}`], queryFn: ({ signal }) => api<MessageDetail>(`messages/${encodeURIComponent(active!.id)}`, signal), enabled: !!active })
-  const when = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }), [locale])
-  const statuses: Record<string, [string, string]> = { sent: ["Sent", "已发"], failed: ["Failed", "没发出去"], cancelled: ["Cancelled", "取消了"], scheduled: ["Scheduled", "定时发"] }
-  const verdicts: Record<string, [string, string]> = { ok: ["Good to send", "能发"], revise: ["Revise first", "改一下再发"], blocked: ["Don't send", "不能发"], unjudged: ["Hard rules fine, tone not checked", "硬规则没问题，语气没检查"] }
-  const platformName = (id: string) => platforms.find((p) => p.id === id)?.name ?? id
-  const d = detail.data
-  return <div className="proto-page messages-page">
-    <div className="record-filters" role="group" aria-label={phrasing("Filter messages", "筛选消息")}>
-      {[["", phrasing("All", "全部")], ...(Object.keys(flagNames) as MessageFlag[]).map((f) => [f, phrasing(...flagNames[f])])].map(([id, label]) =>
-        <Button key={id} className="filter-button" aria-pressed={filter.flag === id} onClick={() => setFilter({ ...filter, flag: id })}>{label}</Button>)}
-      <span className="filter-gap" />
-      {[["", phrasing("Any signature", "任何署名")], ["agent", phrasing("Signed as the agent", "署名 agent")], ["ghostwritten", phrasing("Sent as you", "代你发")]].map(([id, label]) =>
-        <Button key={id} className="filter-button" aria-pressed={filter.identity === id} onClick={() => setFilter({ ...filter, identity: id })}>{label}</Button>)}
-    </div>
-    {list.error != null && <ErrorNotice error={list.error} />}
-    {list.isSuccess && !list.data.length && <p className="muted">{filter.flag || filter.identity ? phrasing("No messages match.", "没有符合的消息。")
-      : phrasing("Nothing logged yet. Agents log what they send with a2h message log add.", "还没有记录。agent 发出消息后会用 a2h message log add 记下来。")}</p>}
-    {!!list.data?.length && <div className="records-layout">
-      <ol className="message-list" aria-label={phrasing("Messages", "消息")}>{list.data.map((m) => <li key={m.id}><button type="button" className="record-row" aria-current={m.id === active?.id} onClick={() => onSelect(m.id)}>
-        <span className="record-summary"><b>{m.to.map(name).join(phrasing(", ", "、"))}</b>
-          <span className="record-meta"><time dateTime={m.created_at}>{when.format(new Date(m.created_at))}</time>{[m.platform && platformName(m.platform)].filter(Boolean).map((x) => " · " + x).join("")}</span>
-          {(m.identity === "as_user" || m.identity === "as_user_direct") && <span className="record-flags"><span className="status-chip ghost-chip">{m.identity === "as_user_direct" ? phrasing("Sent as you, no review", "代你发 · 不审核") : phrasing("Sent as you", "代你发")}</span></span>}
-          {m.flags.length > 0 && <span className="record-flags">{m.flags.map((f) => <span className="status-chip blocked" key={f}>{phrasing(...flagNames[f])}</span>)}</span>}</span>
-        <span className={`status-chip ${m.status === "sent" ? "sent" : m.status === "failed" ? "blocked" : ""}`}>{phrasing(...(statuses[m.status] ?? [m.status, m.status]))}</span>
-      </button></li>)}</ol>
-      {d && <section className="record-details" aria-label={phrasing("Message", "消息")}>
-        <div className="record-detail-heading"><h2>{d.to.map(name).join(phrasing(", ", "、"))}</h2><span className="muted">{when.format(new Date(d.created_at))}</span></div>
-        <pre className="panel record-text">{d.text ?? phrasing("Only a fingerprint of the text was kept.", "只留了文本的指纹，没有保存原文。")}</pre>
-        <dl className="panel record-check">
-          <div><dt>{phrasing("Signed", "署名")}</dt><dd>{d.identity === "as_user" ? phrasing("As you; important ones came to you first", "代你发，重要的先给你看") : d.identity === "as_user_direct" ? phrasing("As you, without review", "代你发，不用审核") : phrasing("As the agent", "署名 agent")}</dd></div>
-          <div><dt>{phrasing("Checked", "检查结果")}</dt><dd>{d.verdict ? phrasing(...(verdicts[d.verdict] ?? [d.verdict, d.verdict])) : phrasing("Not checked", "没检查")}</dd></div>
-          {d.check_id && <div><dt>{phrasing("Tone checked by", "语气由谁检查")}</dt><dd><JudgedBy value={d.judged_by || "none"} /></dd></div>}
-          {d.approved_by && <div><dt>{phrasing("Approved", "审批")}</dt><dd>{[d.approved_by === "user" ? phrasing("By you", "你通过的") : phrasing(`By ${d.approved_by}`, `${d.approved_by} 通过的`),
-            d.approved_at && when.format(new Date(d.approved_at)), d.approval_edited ? phrasing("you edited the text", "你改过正文") : ""].filter(Boolean).join(" · ")}</dd></div>}
-        </dl>
-      </section>}
-    </div>}
-  </div>
-}
