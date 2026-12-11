@@ -7,6 +7,7 @@ import { LanguageMenu, type Language } from "../components/language"
 import { Button } from "../components/ui"
 import { BackForward } from "../components/history"
 import { IconSidebar } from "../components/icons"
+import { ExpiredPage, useSessionExpired } from "../components/expired"
 import { useRemembered } from "../components/split"
 import { Modal } from "./manage"
 import { Logo } from "../brand/logo"
@@ -32,13 +33,16 @@ const nav: { id: Page; icon: typeof Inbox; label: [string, string] }[] = [
 ]
 
 function readPage(): Page {
-  // `a2h setup review` (ui --page setup) lands on /?page=setup: people, showing who setup left unconfirmed.
-  if (new URLSearchParams(location.search).get("page") === "setup") {
-    sessionStorage.setItem("people-unconfirmed", "1")
-    history.replaceState(null, "", `${location.pathname}#people`)
+  // Setup review lands on /?page=setup#setup (or #setup): people, showing who setup left unconfirmed.
+  if (new URLSearchParams(location.search).get("page") === "setup" || location.hash === "#setup") {
+    try { sessionStorage.setItem("people-unconfirmed", "1") } catch { /* private mode */ }
+    history.replaceState(history.state, "", `${location.pathname}#people`)
     return "people"
   }
-  return pages.find((p) => location.hash.slice(1).split("/")[0] === p) ?? "home"
+  const head = location.hash.slice(1).split("/")[0]
+  // Sign-in links land on #todo and #todo/<approval>: the To do page (#inbox is the same page).
+  if (head === "todo") return "inbox"
+  return pages.find((p) => head === p) ?? "home"
 }
 // #settings opens the settings dialog over the page you were on.
 const wantsSettings = () => location.hash === "#settings"
@@ -84,6 +88,8 @@ export function App({ language, changeLanguage, theme, setTheme }: {
   const info = useQuery({ queryKey: ["policy/version"], queryFn: ({ signal }) => api<Policy>("policy/version", signal) })
   const waiting = useWaitingCount()
   const version = shortVersion(info.data?.app_version)
+  const expired = useSessionExpired()
+  if (expired) return <ExpiredPage />
   return <div className={`app-shell ${folded ? "sidebar-folded" : ""}`}>
     <a className="skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById("main-content")?.focus() }}>{t("skip")}</a>
     <aside className="sidebar">
@@ -110,9 +116,9 @@ export function App({ language, changeLanguage, theme, setTheme }: {
       </header>
       <div className="page-content">
         {page === "home" && <HomeLive go={go} platforms={platforms.data ?? []} openSettings={() => setSettings(true)} />}
-        {page === "inbox" && <TodoLive go={go} platforms={platforms.data ?? []} />}
+        {page === "inbox" && <TodoLive go={go} platforms={platforms.data ?? []} focus={subject} />}
         {page === "people" && <PeopleLive current={subject} onSelect={(id) => go(id ? `people/${id}` : "people")} platforms={platforms.data ?? []} />}
-        {page === "rules" && <RulesLive key={subject} initial={subject.includes(":") || subject.startsWith("global") ? subject : undefined} extra={<MoreRules />} />}
+        {page === "rules" && <RulesLive key={subject} initial={subject.includes(":") || subject.startsWith("global") || subject === "changes" || subject === "more" ? subject : undefined} extra={<MoreRules />} />}
         {page === "messages" && <MessagesLive current={subject} onSelect={(id) => go(`messages/${id}`)} platforms={platforms.data ?? []} />}
       </div>
     </main>

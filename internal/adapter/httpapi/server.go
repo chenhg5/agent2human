@@ -432,8 +432,15 @@ func (s *session) renderSignIn(w http.ResponseWriter, r *http.Request, token str
 	if r.Method == http.MethodHead {
 		return
 	}
+	// A card on the window colour, like the workbench's own signed-out page; light and dark follow the system.
 	fmt.Fprintf(w, `<!doctype html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s</title>
-<style>html{color-scheme:light dark}body{margin:0;font:1rem system-ui;line-height:1.55}main{max-width:36rem;margin:12vh auto;padding:1.5rem}button{font:inherit;padding:.55rem .9rem;cursor:pointer}</style></head><body><main><h1>%s</h1>`, lang, title, title)
+<style>:root{color-scheme:light dark;--chrome:#e9e9ee;--bg:#f5f5f7;--text:#1c1c21;--muted:#6b6b73;--ring:0 0 0 .5px rgb(0 0 0/9%%),0 8px 24px rgb(0 0 0/6%%);--btn:#26262c;--btn-text:#fff}
+@media (prefers-color-scheme:dark){:root{--chrome:#09090a;--bg:#111113;--text:#f2f2f4;--muted:#a3a3aa;--ring:0 0 0 .5px rgb(255 255 255/10%%),0 8px 24px rgb(0 0 0/40%%);--btn:#f2f2f4;--btn-text:#111113}}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:var(--chrome);color:var(--text);font:14px/1.6 -apple-system,"SF Pro Text","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+main{width:min(440px,100%%);box-sizing:border-box;padding:36px 32px 30px;border-radius:16px;background:var(--bg);box-shadow:var(--ring);text-align:center}
+.mark{font-weight:700;letter-spacing:-.025em;font-size:15px;margin-bottom:14px}.mark span{opacity:.45}
+h1{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0 0 8px}p{margin:0 0 18px;color:var(--muted)}code{font-size:12.5px}
+button{font:inherit;font-weight:500;padding:9px 18px;border:0;border-radius:9px;background:var(--btn);color:var(--btn-text);cursor:pointer}button:focus-visible{outline:2px solid #5b7fa6;outline-offset:2px}</style></head><body><main><div class="mark" aria-hidden="true">agent<span>2</span>human</div><h1>%s</h1>`, lang, title, title)
 	if valid {
 		page := r.URL.Query().Get("page")
 		if _, ok := app.UIFragment(page); !ok {

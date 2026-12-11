@@ -12,10 +12,11 @@ import { ErrorNotice } from "../components/common"
 import { useSetup } from "./live"
 import { flagNames, useNames, type MessageSummary } from "./check-live"
 import { ApprovalsLive, usePendingApprovals } from "./approvals"
+import { WeekDigest } from "./week"
 
 type Summary = MessageSummary & { preview?: string }
 
-export function TodoLive({ go, platforms }: { go: (hash: string) => void; platforms: Platform[] }) {
+export function TodoLive({ go, platforms, focus = "" }: { go: (hash: string) => void; platforms: Platform[]; focus?: string }) {
   const { phrasing, locale } = useStrings()
   const name = useNames()
   const setup = useSetup()
@@ -27,10 +28,11 @@ export function TodoLive({ go, platforms }: { go: (hash: string) => void; platfo
   const flagged = all.filter((m) => m.flags.length)
   const people = setup.data && !setup.data.done ? setup.data.progress.guessed + setup.data.progress.pending : 0
   const waiting = approvals.data?.length ?? 0
-  const empty = messages.isSuccess && approvals.isSuccess && !waiting && !flagged.length && !people
+  const empty = messages.isSuccess && approvals.isSuccess && !waiting && !flagged.length && !people && !focus
   return <div className="proto-page home-page todo-page">
+    <WeekDigest go={go} />
     {empty && <TodoEmpty go={go} week={all.filter((m) => Date.now() - new Date(m.created_at).getTime() < 7 * 24 * 3600 * 1000).length} />}
-    <ApprovalsLive />
+    <ApprovalsLive focus={focus} />
 
     {messages.error != null && <ErrorNotice error={messages.error} />}
     {flagged.length > 0 && <section className="home-section" aria-labelledby="home-problems">

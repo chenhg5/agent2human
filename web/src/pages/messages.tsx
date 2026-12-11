@@ -10,6 +10,7 @@ import { ContextSelect, SearchField } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { useContacts, useGroups } from "./live"
 import { flagNames, JudgedBy, type MessageDetail, type MessageSummary } from "./check-live"
+import { DecisionTrail } from "../components/trail"
 
 type Summary = MessageSummary & { preview?: string }
 const flagOrder: MessageFlag[] = ["approval_missing", "unchecked", "text_changed_after_check"]
@@ -105,6 +106,9 @@ export function MessagesLive({ current, onSelect, platforms }: { current: string
         : problems > 0 && <button type="button" className="link-button" onClick={() => setFilter({ ...noFilter, problem: "any" })}>{phrasing("Show only problems", "只看有问题的")}</button>}
     </p>
     {list.error != null && <ErrorNotice error={list.error} />}
+    {current && list.isSuccess && !all.some((m) => m.id === current) && <div className="notice deep-link-missing" role="status">
+      <b>{phrasing(`There is no message ${current} in the log.`, `记录里没有 ${current} 这条消息。`)}</b>
+      <span>{phrasing("The link may be from another a2h, or the log was cleared.", "这个链接可能来自另一份 a2h，或者记录已经清理过。")}</span></div>}
     {list.isSuccess && !shown.length && <p className="muted log-empty">{all.length ? phrasing("No messages match.", "没有符合的消息。")
       : phrasing("Nothing logged yet. Agents log what they send with a2h message log add.", "还没有记录。agent 发出消息后会用 a2h message log add 记下来。")}</p>}
     {days.length > 0 && <section className="log" aria-label={phrasing("Messages", "消息列表")}>{days.map((d, i) => <div key={d.label}>
@@ -161,7 +165,8 @@ function MessageView({ id, name, preview }: { id: string; name: (id: string) => 
       <div><dt>{phrasing("Signed", "署名")}</dt><dd>{d.identity === "as_user" ? phrasing("As you; important ones came to you first", "代你发，重要的先给你看")
         : d.identity === "as_user_direct" ? phrasing("As you, without review", "代你发，不用审核") : phrasing("As the agent", "署名 agent")}</dd></div>
       {d.approved_by && <div><dt>{phrasing("Approved", "审批")}</dt><dd>{[d.approved_by === "user" ? phrasing("By you", "你通过的") : phrasing(`By ${d.approved_by}`, `${d.approved_by} 通过的`),
-        d.approved_at && when.format(new Date(d.approved_at)), d.approval_edited ? phrasing("you edited the text", "你改过正文") : ""].filter(Boolean).join(" · ")}</dd></div>}
+        d.approved_at && when.format(new Date(d.approved_at)), d.approval_edited ? phrasing("you edited the text", "你改过正文") : ""].filter(Boolean).join(" · ")}
+        <DecisionTrail via={d.approval_via} said={d.approval_said} /></dd></div>}
       <div><dt>{phrasing("Sent", "发送")}</dt><dd>{phrasing(...(methods[d.method] ?? [d.method, d.method]))}</dd></div>
       {d.policy_version && <div><dt>{phrasing("Rules version", "规矩版本")}</dt><dd><code>{d.policy_version}</code></dd></div>}
     </dl>

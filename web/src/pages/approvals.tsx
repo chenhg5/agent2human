@@ -1,7 +1,7 @@
 // "You check it first" on the To do page (docs/api.md, Approvals): drafts an agent
 // asked you to look at, to approve as they are, approve after editing, or send
 // back with a reason; and what you already decided.
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Check, CircleX, Eye, PencilLine, Undo2 } from "lucide-react"
 import { api, RequestError } from "../api"
@@ -10,12 +10,15 @@ import { Button } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { useRefresh, write } from "./live"
 import { Findings, type CheckItem, type JudgeItem } from "./check-live"
+import { SaidQuote, ViaChip } from "../components/trail"
 
 export type Approval = {
   id: string; check_id: string; status: "pending" | "approved" | "rejected"; created_at: string; note?: string; text: string
   to: { id: string; name: string }[]; scenario: { id: string; name: string } | null; channel?: string
   reasons: { rule_id: string; text: string; from?: string }[]
   decided_by?: string; decided_at?: string; reason?: string; edited: boolean; final_text?: string; send_text: string
+  /** where the user decided (web, chat, cli) and their words in a conversation */
+  decided_via?: string; said?: string
 }
 
 export function usePendingApprovals() {
@@ -29,26 +32,36 @@ function useWhen() {
 
 const names = (a: Approval, sep: string) => a.to.map((p) => p.name).join(sep)
 
-/** The pending approvals, then the ones already decided. */
-export function ApprovalsLive() {
+/** The pending approvals, then the ones already decided. A deep link (#todo/ap_0003) opens and marks one. */
+export function ApprovalsLive({ focus = "" }: { focus?: string }) {
   const { phrasing } = useStrings()
   const pending = usePendingApprovals()
   const all = useQuery({ queryKey: ["approvals"], queryFn: ({ signal }) => api<Approval[]>("approvals", signal) })
   const decided = (all.data ?? []).filter((a) => a.status !== "pending")
+  const focused = focus ? (all.data ?? []).find((a) => a.id === focus) ?? pending.data?.find((a) => a.id === focus) : undefined
+  const missing = !!focus && all.isSuccess && pending.isSuccess && !focused
+  useEffect(() => {
+    if (!focused) return
+    const t = setTimeout(() => document.getElementById(`ap-card-${focused.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50)
+    return () => clearTimeout(t)
+  }, [focused?.id])
   return <>
+    {missing && <div className="notice deep-link-missing" role="status"><b>{phrasing(`There is no draft ${focus} to look at.`, `找不到 ${focus} 这条要你过目的草稿。`)}</b>
+      <span>{phrasing("It may have been withdrawn, or the link is from another a2h. Ask your agent for a fresh link if you need it.", "它可能已经被撤回，或者这个链接来自另一份 a2h。需要的话，在对话里让 agent 再给你一个链接。")}</span>
+      <a href="#todo" className="directory-link">{phrasing("See everything in To do", "看看待处理里的全部")}</a></div>}
     {pending.error != null && <ErrorNotice error={pending.error} />}
     {!!pending.data?.length && <section className="approvals" aria-labelledby="inbox-approve">
       <h2 id="inbox-approve" className="section-title"><Eye size={16} />{phrasing("You check it first", "要你先过目")}<span className="nav-count">{pending.data.length}</span></h2>
-      {pending.data.map((a) => <PendingApproval key={a.id} approval={a} />)}
+      {pending.data.map((a) => <PendingApproval key={a.id} approval={a} focused={a.id === focus} />)}
     </section>}
-    {decided.length > 0 && <details className="panel approvals-done">
+    {decided.length > 0 && <details className="panel approvals-done" open={focused && focused.status !== "pending" ? true : undefined}>
       <summary><h3 id="inbox-decided"><span>{phrasing("Decided", "已处理")}</span><span className="nav-count">{decided.length}</span></h3></summary>
-      <ul aria-labelledby="inbox-decided">{decided.slice(0, 20).map((a) => <DecidedApproval key={a.id} approval={a} />)}</ul>
+      <ul aria-labelledby="inbox-decided">{[...decided.slice(0, 20), ...(focused && focused.status !== "pending" && !decided.slice(0, 20).includes(focused) ? [focused] : [])].map((a) => <DecidedApproval key={a.id} approval={a} focused={a.id === focus} />)}</ul>
     </details>}
   </>
 }
 
-function PendingApproval({ approval: a }: { approval: Approval }) {
+function PendingApproval({ approval: a, focused = false }: { approval: Approval; focused?: boolean }) {
   const { phrasing } = useStrings()
   const when = useWhen()
   const refresh = useRefresh()
@@ -72,7 +85,7 @@ function PendingApproval({ approval: a }: { approval: Approval }) {
       setBusy(false)
     }
   }
-  return <article className="panel approval-card" aria-labelledby={heading}>
+  return <article id={`ap-card-${a.id}`} className={`panel approval-card ${focused ? "focused" : ""}`} aria-labelledby={heading} aria-current={focused || undefined}>
     <h3 id={heading}>{phrasing(`To ${names(a, ", ")}`, `给${names(a, "、")}`)}
       {a.scenario && <span className="chip static">{a.scenario.name}</span>}
       <time className="muted ml-auto" dateTime={a.created_at}>{when.format(new Date(a.created_at))}</time></h3>
@@ -110,15 +123,16 @@ function PendingApproval({ approval: a }: { approval: Approval }) {
   </article>
 }
 
-function DecidedApproval({ approval: a }: { approval: Approval }) {
+function DecidedApproval({ approval: a, focused = false }: { approval: Approval; focused?: boolean }) {
   const { phrasing } = useStrings()
   const when = useWhen()
   const who = !a.decided_by || a.decided_by === "user" ? phrasing("You", "你") : a.decided_by
   const status = a.status === "rejected" ? phrasing("Sent back", "已退回") : a.edited ? phrasing("Approved after editing", "改过后通过") : phrasing("Approved", "已通过")
-  return <li className="decided-row">
+  return <li id={`ap-card-${a.id}`} className={`decided-row ${focused ? "focused" : ""}`} aria-current={focused || undefined}>
     <div className="decided-head"><b>{phrasing(`To ${names(a, ", ")}`, `给${names(a, "、")}`)}</b>
       <span className={`status-chip ${a.status === "rejected" ? "blocked" : "sent"}`}>{status}</span>
-      <small className="muted">{who}{a.decided_at && ` · ${when.format(new Date(a.decided_at))}`}</small></div>
+      <small className="muted">{who}{a.decided_at && ` · ${when.format(new Date(a.decided_at))}`}</small><ViaChip via={a.decided_via} /></div>
+    <SaidQuote said={a.said} />
     {a.status === "rejected" && a.reason && <p className="decided-reason">{phrasing("Why: ", "原因：")}{a.reason}</p>}
     {a.edited
       ? <div className="decided-diff"><p><span className="muted">{phrasing("Was", "原来")}</span><del>{a.text}</del></p><p><span className="muted">{phrasing("Sent as", "改成")}</span><ins>{a.final_text}</ins></p></div>

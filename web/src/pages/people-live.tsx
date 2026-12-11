@@ -18,13 +18,15 @@ import { TryMessageLive, useJudge } from "./check-live"
 import { identityMode, modeNames, SigningDialog, VoiceExamples } from "./signing"
 import { NewPublicLive, PublicLive } from "./public"
 import { PlatformCombo, platformInitial, usePlatformLabel } from "./platforms"
+import { SaidQuote, ViaChip } from "../components/trail"
 
 
 export function PeopleLive({ current, onSelect, platforms }: { current: string; onSelect: (id: string) => void; platforms: Platform[] }) {
   const { phrasing } = useStrings()
   const contacts = useContacts(), groups = useGroups(), roles = useRoles(), tags = useTags(), platformLabel = usePlatformLabel()
   const [query, setQuery] = useState("")
-  const [filter, setFilter] = useState(() => ({ role: "", tag: "", channel: "", unconfirmed: sessionStorage.getItem("people-unconfirmed") === "1" }))
+  const [fromSetupLink] = useState(() => { try { return sessionStorage.getItem("people-unconfirmed") === "1" } catch { return false } })
+  const [filter, setFilter] = useState(() => ({ role: "", tag: "", channel: "", unconfirmed: fromSetupLink }))
   useEffect(() => { sessionStorage.removeItem("people-unconfirmed") }, [])
   const [selected, setSelected] = useState<string[]>([])
   const [tab, setTab] = useState<"people" | "chats" | "public">("people")
@@ -43,7 +45,9 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
   const publics = groups.data.filter((g) => g.audience === "public" && !filter.role && !filter.tag && !filter.unconfirmed && matchesGroup(g))
   const chats = groups.data.filter((g) => g.audience !== "public" && !filter.role && !filter.tag && !filter.unconfirmed && (!filter.channel || g.accounts.some((a) => a.platform === filter.channel))
     && g.name.toLowerCase().includes(query.trim().toLowerCase()))
-  const active = contacts.data.find((c) => c.id === current) ?? (groups.data.find((g) => g.id === current) ? undefined : contacts.data[0])
+  // A link to someone who is not here (deleted, or from another a2h) says so instead of opening someone else.
+  const missing = !!current && !contacts.data.some((c) => c.id === current) && !groups.data.some((g) => g.id === current)
+  const active = missing ? undefined : contacts.data.find((c) => c.id === current) ?? (groups.data.find((g) => g.id === current) ? undefined : contacts.data[0])
   const activeGroup = active ? undefined : groups.data.find((g) => g.id === current)
   const channels = [...new Set([...contacts.data, ...groups.data].flatMap((x) => x.accounts.map((a) => a.platform)))]
   const catalog: Catalog = { contacts: contacts.data, groups: groups.data, roles: roles.data, scenarios: [], channels: [] }
@@ -66,7 +70,7 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
           <Button role="tab" aria-selected={tab === "public"} onClick={() => setTab("public")}>{phrasing("Public", "公开")}<span className="nav-count">{publics.length}</span></Button>
         </div>
       </div>
-      <SetupBanner />
+      <SetupBanner fromLink={fromSetupLink} />
       {selected.length > 0 && <BatchLive ids={selected} roles={catalog.roles} tags={(tags.data ?? []).map((t) => t.name)} onDone={() => setSelected([])} />}
       <div className={`list-body ${selected.length ? "selecting" : ""}`} role="tabpanel" aria-label={tab === "people" ? phrasing("People", "人") : tab === "chats" ? phrasing("Group chats", "群") : phrasing("Public", "公开")}>
         {tab === "people" && people.map((c) => <div className="select-row" key={c.id}>
@@ -95,7 +99,10 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
         ? <Button className="list-add" onClick={() => setCreatingPublic(true)}><Plus size={15} />{phrasing("New public place", "新建公开发布")}</Button>
         : <Button className="list-add" onClick={() => setCreating(true)}><UserPlus size={15} />{phrasing("New contact", "新建联系人")}</Button>}</div>
     </div>}>
-    {active ? <PersonLive key={active.id} contact={active} catalog={catalog} platforms={platforms} onGone={() => onSelect("")} />
+    {missing ? <div className="contact-detail"><div className="notice deep-link-missing" role="status"><b>{phrasing(`There is no one with the id ${current} here.`, `这里没有 ${current} 这个人或群。`)}</b>
+        <span>{phrasing("They may have been deleted or merged, or the link is from another a2h.", "可能已经删除或合并了，或者这个链接来自另一份 a2h。")}</span>
+        <a href="#people" className="directory-link">{phrasing("See everyone", "看看所有人")}</a></div></div>
+      : active ? <PersonLive key={active.id} contact={active} catalog={catalog} platforms={platforms} onGone={() => onSelect("")} />
       : activeGroup?.audience === "public" ? <PublicLive key={activeGroup.id} group={activeGroup} platforms={platforms} onGone={() => onSelect("")} />
       : activeGroup ? <GroupLive key={activeGroup.id} group={activeGroup} catalog={catalog} onPerson={onSelect} />
       : <p className="content-state muted">{phrasing("No contacts yet. Add one, or ask the agent to run setup.", "还没有联系人。新建一个，或者让 agent 做一次 setup。")}</p>}
@@ -105,17 +112,21 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
 }
 
 /** While setup waits for the user: what it imported, and Confirm all (the agent is waiting on it). */
-function SetupBanner() {
-  const { phrasing } = useStrings()
+function SetupBanner({ fromLink = false }: { fromLink?: boolean }) {
+  const { phrasing, locale } = useStrings()
   const refresh = useRefresh()
   const setup = useSetup()
   const [error, setError] = useState<unknown>()
   const [justConfirmed, setJustConfirmed] = useState(false)
   const view = setup.data
-  if (!view || view.done && !justConfirmed) return null
+  // Once confirmed, the banner shows only right after confirming or when a setup link brought the user here.
+  if (!view || view.done && !justConfirmed && !fromLink) return null
   const { guessed, confirmed, pending } = view.progress
+  const s = view.session
   return <div className={`setup-banner ${view.done ? "done" : ""}`} role="region" aria-label={phrasing("Setup", "导入")}>
-    {view.done ? <p><CircleCheck size={15} />{phrasing("Setup confirmed. You can still change anyone.", "导入已确认，仍然可以随时修改。")}</p> : <>
+    {view.done ? <div className="setup-confirmed"><p><CircleCheck size={15} />{phrasing("Setup confirmed. You can still change anyone.", "导入已确认，仍然可以随时修改。")}
+      {s.confirmed_at && <span className="muted"> {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(s.confirmed_at))}</span>}
+      <ViaChip via={s.confirmed_via} /></p><SaidQuote said={s.confirmed_said} /></div> : <>
       <p><b>{phrasing(`Setup imported ${guessed + confirmed} people`, `导入了 ${guessed + confirmed} 个人`)}</b>
         {phrasing(` · ${guessed} guessed${pending ? `, ${pending} the agent will ask you about` : ""}`, ` · ${guessed} 个是推测的${pending ? `，还有 ${pending} 个 agent 会问你` : ""}`)}</p>
       <Button className="primary" onClick={() => { setError(undefined); write("setup/confirm", "POST", {}).then(() => { setJustConfirmed(true); return refresh() }, setError) }}><Check size={14} />{phrasing("Confirm all", "全部确认")}</Button>

@@ -69,7 +69,9 @@ export type SetupCandidate = {
   answer?: { key_members?: string[] }; suggestions?: string[]
 }
 export type SetupView = {
-  session: { id: string; status: string; sources: string[]; exclude?: string[]; user_style?: UserStyle; applied_version?: string }
+  session: { id: string; status: string; sources: string[]; exclude?: string[]; user_style?: UserStyle; applied_version?: string
+    /** when, where (web, chat, cli) and in what words the user confirmed setup */
+    confirmed_at?: string; confirmed_via?: string; confirmed_said?: string }
   progress: { total: number; pending: number; guessed: number; confirmed: number; skipped: number; merged: number }
   done: boolean; candidates: SetupCandidate[]
 }
@@ -110,6 +112,8 @@ export class RequestError extends Error {
   }
 }
 
+export const SESSION_EXPIRED = "a2h-session-expired"
+
 export async function api<T>(path: string, signal?: AbortSignal, body?: unknown, method?: "POST" | "PATCH" | "PUT" | "DELETE"): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     signal, cache: "no-store", credentials: "same-origin",
@@ -117,7 +121,9 @@ export async function api<T>(path: string, signal?: AbortSignal, body?: unknown,
       method: method ?? "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     }),
   })
-  const result = await response.json()
+  const result = await response.json().catch(() => ({}))
+  // The browser session ended (30 days, or the workbench was reset): the whole page says so, once.
+  if (response.status === 401 && result.error === "session_required") dispatchEvent(new Event(SESSION_EXPIRED))
   if (!response.ok) throw new RequestError(result.error, result.message, result.suggestion, result.details)
   return result as T
 }

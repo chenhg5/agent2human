@@ -317,7 +317,7 @@ export function JudgeSettingsLive() {
 
 export type MessageSummary = { id: string; created_at: string; to: string[]; platform: string; scenario: string; method: string; status: string; flags: MessageFlag[]; identity?: string }
 export type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; judged_by?: string
-  approved_by?: string; approved_at?: string; approval_id?: string; approval_edited?: boolean; policy_version?: string }
+  approved_by?: string; approved_at?: string; approval_id?: string; approval_edited?: boolean; policy_version?: string; approval_via?: string; approval_said?: string }
 export const flagNames: Record<MessageFlag, [string, string]> = {
   approval_missing: ["Sent without your check", "没经你过目就发了"], unchecked: ["Sent without a check", "没检查就发了"], text_changed_after_check: ["Changed after the check", "检查后又改过"],
 }

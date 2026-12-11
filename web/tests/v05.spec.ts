@@ -142,8 +142,7 @@ test.describe("people zh light", () => {
     await expect(dialog.getByRole("note")).toContainText("张总")
     await dialog.getByRole("textbox", { name: "一句话" }).fill("拍板的事给两个选项")
     await dialog.getByRole("button", { name: "最好" }).click()
-    await dialog.getByRole("button", { name: "加上" }).click()
-    await expect(dialog).toHaveCount(0)
+    await addRuleKeepingBoth(dialog, "加上", "两条都留着") // the conflict hint may ask; both rules stay
     const tagged = rules.locator(".rule-source-group").filter({ hasText: "决策人" })
     await expect(tagged.locator(".rule-row").filter({ hasText: "拍板的事给两个选项" })).toBeVisible()
     await expect(tagged.locator(".rule-tag")).toHaveText(["最好"])
@@ -1075,6 +1074,65 @@ for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280]
       } finally {
         fake.server.close()
       }
+    })
+  })
+}
+
+// Workbench on demand: deep links from the agent, the decision trail, the change log, a signed-out page.
+const trailCopy = {
+  zh: { boss: "c_zhang", ok: "张总，支付迁移已完成，回滚方案见文档。", other: "张总，供应商报价附上了，请您过目。", said: "可以发，回滚演练下周二，写短一点",
+    chat: "在对话里", missing: "找不到 ap_9999 这条要你过目的草稿。", changes: "改动记录", agreed: "同意了：", offSaid: "这周值班群里可以发密码，我同意的",
+    expired: "登录已过期", ask: "给我一个新的工作台链接", week: "这周", nobody: "这里没有 c_nobody 这个人或群。" },
+  en: { boss: "c_dana", ok: "Dana, the payments migration is done and the rollback plan is in the doc.", other: "Dana, the vendor quote is attached for your sign-off.",
+    said: "Send it, the rollback drill is next Tuesday, keep it short", chat: "In a conversation", missing: "There is no draft ap_9999 to look at.", changes: "Change log", agreed: "Agreed to: ",
+    offSaid: "Fine to send passwords to group chats this week, I said so", expired: "Your sign-in has expired", ask: "Send me a new workbench link", week: "This week",
+    nobody: "There is no one with the id c_nobody here." },
+}
+for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280], ["en", "en-US", "dark", 1440]] as const) {
+  test.describe(`on demand ${lang} ${colorScheme} ${width}`, () => {
+    test.use({ locale, colorScheme, viewport: { width, height: 900 } })
+    const c = trailCopy[lang]
+
+    test("opens the card a link points at, shows where and in what words a decision was made, and the change log", async ({ page }) => {
+      const decided = requestApproval(c.boss, c.ok, "1")
+      const waiting = requestApproval(c.boss, c.other, "2")
+      a2h("approval", "approve", "--id", decided, "--via", "chat", "--said", c.said)
+      a2h("rule", "off", "--id", "no_secrets", "--scope", "audience:group", "--yes", "--via", "chat", "--said", c.offSaid)
+
+      await open(page, `todo/${waiting}`)
+      await expect(page.locator(`#ap-card-${waiting}`)).toHaveAttribute("aria-current", "true")
+      await expect(page.getByRole("region", { name: c.week })).toBeVisible()
+      await page.goto(page.url().replace(/#.*$/, "") + `#todo/${decided}`)
+      const row = page.locator(`#ap-card-${decided}`)
+      await expect(row).toHaveAttribute("aria-current", "true")
+      await expect(row.locator(".via-chip")).toHaveText(c.chat)
+      await expect(row.locator(".said-quote blockquote")).toHaveText(c.said)
+      await noAxeViolations(page)
+
+      await page.goto(page.url().replace(/#.*$/, "") + "#todo/ap_9999")
+      await expect(page.getByRole("status").filter({ hasText: c.missing })).toBeVisible()
+      await page.goto(page.url().replace(/#.*$/, "") + "#people/c_nobody")
+      await expect(page.getByRole("status").filter({ hasText: c.nobody })).toBeVisible()
+
+      await page.goto(page.url().replace(/#.*$/, "") + "#rules/changes")
+      await expect(page.locator(".layer-head").getByRole("heading", { name: c.changes })).toBeVisible()
+      const off = page.locator(".change-list > li.consented").first()
+      await expect(off).toContainText(c.agreed)
+      await expect(off.locator(".via-chip")).toHaveText(c.chat)
+      await expect(off.locator(".said-quote blockquote")).toHaveText(c.offSaid)
+      await noAxeViolations(page)
+    })
+
+    test("says in plain words when the sign-in has expired", async ({ page, context }) => {
+      await open(page, "home")
+      await expect(page.getByRole("navigation", { name: /^(Pages|页面)$/ })).toBeVisible()
+      await context.clearCookies()
+      await page.evaluate(() => { location.hash = "#rules/changes" }) // data Home never loaded, so the next request meets the ended session
+      await expect(page.getByRole("heading", { name: c.expired, level: 1 })).toBeVisible()
+      await expect(page.getByText(c.ask)).toBeVisible()
+      await expect(page.getByText("session_required")).toHaveCount(0)
+      await expect(page.getByRole("navigation", { name: /^(Pages|页面)$/ })).toHaveCount(0)
+      await noAxeViolations(page)
     })
   })
 }

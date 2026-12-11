@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "../api"
-import { ArrowUpRight, BadgeCheck, Globe, Hash, HeartHandshake, Languages, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
+import { ArrowUpRight, BadgeCheck, Globe, Hash, HeartHandshake, Languages, History, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
 import { familiarityName, useStrings } from "../strings"
 import { SplitView } from "../components/split"
 import { onPlatform, PlatformInput, platformProblem, usedPlatforms, usePlatformLabel } from "./platforms"
 import { NewPackDialog, PackDetail, useAudienceCount } from "./packs"
+import { ChangeLog } from "./changes"
 import { Button, ContextSelect, Fold, LevelPicker, Panel, SearchField } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { Modal } from "./manage"
@@ -517,10 +518,12 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
         {!layer.items.length && !query && <p className="muted layer-none">{phrasing("None yet", "还没有")}</p>}
       </section>)}
       {!query && <section className="layer-group more"><h2 className="nav-group">{phrasing("More", "更多")}</h2>
-        <button type="button" className="contact-row layer-row" aria-current={current === "more"} onClick={() => setCurrent("more")}><span className="layer-icon more" aria-hidden="true"><SlidersHorizontal size={14} /></span><span className="min-w-0"><b>{phrasing("Topics, signing, format", "不能说的事、署名、格式")}</b></span></button></section>}
+        <button type="button" className="contact-row layer-row" aria-current={current === "more"} onClick={() => setCurrent("more")}><span className="layer-icon more" aria-hidden="true"><SlidersHorizontal size={14} /></span><span className="min-w-0"><b>{phrasing("Topics, signing, format", "不能说的事、署名、格式")}</b></span></button>
+        <button type="button" className="contact-row layer-row" aria-current={current === "changes"} onClick={() => setCurrent("changes")}><span className="layer-icon more" aria-hidden="true"><History size={14} /></span><span className="min-w-0"><b>{phrasing("Change log", "改动记录")}</b><small>{phrasing("what changed, where you agreed", "改了什么、在哪儿同意的")}</small></span></button></section>}
       {query && !shownLayers.length && <p className="muted layer-none">{phrasing("Nothing matches.", "没有符合的。")}</p>}
     </div></div>}>
-    <div className="contact-detail rules-detail">{!active ? extra
+    <div className="contact-detail rules-detail">{current === "changes" ? <ChangeLog />
+      : !active ? extra
       : active.scope.startsWith("pack:") ? <PackDetail key={active.scope} id={active.scope.slice(5)} focus={focus} onGone={() => setCurrent("global")} />
       : <LayerDetail scope={active.scope} name={active.name} focus={focus} />}</div>
     {managing && <TagsDialog onClose={() => setManaging(false)} />}
