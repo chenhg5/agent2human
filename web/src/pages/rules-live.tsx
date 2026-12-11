@@ -6,7 +6,7 @@ import { api } from "../api"
 import { ArrowUpRight, Pencil, Plus, RotateCcw, Tag as TagIcon, Trash2 } from "lucide-react"
 import { familiarityName, useStrings } from "../strings"
 import { SplitView } from "../components/split"
-import { Button, ContextSelect, Fold, Panel } from "../components/ui"
+import { Button, ContextSelect, Fold, LevelPicker, Panel } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { Modal } from "./manage"
 import { useAllRules, useContacts, useGroups, useMembers, usePersonRules, useRefresh, useRoles, useTags, write, type Kind, type RuleView, type Source } from "./live"
@@ -90,7 +90,7 @@ export function AllRulesLive({ id, name }: { id: string; name: string }) {
         {derived.includes(source.layer) && <small className="muted">{phrasing("follows from their facts; change those with Edit", "跟着 TA 的资料带出来；改资料点「编辑」")}</small>}
         <Button className="subtle ml-auto" onClick={() => setAdding(source.scope)}><Plus size={13} />{phrasing("Add", "加一条")}</Button></div>
       {list.map(({ rule, status, by }) => {
-        const text = <><KindTag kind={rule.kind} /><span className="rule-text">{rule.text}{rule.why && <small className="rule-why"> · {rule.why}</small>}<WhenTag when={rule.when} /></span></>
+        const text = <><KindTag kind={rule.kind} /><span className="rule-text">{rule.text}{rule.why && <small className="rule-why">{rule.why}</small>}<WhenTag when={rule.when} /></span></>
         return <div className={`rule-row ${status}`} key={rule.id}>
           {own ? <button type="button" className="rule-open" onClick={() => setEditing(rule)} aria-label={phrasing(`Edit: ${rule.text}`, `改：${rule.text}`)}>{text}<Pencil size={12} className="rule-open-icon" /></button>
             : <a className="rule-open" href={`#rules/${encodeURIComponent(source.scope)}/${encodeURIComponent(rule.id)}`} title={phrasing("Open where this rule is kept", "去改这条规矩")}>{text}<ArrowUpRight size={12} className="rule-open-icon" /></a>}
@@ -218,11 +218,13 @@ function SettingDialog({ contact, name, setting, onClose }: { contact: string; n
     <div className="edit-field"><span>{phrasing("Change it for", "改在哪")}</span>
       <div className="segments" role="group" aria-label={phrasing("Change it for", "改在哪")}>
         {targets.map((t) => <Button key={t.scope} aria-pressed={scope === t.scope} onClick={() => setScope(t.scope)}>{t.label}</Button>)}</div></div>
-    <label className="edit-field"><span>{phrasing("New value", "改成")}</span>
-      {choices ? <select value={value} onChange={(e) => setValue(e.target.value)} className="setting-select">
+    <div className="edit-field"><span>{phrasing("New value", "改成")}</span>
+      {scaled.includes(setting.path) ? <LevelPicker label={phrasing("New value", "改成")} value={value} onChange={setValue}
+        levels={["1", "2", "3", "4", "5"].map((n) => ({ id: n, name: `${n} / 5` }))} />
+        : choices ? <select value={value} onChange={(e) => setValue(e.target.value)} className="setting-select" aria-label={phrasing("New value", "改成")}>
         {!choices.includes(value) && <option value={value}>{value || "—"}</option>}
         {choices.map((c) => <option key={c} value={c}>{scaled.includes(setting.path) ? `${c} / 5` : settingValue(c as never)}</option>)}</select>
-        : <input value={value} inputMode={numeric.includes(setting.path) ? "numeric" : undefined} onChange={(e) => setValue(e.target.value)} />}</label>
+        : <input value={value} inputMode={numeric.includes(setting.path) ? "numeric" : undefined} onChange={(e) => setValue(e.target.value)} aria-label={phrasing("New value", "改成")} />}</div>
     {scope !== own && members.data && <div className="notice impact" role="note"><div>
       <b>{phrasing(`Affects ${members.data.count} ${members.data.count === 1 ? "person" : "people"}`, `会影响 ${members.data.count} 个人`)}</b>
       <div>{members.data.members.map((m) => m.name).join(phrasing(", ", "、"))}</div></div></div>}
@@ -278,9 +280,9 @@ export function ScopeRules({ scope, title, action, focus }: { scope: string; tit
   const focused = useRef<HTMLDivElement>(null)
   useEffect(() => { focused.current?.scrollIntoView({ block: "center" }) }, [focus, list.length])
   return <section className="panel scope-rules">
-    <h3>{title}{action}{scope === "global" && <RestoreDefaults />}<Button className={`subtle ${scope === "global" ? "" : "ml-auto"}`} onClick={() => setEditing("new")}><Plus size={13} />{phrasing("Add a rule", "加一条")}</Button></h3>
-    {list.map((r) => <div className={`rule-row ${r.id === focus ? "focused" : ""}`} key={r.id} ref={r.id === focus ? focused : undefined} aria-current={r.id === focus ? "true" : undefined}><KindTag kind={r.kind} /><span>{r.text}{r.why && <small className="rule-why"> · {r.why}</small>}<WhenTag when={r.when} /></span>
-      {<span className="flex gap-1">
+    <h3>{title}{action}<span className="ml-auto flex items-center gap-1">{scope === "global" && <RestoreDefaults />}<Button className="subtle" onClick={() => setEditing("new")}><Plus size={13} />{phrasing("Add a rule", "加一条")}</Button></span></h3>
+    {list.map((r) => <div className={`rule-row ${r.id === focus ? "focused" : ""}`} key={r.id} ref={r.id === focus ? focused : undefined} aria-current={r.id === focus ? "true" : undefined}><KindTag kind={r.kind} /><span>{r.text}{r.why && <small className="rule-why">{r.why}</small>}<WhenTag when={r.when} /></span>
+      {<span className="flex gap-1 row-actions">
         <Button className="icon-button" aria-label={phrasing(`Edit: ${r.text}`, `改：${r.text}`)} onClick={() => setEditing(r)}><Pencil size={13} /></Button>
         <Button className="icon-button" aria-label={phrasing(`Delete: ${r.text}`, `删除：${r.text}`)} onClick={() => setRemoving(r)}><Trash2 size={13} /></Button></span>}
     </div>)}
@@ -304,7 +306,7 @@ function RestoreDefaults() {
     try { await write("rules/restore", "POST", { id }); await refresh() } catch (e) { setError(e) }
   }
   return <>
-    <Button className="subtle ml-auto" onClick={() => setOpen(true)}><RotateCcw size={13} />{phrasing(`Restore default rules (${list.length})`, `恢复默认规则（${list.length}）`)}</Button>
+    <Button className="subtle" onClick={() => setOpen(true)}><RotateCcw size={13} />{phrasing(`Restore default rules (${list.length})`, `恢复默认规则（${list.length}）`)}</Button>
     {open && <Modal open onOpenChange={(o) => !o && setOpen(false)} title={phrasing("Restore default rules", "恢复默认规则")} footer={<Button className="primary" onClick={() => setOpen(false)}>{phrasing("Done", "完成")}</Button>}>
       <p className="muted">{phrasing("These came with a2h and were deleted. Restoring one puts it back exactly as it came, automatic checks included.", "这些是 a2h 默认带的、后来被删掉的规矩。恢复后和原来完全一样，包括自动检查。")}</p>
       {list.map((r) => <div className="rule-row" key={r.id}><KindTag kind={r.kind} /><span>{r.text}</span>
@@ -378,7 +380,7 @@ function LayerDetail({ scope, name, focus }: { scope: string; name: string; focu
   const members = useMembers(scope)
   const type = scope.split(":")[0]
   return <>
-    <header className="layer-head"><div><span className={`source-kind ${type}`}>{phrasing(...(layerNames[type] ?? [type, type]))}</span><h2>{name}</h2>
+    <header className="layer-head"><div>{type !== "global" && <span className={`source-kind ${type}`}>{phrasing(...(layerNames[type] ?? [type, type]))}</span>}<h2>{name}</h2>
       <p className="muted">{members.data ? phrasing(`Affects ${members.data.count}: `, `影响 ${members.data.count} 人：`) + members.data.members.map((m) => m.name).join(phrasing(", ", "、")) : ""}</p></div></header>
     <ScopeRules scope={scope} title={phrasing("Rules", "规矩")} focus={focus} />
   </>

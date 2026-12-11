@@ -26,14 +26,14 @@ Treat the URL printed at startup as a temporary credential. Select **Open workbe
 The sidebar has four pages, and Settings at the bottom. Every page has its own address (`#people/c_dana`, `#rules/role:manager`, `#messages/ml_0003`), so the browser's back button and bookmarks work.
 
 - **To do.** What needs you now. First, messages an agent asked you to look at before sending (below). Then people from setup still to confirm, and messages sent without your check, sent without a check, or changed after the check. The number next to To do counts them all. Open goes to the person or the message.
-- **People.** Everyone you write to, and your group chats. Search, or filter by role, tag, channel, or people still to confirm. Tick several people to add or remove a tag, or add a role, for all of them at once. The plus button adds a contact with its accounts.
+- **People.** Everyone you write to, and your group chats; switch between People and Group chats at the top of the list. Search, or filter by role, tag, channel, or people still to confirm. Hover over someone's picture to tick them; tick several to add or remove a tag, or add a role, for all of them at once. The plus button adds a contact with its accounts.
 - **Rules.** Every rule by where it comes from: everyone, a role, a tag or a chat. The rules that come by default (no insults, never deny being an agent, nothing beyond what someone may know) sit under Everyone and can be changed like any other. Add, edit or delete a rule there, and manage tags. Deleting a rule that must hold (must, don't bring up, you check it first) first says what changes and for how many people. When default rules have been deleted, Everyone shows Restore default rules with their number: put each back exactly as it came, automatic checks included.
 - **Messages.** What agents logged as sent, newest first. Filter by what went wrong (sent without your check, without a check, changed after the check) and by signature (as the agent, or sent as you). Messages sent as you carry a mark in the list. Pick one to see its text, how it was signed, the check's result, and who judged its tone.
 - **Settings** opens as a dialog over the page you are on: the checking model, the interface language and the appearance, and the a2h version.
 
 Command+K or Ctrl+K searches people, chats, tags and rules from anywhere; arrow keys move, Enter jumps, Escape closes.
 
-The button next to the logo folds the sidebar down to its icons. On People and Rules, drag the line between the list and the details to make the list wider or narrower (or focus it and use the arrow keys; double-click resets it), and the button next to the search folds the list away. The browser remembers all three.
+The button left of the page title folds the sidebar down to its icons. On People and Rules, drag the line between the list and the details to make the list wider or narrower (or focus it and use the arrow keys; double-click resets it), and the button next to the search folds the list away. The browser remembers all three.
 
 ## A person's page
 
@@ -46,7 +46,7 @@ From top to bottom:
 5. **Try a message.** Type or paste a message to see whether it can go out (below). Choose what it is about to check it against that kind of message's rules too. When messages to them are sent as you, it also says whether the message reads like you and flags agent-style writing (lists, bold, stock phrases).
 6. **Accounts and chats.** Their accounts per platform, with the main one marked; identifiers are masked. The chats they are in, and whether they are a key member.
 
-Edit changes their name, title, role, familiarity, what they may know, notes and photo. Delete shows what goes with the contact before anything is removed; logged messages are kept.
+Edit changes their name, title, role, familiarity, what they may know, notes and photo. Familiarity, what they may know and the 1-to-5 settings are picked on a scale: click a step, or use the arrow keys. Delete shows what goes with the contact before anything is removed; logged messages are kept.
 
 A chat's page has the chat's own rules, trying a message to it, and its members.
 

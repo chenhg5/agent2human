@@ -87,10 +87,7 @@ export function App({ language, changeLanguage, theme, setTheme }: {
   return <div className={`app-shell ${folded ? "sidebar-folded" : ""}`}>
     <a className="skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById("main-content")?.focus() }}>{t("skip")}</a>
     <aside className="sidebar">
-      <div className="brand"><Logo className="brand-logo" /><b>agent2human</b>
-        <Button className="icon-button fold-sidebar" aria-label={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")}
-          title={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
-          {folded ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</Button></div>
+      <div className="brand"><Logo className="brand-logo" /><b>agent2human</b></div>
       <nav aria-label={phrasing("Pages", "页面")}>
         {nav.map(({ id, icon: Icon, label }) => <a key={id} className="navigation" href={`#${id}`} aria-current={page === id ? "page" : undefined} title={folded ? phrasing(...label) : undefined}>
           <Icon size={16} /><span className="nav-label">{phrasing(...label)}</span>{id === "inbox" && waiting > 0 && <span className="nav-count">{waiting}</span>}
@@ -103,6 +100,9 @@ export function App({ language, changeLanguage, theme, setTheme }: {
     </aside>
     <main id="main-content" tabIndex={-1}>
       <header className="toolbar">
+        <Button className="icon-button fold-sidebar" aria-label={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")}
+          title={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+          {folded ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</Button>
         <h1>{title}</h1><span className="toolbar-description">{phrasing(...subtitles[page])}</span>
         <Button className="quick-search" onClick={() => setSearching(true)} aria-keyshortcuts="Meta+K Control+K"><Search size={15} /><span>{phrasing("Search people and rules", "搜索人和规矩")}</span><kbd>⌘K</kbd></Button>
         <ThemeSwitch theme={theme} setTheme={setTheme} />

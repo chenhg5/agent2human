@@ -4,7 +4,7 @@ import { ImageUp, Trash2, X } from "lucide-react"
 import { api, type Clearance, type Contact, type Familiarity } from "../api"
 import { familiarityName, useStrings } from "../strings"
 import { type Catalog, ErrorNotice } from "./common"
-import { bumpAvatar, Button, ContextSelect } from "./ui"
+import { bumpAvatar, Button, ContextSelect, LevelPicker } from "./ui"
 
 type Edit = {
   name: string; title: string; org: string; locale: string; notes: string
@@ -82,15 +82,15 @@ export function ContactEditor({ contact, data, onDone }: { contact: Contact; dat
           choices={data.roles.map(({ id, name }) => ({ id, name }))} onChange={(value) => set("primary_role", value)} />
       </Field>
       <Field label={t("familiarity")} select>
-        <ContextSelect label={t("familiarity")} empty={phrasing("Not set", "未设置")} value={form.familiarity}
-          choices={familiarities.map((id) => ({ id, name: t(familiarityName(id)) }))} onChange={(value) => set("familiarity", value)} />
+        <LevelPicker label={t("familiarity")} unset={phrasing("Not set", "未设置")} value={form.familiarity}
+          levels={familiarities.map((id) => ({ id, name: t(familiarityName(id)) }))} onChange={(value) => set("familiarity", value)} />
       </Field>
       <Field label={t("reportsTo")} select>
         <ContextSelect label={t("reportsTo")} empty={phrasing("Nobody", "无")} value={form.reports_to} choices={people} onChange={(value) => set("reports_to", value)} />
       </Field>
       <Field label={t("clearance")} select>
-        <ContextSelect label={t("clearance")} empty={phrasing("From the role", "跟随角色")} value={form.clearance}
-          choices={clearances.map((id) => ({ id, name: t(id) }))} onChange={(value) => set("clearance", value)} />
+        <LevelPicker label={t("clearance")} unset={phrasing("From the role", "跟随角色")} value={form.clearance} implied={contact.clearance}
+          levels={clearances.map((id) => ({ id, name: t(id) }))} onChange={(value) => set("clearance", value)} />
       </Field>
       {form.clearance && clearances.indexOf(form.clearance as Clearance) > clearances.indexOf((initial.clearance || contact.clearance) as Clearance) &&
         <p className="notice field-note" role="note">{phrasing("Raising clearance lets the agent share more with this person. Make sure that is right.", "调高知悉级别后，agent 能对这个人说得更多。请确认这是对的。")}</p>}

@@ -562,10 +562,11 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .batch-bar { @apply flex items-center; gap: 4px; margin: 0 12px 6px; padding: 4px 6px 4px 10px; border-radius: var(--radius-control); background: var(--text); color: var(--bg); font-size: 12.5px; }
 .batch-bar .btn { color: var(--bg); }
 .batch-bar .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--bg) 15%, transparent); border-color: transparent; }
-.select-row { @apply flex items-center; gap: 2px; }
-.select-row > input { flex-shrink: 0; width: 14px; height: 14px; margin-left: 2px; accent-color: var(--accent); opacity: .35; }
-.select-row:hover > input, .select-row > input:checked, .select-row > input:focus-visible { opacity: 1; }
-.select-row .contact-row { flex: 1; min-width: 0; }
+/* The checkbox sits on the avatar: it shows on hover, on focus, and while choosing several */
+.select-row { position: relative; }
+.select-row > input { position: absolute; z-index: 1; left: 13px; top: 50%; translate: 0 -50%; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); opacity: 0; cursor: pointer; }
+.select-row:hover > input, .select-row > input:checked, .select-row > input:focus-visible, .selecting .select-row > input { opacity: 1; }
+.select-row:hover .avatar, .select-row:has(> input:checked) .avatar, .select-row:has(> input:focus-visible) .avatar, .selecting .select-row .avatar { opacity: 0; }
 .people-filters { @apply flex flex-wrap items-center; gap: 4px; margin-top: 8px; }
 .btn.filter-button { min-height: 26px; padding: 0 8px; font-size: 12px; font-weight: 400; color: var(--secondary); }
 .btn.filter-button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
@@ -754,3 +755,47 @@ a.rule-open:hover .rule-text, button.rule-open:hover .rule-text { text-decoratio
 .voice-checks { margin-bottom: 8px; }
 .ghost-chip { background: var(--accent-soft); color: var(--accent); }
 .when-tag { margin-left: 6px; vertical-align: 1px; background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+/* Level picker: a scale instead of a dropdown */
+.level-picker { @apply inline-flex items-center; gap: 10px; justify-self: start; }
+.level-track { @apply inline-flex; gap: 4px; }
+.level-step { width: 34px; height: 10px; border-radius: 5px; background: var(--line-strong); transition: background .12s var(--ease), transform .12s var(--ease); }
+.level-step.on { background: var(--accent); }
+.level-step.implied { background: color-mix(in srgb, var(--accent) 35%, var(--line-strong)); }
+.level-step:hover { transform: scaleY(1.2); }
+.level-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.level-name { min-width: 4.5em; white-space: nowrap; font-size: 13px; color: var(--text); font-weight: 500; }
+.level-unset { min-height: 26px; padding: 0 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--secondary); font-size: 12px; }
+.level-unset[aria-checked="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+/* People or chats */
+.list-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 8px; padding: 2px; border-radius: var(--radius-control); background: var(--surface-2); border: 1px solid var(--line); }
+.list-tabs .btn { min-height: 26px; border: 0; background: transparent; color: var(--secondary); font-size: 12.5px; gap: 6px; }
+.list-tabs .btn[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-weight: 500; }
+.list-tabs .btn .nav-count { margin: 0; }
+.other-tab-hint { padding: 8px 10px; font-size: 12.5px; color: var(--muted); }
+
+/* Polish pass 2: details use the full width; rows line up */
+.person-page > .panel, .person-page > .guess-banner, .person-more, .person-facts, .contact-editor, .contact-panels, .saved-note,
+.layer-head, .layer-head + .panel, .inbox-page, .inbox-grid, .rules-page { max-width: none; }
+.person-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.person-fact { min-width: 0; padding: 10px 14px; }
+.person-fact b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rule-row .rule-tag { flex: none; display: inline-flex; min-width: 72px; justify-content: center; text-align: center; white-space: nowrap; }
+html[lang^="en"] .rule-row .rule-tag { min-width: 112px; }
+.rule-row { align-items: flex-start; padding-block: 7px; }
+.rule-row .rule-tag { margin-top: 1px; }
+.rule-text .rule-why, .scope-rules .rule-row .rule-why { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; white-space: normal; }
+.when-tag { margin-left: 0; margin-top: 4px; display: inline-flex; }
+.rule-text > .when-tag:first-of-type { margin-left: 6px; }
+.rule-text .rule-why + .when-tag { margin-left: 0; }
+.editor-actions { margin: 0 -32px -40px; padding: 10px 32px; background: var(--bg); border-top: 1px solid var(--line); z-index: 2; }
+.editor-actions > .muted { margin-right: auto; font-size: 12px; }
+.toolbar .fold-sidebar { margin-left: -6px; color: var(--muted); }
+.contact-header { align-items: center; }
+.scope-rules .row-actions { opacity: 0; transition: opacity .15s; }
+.scope-rules .rule-row:hover .row-actions, .scope-rules .rule-row:focus-within .row-actions, .scope-rules .rule-row.focused .row-actions { opacity: 1; }
+@media (hover: none) { .scope-rules .row-actions { opacity: 1; } }
+.scope-rules .rule-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.all-rules .rule-row { position: relative; }
+.all-rules .rule-row .rule-off { position: absolute; right: 10px; top: 4px; background: var(--surface); box-shadow: -12px 0 10px var(--surface); }

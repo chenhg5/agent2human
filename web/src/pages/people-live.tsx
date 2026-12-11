@@ -25,6 +25,9 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
   const [filter, setFilter] = useState(() => ({ role: "", tag: "", channel: "", unconfirmed: sessionStorage.getItem("people-unconfirmed") === "1" }))
   useEffect(() => { sessionStorage.removeItem("people-unconfirmed") }, [])
   const [selected, setSelected] = useState<string[]>([])
+  const [tab, setTab] = useState<"people" | "chats">("people")
+  // Opening a chat (a link, search) shows the chats.
+  useEffect(() => { if (groups.data?.some((g) => g.id === current)) setTab("chats") }, [current, groups.data])
   const [creating, setCreating] = useState(false)
   if (contacts.error || groups.error) return <div className="content-state"><ErrorNotice error={contacts.error ?? groups.error} /></div>
   if (!contacts.data || !groups.data || !roles.data) return <p className="content-state muted" role="status">{phrasing("Loading…", "正在加载…")}</p>
@@ -54,26 +57,28 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
           <ContextSelect compact label={phrasing("Channel", "渠道")} empty={phrasing("Any channel", "全部渠道")} value={filter.channel} choices={channels.map((id) => ({ id, name: platforms.find((p) => p.id === id)?.name ?? id }))} onChange={(channel) => setFilter({ ...filter, channel })} />
           {unconfirmed > 0 && <Button className="filter-button" aria-pressed={filter.unconfirmed} onClick={() => setFilter({ ...filter, unconfirmed: !filter.unconfirmed })}>{phrasing("Unconfirmed", "未确认")} {unconfirmed}</Button>}
         </div>
+        <div className="list-tabs" role="tablist" aria-label={phrasing("Show", "显示")}>
+          <Button role="tab" aria-selected={tab === "people"} onClick={() => setTab("people")}>{phrasing("People", "人")}<span className="nav-count">{people.length}</span></Button>
+          <Button role="tab" aria-selected={tab === "chats"} onClick={() => setTab("chats")}>{phrasing("Group chats", "群")}<span className="nav-count">{chats.length}</span></Button>
+        </div>
       </div>
       <SetupBanner />
       {selected.length > 0 && <BatchLive ids={selected} roles={catalog.roles} tags={(tags.data ?? []).map((t) => t.name)} onDone={() => setSelected([])} />}
-      <div className="list-body">
-        {people.length > 0 && <section><h2 className="nav-group">{phrasing("People", "人")}</h2>
-          {people.map((c) => <div className="select-row" key={c.id}>
+      <div className={`list-body ${selected.length ? "selecting" : ""}`} role="tabpanel" aria-label={tab === "people" ? phrasing("People", "人") : phrasing("Group chats", "群")}>
+        {tab === "people" && people.map((c) => <div className="select-row" key={c.id}>
             <input type="checkbox" aria-label={phrasing(`Select ${c.name}`, `选择${c.name}`)} checked={selected.includes(c.id)} onChange={() => toggle(c.id)} />
             <button type="button" className="contact-row" aria-current={c.id === active?.id} onClick={() => onSelect(c.id)}>
               <Avatar name={c.name} src={avatarURL(c.id, c.has_avatar)} />
               <span className="min-w-0"><b>{c.name}</b><small>{[roleName(c.primary_role), c.title].filter(Boolean).join(" · ")}</small></span>
               {!c.confirmed_by_user && <span className="guess-mark ml-auto">{phrasing("Guessed", "推测")}</span>}
             </button></div>)}
-        </section>}
-        {chats.length > 0 && <section><h2 className="nav-group">{phrasing("Group chats", "群")}</h2>
-          {chats.map((g) => <div className="select-row" key={g.id}><span className="select-spacer" />
+        {tab === "chats" && chats.map((g) => <div className="select-row" key={g.id}>
             <button type="button" className="contact-row" aria-current={g.id === activeGroup?.id} onClick={() => onSelect(g.id)}>
               <span className="avatar" aria-hidden="true">#</span>
               <span className="min-w-0"><b>{g.name}</b><small>{phrasing(`${g.members.length} members`, `${g.members.length} 人`)}{g.purpose ? ` · ${g.purpose}` : ""}</small></span>
             </button></div>)}
-        </section>}
+        {tab === "people" && !people.length && chats.length > 0 && <button type="button" className="link-button other-tab-hint" onClick={() => setTab("chats")}>{phrasing(`No people match; ${chats.length} chats do`, `没有符合的人；有 ${chats.length} 个群符合`)}</button>}
+        {tab === "chats" && !chats.length && people.length > 0 && <button type="button" className="link-button other-tab-hint" onClick={() => setTab("people")}>{phrasing(`No chats match; ${people.length} people do`, `没有符合的群；有 ${people.length} 个人符合`)}</button>}
         {!people.length && !chats.length && <p className="muted px-3 py-4">{phrasing("Nobody matches.", "没有符合的人。")}</p>}
       </div>
     </div>}>

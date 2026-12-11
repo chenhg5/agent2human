@@ -80,3 +80,31 @@ export function ContextSelect({ label, empty, value, choices, onChange, compact 
     </Select.Portal>
   </Select.Root>
 }
+
+/** Choose a level on a scale: segments fill up to the choice, its name beside them.
+ * Arrow keys move; an optional "unset" choice falls back to what applies anyway. */
+export function LevelPicker({ label, levels, value, onChange, unset, implied }: {
+  label: string; levels: { id: string; name: string }[]; value: string; onChange: (id: string) => void
+  /** e.g. "From the role": shown first, chosen by the empty value */
+  unset?: string
+  /** the level that applies while unset, drawn faintly */
+  implied?: string
+}) {
+  const [hover, setHover] = useState<number>()
+  const at = levels.findIndex((l) => l.id === value)
+  const shown = hover ?? at
+  const faint = at < 0 && hover === undefined ? levels.findIndex((l) => l.id === implied) : -1
+  const move = (delta: number) => {
+    const next = Math.min(levels.length - 1, Math.max(unset ? -1 : 0, at + delta))
+    onChange(next < 0 ? "" : levels[next].id)
+  }
+  return <div className="level-picker" role="radiogroup" aria-label={label}
+    onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); move(1) } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); move(-1) } }}>
+    {unset && <button type="button" role="radio" aria-checked={at < 0} tabIndex={at < 0 ? 0 : -1} className="level-unset" onClick={() => onChange("")}>{unset}</button>}
+    <span className="level-track" onMouseLeave={() => setHover(undefined)}>
+      {levels.map((l, i) => <button type="button" role="radio" key={l.id} aria-checked={i === at} aria-label={l.name} title={l.name} tabIndex={i === at || (at < 0 && !unset && i === 0) ? 0 : -1}
+        className={`level-step ${shown >= 0 && i <= shown ? "on" : i <= faint ? "implied" : ""}`} onMouseEnter={() => setHover(i)} onFocus={() => setHover(undefined)} onClick={() => onChange(l.id)} />)}
+    </span>
+    <span className="level-name" aria-hidden="true">{shown >= 0 ? levels[shown].name : faint >= 0 ? `${unset} · ${levels[faint].name}` : unset ?? ""}</span>
+  </div>
+}
