@@ -37,6 +37,35 @@ func TestVoicePatterns(t *testing.T) {
 	if ps := VoicePatterns([]VoiceCorrection{cs[4], vc("vc_6", "好的，明天见", "好的，明天见")}); len(ps) != 0 {
 		t.Errorf("no habit: %+v", ps)
 	}
+	// A form of address the user kept comes first: what they removed after
+	// it is the opening (and before a kept sign-off, the closing).
+	kept := []VoiceCorrection{
+		vc("vc_a", "张总，您好，方案已经发到您邮箱。", "张总，方案发您邮箱了。"),
+		vc("vc_b", "张总，您好，下午三点的会改到四点。", "张总，会改到四点。"),
+		vc("vc_c", "张总，您好，合同签好了，辛苦了，小王", "张总，合同签好了，小王"),
+	}
+	got = map[string]VoicePattern{}
+	for _, p := range VoicePatterns(kept) {
+		got[p.Kind+":"+p.From+">"+p.To] = p
+	}
+	if got["drop_opening:您好>"].Count != 3 || got["drop_closing:辛苦了>"].Count != 1 {
+		t.Errorf("kept address: %+v", got)
+	}
+	if _, ok := got["drop_opening:张总>"]; ok {
+		t.Errorf("the kept address counted as a dropped opening: %+v", got)
+	}
+	en := []VoiceCorrection{
+		vc("vc_d", "Hi Dana, hope you're well. The deck is in your inbox.", "Hi Dana, the deck is in your inbox."),
+		vc("vc_e", "Hi Dana, hope you're well. Can we move the call to 4pm?", "Hi Dana, can we move the call to 4pm?"),
+		vc("vc_f", "Hi Dana, hope you're well. Contract signed.", "Hi Dana, contract signed."),
+	}
+	got = map[string]VoicePattern{}
+	for _, p := range VoicePatterns(en) {
+		got[p.Kind+":"+p.From+">"+p.To] = p
+	}
+	if got["drop_opening:hope you're well>"].Count != 3 {
+		t.Errorf("English opening: %+v", got)
+	}
 	if VoiceKindFor("content") != "content" || VoiceKindFor("too_formal") != "voice" || VoiceKindFor("") != "voice" {
 		t.Error("kinds")
 	}

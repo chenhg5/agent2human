@@ -16,8 +16,33 @@ func init() { Checkers.Register("voice_match", voiceMatch{}) }
 // briefs as a hint: it never changes the verdict.
 type voiceMatch struct{}
 
-// clauseEnd is trimmed before looking for a closing the user dropped.
-const clauseEnd = "，,。.!！?？～~ \n"
+// clauseBreaks separate a message's clauses.
+const clauseBreaks = "，,。.!！?？：:;；～~\n"
+
+func clauses(s string) []string {
+	var out []string
+	for _, c := range strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(clauseBreaks, r) }) {
+		if c = strings.TrimSpace(c); c != "" {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// edgeClause: d is the message's opening or closing, also right after a
+// form of address ("张总，您好，…") or right before a sign-off.
+func edgeClause(parts []string, d string) bool {
+	n := len(parts)
+	switch {
+	case n == 0:
+		return false
+	case parts[0] == d || parts[n-1] == d:
+		return true
+	case n > 2 && (parts[1] == d && utf8.RuneCountInString(parts[0]) <= 8 || parts[n-2] == d && utf8.RuneCountInString(parts[n-1]) <= 8):
+		return true
+	}
+	return false
+}
 
 func (voiceMatch) Name() string { return "voice_match" }
 
@@ -82,12 +107,13 @@ func (voiceMatch) Check(in port.CheckInput) port.CheckResult {
 			ev = append(ev, e)
 		}
 	}
+	parts := clauses(text)
 	for _, d := range stringsParam(in.Params, "dropped") {
 		if d == "" {
 			continue
 		}
 		i := strings.Index(in.Text, d)
-		if i < 0 || !(strings.HasPrefix(text, d) || strings.HasSuffix(strings.TrimRight(text, clauseEnd), d)) {
+		if i < 0 || !(edgeClause(parts, d) || strings.HasPrefix(text, d) || strings.HasSuffix(strings.TrimRight(text, clauseBreaks+" "), d)) {
 			continue
 		}
 		e := evidenceAt(in.Text, i, i+len(d))

@@ -245,3 +245,30 @@ func voiceDraftCheck(t *testing.T, home, text string, args ...string) voiceDraft
 	d.raw = r.stdout
 	return d
 }
+
+// An opening removed right after a form of address the user kept is still
+// recognised: a hint on the next draft and, after three times, a proposal.
+func TestVoiceOpeningAfterAddress(t *testing.T) {
+	home := ghostHome(t)
+	enableAsUser(t, home, "c_wang")
+	for _, c := range [][2]string{
+		{"张总，您好，方案已经发到您邮箱。", "张总，方案发您邮箱了。"},
+		{"张总，您好，下午三点的会改到四点。", "张总，会改到四点。"},
+		{"张总，您好，合同签好了。", "张总，合同签好了。"},
+	} {
+		correct(t, home, "c_wang", c[0], c[1])
+	}
+	d := voiceDraftCheck(t, home, "张总，您好，报价单发您了。", "--to", "c_wang", "--scenario", "ask_info")
+	if !strings.Contains(d.raw, "你以前删掉过「您好」") {
+		t.Fatalf("hint: %s", d.raw)
+	}
+	var sug []struct{ Text string }
+	ok(t, home, &sug, "voice", "suggest", "--contact", "c_wang")
+	texts := ""
+	for _, s := range sug {
+		texts += s.Text + "|"
+	}
+	if !strings.Contains(texts, "不用「您好」开头") || strings.Contains(texts, "「张总」") {
+		t.Fatalf("suggestions: %s", texts)
+	}
+}

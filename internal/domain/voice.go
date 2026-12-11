@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -77,30 +78,60 @@ type VoicePattern struct {
 // clauseBreaks end an opening or start a closing.
 const clauseBreaks = "，,。.!！?？：:;；\n"
 
-func firstClause(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.IndexAny(s, clauseBreaks); i >= 0 {
-		s = s[:i]
+// clauses splits a message into its clauses, trimmed, empty ones dropped.
+func clauses(s string) []string {
+	var out []string
+	for _, c := range strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(clauseBreaks, r) }) {
+		if c = strings.TrimSpace(c); c != "" {
+			out = append(out, c)
+		}
 	}
-	return strings.TrimSpace(s)
-}
-
-func lastClause(s string) string {
-	s = strings.TrimRight(strings.TrimSpace(s), clauseBreaks+" ")
-	if i := strings.LastIndexAny(s, clauseBreaks); i >= 0 {
-		_, size := utf8.DecodeRuneInString(s[i:])
-		s = s[i+size:]
-	}
-	return strings.TrimSpace(s)
+	return out
 }
 
 func runeLen(s string) int { return utf8.RuneCountInString(s) }
+
+// hasLatin: the text is written with Latin letters (an English greeting).
+func hasLatin(s string) bool {
+	for _, r := range s {
+		if r < utf8.RuneSelf && unicode.IsLetter(r) {
+			return true
+		}
+	}
+	return false
+}
+
+// shortPhrase: a greeting, sign-off or form of address, not a sentence: at
+// most n characters, or n-3 words in Latin script.
+func shortPhrase(s string, n int) bool {
+	if hasLatin(s) {
+		return len(strings.Fields(s)) <= n-3 && len(s) <= 40
+	}
+	return runeLen(s) <= n
+}
 
 // short openings and closings: a greeting or a sign-off, not a sentence.
 const (
 	maxOpening = 8
 	maxAddress = 6
 )
+
+// trimLeading drops the clauses both versions start with (a form of
+// address the user kept, "张总"), so the opening they removed after it
+// shows; trimTrailing does the same for a signature at the end.
+func trimLeading(o, t []string) ([]string, []string) {
+	for len(o) > 1 && len(t) > 1 && o[0] == t[0] {
+		o, t = o[1:], t[1:]
+	}
+	return o, t
+}
+
+func trimTrailing(o, t []string) ([]string, []string) {
+	for len(o) > 1 && len(t) > 1 && o[len(o)-1] == t[len(t)-1] {
+		o, t = o[:len(o)-1], t[:len(t)-1]
+	}
+	return o, t
+}
 
 // VoicePatterns finds the habits in a person's voice corrections (content
 // corrections are ignored): forms of address changed the same way, the
@@ -138,16 +169,25 @@ func VoicePatterns(cs []VoiceCorrection) []VoicePattern {
 		if runeLen(t)*10 <= runeLen(o)*7 {
 			shortIDs = append(shortIDs, c.ID)
 		}
-		of, tf := firstClause(o), firstClause(t)
-		if of != "" && of != o && runeLen(of) <= maxOpening && of != tf && !strings.Contains(t, of) {
-			if tf != "" && tf != t && runeLen(tf) <= maxAddress && runeLen(of) <= maxAddress && !strings.Contains(o, tf) {
+		oc, tc := trimLeading(clauses(o), clauses(t))
+		of, tf := "", ""
+		if len(oc) > 1 {
+			of = oc[0]
+		}
+		if len(tc) > 1 {
+			tf = tc[0]
+		}
+		if of != "" && shortPhrase(of, maxOpening) && of != tf && !strings.Contains(t, of) {
+			if tf != "" && shortPhrase(tf, maxAddress) && shortPhrase(of, maxAddress) && !strings.Contains(o, tf) {
 				add(key{"address", of, tf}, c.ID)
 			} else {
 				add(key{"drop_opening", of, ""}, c.ID)
 			}
 		}
-		if ol := lastClause(o); ol != "" && ol != of && runeLen(ol) <= maxOpening && !strings.Contains(t, ol) {
-			add(key{"drop_closing", ol, ""}, c.ID)
+		if oc, _ := trimTrailing(clauses(o), clauses(t)); len(oc) > 1 {
+			if ol := oc[len(oc)-1]; ol != of && shortPhrase(ol, maxOpening) && !strings.Contains(t, ol) {
+				add(key{"drop_closing", ol, ""}, c.ID)
+			}
 		}
 		switch {
 		case strings.Contains(o, "您") && !strings.Contains(t, "您") && strings.Contains(t, "你"):
