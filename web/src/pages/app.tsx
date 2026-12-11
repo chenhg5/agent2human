@@ -11,6 +11,7 @@ import { RulesLive } from "./rules-live"
 import { SearchDialog } from "./search"
 import { InboxLive, JudgeSettingsLive, MessagesLive } from "./check-live"
 import { useSetup } from "./live"
+import { usePendingApprovals } from "./approvals"
 
 type Page = "inbox" | "people" | "rules" | "messages" | "settings"
 type Theme = "system" | "light" | "dark"
@@ -112,9 +113,10 @@ export function App({ language, changeLanguage, theme, setTheme }: {
 
 function useWaitingCount() {
   const setup = useSetup()
+  const approvals = usePendingApprovals()
   const messages = useQuery({ queryKey: ["messages?limit=200"], queryFn: ({ signal }) => api<{ flags: MessageFlag[] }[]>("messages?limit=200", signal) })
   const people = setup.data && !setup.data.done && setup.data.progress.guessed + setup.data.progress.pending > 0 ? 1 : 0
-  return people + (messages.data ?? []).filter((m) => m.flags.length).length
+  return people + (approvals.data?.length ?? 0) + (messages.data ?? []).filter((m) => m.flags.length).length
 }
 
 function ThemeSwitch({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => void }) {

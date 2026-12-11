@@ -8,12 +8,13 @@ import { useStrings } from "../strings"
 import { Button } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { useContacts, useGroups, useRefresh, useSetup, write, type Source } from "./live"
+import { ApprovalsLive, usePendingApprovals } from "./approvals"
 
 type Named = { id: string; name: string }
 type Guide = { about: Named | null; abouts: Named[]; lines: { text: string; why: ({ source: Source } & ({ rule_id: string } | { knob: string }))[] }[] }
 type Evidence = { snippet: string; start: number; end: number; in?: string; note?: string }
-type CheckItem = { rule_id: string; type: string; strength: string; from: string; pass: boolean; evidence?: Evidence[]; suggestion?: string }
-type JudgeItem = { rule_id: string; question: string; text?: string; strength: string; status: "pass" | "fail" | "not_judged"; answer?: { ok: boolean; quote?: string; reason?: string } }
+export type CheckItem = { rule_id: string; type: string; strength: string; from: string; pass: boolean; evidence?: Evidence[]; suggestion?: string }
+export type JudgeItem = { rule_id: string; question: string; text?: string; strength: string; status: "pass" | "fail" | "not_judged"; answer?: { ok: boolean; quote?: string; reason?: string } }
 export type Report = {
   verdict: "ok" | "revise" | "blocked" | "unjudged"; text: string
   summary: { rules: number; rules_failed: number; judgment: number; judged: number; judgment_failed: number; judged_by: string }
@@ -80,9 +81,31 @@ function marked(text: string, ranges: { start: number; end: number }[]): ReactNo
   return out
 }
 
+/** What failed in a checked text: the text with the failing words marked, and each failed rule with how to fix it. */
+export function Findings({ text, checks, judge }: { text: string; checks: CheckItem[]; judge?: JudgeItem[] }) {
+  const { checkName } = useStrings()
+  const failed = checks.filter((c) => !c.pass)
+  const judgeFailed = (judge ?? []).filter((j) => j.status === "fail")
+  if (!failed.length && !judgeFailed.length) return null
+  const runes = (x: string) => Array.from(x).length
+  const ranges = [...failed.flatMap((c) => (c.evidence ?? []).filter((e) => !e.in || e.in === "text")),
+    ...judgeFailed.flatMap((j) => { const q = j.answer?.quote; const i = q ? text.indexOf(q) : -1
+      return q && i >= 0 ? [{ start: runes(text.slice(0, i)), end: runes(text.slice(0, i)) + runes(q) }] : [] })]
+  return <>
+    {ranges.length > 0 && <p className="try-text">{marked(text, ranges)}</p>}
+    <ul className="try-issues">
+      {failed.map((c) => <li key={c.rule_id}><b>{checkName(c.type)}</b>{c.evidence?.filter((e) => e.snippet).map((e, i) => <q key={i}>{e.snippet}</q>)}
+        {c.evidence?.filter((e) => e.note).map((e, i) => <p className="evidence-note muted" key={i}>{e.note}</p>)}
+        {c.suggestion && <div className="suggestion"><ArrowRight size={14} /><span>{c.suggestion}</span></div>}</li>)}
+      {judgeFailed.map((j) => <li key={j.rule_id}><b>{j.text ?? j.question}</b>{j.answer?.quote && <q>{j.answer.quote}</q>}
+        {j.answer?.reason && <div className="suggestion"><ArrowRight size={14} /><span>{j.answer.reason}</span></div>}</li>)}
+    </ul>
+  </>
+}
+
 /** Try a message: hard rules answer at once; the judge's answer replaces it when it comes back. */
 export function TryMessageLive({ to, name, about, judge }: { to: string; name: string; about: string; judge?: JudgeSettings }) {
-  const { phrasing, checkName } = useStrings()
+  const { phrasing } = useStrings()
   const [text, setText] = useState("")
   const [hard, setHard] = useState<Report>()
   const [full, setFull] = useState<Report>()
@@ -113,11 +136,6 @@ export function TryMessageLive({ to, name, about, judge }: { to: string; name: s
     return () => clearTimeout(timer)
   }, [text, to, about, judge?.configured])
   const report = full ?? hard
-  const failed = report?.checks.filter((c) => !c.pass) ?? []
-  const judgeFailed = report?.judge.filter((j) => j.status === "fail") ?? []
-  const ranges = [...failed.flatMap((c) => (c.evidence ?? []).filter((e) => !e.in || e.in === "text")),
-    ...judgeFailed.flatMap((j) => { const q = j.answer?.quote; const i = q && report ? Array.from(report.text).join("").indexOf(q) : -1
-      return q && i >= 0 ? [{ start: Array.from(report!.text.slice(0, i)).length, end: Array.from(report!.text.slice(0, i)).length + Array.from(q).length }] : [] })]
   const titles: Record<Report["verdict"], [string, string]> = {
     ok: ["Good to send", "能发"], revise: ["Revise first", "改一下再发"], blocked: ["Don't send", "不能发"],
     unjudged: judging ? ["Hard rules are fine; tone not judged yet", "硬规则没问题，语气还没判断"] : ["Hard rules are fine; tone not checked", "硬规则没问题，语气没检查"],
@@ -132,16 +150,7 @@ export function TryMessageLive({ to, name, about, judge }: { to: string; name: s
     {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
     {report && text.trim() && <div className="plain-row try-result">
       <div className={`try-verdict ${report.verdict}`} role="status"><span className="verdict-icon">{icons[report.verdict]}</span><b>{phrasing(...titles[report.verdict])}</b></div>
-      {(failed.length > 0 || judgeFailed.length > 0) && <>
-        {ranges.length > 0 && <p className="try-text">{marked(report.text, ranges)}</p>}
-        <ul className="try-issues">
-          {failed.map((c) => <li key={c.rule_id}><b>{checkName(c.type)}</b>{c.evidence?.filter((e) => e.snippet).map((e, i) => <q key={i}>{e.snippet}</q>)}
-            {c.evidence?.filter((e) => e.note).map((e, i) => <p className="evidence-note muted" key={i}>{e.note}</p>)}
-            {c.suggestion && <div className="suggestion"><ArrowRight size={14} /><span>{c.suggestion}</span></div>}</li>)}
-          {judgeFailed.map((j) => <li key={j.rule_id}><b>{j.text ?? j.question}</b>{j.answer?.quote && <q>{j.answer.quote}</q>}
-            {j.answer?.reason && <div className="suggestion"><ArrowRight size={14} /><span>{j.answer.reason}</span></div>}</li>)}
-        </ul>
-      </>}
+      <Findings text={report.text} checks={report.checks} judge={report.judge} />
       {report.gate.approval === "required" && <p className="notice approval-note"><Eye size={15} /><span><b>{phrasing("You check it first", "要你先过目")}</b> · {report.gate.reasons.map((r) => r.text).join(phrasing("; ", "；"))}</span></p>}
       {s && <dl className="checked-what">
         <div><dt>{phrasing("Hard rules", "硬规则")}</dt><dd>{s.rules_failed
@@ -224,7 +233,8 @@ export function JudgeSettingsLive() {
 }
 
 type MessageSummary = { id: string; created_at: string; to: string[]; platform: string; scenario: string; method: string; status: string; flags: MessageFlag[]; identity?: string }
-type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; judged_by?: string }
+type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; judged_by?: string
+  approved_by?: string; approved_at?: string; approval_id?: string; approval_edited?: boolean }
 const flagNames: Record<MessageFlag, [string, string]> = {
   approval_missing: ["Sent without your check", "没经你过目就发了"], unchecked: ["Sent without a check", "没检查就发了"], text_changed_after_check: ["Changed after the check", "检查后又改过"],
 }
@@ -240,6 +250,7 @@ export function InboxLive({ go }: { go: (hash: string) => void }) {
   const name = useNames()
   const setup = useSetup()
   const messages = useQuery({ queryKey: ["messages?limit=200"], queryFn: ({ signal }) => api<MessageSummary[]>("messages?limit=200", signal) })
+  const approvals = usePendingApprovals()
   const when = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale])
   const list = messages.data ?? []
   const people = setup.data && !setup.data.done ? setup.data.progress.guessed + setup.data.progress.pending : 0
@@ -251,8 +262,10 @@ export function InboxLive({ go }: { go: (hash: string) => void }) {
       items: list.filter((m) => m.flags.includes(flag)).map((m) => ({ id: m.id, title: phrasing(`To ${m.to.map(name).join(", ")}`, `给${m.to.map(name).join("、")}`), detail: when.format(new Date(m.created_at)), hash: `messages/${m.id}` })),
     })),
   ]
-  const empty = groups.every((g) => !g.items.length)
-  return <div className="proto-page inbox-grid">
+  const empty = groups.every((g) => !g.items.length) && approvals.isSuccess && !approvals.data.length
+  return <div className="proto-page inbox-page">
+    <ApprovalsLive />
+    <div className="inbox-grid">
     {messages.error != null && <ErrorNotice error={messages.error} />}
     {empty && messages.isSuccess && <p className="inbox-empty muted">{phrasing("Nothing needs you right now.", "现在没有要你处理的事。")}</p>}
     {groups.filter((g) => g.items.length).map((g) => <section className={`panel inbox-card ${g.key}`} key={g.key} aria-labelledby={`inbox-${g.key}`}>
@@ -262,6 +275,7 @@ export function InboxLive({ go }: { go: (hash: string) => void }) {
         <Button className="subtle" aria-label={`${phrasing("Open", "去看看")} ${item.title}`} onClick={() => go(item.hash)}>{phrasing("Open", "去看看")}<ArrowRight size={13} /></Button>
       </li>)}</ul>
     </section>)}
+    </div>
   </div>
 }
 
@@ -304,6 +318,8 @@ export function MessagesLive({ current, onSelect, platforms }: { current: string
           <div><dt>{phrasing("Signed", "署名")}</dt><dd>{d.identity === "as_user" ? phrasing("In your name", "以你的名义") : phrasing("As the agent", "agent")}</dd></div>
           <div><dt>{phrasing("Checked", "检查结果")}</dt><dd>{d.verdict ? phrasing(...(verdicts[d.verdict] ?? [d.verdict, d.verdict])) : phrasing("Not checked", "没检查")}</dd></div>
           {d.check_id && <div><dt>{phrasing("Tone checked by", "语气由谁检查")}</dt><dd><JudgedBy value={d.judged_by || "none"} /></dd></div>}
+          {d.approved_by && <div><dt>{phrasing("Approved", "审批")}</dt><dd>{[d.approved_by === "user" ? phrasing("By you", "你通过的") : phrasing(`By ${d.approved_by}`, `${d.approved_by} 通过的`),
+            d.approved_at && when.format(new Date(d.approved_at)), d.approval_edited ? phrasing("you edited the text", "你改过正文") : ""].filter(Boolean).join(" · ")}</dd></div>}
         </dl>
       </section>}
     </div>}

@@ -1,0 +1,127 @@
+// "You check it first" on the To do page (docs/api.md, Approvals): drafts an agent
+// asked you to look at, to approve as they are, approve after editing, or send
+// back with a reason; and what you already decided.
+import { useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { Check, CircleX, Eye, PencilLine, Undo2 } from "lucide-react"
+import { api, RequestError } from "../api"
+import { useStrings } from "../strings"
+import { Button } from "../components/ui"
+import { ErrorNotice } from "../components/common"
+import { useRefresh, write } from "./live"
+import { Findings, type CheckItem, type JudgeItem } from "./check-live"
+
+export type Approval = {
+  id: string; check_id: string; status: "pending" | "approved" | "rejected"; created_at: string; note?: string; text: string
+  to: { id: string; name: string }[]; scenario: { id: string; name: string } | null; channel?: string
+  reasons: { rule_id: string; text: string; from?: string }[]
+  decided_by?: string; decided_at?: string; reason?: string; edited: boolean; final_text?: string; send_text: string
+}
+
+export function usePendingApprovals() {
+  return useQuery({ queryKey: ["approvals?status=pending"], queryFn: ({ signal }) => api<Approval[]>("approvals?status=pending", signal) })
+}
+
+function useWhen() {
+  const { locale } = useStrings()
+  return useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale])
+}
+
+const names = (a: Approval, sep: string) => a.to.map((p) => p.name).join(sep)
+
+/** The pending approvals, then the ones already decided. */
+export function ApprovalsLive() {
+  const { phrasing } = useStrings()
+  const pending = usePendingApprovals()
+  const all = useQuery({ queryKey: ["approvals"], queryFn: ({ signal }) => api<Approval[]>("approvals", signal) })
+  const decided = (all.data ?? []).filter((a) => a.status !== "pending")
+  return <>
+    {pending.error != null && <ErrorNotice error={pending.error} />}
+    {!!pending.data?.length && <section className="approvals" aria-labelledby="inbox-approve">
+      <h2 id="inbox-approve" className="section-title"><Eye size={16} />{phrasing("You check it first", "要你先过目")}<span className="nav-count">{pending.data.length}</span></h2>
+      {pending.data.map((a) => <PendingApproval key={a.id} approval={a} />)}
+    </section>}
+    {decided.length > 0 && <details className="panel approvals-done">
+      <summary><h3 id="inbox-decided"><span>{phrasing("Decided", "已处理")}</span><span className="nav-count">{decided.length}</span></h3></summary>
+      <ul aria-labelledby="inbox-decided">{decided.slice(0, 20).map((a) => <DecidedApproval key={a.id} approval={a} />)}</ul>
+    </details>}
+  </>
+}
+
+function PendingApproval({ approval: a }: { approval: Approval }) {
+  const { phrasing } = useStrings()
+  const when = useWhen()
+  const refresh = useRefresh()
+  const [mode, setMode] = useState<"view" | "edit" | "reject">("view")
+  const [text, setText] = useState(a.text)
+  const [reason, setReason] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const [failed, setFailed] = useState<{ text: string; checks: CheckItem[]; judge?: JudgeItem[] }>()
+  const heading = `approval-${a.id}`
+  const run = async (path: string, body?: unknown) => {
+    setBusy(true); setError(undefined); setFailed(undefined)
+    try {
+      await write(`approvals/${a.id}/${path}`, "POST", body)
+      await refresh()
+    } catch (e) {
+      const details = e instanceof RequestError && e.code === "edited_text_fails" ? e.details as { checks: CheckItem[]; judge?: JudgeItem[] } : undefined
+      if (details) setFailed({ text, checks: details.checks ?? [], judge: details.judge })
+      else setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <article className="panel approval-card" aria-labelledby={heading}>
+    <h3 id={heading}>{phrasing(`To ${names(a, ", ")}`, `给${names(a, "、")}`)}
+      {a.scenario && <span className="chip static">{a.scenario.name}</span>}
+      <time className="muted ml-auto" dateTime={a.created_at}>{when.format(new Date(a.created_at))}</time></h3>
+    <ul className="approval-reasons" aria-label={phrasing("Why you check it", "为什么要你过目")}>
+      {a.reasons.map((r) => <li key={r.rule_id}><Eye size={14} />{r.text}</li>)}</ul>
+    {a.note && <p className="plain-row approval-note"><b>{phrasing("The agent says", "agent 说")}</b>{a.note}</p>}
+    <div className="plain-row">
+      {mode === "edit"
+        ? <textarea aria-label={phrasing("Edited message", "改后的正文")} rows={Math.max(3, text.split("\n").length + 1)} value={text}
+          onChange={(e) => { setText(e.target.value); setFailed(undefined) }} />
+        : <p className="approval-text">{a.text}</p>}
+    </div>
+    {failed && <div className="plain-row try-result" role="alert">
+      <div className="try-verdict blocked"><span className="verdict-icon"><CircleX /></span><b>{phrasing("The edited message doesn't pass; it is still waiting", "改后的这版没过，还在等你处理")}</b></div>
+      <Findings text={failed.text} checks={failed.checks} judge={failed.judge} />
+    </div>}
+    {mode === "reject" && <div className="plain-row"><label className="edit-field reject-reason"><span>{phrasing("Why", "退回原因")}</span>
+      <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={phrasing("One sentence, so the agent knows what to change", "写一句话，让 agent 知道怎么改")} /></label></div>}
+    {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
+    <div className="plain-row approval-actions">
+      {mode === "view" && <>
+        <Button className="primary" disabled={busy} onClick={() => void run("approve")}><Check size={14} />{phrasing("Approve", "通过")}</Button>
+        <Button disabled={busy} onClick={() => setMode("edit")}><PencilLine size={14} />{phrasing("Edit, then approve", "改了再通过")}</Button>
+        <Button className="subtle" disabled={busy} onClick={() => setMode("reject")}><Undo2 size={14} />{phrasing("Send back", "退回")}</Button>
+      </>}
+      {mode === "edit" && <>
+        <Button className="primary" disabled={busy || !text.trim() || text === a.text} onClick={() => void run("approve", { text })}><Check size={14} />{phrasing("Approve the edited message", "改好了，通过")}</Button>
+        <Button className="subtle" disabled={busy} onClick={() => { setMode("view"); setText(a.text); setFailed(undefined); setError(undefined) }}>{phrasing("Cancel", "取消")}</Button>
+      </>}
+      {mode === "reject" && <>
+        <Button className="danger" disabled={busy || !reason.trim()} onClick={() => void run("reject", { reason })}><Undo2 size={14} />{phrasing("Send back", "退回")}</Button>
+        <Button className="subtle" disabled={busy} onClick={() => { setMode("view"); setReason(""); setError(undefined) }}>{phrasing("Cancel", "取消")}</Button>
+      </>}
+    </div>
+  </article>
+}
+
+function DecidedApproval({ approval: a }: { approval: Approval }) {
+  const { phrasing } = useStrings()
+  const when = useWhen()
+  const who = !a.decided_by || a.decided_by === "user" ? phrasing("You", "你") : a.decided_by
+  const status = a.status === "rejected" ? phrasing("Sent back", "已退回") : a.edited ? phrasing("Approved after editing", "改过后通过") : phrasing("Approved", "已通过")
+  return <li className="decided-row">
+    <div className="decided-head"><b>{phrasing(`To ${names(a, ", ")}`, `给${names(a, "、")}`)}</b>
+      <span className={`status-chip ${a.status === "rejected" ? "blocked" : "sent"}`}>{status}</span>
+      <small className="muted">{who}{a.decided_at && ` · ${when.format(new Date(a.decided_at))}`}</small></div>
+    {a.status === "rejected" && a.reason && <p className="decided-reason">{phrasing("Why: ", "原因：")}{a.reason}</p>}
+    {a.edited
+      ? <div className="decided-diff"><p><span className="muted">{phrasing("Was", "原来")}</span><del>{a.text}</del></p><p><span className="muted">{phrasing("Sent as", "改成")}</span><ins>{a.final_text}</ins></p></div>
+      : <p className="decided-text muted">{a.text}</p>}
+  </li>
+}

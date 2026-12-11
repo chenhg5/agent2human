@@ -5,6 +5,10 @@ export type Catalog = { contacts: Contact[]; groups: Group[]; roles: Role[]; sce
 export const nameOf = (items: Named[], id?: string) => items.find((item) => item.id === id)?.name ?? id ?? ""
 
 const errorCopy: Record<string, string> = {
+  missing_reason: "退回要写一句原因，agent 才知道怎么改。",
+  approval_decided: "这条已经处理过了，刷新看看最新状态。",
+  approval_not_found: "找不到这条审批，可能已经被删除。",
+  empty_text: "改后的正文是空的。",
   missing_selection: "请选择收件人和场景。",
   invalid_draft: "无法检查这份草稿。检查草稿字段后重试。",
   request_too_large: "草稿超过大小上限。请缩短后重试。",

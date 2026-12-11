@@ -25,7 +25,7 @@ Treat the URL printed at startup as a temporary credential. The first visit exch
 
 The sidebar has four pages and Settings. Every page has its own address (`#people/c_dana`, `#messages/ml_0003`), so the browser's back button and bookmarks work.
 
-- **To do.** What needs you now: people from setup still to confirm, and messages sent without your check, sent without a check, or changed after the check. The number next to To do counts them. Open goes to the person or the message.
+- **To do.** What needs you now. First, messages an agent asked you to look at before sending (below). Then people from setup still to confirm, and messages sent without your check, sent without a check, or changed after the check. The number next to To do counts them all. Open goes to the person or the message.
 - **People.** Everyone you write to, and your group chats. Search, or filter by role, tag, channel, or people still to confirm. Tick several people to add or remove a tag, or add a role, for all of them at once. The plus button adds a contact with its accounts.
 - **Rules.** Every rule by where it comes from: everyone, a role, a tag, a chat, or built into a2h. Add, edit or delete a rule there, and manage tags.
 - **Messages.** What agents logged as sent, newest first. Filter by what went wrong (sent without your check, without a check, changed after the check) and by signature (as the agent, or in your name). Pick one to see its text, how it was signed, the check's result, and who judged its tone.
@@ -73,9 +73,17 @@ Save and try once stores the settings and asks the model one round of questions;
 
 `a2h setup review` (or `a2h ui --page setup`) opens People filtered to the people setup imported and has not confirmed. A bar at the top shows how many are confirmed and how many are guessed or still to ask. Guessed values carry a dashed mark; hover it for the evidence. Correct anyone on their page (your changes count as confirmed), or press Confirm all to accept every guess and tell the waiting agent you are done.
 
-## What the workbench does not do
+## You check it first
 
-It does not send messages, and it has no approval queue: approvals happen where the agent asks you. To do shows messages that went out without the approval they needed.
+When a rule says a message needs your look first (messages to your boss, say), the agent checks the draft and asks you with `a2h approval request`. Each request is a card on To do: who it is for, what it is about, why it needs your look, the agent's note, and the text.
+
+- **Approve** lets the agent send it as it is.
+- **Edit, then approve** lets you change the text first. The edited text is checked again against the same rules; if it fails (an insult, a limit, something they may not know), the card shows what failed, marked in the text, and the draft keeps waiting. Your approval counts as the tone check of your own edit.
+- **Send back** needs a sentence on why, so the agent knows what to change.
+
+Decided lists what you already handled: approved, approved after editing (with the old and the new text), or sent back (with your reason), and who decided when. In Messages, a message sent after approval shows who approved it, when, and whether the text was edited.
+
+The workbench never sends anything itself; the agent waits for your answer (`a2h approval wait`) and sends.
 
 ## Build and verify
 

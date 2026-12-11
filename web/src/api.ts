@@ -102,7 +102,7 @@ export type Report = {
 export type Policy = { policy_version: string; database: string; app_version?: string }
 
 export class RequestError extends Error {
-  constructor(readonly code: string, message: string, readonly suggestion: string) {
+  constructor(readonly code: string, message: string, readonly suggestion: string, readonly details?: unknown) {
     super(message)
   }
 }
@@ -115,7 +115,7 @@ export async function api<T>(path: string, signal?: AbortSignal, body?: unknown,
     }),
   })
   const result = await response.json()
-  if (!response.ok) throw new RequestError(result.error, result.message, result.suggestion)
+  if (!response.ok) throw new RequestError(result.error, result.message, result.suggestion, result.details)
   return result as T
 }
 

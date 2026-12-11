@@ -474,3 +474,93 @@ test.describe("checking en dark", () => {
     await noAxeViolations(page)
   })
 })
+
+// "You check it first": approve, edit then approve (including an edit that fails), send back.
+const approvalCopy = {
+  zh: { boss: "c_zhang", to: "给张总", ok: "张总，支付迁移已完成，回滚方案见文档。", edited: "张总，支付迁移已完成，回滚演练也做过了，方案见文档。", insult: "张总，迁移延期都怪李工那个蠢货。", word: "蠢货",
+    approve: "通过", edit: "改了再通过", save: "改好了，通过", back: "退回", why: "退回原因", reason: "先别提迁移，等回滚演练做完", decided: "已处理",
+    approved: "已通过", editedDone: "改过后通过", rejected: "已退回", fails: "改后的这版没过，还在等你处理", todo: /^待处理/, pages: "页面", textbox: "改后的正文",
+    byYou: "你通过的", youEdited: "你改过正文", message: "消息", note: "张总今天上午问过", agentSays: "agent 说" },
+  en: { boss: "c_dana", to: "To Dana Chen", ok: "Dana, the payments migration is done and the rollback plan is in the doc.", edited: "Dana, the payments migration is done; we rehearsed the rollback too, plan in the doc.",
+    insult: "Dana, the migration slipped because Alex is an idiot.", word: "idiot", approve: "Approve", edit: "Edit, then approve", save: "Approve the edited message", back: "Send back", why: "Why",
+    reason: "Hold the migration news until the rollback drill is done", decided: "Decided", approved: "Approved", editedDone: "Approved after editing", rejected: "Sent back",
+    fails: "The edited message doesn't pass; it is still waiting", todo: /^To do/, pages: "Pages", textbox: "Edited message", byYou: "By you", youEdited: "you edited the text", message: "Message",
+    note: "Dana asked this morning", agentSays: "The agent says" },
+}
+
+function requestApproval(boss: string, text: string, note: string) {
+  a2h("judge", "set", "--type", "command", "--command", fakeJudge(0))
+  const check = draftCheck(boss, text)
+  expect(check.verdict).toBe("ok")
+  return a2h("approval", "request", "--check-id", check.check_id, "--note", note).id as string
+}
+
+for (const [locale, colorScheme] of [["zh-CN", "light"], ["en-US", "dark"], ["zh-CN", "dark"], ["en-US", "light"]] as const) {
+  const c = locale === "zh-CN" ? approvalCopy.zh : approvalCopy.en
+  test.describe(`approvals ${locale} ${colorScheme}`, () => {
+    test.use({ locale, colorScheme, viewport: { width: 1280, height: 900 } })
+
+    test("approves a draft as it is, and counts it in To do until then", async ({ page }) => {
+      const id = requestApproval(c.boss, c.ok, c.note)
+      await open(page, "inbox")
+      await expect(page.getByRole("navigation", { name: c.pages }).getByRole("link", { name: c.todo })).toContainText("1")
+      const card = page.getByRole("article", { name: new RegExp(c.to) })
+      await expect(card).toContainText(c.ok)
+      await expect(card).toContainText(`${c.agentSays}${c.note}`)
+      await noAxeViolations(page)
+      await card.getByRole("button", { name: c.approve, exact: true }).click()
+      await expect(card).toHaveCount(0)
+      expect(a2h("approval", "get", "--id", id).status).toBe("approved")
+      await page.getByText(c.decided, { exact: true }).click()
+      await expect(page.locator(".decided-row").filter({ hasText: c.approved })).toContainText(c.ok)
+    })
+
+    test("edits then approves; an edit that fails is shown and stays waiting", async ({ page }) => {
+      const id = requestApproval(c.boss, c.ok, c.note)
+      await open(page, "inbox")
+      const card = page.getByRole("article", { name: new RegExp(c.to) })
+      await card.getByRole("button", { name: c.edit }).click()
+      const box = card.getByRole("textbox", { name: c.textbox })
+      await box.fill(c.insult)
+      await card.getByRole("button", { name: c.save }).click()
+      const failed = card.getByRole("alert")
+      await expect(failed).toContainText(c.fails)
+      await expect(failed.locator(".try-text mark")).toHaveText(c.word)
+      expect(a2h("approval", "get", "--id", id).status).toBe("pending")
+      await noAxeViolations(page)
+      await box.fill(c.edited)
+      await expect(failed).toHaveCount(0)
+      await card.getByRole("button", { name: c.save }).click()
+      await expect(card).toHaveCount(0)
+      const approval = a2h("approval", "get", "--id", id)
+      expect(approval).toMatchObject({ status: "approved", edited: true, send_text: c.edited })
+      await page.getByText(c.decided, { exact: true }).click()
+      const row = page.locator(".decided-row").filter({ hasText: c.editedDone })
+      await expect(row.locator("del")).toHaveText(c.ok)
+      await expect(row.locator("ins")).toHaveText(c.edited)
+
+      const sent = a2h("message", "log", "add", "--to", c.boss, "--method", "api", "--status", "sent", "--check-id", approval.send_check_id, "--text", approval.send_text)
+      await page.goto(page.url().replace(/#.*$/, "") + `#messages/${sent.message.id}`)
+      await page.reload() // logged outside the page, after its last fetch
+      const details = page.getByRole("region", { name: c.message, exact: true })
+      await expect(details).toContainText(c.byYou)
+      await expect(details).toContainText(c.youEdited)
+    })
+
+    test("sends a draft back only with a reason", async ({ page }) => {
+      const id = requestApproval(c.boss, c.ok, c.note)
+      await open(page, "inbox")
+      const card = page.getByRole("article", { name: new RegExp(c.to) })
+      await card.getByRole("button", { name: c.back }).click()
+      const send = card.getByRole("button", { name: c.back })
+      await expect(send).toBeDisabled()
+      await card.getByRole("textbox", { name: c.why }).fill(c.reason)
+      await noAxeViolations(page)
+      await send.click()
+      await expect(card).toHaveCount(0)
+      expect(a2h("approval", "get", "--id", id)).toMatchObject({ status: "rejected", reason: c.reason })
+      await page.getByText(c.decided, { exact: true }).click()
+      await expect(page.locator(".decided-row").filter({ hasText: c.rejected })).toContainText(c.reason)
+    })
+  })
+}

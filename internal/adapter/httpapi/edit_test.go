@@ -427,6 +427,21 @@ func TestApprovalEndpoints(t *testing.T) {
 		t.Fatalf("approve: %s", body)
 	}
 	do(t, c, "POST", base+"/api/approvals/"+id+"/approve", base, "", `{}`, 409)
+	// The message sent from it shows who approved it and that the text was edited.
+	a, err := svc.GetApproval(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := svc.LogMessage(app.MessageInput{To: []string{"c_zhang"}, Text: a.SendText, CheckID: a.SendCheckID, Method: "api", Status: "sent"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body = do(t, c, "GET", base+"/api/messages/"+m.Message.ID, "", "", "", 200)
+	for _, want := range []string{`"approval_id":"` + id + `"`, `"approved_by":"user"`, `"approved_at":"`, `"approval_edited":true`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("message detail lacks %s: %s", want, body)
+		}
+	}
 	id2 := newApproval("张总，验收已完成，下周发布。")
 	_, body = do(t, c, "POST", base+"/api/approvals/"+id2+"/reject", base, "", `{"reason":"下周的日期先别说"}`, 200)
 	if !strings.Contains(body, `"status":"rejected"`) || !strings.Contains(body, "下周的日期先别说") {
