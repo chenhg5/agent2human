@@ -2,22 +2,96 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
-## Unreleased
+## v0.10.0
 
-- **Message formats.** Define the kinds of messages you send (a weekly report, an incident update) as named slots, and a2h turns a draft written in them into a Lark (Feishu) card, Slack blocks or plain text. New policy objects `formats` (policy format 7; migration 0021, schema 21): slots of kind `line`, `text`, `list`, `ask`, `links` or `fields`, with `required`, `max_chars` and `max_items`, and how they look on `lark` (header color, folded slots) and `slack`. `a2h init` installs six, in your language: `weekly_report`, `announcement`, `decision`, `incident`, `meeting_notes` and `plain`; opening an older database adds them once, unused. `a2h format list|show|add|update|copy|remove|preview`; HTTP `/api/formats`, with a live preview of unsaved formats.
-- **Picking one.** The setting `format.template` on any layer, the most specific winning: `a2h knob set --scope tag:ops --set format.template=weekly_report`. The brief's `format.template` lists the slots and how to write them; messages in the user's voice never use a format (`template_note` says so).
-- **Checking.** A draft gives `slots` (or, when the format cannot say it, its own `card` for lark or slack). New checks: `format_slots` (required slots, lengths, item counts, kinds; plain text where a format is picked is revised) and `card_valid` (Lark card JSON 2.0 or 1.0 structure, known elements, 30 KB; Slack block limits; the format's required slots in the card; no cards in the user's voice). Both are should checks: a format problem is revise (exit 20), never blocked. The slots' or card's text goes through every other rule as before. With a format, the length knobs (`length.max_lines`, `length.max_chars`) give way to the slots' own limits, so a weekly report to someone with a three-line limit passes; character limits written in rules still apply to the text as shown, and `policy validate` warns when a format's required slots cannot fit one.
-- **Rendering.** `a2h draft render` of a draft in slots gives a Lark card JSON 2.0 (the content of an interactive message), Slack `{text, blocks}` or plain text; an agent's own card is sent as is; the footer is added as usual.
-- The skill tells agents to read `brief.format`, write in slots, render before sending, and write their own card only when the format cannot say it.
+Released 2026-12-11. Message formats. Define the messages you send often (a weekly report, an announcement, an incident update) as named slots. An agent writes its draft slot by slot, a2h checks it, and renders it as a Lark (Feishu) card, a Slack message or plain text. a2h still sends nothing itself: the agent sends what was rendered.
+
+**Upgrading.** The database migrates in place to **schema 21** the first time the new a2h opens it (migration 0021). The policy format is now **format 7**: older policy files still read as before, and exports are written as format 7. The six built-in formats are added once and are not picked anywhere, so existing briefs and draft verdicts stay the same. From v0.8.0 or v0.9.0, run `a2h self-update`; from v0.7.0 or older, install once more as in INSTALL step 2.
+
+### Defining formats
+
+- A format is a list of slots, each of kind `line`, `text`, `list`, `ask` (question, options, deadline), `links` or `fields`, with `required`, `max_chars` and `max_items`, plus an example. Policy objects `formats`.
+- How it looks: on `lark`, the header color (`header_color`) and the slots folded into collapsible panels (`fold`); on `slack`, a header and sections. Every other platform gets plain text.
+- Six built-in formats, in your language: `weekly_report`, `announcement`, `decision`, `incident`, `meeting_notes` and `plain`. `a2h init` installs them; opening an older database adds them once, unused.
+
+### Picking one
+
+- The setting `format.template` on any layer (global, audience, platform, role, tag, chat, person, scenario, ...), the most specific winning: `a2h knob set --scope tag:ops --set format.template=weekly_report`. An unknown format is refused.
+- The brief's `format.template` gives the format's id, name, where it was picked, its slots and how to write them. In the user's voice there is no format: `format.template` is `null` and `format.template_note` says why.
+
+### Checking
+
+- A draft gives `slots` (or, when the format cannot say it, its own `card` for lark or slack). Two new checks: `format_slots` (required slots, lengths, item counts, kinds, unknown slots; plain text where a format is picked) and `card_valid` (Lark card JSON 2.0 or 1.0 structure, known elements, 30 KB; Slack block limits; the format's required slots in the card; no cards in the user's voice).
+- Both are should checks: a format problem only sends the draft back for revision (exit 20). Content rules still block as before: the slots' or card's text goes through every other rule (secrets, sensitive topics, the judge, ...).
+- With a format, the length settings (`length.max_lines`, `length.max_chars`) give way to the slots' own limits, so a weekly report to someone with a three-line limit passes; the brief says so (`format.template.length_note`). Character limits written in rules (a platform's limit, say) still check the text as shown. `policy validate` warns when a format's required slots cannot fit such a limit where the format is used.
+
+### Rendering
+
+- `a2h draft render` of a draft in slots gives a Lark card JSON 2.0 (the content of an interactive message), Slack `{text, blocks}` or plain text; folded slots show their label once, as the panel title, and Slack lists use bullets. An agent's own card is sent as is. The footer is added as usual.
+
+### Commands and API
+
+- `a2h format list|show|add|update|copy|remove|preview`. Built-in formats are copied to change; removing a format that is in use lists where and needs `--yes`.
+- HTTP `/api/formats`: list, get, create, update, copy, delete, and preview (also of an unsaved format).
+
+### Workbench
+
+- Rules page: a Message formats group, built-in formats marked, where each is used, and New format.
+- A format's page: built-in formats read-only with Copy to change; your own edited on the left (name, description, parts with kind, required and limits, reordering, Lark header color and folded parts, example) with a live preview on the right drawn as a Feishu card, a Slack message or plain text, and the payload to copy.
+- Where it is used: add or remove places (audiences, platforms, roles, tags, chats, people, scenarios), with how many people that reaches; Delete lists them first. Person and chat pages show the message format and change it.
+- Try a message: one input per part, problems under their part, and a preview of the result.
+- Person page: the rules block folds from its heading ("N in effect, from M places"); About them shows other names, responsibilities and notes.
+- No internal check or command names on screen: format problems read "Format: Title", setting names are in words, and the change log describes changes in words.
+
+### Skills and help
+
+- The communicate skill tells agents to read `brief.format`, write in slots within their limits, render before sending, and write their own card only when the format cannot say it.
 - Top-level `a2h --help` puts the global flags on one line.
 
 **中文**
 
-- **消息格式。** 把常发的消息（周报、故障通报）定义成一组有名字的格子，草稿按格子写，a2h 渲染成飞书卡片、Slack 卡片或纯文本。新的策略对象 `formats`（策略格式 7；迁移 0021，schema 21）：格子类型有 `line`、`text`、`list`、`ask`、`links`、`fields`，可设 `required`、`max_chars`、`max_items`，以及在 `lark`（标题色、折叠的格子）和 `slack` 上的样子。`a2h init` 按你的语言装上 6 个：`weekly_report`、`announcement`、`decision`、`incident`、`meeting_notes`、`plain`；打开旧库时补上一次，默认不启用。`a2h format list|show|add|update|copy|remove|preview`；HTTP `/api/formats`，网页可以实时预览尚未保存的格式。
-- **挂载。** 用设置 `format.template` 挂到任何一层，越具体越优先：`a2h knob set --scope tag:ops --set format.template=weekly_report`。brief 的 `format.template` 列出格子和写法；用你的口吻代发的消息一律不用格式（`template_note` 写明原因）。
-- **检查。** 草稿给 `slots`（格式表达不了时，也可以自己写 lark 或 slack 的 `card`）。新检查：`format_slots`（必填、长度、条数、类型；挂了格式却只给正文会被要求修改）和 `card_valid`（飞书卡片 JSON 2.0 或 1.0 的结构、已知元素、30 KB；Slack 的 block 限制；格式的必填格子要在卡片里；用你的口吻代发时不发卡片）。两项都是 should：格式问题只要求修改（退出码 20），不会拦下。格子或卡片里的文字照常过其他所有规矩。用了格式，长度设置（`length.max_lines`、`length.max_chars`）让位给格子自己的限制，所以给只许三行的人发周报也能通过；规矩里写明的字数上限照常检查显示出来的文字，`policy validate` 会在格式的必填格子放不进这种上限时提醒。
-- **渲染。** 按格子写的草稿，`a2h draft render` 出飞书卡片 JSON 2.0（作为 interactive 消息的 content）、Slack `{text, blocks}` 或纯文本；agent 自己写的卡片原样输出；签名照常加上。
-- skill 让 agent 先看 `brief.format`，按格子写，发之前先 render，只有格式表达不了时才自己写卡片。
+2026-12-11 发布。消息格式。把常发的消息（周报、公告、故障通报）定义成一组有名字的格子，agent 按格子写草稿，a2h 检查后渲染成飞书卡片、Slack 卡片或纯文本。a2h 自己仍然不发消息：由 agent 发出渲染好的内容。
+
+**升级说明。** 新版 a2h 第一次打开数据库时会原地迁移到 **schema 21**（迁移 0021）。策略格式改为 **格式 7**：旧的策略文件照常能读，导出时写成格式 7。6 个内置格式只补进来一次，没有挂到任何地方，所以已有的 brief 和草稿判断结果不变。从 v0.8.0 或 v0.9.0 升级直接运行 `a2h self-update`；从 v0.7.0 及更早升级，先按 INSTALL 第 2 步重装一次。
+
+### 定义格式
+
+- 一个格式是一组格子，种类有 `line`、`text`、`list`、`ask`（问题、选项、截止时间）、`links`、`fields`，可设 `required`、`max_chars`、`max_items`，另附一个示例。策略对象是 `formats`。
+- 外观：`lark` 上可设标题颜色（`header_color`）和折叠进面板的格子（`fold`）；`slack` 上是标题加分段。其他平台一律纯文本。
+- 6 个内置格式，按你的语言：`weekly_report`、`announcement`、`decision`、`incident`、`meeting_notes`、`plain`。`a2h init` 时装上；打开旧库时补上一次，默认不启用。
+
+### 挂载
+
+- 用设置 `format.template` 挂到任何一层（全局、受众、平台、角色、标签、群、人、场景……），越具体越优先：`a2h knob set --scope tag:ops --set format.template=weekly_report`。不存在的格式会被拒绝。
+- brief 的 `format.template` 给出格式的 id、名称、在哪一层挂的、格子和写法。用你的口吻代发时不用格式：`format.template` 为 `null`，`format.template_note` 写明原因。
+
+### 检查
+
+- 草稿给 `slots`（格式表达不了时，也可以自己写 lark 或 slack 的 `card`）。两项新检查：`format_slots`（必填、长度、条数、种类、多余的格子；挂了格式却只给正文）和 `card_valid`（飞书卡片 JSON 2.0 或 1.0 的结构、已知元素、30 KB；Slack 的 block 限制；格式的必填格子要在卡片里；用你的口吻代发时不发卡片）。
+- 两项都是 should：格式问题只会让草稿修改（退出码 20）。内容规矩照样拦：格子或卡片里的文字照常过其他所有规矩（密钥、敏感话题、语气判断……）。
+- 用了格式，长度设置（`length.max_lines`、`length.max_chars`）让位给格子自己的上限，所以给只许三行的人发周报也能通过；brief 会写明（`format.template.length_note`）。规矩里写明的字数上限（比如平台的字数）照常检查显示出来的文字。`policy validate` 会在格式的必填格子放不进这种上限时提醒。
+
+### 渲染
+
+- 按格子写的草稿，`a2h draft render` 出飞书卡片 JSON 2.0（作为 interactive 消息的 content）、Slack `{text, blocks}` 或纯文本；折叠的格子只在面板标题里显示一次名称，Slack 的列表用圆点。agent 自己写的卡片原样输出。签名照常加上。
+
+### 命令和 API
+
+- `a2h format list|show|add|update|copy|remove|preview`。内置格式要复制后再改；删除还在用的格式会先列出用在哪里，并且要加 `--yes`。
+- HTTP `/api/formats`：列表、查看、新建、修改、复制、删除和预览（尚未保存的格式也能预览）。
+
+### 网页
+
+- 规矩页：新增「消息格式」一组，标出内置格式、各自用在哪里，可以新建格式。
+- 格式页：内置格式只读，可「复制后修改」；自己的格式在左边编辑（名称、说明、格子的种类、必填和上限、调整顺序、飞书标题颜色和折叠的格子、示例），右边实时预览，画成飞书卡片、Slack 消息或纯文本，并可复制内容。
+- 用在哪里：增删使用的地方（受众、平台、角色、标签、群、人、场景），显示会影响多少人；删除前先列出这些地方。人页和群页显示所用的消息格式，可以直接改。
+- 试写消息：每个格子一个输入框，问题显示在对应格子下面，并预览结果。
+- 人页：规矩块可以从标题处折叠（「生效 N 条，来自 M 处」）；「关于 TA」显示别名、职责和备注。
+- 界面不再露出内部检查名和命令名：格式问题显示为「格式：标题」，设置都用中文名称，变更记录用文字描述。
+
+### Skill 和帮助
+
+- communicate skill 让 agent 先看 `brief.format`，按格子写并守住上限，发之前先 render，只有格式表达不了时才自己写卡片。
 - 顶层 `a2h --help` 的全局参数并成一行。
 
 ## v0.9.0
