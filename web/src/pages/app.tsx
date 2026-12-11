@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { BookText, Inbox, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Search, Settings, Sun, Users } from "lucide-react"
+import { BookText, House, Inbox, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Search, Settings, Sun, Users } from "lucide-react"
 import { api, type MessageFlag, type Platform, type Policy, type SetupView, type Sensitivity } from "../api"
 import { useStrings } from "../strings"
 import { LanguageMenu, type Language } from "../components/language"
@@ -13,20 +13,23 @@ import { RulesLive } from "./rules-live"
 import { SearchDialog } from "./search"
 import { JudgeSettingsLive } from "./check-live"
 import { HomeLive } from "./home"
+import { TodoLive } from "./todo"
 import { MessagesLive } from "./messages"
 import { useSetup } from "./live"
 import { usePendingApprovals } from "./approvals"
 
-type Page = "inbox" | "people" | "rules" | "messages"
+type Page = "home" | "inbox" | "people" | "rules" | "messages"
 type Theme = "system" | "light" | "dark"
-const pages = ["inbox", "people", "rules", "messages"] as const
+const pages = ["home", "inbox", "people", "rules", "messages"] as const
 const nav: { id: Page; icon: typeof Inbox; label: [string, string] }[] = [
+  { id: "home", icon: House, label: ["Home", "首页"] },
   { id: "inbox", icon: Inbox, label: ["To do", "待处理"] },
   { id: "people", icon: Users, label: ["People", "人"] },
   { id: "rules", icon: BookText, label: ["Rules", "规矩"] },
   { id: "messages", icon: MessageSquare, label: ["Messages", "消息"] },
 ]
 const subtitles: Record<Page, [string, string]> = {
+  home: ["How things stand", "现在的情况"],
   inbox: ["What needs you now", "现在要你处理的事"],
   people: ["Who you talk to, and what to keep in mind with each", "你跟谁打交道，跟每个人说话要注意什么"],
   rules: ["What the agent always follows", "agent 一直遵守的规矩"],
@@ -40,7 +43,7 @@ function readPage(): Page {
     history.replaceState(null, "", `${location.pathname}#people`)
     return "people"
   }
-  return pages.find((p) => location.hash.slice(1).split("/")[0] === p) ?? "inbox"
+  return pages.find((p) => location.hash.slice(1).split("/")[0] === p) ?? "home"
 }
 // #settings opens the settings dialog over the page you were on.
 const wantsSettings = () => location.hash === "#settings"
@@ -76,7 +79,7 @@ export function App({ language, changeLanguage, theme, setTheme }: {
     addEventListener("hashchange", onHash)
     return () => { removeEventListener("keydown", onKey); removeEventListener("hashchange", onHash) }
   }, [])
-  const pageHash = useRef("inbox")
+  const pageHash = useRef("home")
   pageHash.current = subject ? `${page}/${subject}` : page
   const go = (hash: string) => { location.hash = hash }
   const title = phrasing(...nav.find((n) => n.id === page)!.label)
@@ -110,7 +113,8 @@ export function App({ language, changeLanguage, theme, setTheme }: {
         <ThemeSwitch theme={theme} setTheme={setTheme} />
       </header>
       <div className="page-content">
-        {page === "inbox" && <HomeLive go={go} platforms={platforms.data ?? []} />}
+        {page === "home" && <HomeLive go={go} platforms={platforms.data ?? []} openSettings={() => setSettings(true)} />}
+        {page === "inbox" && <TodoLive go={go} platforms={platforms.data ?? []} />}
         {page === "people" && <PeopleLive current={subject} onSelect={(id) => go(id ? `people/${id}` : "people")} platforms={platforms.data ?? []} />}
         {page === "rules" && <RulesLive key={subject} initial={subject.includes(":") || subject.startsWith("global") ? subject : undefined} extra={<MoreRules />} />}
         {page === "messages" && <MessagesLive current={subject} onSelect={(id) => go(`messages/${id}`)} platforms={platforms.data ?? []} />}
