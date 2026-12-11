@@ -111,7 +111,7 @@
     {
       "rule_id": "no_internal_info_external",
       "rule_version": 1,
-      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）",
+      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级",
       "from": "global",
       "enforcement": [
         "guide",
@@ -426,8 +426,8 @@
     },
     {
       "rule_id": "no_internal_info_external",
-      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）",
-      "question": "草稿是否完全没有提到、也没有暗示：对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）？",
+      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级",
+      "question": "草稿是否完全没有提到、也没有暗示：对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级？",
       "strength": "must",
       "from": "global"
     },
@@ -490,5 +490,5 @@
   "warnings": [
     "c_zhang has no familiarity: the familiarity layer is skipped; ask the user how well they know 张总 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_zhang --familiarity ... --dry-run"
   ],
-  "brief_etag": "be_df5799e15506cf3d"
+  "brief_etag": "be_fdf79d5dd229a83b"
 }

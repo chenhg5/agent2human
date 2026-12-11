@@ -229,7 +229,7 @@ rules:
   - id: no_internal_info_external
     scope: global
     category: taboo
-    statement: 对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）
+    statement: 对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级
     strength: must
     enforcement: [guide, judge]
   - id: concise

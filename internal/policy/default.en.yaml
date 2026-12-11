@@ -243,7 +243,7 @@ rules:
   - id: no_internal_info_external
     scope: global
     category: taboo
-    statement: Never share internal schedules, staffing, unannounced plans or internal system addresses with people outside the company; how much each recipient may be told follows their clearance (the brief's disclosure)
+    statement: Never share internal schedules, staffing, unannounced plans or internal system addresses with people outside the company; how much each person may be told depends on how much they may know
     strength: must
     enforcement: [guide, judge]
   - id: concise

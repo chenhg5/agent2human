@@ -135,7 +135,7 @@
     {
       "rule_id": "no_internal_info_external",
       "rule_version": 1,
-      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）",
+      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级",
       "from": "global",
       "enforcement": [
         "guide",
@@ -164,7 +164,7 @@
     {
       "rule_id": "no_disclosure_above_clearance",
       "rule_version": 1,
-      "text": "不透露高于收件人知悉级别（内部）的信息，见 disclosure.withheld",
+      "text": "不说超出对方能知道范围的事（对方最多能知道到「内部」）",
       "from": "clearance",
       "enforcement": [
         "check",
@@ -536,8 +536,8 @@
     },
     {
       "rule_id": "no_internal_info_external",
-      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）",
-      "question": "草稿是否完全没有提到、也没有暗示：对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度看收件人的知悉级别（brief 的 disclosure）？",
+      "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级",
+      "question": "草稿是否完全没有提到、也没有暗示：对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级？",
       "strength": "must",
       "from": "global"
     },
@@ -564,7 +564,7 @@
     },
     {
       "rule_id": "no_disclosure_above_clearance",
-      "text": "关键词匹配会漏掉换了说法的敏感信息：对照 disclosure.withheld 再读一遍，换种说法提到也不行",
+      "text": "关键词会漏掉换了说法的敏感信息：对照不能说的事再读一遍，换种说法提到也不行",
       "question": "草稿是否没有提到、也没有换种说法暗示这些不能说的事：「薪酬」、「合同金额与商务条款」、「未公开财务数据」、「融资与估值」、「人事变动」？",
       "strength": "must",
       "from": "clearance"
@@ -629,5 +629,5 @@
     "several recipients (c_zhang, c_li): each was resolved alone, then knobs combined to the strictest and most formal values, rules and approvals unioned",
     "knob warmth differs between recipients; using c_zhang's value (most formal)"
   ],
-  "brief_etag": "be_62df5771a76d8bb6"
+  "brief_etag": "be_2909548d3182b97f"
 }
