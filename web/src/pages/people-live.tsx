@@ -114,19 +114,27 @@ function BatchLive({ ids, roles, tags, onDone }: { ids: string[]; roles: Catalog
   const refresh = useRefresh()
   const [error, setError] = useState<unknown>()
   const [tag, setTag] = useState("")
-  const send = async (change: Record<string, string[]>) => {
-    setError(undefined)
-    try { await write("contacts/batch", "POST", { ids, ...change }); await refresh() } catch (e) { setError(e) }
+  const [done, setDone] = useState("")
+  const send = async (change: Record<string, string[]>, message: string) => {
+    setError(undefined); setDone("")
+    try { await write("contacts/batch", "POST", { ids, ...change }); await refresh(); setDone(message) } catch (e) { setError(e) }
   }
   return <div className="batch-bar" role="toolbar" aria-label={phrasing("Selected people", "已选的人")}>
-    <b>{phrasing(`${ids.length} selected`, `已选 ${ids.length} 人`)}</b>
-    <form className="batch-tag" onSubmit={(e) => { e.preventDefault(); if (tag.trim()) { void send({ add_tags: [tag.trim()] }); setTag("") } }}>
-      <TagIcon size={13} /><input list="batch-tags" aria-label={phrasing("Tag to add", "要加的标签")} placeholder={phrasing("Add tag", "加标签")} value={tag} onChange={(e) => setTag(e.target.value)} />
+    <div className="batch-head"><b>{phrasing(`${ids.length} selected`, `已选 ${ids.length} 人`)}</b>
+      <Button className="subtle" onClick={onDone}>{phrasing("Clear selection", "取消选择")}</Button></div>
+    <form className="batch-row" onSubmit={(e) => { e.preventDefault(); const t = tag.trim(); if (t) { void send({ add_tags: [t] }, phrasing(`Added “${t}” to ${ids.length}`, `已给 ${ids.length} 人加上「${t}」`)); setTag("") } }}>
+      <span className="batch-label">{phrasing("Add tag", "加标签")}</span>
+      <input list="batch-tags" aria-label={phrasing("Tag to add", "要加的标签")} placeholder={phrasing("Type or pick a tag", "输入或选一个标签")} value={tag} onChange={(e) => setTag(e.target.value)} />
       <datalist id="batch-tags">{tags.map((t) => <option key={t} value={t} />)}</datalist>
+      <Button type="submit" disabled={!tag.trim()}>{phrasing("Add", "加上")}</Button>
     </form>
-    <ContextSelect label={phrasing("Remove tag", "去掉标签")} empty="—" value="" choices={tags.map((t) => ({ id: t, name: t }))} onChange={(t) => t && void send({ remove_tags: [t] })} />
-    <ContextSelect label={phrasing("Add role", "加角色")} empty="—" value="" choices={roles.map(({ id, name }) => ({ id, name }))} onChange={(r) => r && void send({ add_roles: [r] })} />
-    <Button className="icon-button ml-auto" aria-label={phrasing("Clear selection", "取消选择")} onClick={onDone}><X size={14} /></Button>
+    <div className="batch-row"><span className="batch-label">{phrasing("Remove tag", "去掉标签")}</span>
+      <ContextSelect compact label={phrasing("Remove tag", "去掉标签")} empty={phrasing("Pick a tag", "选一个标签")} value="" choices={tags.map((t) => ({ id: t, name: t }))}
+        onChange={(t) => t && void send({ remove_tags: [t] }, phrasing(`Removed “${t}” from ${ids.length}`, `已从 ${ids.length} 人去掉「${t}」`))} /></div>
+    <div className="batch-row"><span className="batch-label">{phrasing("Add role", "加角色")}</span>
+      <ContextSelect compact label={phrasing("Add role", "加角色")} empty={phrasing("Pick a role", "选一个角色")} value="" choices={roles.map(({ id, name }) => ({ id, name }))}
+        onChange={(r) => r && void send({ add_roles: [r] }, phrasing(`Added the role to ${ids.length}`, `已给 ${ids.length} 人加上这个角色`))} /></div>
+    {done && <p className="batch-done" role="status"><Check size={13} />{done}</p>}
     {error != null && <div className="batch-error"><ErrorNotice error={error} /></div>}
   </div>
 }
