@@ -61,6 +61,4 @@ export function scopeRank(scope: string) {
 
 export type Pack = { id: string; name: string; description?: string; off: boolean; scopes: Source[]; rules: RuleView[]; knobs?: Record<string, unknown>; affects: number }
 export type Capabilities = { max_chars?: number; title_max_chars?: number; hashtags?: boolean; public?: boolean; markdown?: boolean }
-export type Channel = { id: string; name: string; description?: string; capabilities?: Capabilities; knobs?: Record<string, unknown> }
 export const usePacks = () => useQuery(get<Pack[]>("packs"))
-export const useChannels = () => useQuery(get<Channel[]>("channels"))

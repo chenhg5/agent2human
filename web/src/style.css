@@ -1096,3 +1096,17 @@ html[lang^="en"] .judge-tag { min-width: 5.8em; }
 .editor-actions { margin: 0 calc(-1 * var(--page-x)) -40px; padding: 10px var(--page-x) 12px; }
 svg.lucide { stroke-width: 1.75; }
 .dash-hero { padding-top: 0; }
+
+/* Open platforms: a free-text name with common names as hints; a platform's rules on a public place */
+.platform-field > input { justify-self: stretch; }
+.platform-hints { display: flex; flex-wrap: wrap; gap: 6px; }
+.platform-hints .chip { cursor: pointer; border: 1px solid var(--line); background: var(--surface); padding: 2px 9px; border-radius: 999px; font-size: 12px; color: var(--secondary); }
+.platform-hints .chip:hover { border-color: var(--line-strong); color: var(--text); }
+.platform-hints .chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.field-error { color: var(--block); font-size: 12px; }
+input[aria-invalid="true"] { border-color: var(--block); }
+.platform-combo input { width: 9.5em; }
+.guardrails .platform-guard .guard-icon { flex: none; width: 16px; height: 16px; border-radius: 4px; display: inline-grid; place-items: center; font-size: 10px; font-weight: 600; background: var(--surface-2); color: var(--secondary); border: 1px solid var(--line); margin-top: 2px; }
+.platform-rules { display: grid; gap: 4px; margin: 6px 0 2px; }
+.platform-rules .rule-open { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.add-platform-rule { display: inline-flex; align-items: center; gap: 3px; margin-top: 6px; font-size: 12px; }

@@ -1,4 +1,4 @@
-// Rule packs and platforms on the Rules page (docs/api.md: /api/packs, /api/channels).
+// Rule packs on the Rules page (docs/api.md: /api/packs).
 // A pack is a named set of rules and settings attached where it applies: an audience
 // (direct messages, group chats, public posts), a tag, a role, a chat or a person.
 // Taking off, turning off or deleting a pack with rules that must hold asks first.
@@ -9,8 +9,7 @@ import { Button, ContextSelect } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { Modal } from "./manage"
 import { ScopeRules } from "./rules-live"
-import { limitsText } from "./public"
-import { useChannels, useContacts, useGroups, usePacks, useRefresh, useTags, write, type Capabilities, type Pack } from "./live"
+import { useContacts, useGroups, usePacks, useRefresh, useTags, write, type Pack } from "./live"
 
 const audiences: [string, [string, string]][] = [["dm", ["Direct messages", "私聊"]], ["group", ["Group chats", "群"]], ["public", ["Public posts", "公开发布"]]]
 
@@ -129,43 +128,3 @@ function PackForm({ pack, onClose }: { pack?: Pack; onClose: (id?: string) => vo
   </Modal>
 }
 export const NewPackDialog = ({ onClose }: { onClose: (id?: string) => void }) => <PackForm onClose={onClose} />
-
-/** A platform's limits: defaults the user can change, not the platform's official rules. */
-export function PlatformDetail({ id }: { id: string }) {
-  const { phrasing } = useStrings()
-  const channels = useChannels()
-  const refresh = useRefresh()
-  const channel = channels.data?.find((c) => c.id === id)
-  const caps = channel?.capabilities ?? {}
-  const [form, setForm] = useState<{ max_chars: string; title_max_chars: string; hashtags: boolean; markdown: boolean }>()
-  const [error, setError] = useState<unknown>()
-  const [saved, setSaved] = useState(false)
-  if (!channel) return null
-  const f = form ?? { max_chars: caps.max_chars ? String(caps.max_chars) : "", title_max_chars: caps.title_max_chars ? String(caps.title_max_chars) : "", hashtags: !!caps.hashtags, markdown: !!caps.markdown }
-  const set = (patch: Partial<typeof f>) => { setSaved(false); setForm({ ...f, ...patch }) }
-  const num = (v: string) => v.trim() === "" ? 0 : Number(v)
-  const save = async () => {
-    setError(undefined)
-    const body: Capabilities = { max_chars: num(f.max_chars), title_max_chars: num(f.title_max_chars), hashtags: f.hashtags, markdown: f.markdown }
-    try { await write(`channels/${encodeURIComponent(id)}`, "PATCH", body); await refresh(); setForm(undefined); setSaved(true) } catch (e) { setError(e) }
-  }
-  const bad = [f.max_chars, f.title_max_chars].some((v) => v.trim() !== "" && !(Number(v) > 0))
-  return <>
-    <header className="layer-head"><div><span className="source-kind channel">{phrasing("Platform", "平台")}</span><h2>{channel.name}</h2>
-      <p className="muted">{phrasing("What posts here must fit. These are defaults you can change to match your account, not the platform's official rules.", "发到这里时的限制。这些是默认值，按你的实际情况改，不代表平台官方规定。")}</p></div></header>
-    <section className="panel" aria-labelledby="platform-limits"><h3 id="platform-limits">{phrasing("Limits", "限制")}<span className="muted">{phrasing("Try a message and checks use these", "试写一条和检查都按这里")}</span></h3>
-      <label className="limit-row"><span>{phrasing("Body, at most", "正文字数上限")}</span><input inputMode="numeric" value={f.max_chars} placeholder={phrasing("no limit", "不限")} onChange={(e) => set({ max_chars: e.target.value })} /><small>{phrasing("characters; longer posts are flagged", "字；超出会提示删减")}</small></label>
-      <label className="limit-row"><span>{phrasing("Title, at most", "标题字数上限")}</span><input inputMode="numeric" value={f.title_max_chars} placeholder={phrasing("no title", "没有标题")} onChange={(e) => set({ title_max_chars: e.target.value })} /><small>{phrasing("only for platforms with a title", "只有带标题的平台才有")}</small></label>
-      <div className="limit-row"><span>{phrasing("Hashtags", "话题标签")}</span><span className="segments" role="group" aria-label={phrasing("Hashtags", "话题标签")}>
-        <Button aria-pressed={f.hashtags} onClick={() => set({ hashtags: true })}>{phrasing("Allowed", "允许")}</Button><Button aria-pressed={!f.hashtags} onClick={() => set({ hashtags: false })}>{phrasing("Not used", "不用")}</Button></span><small /></div>
-      <div className="limit-row"><span>{phrasing("Format", "格式")}</span><span className="segments" role="group" aria-label={phrasing("Format", "格式")}>
-        <Button aria-pressed={!f.markdown} onClick={() => set({ markdown: false })}>{phrasing("Plain text", "纯文本")}</Button><Button aria-pressed={f.markdown} onClick={() => set({ markdown: true })}>{phrasing("Formatting allowed", "可以分段加粗")}</Button></span><small /></div>
-      <div className="plain-row flex items-center gap-2"><Button className="primary" disabled={!form || bad} onClick={() => void save()}>{phrasing("Save", "保存")}</Button>
-        {saved && <span className="muted" role="status">{phrasing(`Saved: ${limitsText(phrasing, channel) || "no limits"}`, `已保存：${limitsText(phrasing, channel) || "不限"}`)}</span>}
-        {bad && <span className="muted">{phrasing("Use a whole number, or leave it empty for no limit.", "填一个正整数，或者留空表示不限。")}</span>}</div>
-      {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
-    </section>
-    <ScopeRules scope={`channel:${id}`} title={phrasing("Rules for this platform", "这个平台的规矩")} />
-  </>
-}
-

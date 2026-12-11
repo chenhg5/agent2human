@@ -24,7 +24,7 @@ export type JudgeSettings = { configured: boolean; type: string; provider?: stri
 
 const layerNames: Record<string, [string, string]> = {
   global: ["Anywhere", "任何场合"], audience: ["Audience", "对象"], pack: ["Rule pack", "规矩包"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
-  locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], group_kind: ["Kind of chat", "群的类型"], merged: ["Combined", "合并"], scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
+  locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], group_kind: ["Kind of chat", "群的类型"], merged: ["Combined", "合并"], scenario: ["About", "要说的事"], channel: ["Platform", "平台"], platform: ["Platform", "平台"],
 }
 
 /** Who judged tone, from judged_by: model:<id>, decision:<id>, decision:typesafe/<model>, command:<name>, subagent,
@@ -82,7 +82,7 @@ export function Findings({ text, checks, judge }: { text: string; checks: CheckI
   return <>
     {ranges.length > 0 && <p className="try-text">{marked(text, ranges)}</p>}
     <ul className="try-issues">
-      {failed.map((c) => <li key={c.rule_id}><b>{c.rule_id === "platform_limit" ? phrasing("Over the platform's limit", "超出平台的字数") : checkName(c.type)}</b>{c.evidence?.filter((e) => e.snippet).map((e, i) => <q key={i}>{e.snippet}</q>)}
+      {failed.map((c) => <li key={c.rule_id}><b>{checkName(c.type)}</b>{c.evidence?.filter((e) => e.snippet).map((e, i) => <q key={i}>{e.snippet}</q>)}
         {c.evidence?.filter((e) => e.note).map((e, i) => <p className="evidence-note muted" key={i}>{e.note}</p>)}
         {c.suggestion && <div className="suggestion"><ArrowRight size={14} /><span>{c.suggestion}</span></div>}</li>)}
       {judgeFailed.map((j) => <li key={j.rule_id}><b>{j.text ?? j.question}</b>{j.answer?.quote && <q>{j.answer.quote}</q>}

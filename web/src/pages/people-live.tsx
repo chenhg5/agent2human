@@ -13,15 +13,16 @@ import { ContactEditor } from "../components/contact-edit"
 import { fieldLabel } from "../components/accounts"
 import { Modal } from "./manage"
 import { AllRulesLive, ScopeRules } from "./rules-live"
-import { useChannels, useContacts, useGroups, useRoles, useTags, useRefresh, useSetup, write } from "./live"
+import { useContacts, useGroups, useRoles, useTags, useRefresh, useSetup, write } from "./live"
 import { TryMessageLive, useJudge } from "./check-live"
 import { identityMode, modeNames, SigningDialog, VoiceExamples } from "./signing"
-import { NewPublicLive, PublicLive, platformInitial, platformName } from "./public"
+import { NewPublicLive, PublicLive } from "./public"
+import { PlatformCombo, platformInitial, usePlatformLabel } from "./platforms"
 
 
 export function PeopleLive({ current, onSelect, platforms }: { current: string; onSelect: (id: string) => void; platforms: Platform[] }) {
   const { phrasing } = useStrings()
-  const contacts = useContacts(), groups = useGroups(), roles = useRoles(), tags = useTags(), publicChannels = useChannels()
+  const contacts = useContacts(), groups = useGroups(), roles = useRoles(), tags = useTags(), platformLabel = usePlatformLabel()
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState(() => ({ role: "", tag: "", channel: "", unconfirmed: sessionStorage.getItem("people-unconfirmed") === "1" }))
   useEffect(() => { sessionStorage.removeItem("people-unconfirmed") }, [])
@@ -56,7 +57,7 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
         <div className="people-filters" role="group" aria-label={phrasing("Filter", "筛选")}>
           <ContextSelect compact label={phrasing("Role", "角色")} empty={phrasing("Any role", "全部角色")} value={filter.role} choices={roles.data.map(({ id, name }) => ({ id, name }))} onChange={(role) => setFilter({ ...filter, role })} />
           <ContextSelect compact label={phrasing("Tag", "标签")} empty={phrasing("Any tag", "全部标签")} value={filter.tag} choices={(tags.data ?? []).map(({ name }) => ({ id: name, name }))} onChange={(tag) => setFilter({ ...filter, tag })} />
-          <ContextSelect compact label={phrasing("Channel", "渠道")} empty={phrasing("Any channel", "全部渠道")} value={filter.channel} choices={channels.map((id) => ({ id, name: platforms.find((p) => p.id === id)?.name ?? id }))} onChange={(channel) => setFilter({ ...filter, channel })} />
+          <ContextSelect compact label={phrasing("Platform", "平台")} empty={phrasing("Any platform", "全部平台")} value={filter.channel} choices={channels.map((id) => ({ id, name: platformLabel(id) }))} onChange={(channel) => setFilter({ ...filter, channel })} />
           {unconfirmed > 0 && <Button className="filter-button" aria-pressed={filter.unconfirmed} onClick={() => setFilter({ ...filter, unconfirmed: !filter.unconfirmed })}>{phrasing("Unconfirmed", "未确认")} {unconfirmed}</Button>}
         </div>
         <div className="list-tabs three" role="tablist" aria-label={phrasing("Show", "显示")}>
@@ -82,8 +83,8 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
             </button></div>)}
         {tab === "public" && publics.map((g) => <div className="select-row" key={g.id}>
             <button type="button" className="contact-row" aria-current={g.id === activeGroup?.id} onClick={() => onSelect(g.id)}>
-              <span className="avatar" aria-hidden="true">{platformInitial(publicChannels.data, g.platform)}</span>
-              <span className="min-w-0"><b>{g.name}</b><small>{[platformName(publicChannels.data, g.platform), g.audience_note].filter(Boolean).join(" · ")}</small></span>
+              <span className="avatar" aria-hidden="true">{platformInitial(platformLabel(g.platform))}</span>
+              <span className="min-w-0"><b>{g.name}</b><small>{[platformLabel(g.platform), g.audience_note].filter(Boolean).join(" · ")}</small></span>
             </button></div>)}
         {tab === "public" && !publics.length && <p className="muted px-3 py-4">{phrasing("Nowhere public yet. Add your Twitter, WeChat Moments or another public place to check posts before they go out.", "还没有公开发布的地方。加上你的推特、朋友圈或别的公开平台，发之前就能先检查。")}</p>}
         {tab === "people" && !people.length && chats.length > 0 && <button type="button" className="link-button other-tab-hint" onClick={() => setTab("chats")}>{phrasing(`No people match; ${chats.length} chats do`, `没有符合的人；有 ${chats.length} 个群符合`)}</button>}
@@ -233,7 +234,7 @@ function AccountsLive({ owner, platforms }: { owner: Contact; platforms: Platfor
     {!owner.accounts.length && <p className="plain-row muted">{phrasing("No accounts yet.", "还没有账号。")}</p>}
     {adding && <form className="plain-row account-add" onSubmit={(e) => { e.preventDefault(); void run(async () => {
       await write(`${base}/${encodeURIComponent(platform)}`, "PUT", { fields: { [idField]: value.trim() }, primary }); setValue(""); setAdding(false) }) }}>
-      <ContextSelect label={phrasing("Platform", "平台")} empty="—" value={platform} choices={platforms.map(({ id, name }) => ({ id, name }))} onChange={setPlatform} />
+      <PlatformCombo label={phrasing("Platform", "平台")} value={platform} known={platforms.map(({ id, name }) => ({ id, name }))} onChange={setPlatform} />
       <input aria-label={idField} placeholder={idField} value={value} onChange={(e) => setValue(e.target.value)} />
       <label className="primary-account"><input type="checkbox" checked={primary} onChange={(e) => setPrimary(e.target.checked)} />{phrasing("Main", "主账号")}</label>
       <Button type="submit" className="primary" disabled={!value.trim()}>{phrasing("Add", "加上")}</Button>
@@ -291,7 +292,7 @@ function NewContactLive({ roles, platforms, onClose }: { roles: Catalog["roles"]
     <label className="edit-field"><span>{phrasing("Tags", "标签")}</span><input placeholder={phrasing("Comma separated", "用逗号分开")} value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} /></label>
     <div className="edit-field accounts-field"><span>{phrasing("Accounts", "账号")}</span><div className="account-rows">
       {accounts.map((a, i) => <div className="account-row" key={i}>
-        <ContextSelect label={phrasing("Platform", "平台")} empty="—" value={a.platform} choices={platforms.map(({ id, name }) => ({ id, name }))}
+        <PlatformCombo label={phrasing("Platform", "平台")} value={a.platform} known={platforms.map(({ id, name }) => ({ id, name }))}
           onChange={(platform) => setAccounts(accounts.map((x, j) => j === i ? { ...x, platform } : x))} />
         <input aria-label={idField(a.platform)} placeholder={idField(a.platform)} value={a.value} onChange={(e) => setAccounts(accounts.map((x, j) => j === i ? { ...x, value: e.target.value } : x))} />
         <label className="primary-account"><input type="radio" name="primary" checked={a.primary} onChange={() => setAccounts(accounts.map((x, j) => ({ ...x, primary: j === i })))} />{phrasing("Main", "主账号")}</label>

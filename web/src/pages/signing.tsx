@@ -19,7 +19,7 @@ export const modeNames: Record<IdentityMode, [string, string]> = {
   as_user_direct: ["As you, without review", "代你发，不用审核"],
 }
 const modeHelp: Record<IdentityMode, [string, string]> = {
-  agent: ["Messages say they come from your agent where the channel allows a footer.", "渠道允许时，消息带上「由 agent 代发」之类的署名。"],
+  agent: ["Messages say they come from your agent where the platform allows a footer.", "平台允许时，消息带上「由 agent 代发」之类的署名。"],
   as_user: ["Written the way you write to them, with no footer. Bad news, push-back, apologies, decisions and anything about promises, money, people or sensitive topics wait for you.",
     "用你平时跟 TA 说话的样子写，不带署名。坏消息、推回、道歉、请对方拍板，以及涉及承诺、钱、人事或敏感内容的，先给你过目。"],
   as_user_direct: ["Written the way you write to them, with no footer, and sent without coming to you first.", "用你平时跟 TA 说话的样子写，不带署名，直接发出，不先给你过目。"],

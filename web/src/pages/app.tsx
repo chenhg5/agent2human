@@ -161,7 +161,7 @@ function MoreRules() {
       {topics.isSuccess && !topics.data.length && <p className="plain-row muted">{phrasing("No topics defined.", "还没有定义。")}</p>}
     </section>
     <section className="panel" aria-labelledby="rules-sign"><h3 id="rules-sign">{phrasing("Signing and writing in your name", "署名和代笔")}</h3>
-      <div className="kv"><span>{phrasing("Usually", "平时")}</span><span>{phrasing("Signed as the agent: messages carry the agent's footer where the channel allows one.", "署名 agent：渠道允许时，消息带上「由 agent 代发」之类的署名。")}</span></div>
+      <div className="kv"><span>{phrasing("Usually", "平时")}</span><span>{phrasing("Signed as the agent: messages carry the agent's footer where the platform allows one.", "署名 agent：平台允许时，消息带上「由 agent 代发」之类的署名。")}</span></div>
       <div className="kv"><span>{phrasing("Sent as you", "代你发")}</span><span>{phrasing("Only for people and chats you turned it on for (Signed, on their page). Written the way you write to them, with no footer; bad news, decisions, promises, money and sensitive topics come to you first.", "只对你打开了的人和群（在 TA 页面的「署名」里设置）。用你平时跟 TA 说话的样子写，不带署名；坏消息、请对方拍板、承诺、钱和敏感内容先给你过目。")}</span></div>
       <div className="kv"><span>{phrasing("Sent as you, without review", "代你发，不用审核")}</span><span>{phrasing("The same, but sent without coming to you first. Only where you chose it, after a warning.", "同上，但直接发出，不先给你过目。只在你确认过提示后才会打开。")}</span></div>
       <div className="kv"><span>{phrasing("Always", "任何时候")}</span><span>{phrasing("If asked, the agent never denies being an agent.", "被问到时，agent 不否认自己是 agent。")}</span></div>

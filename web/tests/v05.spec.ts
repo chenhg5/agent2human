@@ -158,12 +158,10 @@ test.describe("people zh light", () => {
     await dialog.getByRole("combobox", { name: /^关系/ }).click()
     await page.getByRole("option", { name: "平级" }).click()
     await dialog.getByRole("textbox", { name: "标签" }).fill("支付, 新同事")
-    await dialog.getByRole("combobox", { name: /^平台/ }).first().click()
-    await page.getByRole("option", { name: "飞书" }).click()
+    await dialog.getByRole("combobox", { name: "平台" }).first().fill("lark")
     await dialog.locator(".account-row input:not([type])").first().fill("ou_example_zhao")
     await dialog.getByRole("button", { name: "加一个账号" }).click()
-    await dialog.getByRole("combobox", { name: /^平台/ }).nth(1).click()
-    await page.getByRole("option", { name: "Slack" }).click()
+    await dialog.getByRole("combobox", { name: "平台" }).nth(1).fill("slack")
     await dialog.locator(".account-row input:not([type])").nth(1).fill("U0EXAMPLE9")
     await dialog.getByRole("button", { name: "创建" }).click()
     await expect(dialog).toHaveCount(0)
@@ -852,37 +850,73 @@ test.describe("exceptions zh light", () => {
   })
 })
 
-// v0.7: public places, rule packs and platform limits.
+/** Add from the rule form; if the dry run asks about possible conflicts, keep both rules. */
+async function addRuleKeepingBoth(form: ReturnType<Page["getByRole"]>, add: string, keep: string) {
+  await form.getByRole("button", { name: add, exact: true }).click()
+  const keepBoth = form.getByRole("button", { name: keep })
+  await Promise.race([form.waitFor({ state: "detached" }), keepBoth.waitFor()])
+  if (await keepBoth.isVisible().catch(() => false)) await keepBoth.click()
+  await expect(form).toHaveCount(0)
+}
+
+// Public places on an open platform: any name, its rules added on its layer (v0.8 open platforms).
 for (const [locale, colorScheme, width] of [["zh-CN", "light", 1280], ["en-US", "dark", 1440]] as const) {
   const zh = locale === "zh-CN"
   const c = zh
-    ? { pub: "公开", add: "新建公开发布", dialog: "新建公开发布", platform: "推特", name: "我的推特", nameField: "名字", who: "谁会看到", note: "推特关注者，多是开发者", ok: "加上", fixed: "固定",
-        guard: "发到这里时，一直这样", tryIt: "试写一条", box: "要发的话", draft: `李工上周把支付接口重构完了，内网文档 http://wiki.corp.local/pay ，${"很好".repeat(150)}`, colleague: "李工",
-        names: "提到了通讯录里的人", links: "内部链接", length: "超出平台的字数", blocked: "不能发", review: "要你先过目" }
-    : { pub: "Public", add: "New public place", dialog: "New public place", platform: "Twitter/X", name: "My Twitter", nameField: "Name", who: "Who reads it", note: "followers, mostly developers", ok: "Add", fixed: "fixed",
-        guard: "Posts here always", tryIt: "Try a message", box: "Your message", draft: `Alex Kim finished the payments API rework, doc at http://wiki.corp.local/pay , ${"great ".repeat(60)}`, colleague: "Alex Kim",
-        names: "Names from your address book", links: "Internal link", length: "Over the platform's limit", blocked: "Don't send", review: "You check it first" }
+    ? { pub: "公开", add: "新建公开发布", dialog: "新建公开发布", hint: "推特", platform: "平台", name: "我的长文", nameField: "名字", who: "谁会看到", note: "mastodon 上的关注者", ok: "加上", fixed: "固定",
+        badName: "我的 平台", badMsg: "平台名里不能有空格、冒号或逗号。", guard: "发到这里时，一直这样", none: "还没有。", addLink: "给这个平台加规矩", addRule: "加一条", ruleDialog: "加一条规矩",
+        check: /^自动检查/, template: "正文不超过 N 字", most: "最多多少字", sentence: "正文不超过 500 字", sentenceBox: /^一句话/,
+        tryIt: "试写一条", box: "要发的话", draft: `李工上周把支付接口重构完了，内网文档 http://wiki.corp.local/pay ，${"很好".repeat(300)}`, colleague: "李工",
+        names: "提到了通讯录里的人", links: "内部链接", length: "字数上限", blocked: "不能发", review: "要你先过目", keep: "两条都留着" }
+    : { pub: "Public", add: "New public place", dialog: "New public place", hint: "Twitter/X", platform: "Platform", name: "My long posts", nameField: "Name", who: "Who reads it", note: "followers on mastodon", ok: "Add", fixed: "fixed",
+        badName: "my place", badMsg: "No spaces, colons or commas in a platform name.", guard: "Posts here always", none: "None yet.", addLink: "Add a rule for this platform", addRule: "Add a rule", ruleDialog: "Add a rule",
+        check: /^Check automatically/, template: "Body at most N characters", most: "Most characters", sentence: "At most 500 characters", sentenceBox: /^In one sentence/,
+        tryIt: "Try a message", box: "Your message", draft: `Alex Kim finished the payments API rework, doc at http://wiki.corp.local/pay , ${"great ".repeat(100)}`, colleague: "Alex Kim",
+        names: "Names from your address book", links: "Internal link", length: "Character limit", blocked: "Don't send", review: "You check it first", keep: "Keep both" }
   test.describe(`public places ${locale} ${colorScheme} ${width}`, () => {
     test.use({ locale, colorScheme, viewport: { width, height: 900 } })
 
-    test("adds a public place and checks a post for names, internal links and the platform's length", async ({ page }) => {
+    test("adds a public place on any platform, gives the platform a length rule, and blocks a post that is too long", async ({ page }) => {
       await open(page, "people")
       await page.getByRole("tab", { name: new RegExp(`^${c.pub}`) }).click()
       await page.getByRole("button", { name: c.add }).click()
       const dialog = page.getByRole("dialog", { name: c.dialog })
-      await dialog.getByRole("radio", { name: c.platform, exact: true }).click()
+      const platform = dialog.getByRole("textbox", { name: c.platform, exact: true })
+      await dialog.getByRole("button", { name: c.hint, exact: true }).click()
+      await expect(platform).toHaveValue("twitter")
+      await platform.fill(c.badName)
+      await expect(dialog.getByRole("alert")).toHaveText(c.badMsg)
       await dialog.getByRole("textbox", { name: c.nameField }).fill(c.name)
+      await expect(dialog.getByRole("button", { name: c.ok, exact: true })).toBeDisabled()
+      await platform.fill("mastodon")
       await dialog.getByRole("textbox", { name: c.who }).fill(c.note)
       await noAxeViolations(page)
       await dialog.getByRole("button", { name: c.ok, exact: true }).click()
       await expect(dialog).toHaveCount(0)
+      const places = a2h("group", "list") as { id: string; kind: string; platform?: string }[]
+      expect(places.find((g) => g.kind === "public")?.platform).toBe("mastodon")
+
       const detail = page.locator(".public-page")
       await expect(detail.getByRole("heading", { name: c.name, level: 2 })).toBeVisible()
       await expect(detail.locator(".person-fact").filter({ hasText: c.fixed })).toHaveCount(2)
-      await expect(page.getByRole("region", { name: c.guard })).toBeVisible()
-      const places = a2h("group", "list") as { id: string; kind: string; platform?: string }[]
-      expect(places.find((g) => g.kind === "public")?.platform).toBe("twitter")
+      const guard = page.getByRole("region", { name: c.guard })
+      await expect(guard.locator(".platform-guard")).toContainText(c.none)
+      await guard.getByRole("link", { name: c.addLink }).click()
+      await expect(page).toHaveURL(/#rules\/platform(:|%3A)mastodon$/)
+      await expect(page.locator(".layer-head").getByRole("heading", { name: "mastodon" })).toBeVisible()
 
+      await page.getByRole("button", { name: c.addRule, exact: true }).click()
+      const form = page.getByRole("dialog", { name: c.ruleDialog })
+      await form.getByRole("combobox", { name: c.check }).click()
+      await page.getByRole("option", { name: c.template }).click()
+      await form.getByRole("textbox", { name: c.most }).fill("500")
+      await expect(form.getByRole("textbox", { name: c.sentenceBox })).toHaveValue(c.sentence)
+      await noAxeViolations(page)
+      await addRuleKeepingBoth(form, c.ok, c.keep)
+      await expect(page.locator(".scope-rules")).toContainText(c.sentence)
+
+      await page.goto(page.url().replace(/#.*$/, "") + `#people/${places.find((g) => g.kind === "public")!.id}`)
+      await expect(guard.locator(".platform-rules")).toContainText(c.sentence)
       const panel = page.getByRole("region", { name: c.tryIt })
       await panel.getByRole("textbox", { name: c.box }).fill(c.draft)
       await expect(panel.getByRole("status")).toHaveText(c.blocked)
@@ -900,7 +934,7 @@ for (const [locale, colorScheme, width] of [["zh-CN", "light", 1280], ["en-US", 
 test.describe("packs and platforms en dark", () => {
   test.use({ locale: "en-US", colorScheme: "dark", viewport: { width: 1360, height: 900 } })
 
-  test("takes a pack off an audience after a warning, puts it back, and changes a platform's limit", async ({ page }) => {
+  test("takes a pack off an audience after a warning, puts it back, and opens a platform's rules by name", async ({ page }) => {
     await open(page, "rules/pack:work")
     const groupsSwitch = page.getByRole("switch", { name: /^Group chats/ })
     await expect(groupsSwitch).toHaveAttribute("aria-checked", "true")
@@ -917,13 +951,23 @@ test.describe("packs and platforms en dark", () => {
     await groupsSwitch.click()
     await expect(groupsSwitch).toHaveAttribute("aria-checked", "true")
 
-    await page.goto(page.url().replace(/#.*$/, "") + "#rules/channel:twitter")
-    const limits = page.getByRole("region", { name: "Limits" })
-    await limits.getByRole("textbox", { name: "Body, at most" }).fill("140")
-    await limits.getByRole("button", { name: "Save" }).click()
-    await expect(limits.getByRole("status")).toContainText("body up to 140 characters")
-    const twitter = (a2h("channel", "list") as { id: string; capabilities?: { max_chars?: number } }[]).find((x) => x.id === "twitter")
-    expect(twitter?.capabilities?.max_chars).toBe(140)
+    await expect(page.getByText(/platform settings/i)).toHaveCount(0)
+    await page.getByRole("button", { name: "Rules for a platform…" }).click()
+    const name = page.getByRole("dialog", { name: "Rules for a platform" })
+    await name.getByRole("textbox", { name: "Platform", exact: true }).fill("blue,sky")
+    await expect(name.getByRole("alert")).toBeVisible()
+    await expect(name.getByRole("button", { name: "Open its rules" })).toBeDisabled()
+    await name.getByRole("textbox", { name: "Platform", exact: true }).fill("bluesky")
+    await name.getByRole("button", { name: "Open its rules" }).click()
+    await expect(page.locator(".layer-head").getByRole("heading", { name: "bluesky" })).toBeVisible()
+    await page.getByRole("button", { name: "Add a rule", exact: true }).click()
+    const form = page.getByRole("dialog", { name: "Add a rule" })
+    await form.getByRole("combobox", { name: /^Check automatically/ }).click()
+    await page.getByRole("option", { name: "None of these words" }).click()
+    await form.getByRole("textbox", { name: "Words, separated by commas" }).fill("guarantee, free")
+    await expect(form.getByRole("textbox", { name: /^In one sentence/ })).toHaveValue("Never use: guarantee, free")
+    await addRuleKeepingBoth(form, "Add", "Keep both")
+    await expect(page.locator(".layer-list .contact-row").filter({ hasText: "bluesky" })).toContainText("1 rules")
     await noAxeViolations(page)
   })
 })

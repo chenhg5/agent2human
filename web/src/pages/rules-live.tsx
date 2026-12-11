@@ -6,12 +6,12 @@ import { api } from "../api"
 import { ArrowUpRight, Pencil, Plus, RotateCcw, Tag as TagIcon, Trash2 } from "lucide-react"
 import { familiarityName, useStrings } from "../strings"
 import { SplitView } from "../components/split"
-import { limitsText } from "./public"
-import { NewPackDialog, PackDetail, PlatformDetail, useAudienceCount } from "./packs"
+import { onPlatform, PlatformInput, platformProblem, usedPlatforms, usePlatformLabel } from "./platforms"
+import { NewPackDialog, PackDetail, useAudienceCount } from "./packs"
 import { Button, ContextSelect, Fold, LevelPicker, Panel } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { Modal } from "./manage"
-import { scopeRank, useAllRules, useChannels, usePacks, type Pack, useContacts, useGroups, useMembers, usePersonRules, useRefresh, useRoles, useTags, write, type Kind, type RuleView, type Source } from "./live"
+import { scopeRank, useAllRules, usePacks, type Pack, useContacts, useGroups, useMembers, usePersonRules, useRefresh, useRoles, useTags, write, type Kind, type RuleView, type Source } from "./live"
 
 export const kindNames: Record<Kind, [string, string]> = {
   must: ["Must", "一定要"], should: ["Better to", "最好"], avoid: ["Try not to", "尽量别"], no_topic: ["Don't bring up", "不能谈"], approve: ["You check it first", "要你先过目"],
@@ -20,7 +20,7 @@ const kindClass: Record<Kind, string> = { must: "must", should: "better", avoid:
 const layerNames: Record<string, [string, string]> = {
   global: ["Anywhere", "任何场合"], audience: ["Who it's for", "对象"], pack: ["Rule packs", "规矩包"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
   locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], attr: ["Attribute", "属性"],
-  scenario: ["About", "要说的事"], channel: ["Platform", "平台"], public_place: ["Public places", "公开发布的地方"],
+  scenario: ["About", "要说的事"], channel: ["Platform", "平台"], platform: ["Platform", "平台"], public_place: ["Public places", "公开发布的地方"],
 }
 const audienceNames: Record<string, [string, string]> = { dm: ["Direct messages", "私聊"], group: ["Group chats", "群"], public: ["Public posts", "公开发布"] }
 const mainLayers = ["global", "role", "tag", "group", "contact"]
@@ -257,11 +257,32 @@ function SettingDialog({ contact, name, setting, onClose }: { contact: string; n
 }
 
 /** Add or edit a rule: one sentence, a kind, where it applies, an optional why. */
+type CheckTemplate = "max_chars" | "title_max_chars" | "forbid_terms"
+/** Plain-language templates for a rule's automatic check (POST /api/rules check). */
+const checkTemplates: Record<CheckTemplate, { label: [string, string]; input: [string, string]; placeholder: [string, string]; hint: [string, string]; sentence: (v: string) => [string, string] }> = {
+  max_chars: { label: ["Body at most N characters", "正文不超过 N 字"], input: ["Most characters", "最多多少字"], placeholder: ["e.g. 500", "比如 500"],
+    hint: ["Counted on the text that would be sent.", "按要发出去的正文数字数。"], sentence: (v) => [`At most ${v} characters`, `正文不超过 ${v} 字`] },
+  title_max_chars: { label: ["Title at most N characters", "标题不超过 N 字"], input: ["Most characters in the title", "标题最多多少字"], placeholder: ["e.g. 20", "比如 20"],
+    hint: ["For posts that have a title.", "用于带标题的帖子。"], sentence: (v) => [`Title at most ${v} characters`, `标题不超过 ${v} 字`] },
+  forbid_terms: { label: ["None of these words", "不能出现这些词"], input: ["Words, separated by commas", "这些词，用逗号隔开"], placeholder: ["e.g. guarantee, free", "比如：保证，免费"],
+    hint: ["Separate words with commas; any of them blocks the message.", "多个词用逗号隔开；出现任何一个都会拦下。"], sentence: (v) => [`Never use: ${v}`, `不能出现：${v}`] },
+}
+const checkOf = (c: { type: "" | CheckTemplate; value: string }) => {
+  if (!c.type) return undefined
+  if (c.type === "forbid_terms") { const terms = c.value.split(/[,，、]/).map((t) => t.trim()).filter(Boolean); return terms.length ? { type: c.type, terms } : undefined }
+  const n = Number(c.value)
+  return Number.isInteger(n) && n > 0 ? { type: c.type, value: n } : undefined
+}
+
 export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: RuleView; onClose: () => void }) {
   const { phrasing } = useStrings()
   const refresh = useRefresh()
   const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), all = useAllRules(), packsForForm = usePacks()
   const [form, setForm] = useState({ text: rule?.text ?? "", kind: rule?.kind ?? "must" as Kind, scope: rule?.scope ?? scope, why: rule?.why ?? "", exception_of: rule?.exception_of ?? "" })
+  // An automatic check from a template (new rules only): body or title length, or words that must not appear.
+  const [check, setCheck] = useState<{ type: "" | CheckTemplate; value: string }>({ type: "", value: "" })
+  const [autoText, setAutoText] = useState("")
+  const platformLabel = usePlatformLabel()
   // After the dry run: a possible conflict to decide on, or a must-hold rule about to be turned off.
   const [step, setStep] = useState<{ conflicts?: { rule_id: string; text: string }[]; warning?: string }>()
   const [error, setError] = useState<unknown>()
@@ -272,13 +293,23 @@ export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: Rul
     ...(groups.data ?? []).map((g) => ({ id: `group:${g.id}`, name: `${phrasing("Chat", "群")} · ${g.name}` })),
     ...(contacts.data ?? []).map((c) => ({ id: `contact:${c.id}`, name: `${phrasing("Only for", "只对")} ${c.name}` })),
     ...["dm", "group", "public"].map((a) => ({ id: `audience:${a}`, name: `${phrasing("Who it's for", "对象")} · ${phrasing(...audienceNames[a])}` })),
-    ...(packsForForm.data ?? []).map((p) => ({ id: `pack:${p.id}`, name: `${phrasing("Rule pack", "规矩包")} · ${p.name}` }))]
+    ...(packsForForm.data ?? []).map((p) => ({ id: `pack:${p.id}`, name: `${phrasing("Rule pack", "规矩包")} · ${p.name}` })),
+    ...[...new Set([...usedPlatforms([...(contacts.data ?? []), ...(groups.data ?? [])], all.data ?? []), ...(form.scope.startsWith("platform:") ? [form.scope.slice(9)] : [])])]
+      .map((n) => ({ id: `platform:${n}`, name: `${phrasing("Platform", "平台")} · ${platformLabel(n)}` }))]
   const scopeName = (id: string) => id === "global" ? phrasing("Anywhere", "任何场合") : (scopes.find((x) => x.id === id)?.name ?? id)
   // Wider rules still on in this layer: what this one can be an exception to.
   const off = new Set((members.data?.turned_off ?? []).map((r) => r.id))
   const wider = (all.data ?? []).filter((r) => scopeRank(r.scope) < scopeRank(form.scope) && r.id !== rule?.id && (!off.has(r.id) || r.id === form.exception_of))
   const ruleName = (id: string) => { const r = (all.data ?? []).find((x) => x.id === id); return r ? `${scopeName(r.scope)} · ${r.text}` : id }
-  const body = (exceptionOf = form.exception_of) => ({ text: form.text.trim(), kind: form.kind, scope: form.scope, ...(form.why.trim() ? { why: form.why.trim() } : {}), ...(exceptionOf ? { exception_of: exceptionOf } : {}) })
+  const checkBody = checkOf(check)
+  const body = (exceptionOf = form.exception_of) => ({ text: form.text.trim(), kind: form.kind, scope: form.scope, ...(form.why.trim() ? { why: form.why.trim() } : {}),
+    ...(exceptionOf ? { exception_of: exceptionOf } : {}), ...(!rule && checkBody ? { check: checkBody } : {}) })
+  // Picking a template writes the sentence too, until the user writes their own.
+  const pickCheck = (next: { type: "" | CheckTemplate; value: string }) => {
+    setCheck(next)
+    const sentence = next.type ? phrasing(...checkTemplates[next.type].sentence(next.value || "…")) : ""
+    if (!form.text.trim() || form.text === autoText) { setForm({ ...form, text: sentence, kind: next.type ? "must" : form.kind }); setAutoText(sentence) }
+  }
   const send = (b: object, flags = "") => rule ? write(`rules/${encodeURIComponent(rule.id)}${flags}`, "PATCH", b) : write(`rules${flags}`, "POST", b)
   // A dry run answers with what would change; warning and maybe_conflicts may sit under details.
   const preview = async (b: object) => {
@@ -316,7 +347,7 @@ export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: Rul
   </Modal>
   return <Modal open onOpenChange={(o) => !o && onClose()} title={title} footer={<>
     <Button onClick={onClose}>{phrasing("Cancel", "取消")}</Button>
-    <Button className="primary" disabled={!form.text.trim()} onClick={() => void save()}>{rule ? phrasing("Save", "保存") : phrasing("Add", "加上")}</Button></>}>
+    <Button className="primary" disabled={!form.text.trim() || (!!check.type && !checkBody)} onClick={() => void save()}>{rule ? phrasing("Save", "保存") : phrasing("Add", "加上")}</Button></>}>
     <label className="edit-field"><span>{phrasing("In one sentence", "一句话")}</span><input autoFocus value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} /></label>
     <div className="edit-field"><span>{phrasing("Kind", "类型")}</span>
       <div className="segments kind-choice" role="group" aria-label={phrasing("Kind", "类型")}>
@@ -328,10 +359,20 @@ export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: Rul
         choices={wider.map((r) => ({ id: r.id, name: `${scopeName(r.scope)} · ${r.text}` }))} onChange={(id) => setForm({ ...form, exception_of: id })} /></div>}
     {form.exception_of && <p className="field-hint muted">{phrasing("Saving turns that rule off for everyone this one applies to; this rule takes its place.", "保存后，那条规矩对这一层的人关掉，由这条代替。")}</p>}
     <label className="edit-field"><span>{phrasing("Why (optional)", "为什么（可选）")}</span><input value={form.why} placeholder={phrasing("Helps you remember later", "以后回头看时有用")} onChange={(e) => setForm({ ...form, why: e.target.value })} /></label>
-    {!form.scope.startsWith("contact:") && members.data && <div className="notice impact" role="note"><div>
+    {form.scope.startsWith("platform:") ? <div className="notice impact" role="note"><div>
+      <b>{phrasing(`Applies to everything sent or posted on ${platformLabel(form.scope.slice(9))}`, `对在 ${platformLabel(form.scope.slice(9))} 上发的所有消息和帖子生效`)}</b></div></div>
+    : !form.scope.startsWith("contact:") && members.data && <div className="notice impact" role="note"><div>
       <b>{phrasing(`Affects ${count} ${count === 1 ? "person" : "people"}`, `会影响 ${count} 个人`)}</b>
       <div>{members.data.members.map((m) => m.name).join(phrasing(", ", "、"))}</div></div></div>}
-    <p className="field-hint muted">{phrasing("a2h works out by itself whether a rule can be checked automatically.", "能不能自动检查由 a2h 自己判断，不用你选。")}</p>
+    {!rule ? <div className="edit-field"><span>{phrasing("Check automatically", "自动检查")}</span><span className="field-stack">
+      <ContextSelect label={phrasing("Check automatically", "自动检查")} empty={phrasing("Let a2h decide", "让 a2h 自己判断")} value={check.type}
+        choices={(Object.keys(checkTemplates) as CheckTemplate[]).map((id) => ({ id, name: phrasing(...checkTemplates[id].label) }))}
+        onChange={(type) => pickCheck({ type: type as "" | CheckTemplate, value: type && type === check.type ? check.value : "" })} />
+      {check.type && <input aria-label={phrasing(...checkTemplates[check.type].input)} inputMode={check.type === "forbid_terms" ? "text" : "numeric"} value={check.value}
+        placeholder={phrasing(...checkTemplates[check.type].placeholder)} onChange={(e) => pickCheck({ ...check, value: e.target.value })} />}
+      <small className="muted">{check.type ? phrasing(...checkTemplates[check.type].hint) : phrasing("Otherwise a2h works out by itself whether a rule can be checked automatically.", "不选的话，能不能自动检查由 a2h 自己判断。")}</small>
+    </span></div>
+      : <p className="field-hint muted">{phrasing("a2h works out by itself whether a rule can be checked automatically.", "能不能自动检查由 a2h 自己判断，不用你选。")}</p>}
     {error != null && <ErrorNotice error={error} />}
   </Modal>
 }
@@ -408,13 +449,18 @@ function RemoveRule({ rule, onClose, onDone }: { rule: RuleView; onClose: () => 
 /** The rules page: where rules hang, widest first, each with who it covers. */
 export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; initial?: string }) {
   const { phrasing, t } = useStrings()
-  const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), rules = useAllRules(), packs = usePacks(), channels = useChannels()
+  const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), rules = useAllRules(), packs = usePacks(), platformLabel = usePlatformLabel()
   // #rules/<scope> or #rules/<scope>/<rule id>: the layer to open and the rule to point at.
   const cut = initial.lastIndexOf("/")
   const [current, setCurrent] = useState(cut > 0 ? initial.slice(0, cut) : initial)
   const focus = cut > 0 && current === initial.slice(0, cut) ? initial.slice(cut + 1) : ""
   const [managing, setManaging] = useState(false)
-  const count = (scope: string) => (rules.data ?? []).filter((r) => r.scope === scope).length
+  const count = (scope: string) => (rules.data ?? []).filter((r) => scope.startsWith("platform:") ? onPlatform(r, scope.slice(9)) : r.scope === scope).length
+  // Platforms in use, plus one just opened by name that has no rule yet.
+  const platformNames = [...new Set([...usedPlatforms([...(contacts.data ?? []), ...(groups.data ?? [])], rules.data ?? []),
+    ...(current.startsWith("platform:") ? [current.slice(9)] : [])])]
+  const placesOn = (name: string) => (groups.data ?? []).filter((g) => g.audience === "public" && g.platform === name).length
+  const [newPlatform, setNewPlatform] = useState(false)
   const rolePeople = (id: string) => (contacts.data ?? []).filter((c) => c.roles.some((r) => (roles.data ?? []).find((x) => x.id === r.role)?.chain.includes(id))).length
   const used = (prefix: string) => [...new Set((rules.data ?? []).map((r) => r.scope).filter((s) => s.startsWith(prefix)))]
   const levels = ["stranger", "acquaintance", "familiar", "close"] as const
@@ -426,7 +472,9 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
   const layers: { type: string; items: { scope: string; name: string; people?: number; sub?: string }[] }[] = [
     { type: "global", items: [{ scope: "global", name: phrasing("Anywhere", "任何场合"), sub: phrasing(`${count("global")} rules · every audience`, `${count("global")} 条 · 所有对象`) }] },
     { type: "audience", items: ["dm", "group", "public"].map((id) => ({ scope: `audience:${id}`, name: audienceName(id), sub: audienceSub(`audience:${id}`) })) },
-    { type: "channel", items: (channels.data ?? []).filter((c) => c.capabilities?.public).map((c) => ({ scope: `channel:${c.id}`, name: c.name, sub: limitsText(phrasing, c) || phrasing("No limits set", "没设限制") })) },
+    { type: "platform", items: platformNames.map((n) => ({ scope: `platform:${n}`, name: platformLabel(n),
+      sub: [count(`platform:${n}`) ? phrasing(`${count(`platform:${n}`)} rules`, `${count(`platform:${n}`)} 条`) : phrasing("no rules yet", "还没有规矩"),
+        placesOn(n) ? phrasing(`${placesOn(n)} public places`, `${placesOn(n)} 个公开场合`) : ""].filter(Boolean).join(" · ") })) },
     { type: "pack", items: (packs.data ?? []).map((p) => ({ scope: `pack:${p.id}`, name: p.name, sub: p.off ? phrasing(`${p.rules.length} rules · off`, `${p.rules.length} 条 · 已停用`) : phrasing(`${p.rules.length} rules · on ${where(p) || "nothing"}`, `${p.rules.length} 条 · 挂在 ${where(p) || "（还没挂）"}`) })) },
     { type: "role", items: (roles.data ?? []).map((r) => ({ scope: `role:${r.id}`, name: r.name, people: rolePeople(r.id) })) },
     { type: "tag", items: (tags.data ?? []).map((t) => ({ scope: `tag:${t.name}`, name: t.name, people: t.members })) },
@@ -435,7 +483,7 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
     { type: "familiarity", items: levels.map((l) => ({ scope: `familiarity:${l}`, name: t(familiarityName(l)), people: (contacts.data ?? []).filter((c) => c.familiarity === l).length }))
       .filter((i) => count(i.scope) > 0 || i.scope === current) },
     { type: "locale", items: used("locale:").map((scope) => ({ scope, name: scope.slice("locale:".length) })) },
-  ].filter((l) => l.items.length || ["role", "tag", "group", "pack"].includes(l.type))
+  ].filter((l) => l.items.length || ["role", "tag", "group", "pack", "platform"].includes(l.type))
   const [newPack, setNewPack] = useState(false)
   const active = layers.flatMap((l) => l.items).find((i) => i.scope === current)
   return <SplitView id="rules" list={<div className="contact-list">
@@ -443,7 +491,8 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
     <div className="list-body layer-list">
       {layers.map((layer) => <section key={layer.type}>
         <h2 className="nav-group">{phrasing(...layerNames[layer.type])}{layer.type === "tag" && <button type="button" className="link-button" onClick={() => setManaging(true)}>{phrasing("Manage tags", "管理标签")}</button>}
-          {layer.type === "pack" && <button type="button" className="link-button" onClick={() => setNewPack(true)}>{phrasing("New pack", "新建规矩包")}</button>}</h2>
+          {layer.type === "pack" && <button type="button" className="link-button" onClick={() => setNewPack(true)}>{phrasing("New pack", "新建规矩包")}</button>}
+          {layer.type === "platform" && <button type="button" className="link-button" onClick={() => setNewPlatform(true)}>{phrasing("Rules for a platform…", "给某个平台定规矩…")}</button>}</h2>
         {layer.items.map((i) => <button type="button" key={i.scope} className="contact-row" aria-current={i.scope === current} onClick={() => setCurrent(i.scope)}>
           <span className="min-w-0"><b>{i.name}</b><small>{i.sub ?? (i.people === undefined ? phrasing(`${count(i.scope)} rules`, `${count(i.scope)} 条`)
             : phrasing(`${count(i.scope)} rules · affects ${i.people}`, `${count(i.scope)} 条 · 影响 ${i.people} 人`))}</small></span></button>)}
@@ -454,10 +503,10 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
     </div></div>}>
     <div className="contact-detail">{!active ? extra
       : active.scope.startsWith("pack:") ? <PackDetail key={active.scope} id={active.scope.slice(5)} focus={focus} onGone={() => setCurrent("global")} />
-      : active.scope.startsWith("channel:") ? <PlatformDetail key={active.scope} id={active.scope.slice(8)} />
       : <LayerDetail scope={active.scope} name={active.name} focus={focus} />}</div>
     {managing && <TagsDialog onClose={() => setManaging(false)} />}
     {newPack && <NewPackDialog onClose={(id) => { setNewPack(false); if (id) setCurrent(`pack:${id}`) }} />}
+    {newPlatform && <NewPlatformDialog onClose={(name) => { setNewPlatform(false); if (name) setCurrent(`platform:${name}`) }} />}
   </SplitView>
 }
 
@@ -468,6 +517,7 @@ function LayerDetail({ scope, name, focus }: { scope: string; name: string; focu
   const audienceCount = useAudienceCount(scope.slice("audience:".length))
   const covers = type === "audience" ? audienceCount
     : type === "global" ? phrasing("Every audience: direct messages, group chats and public posts", "所有对象：私聊、群和公开发布")
+    : type === "platform" ? phrasing(`Everything sent or posted on ${name}. a2h presets nothing for a platform; what it allows is up to you.`, `在 ${name} 上发的消息和帖子。a2h 不替平台预设任何规矩，它允许什么由你来定。`)
     : members.data ? phrasing(`Affects ${members.data.count}: `, `影响 ${members.data.count} 人：`) + members.data.members.map((m) => m.name).join(phrasing(", ", "、")) : ""
   return <>
     <header className="layer-head"><div>{type !== "global" && <span className={`source-kind ${type}`}>{phrasing(...(layerNames[type] ?? [type, type]))}</span>}<h2>{name}</h2>
@@ -476,6 +526,19 @@ function LayerDetail({ scope, name, focus }: { scope: string; name: string; focu
     {type === "audience" && <AttachedPacks scope={scope} />}
     {["audience", "role", "tag", "group"].includes(type) && <LayerExceptions scope={scope} name={name} />}
   </>
+}
+
+/** Open a platform's layer by name: any name, the layer exists once it has a rule. */
+function NewPlatformDialog({ onClose }: { onClose: (name?: string) => void }) {
+  const { phrasing } = useStrings()
+  const [name, setName] = useState("")
+  const ok = !!name && !platformProblem(name)
+  return <Modal open onOpenChange={(o) => !o && onClose()} title={phrasing("Rules for a platform", "给某个平台定规矩")} footer={<>
+    <Button onClick={() => onClose()}>{phrasing("Cancel", "取消")}</Button>
+    <Button className="primary" disabled={!ok} onClick={() => onClose(name)}>{phrasing("Open its rules", "打开这一层")}</Button></>}>
+    <PlatformInput value={name} onChange={setName} autoFocus />
+    <p className="field-hint muted">{phrasing("Then add what it allows, such as “at most 500 characters”, checked automatically.", "然后加上它允许什么，比如「正文不超过 500 字」，可以自动检查。")}</p>
+  </Modal>
 }
 
 /** The packs switched on for an audience, each linking to its page. */
