@@ -170,6 +170,8 @@ type ScopeMembers struct {
 	Source  Source      `json:"source"`
 	Count   int         `json:"count"`
 	Members []PersonRef `json:"members"`
+	// TurnedOff lists the wider rules this layer turns off (its exceptions).
+	TurnedOff []RuleView `json:"turned_off"`
 }
 
 // MembersOf lists the people a scope covers.
@@ -187,6 +189,14 @@ func (s *Service) MembersOf(scope string) (*ScopeMembers, error) {
 		out.Members = append(out.Members, s.personRef(g, c))
 	}
 	out.Count = len(out.Members)
+	out.TurnedOff = []RuleView{}
+	if list := disableLists(p)[scope]; list != nil {
+		for _, id := range *list {
+			if r := p.Rule(id); r != nil {
+				out.TurnedOff = append(out.TurnedOff, ruleView(p, r, policyLang(p)))
+			}
+		}
+	}
 	return out, nil
 }
 

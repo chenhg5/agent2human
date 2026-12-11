@@ -26,14 +26,14 @@ Treat the URL printed at startup as a temporary credential. Select **Open workbe
 The sidebar has four pages, and Settings at the bottom. Every page has its own address (`#people/c_dana`, `#rules/role:manager`, `#messages/ml_0003`), so the browser's back button and bookmarks work.
 
 - **To do.** What needs you now. First, messages an agent asked you to look at before sending (below). Then people from setup still to confirm, and messages sent without your check, sent without a check, or changed after the check. The number next to To do counts them all. Open goes to the person or the message.
-- **People.** Everyone you write to, and your group chats; switch between People and Group chats at the top of the list. Search, or filter by role, tag, channel, or people still to confirm. Hover over someone's picture to tick them; tick several to add or remove a tag, or add a role, for all of them at once. The plus button adds a contact with its accounts.
+- **People.** Everyone you write to, and your group chats; switch between People and Group chats at the top of the list. Search, or filter by role, tag, channel, or people still to confirm. Hover over someone's picture to tick them; tick several to add or remove a tag, or add a role, for all of them at once. New contact, under the list, adds a contact with its accounts.
 - **Rules.** Every rule by where it comes from: everyone, a role, a tag or a chat. The rules that come by default (no insults, never deny being an agent, nothing beyond what someone may know) sit under Everyone and can be changed like any other. Add, edit or delete a rule there, and manage tags. Deleting a rule that must hold (must, don't bring up, you check it first) first says what changes and for how many people. When default rules have been deleted, Everyone shows Restore default rules with their number: put each back exactly as it came, automatic checks included.
 - **Messages.** What agents logged as sent, newest first. Filter by what went wrong (sent without your check, without a check, changed after the check) and by signature (as the agent, or sent as you). Messages sent as you carry a mark in the list. Pick one to see its text, how it was signed, the check's result, and who judged its tone.
 - **Settings** opens as a dialog over the page you are on: the checking model, the interface language and the appearance, and the a2h version.
 
 Command+K or Ctrl+K searches people, chats, tags and rules from anywhere; arrow keys move, Enter jumps, Escape closes.
 
-The button left of the page title folds the sidebar down to its icons. On People and Rules, drag the line between the list and the details to make the list wider or narrower (or focus it and use the arrow keys; double-click resets it), and the button next to the search folds the list away. The browser remembers all three.
+The button next to Settings, at the bottom of the sidebar, folds the sidebar down to its icons. On People and Rules, drag the line between the list and the details to make the list wider or narrower (or focus it and use the arrow keys; double-click resets it), and the button next to the search folds the list away. New contact sits under the people list. The browser remembers all three.
 
 ## A person's page
 
@@ -63,6 +63,10 @@ Both ways of sending as you are confirmed first, with what changes. For "without
 ## Conflicts and exceptions
 
 Rules add up. When a group of people needs the opposite of a rule for everyone (everyone must not get passwords, the on-call engineers may), write the exception where it belongs: on their tag, role or chat, add the rule and mark which wider rule it is an exception to, or turn the wider rule off for that layer alone. When you add a rule that looks related to a wider rule still on there, the form asks whether to turn that one off for this layer. Deleting an exception asks whether to turn the wider rule back on. Rules that must hold ask before they are turned off, and say how many people it affects.
+
+- On the Rules page, open the tag and add a rule such as "may send test-environment passwords". If it looks like it conflicts with a wider rule, the form says so: as it stands both apply and checks still block. Choose **Turn it off (exception)** to turn the wider rule off in this layer, or **Keep both**. You can also pick **Exception to** in the form yourself.
+- Each role, tag and chat has **Exceptions in this layer**: the wider rules turned off there, each with **Turn back on**, and **Make an exception…** to turn one more off. Rules that must hold (must, don't bring up, you check it first) are confirmed first, naming who it affects.
+- On a person's page, a rule turned off this way reads "Excepted by" the rule that replaced it, with a link to it. Deleting an exception rule can turn the wider rule back on in that layer at the same time.
 
 ## Trying a message
 

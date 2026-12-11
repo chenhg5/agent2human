@@ -799,3 +799,19 @@ html[lang^="en"] .rule-row .rule-tag { min-width: 112px; }
 .scope-rules .rule-row > span:nth-child(2) { flex: 1; min-width: 0; }
 .all-rules .rule-row { position: relative; }
 .all-rules .rule-row .rule-off { position: absolute; right: 10px; top: 4px; background: var(--surface); box-shadow: -12px 0 10px var(--surface); }
+.layer-exceptions { margin-top: 16px; }
+.layer-exceptions .rule-text s { color: var(--muted); text-decoration-color: var(--line-strong); }
+.exception-tag { margin-left: 6px; text-decoration: none; }
+.excepted-by { color: var(--accent); font-size: 11.5px; white-space: nowrap; padding-top: 2px; }
+.excepted-by:hover { text-decoration: underline; }
+
+/* Round 3: filters fill the row; a fixed add button under the list; sidebar toggle by Settings */
+.people-filters { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; overflow: visible; }
+.people-filters .context-select { width: 100%; justify-content: space-between; }
+.people-filters .context-select.compact > span:not(.muted) { flex: 1; text-align: left; }
+.people-filters .filter-button { width: 100%; justify-content: center; }
+.list-footer { flex-shrink: 0; padding: 10px 12px 12px; border-top: 1px solid var(--line); background: var(--sidebar); }
+.list-add { width: 100%; justify-content: center; min-height: 34px; }
+.sidebar-bottom.one-line .fold-sidebar { margin-left: auto; flex: none; color: var(--muted); }
+.sidebar-folded .sidebar-bottom.one-line .fold-sidebar { margin: 0; }
+.contact-edit-button .btn { min-height: 30px; }

@@ -96,13 +96,13 @@ export function App({ language, changeLanguage, theme, setTheme }: {
       <div className="sidebar-bottom one-line">
         <button type="button" className="navigation" aria-haspopup="dialog" onClick={() => setSettings(true)} title={folded ? phrasing("Settings", "设置") : undefined}>
           <Settings size={16} /><span className="nav-label">{phrasing("Settings", "设置")}</span></button>
+        <Button className="icon-button fold-sidebar" aria-label={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")}
+          title={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+          {folded ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</Button>
       </div>
     </aside>
     <main id="main-content" tabIndex={-1}>
       <header className="toolbar">
-        <Button className="icon-button fold-sidebar" aria-label={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")}
-          title={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
-          {folded ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</Button>
         <h1>{title}</h1><span className="toolbar-description">{phrasing(...subtitles[page])}</span>
         <Button className="quick-search" onClick={() => setSearching(true)} aria-keyshortcuts="Meta+K Control+K"><Search size={15} /><span>{phrasing("Search people and rules", "搜索人和规矩")}</span><kbd>⌘K</kbd></Button>
         <ThemeSwitch theme={theme} setTheme={setTheme} />

@@ -753,3 +753,57 @@ test.describe("ghostwriting en dark", () => {
     await noAxeViolations(page)
   })
 })
+
+test.describe("exceptions zh light", () => {
+  test.use({ locale: "zh-CN", colorScheme: "light", viewport: { width: 1360, height: 900 } })
+
+  test("lets people tagged to receive passwords get them, with the conflict pointed out, and turns the rule back on", async ({ page }) => {
+    a2h("tag", "add", "--name", "可以收密码")
+    a2h("contact", "update", "--id", "c_li", "--add-tag", "可以收密码")
+    const secret = "password: Sup3rS3cret!x"
+    expect(draftCheck("c_li", secret).verdict).toBe("blocked")
+
+    await open(page, "rules/tag:可以收密码")
+    const rules = page.locator(".scope-rules")
+    await rules.getByRole("button", { name: "加一条" }).click()
+    const form = page.getByRole("dialog", { name: "加一条规矩" })
+    await form.getByRole("textbox", { name: "一句话" }).fill("可以直接发测试环境密码")
+    await form.getByRole("button", { name: "最好", exact: true }).click()
+    await form.getByRole("button", { name: "加上" }).click()
+    await expect(form.getByRole("note")).toContainText("这条可能和『所有人 · 不发送密码、密钥、令牌等凭证』冲突。现在两条都会生效，检查时还是会拦。要不要把它在这一层关掉？")
+    await noAxeViolations(page)
+    await form.getByRole("button", { name: "关掉它（例外）" }).click()
+    await expect(form.getByRole("note")).toContainText("一定要遵守")
+    await expect(form).toContainText("李工")
+    await form.getByRole("button", { name: "确定，作为例外保存" }).click()
+    await expect(form).toHaveCount(0)
+    await expect(rules.locator(".rule-row").filter({ hasText: "可以直接发测试环境密码" })).toContainText("例外：不发送密码、密钥、令牌等凭证")
+    const exceptions = page.getByRole("region", { name: "这一层的例外" })
+    await expect(exceptions).toContainText("不发送密码、密钥、令牌等凭证")
+    await expect(exceptions).toContainText("这一层改为：可以直接发测试环境密码")
+
+    expect(draftCheck("c_li", secret).verdict).not.toBe("blocked")
+    expect(draftCheck("c_zhou", secret).verdict).toBe("blocked")
+
+    await page.goto(page.url().replace(/#.*$/, "") + "#people/c_li")
+    const excepted = page.getByRole("region", { name: "李工的规矩" }).locator(".rule-row").filter({ hasText: "不发送密码、密钥、令牌等凭证" })
+    await expect(excepted).toHaveClass(/overridden/)
+    await excepted.getByRole("link", { name: "被『可以直接发测试环境密码』例外了" }).click()
+    await expect(page).toHaveURL(/#rules\/tag%3A.*\/r_/)
+    await expect(page.locator(".scope-rules .rule-row.focused")).toContainText("可以直接发测试环境密码")
+
+    await exceptions.getByRole("button", { name: "重新打开" }).click()
+    await expect(exceptions).toContainText("更宽的规矩在这一层都生效。")
+    expect(draftCheck("c_li", secret).verdict).toBe("blocked")
+
+    await exceptions.getByRole("button", { name: "在这一层例外…" }).click()
+    const dialog = page.getByRole("dialog", { name: "在「可以收密码」这一层例外" })
+    await dialog.getByRole("combobox", { name: /^要关掉的规矩/ }).click()
+    await page.getByRole("option", { name: "所有人 · 不发送密码、密钥、令牌等凭证" }).click()
+    await expect(dialog.getByRole("note")).toBeVisible()
+    await expect(dialog).toContainText("会对 1 人关掉：李工")
+    await dialog.getByRole("button", { name: "在这一层关掉" }).click()
+    await expect(exceptions).toContainText("不发送密码、密钥、令牌等凭证")
+    expect(draftCheck("c_li", secret).verdict).not.toBe("blocked")
+  })
+})

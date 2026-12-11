@@ -222,7 +222,7 @@ export function JudgeSettingsLive() {
       <p className="field-hint muted">{phrasing("Only the name of an environment variable is stored, never the key. Only the message, the questions and how you relate to the recipient are sent.",
         "只保存环境变量的名字，不保存密钥。发出去的只有消息正文、要判断的问题，以及你和收件人的关系。")}</p>
       <div className="flex flex-wrap items-center gap-2"><Button className="primary" onClick={() => void save()}>{phrasing("Save and try once", "保存并试一次")}</Button>
-        {current?.configured && <Button className="subtle" onClick={() => { setError(undefined); setTest(undefined); write("judge", "DELETE").then(() => { setForm(undefined); return refresh() }, setError) }}>{phrasing("Turn off", "关掉")}</Button>}
+        {current?.configured && <Button onClick={() => { setError(undefined); setTest(undefined); write("judge", "DELETE").then(() => { setForm(undefined); return refresh() }, setError) }}>{phrasing("Turn off", "关掉")}</Button>}
         {test && <span className={`status-chip ${test.ok ? "sent" : "blocked"}`} role="status">{test.ok ? phrasing(`Works · ${test.latency_ms} ms`, `能用 · ${test.latency_ms} 毫秒`) : test.error?.message ?? phrasing("Did not work", "没成功")}</span>}</div>
       {error != null && <ErrorNotice error={error} />}
     </div>

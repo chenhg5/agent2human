@@ -9,7 +9,7 @@ import { SplitView } from "../components/split"
 import { Button, ContextSelect, Fold, LevelPicker, Panel } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { Modal } from "./manage"
-import { useAllRules, useContacts, useGroups, useMembers, usePersonRules, useRefresh, useRoles, useTags, write, type Kind, type RuleView, type Source } from "./live"
+import { scopeRank, useAllRules, useContacts, useGroups, useMembers, usePersonRules, useRefresh, useRoles, useTags, write, type Kind, type RuleView, type Source } from "./live"
 
 export const kindNames: Record<Kind, [string, string]> = {
   must: ["Must", "一定要"], should: ["Better to", "最好"], avoid: ["Try not to", "尽量别"], no_topic: ["Don't bring up", "不能谈"], approve: ["You check it first", "要你先过目"],
@@ -21,6 +21,26 @@ const layerNames: Record<string, [string, string]> = {
   scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
 }
 const mainLayers = ["global", "role", "tag", "group", "contact"]
+
+/** Why an inherited rule is off for them: the exception that replaced it, or the layer that turned it off. */
+function ExceptedBy({ rule, by }: { rule: RuleView; by?: Source }) {
+  const { phrasing } = useStrings()
+  const all = useAllRules()
+  if (!by) return <small>{phrasing("Overridden", "被覆盖")}</small>
+  const ex = rule.excepted_by?.find((e) => e.scope === by.scope)
+  const exRule = ex && (all.data ?? []).find((r) => r.id === ex.rule_id)
+  return exRule
+    ? <a className="excepted-by" href={`#rules/${encodeURIComponent(by.scope)}/${encodeURIComponent(exRule.id)}`}>{phrasing(`Excepted by “${exRule.text}”`, `被『${exRule.text}』例外了`)}</a>
+    : <a className="excepted-by" href={`#rules/${encodeURIComponent(by.scope)}`}>{phrasing(`Turned off by ${by.name}`, `被「${by.name}」关掉了`)}</a>
+}
+
+/** A rule that stands in for a wider one in its layer. */
+function ExceptionTag({ of }: { of: string }) {
+  const { phrasing } = useStrings()
+  const all = useAllRules()
+  const r = (all.data ?? []).find((x) => x.id === of)
+  return <a className="chip when-tag exception-tag" href={r ? `#rules/${encodeURIComponent(r.scope)}/${encodeURIComponent(r.id)}` : undefined}>{phrasing("exception to: ", "例外：")}{r?.text ?? of}</a>
+}
 
 /** A rule that applies only when messages are sent as the user. */
 function WhenTag({ when }: { when?: string }) {
@@ -94,7 +114,7 @@ export function AllRulesLive({ id, name }: { id: string; name: string }) {
         return <div className={`rule-row ${status}`} key={rule.id}>
           {own ? <button type="button" className="rule-open" onClick={() => setEditing(rule)} aria-label={phrasing(`Edit: ${rule.text}`, `改：${rule.text}`)}>{text}<Pencil size={12} className="rule-open-icon" /></button>
             : <a className="rule-open" href={`#rules/${encodeURIComponent(source.scope)}/${encodeURIComponent(rule.id)}`} title={phrasing("Open where this rule is kept", "去改这条规矩")}>{text}<ArrowUpRight size={12} className="rule-open-icon" /></a>}
-          {status === "overridden" && <small>{by ? phrasing(`Turned off by ${by.name}`, `被「${by.name}」关掉了`) : phrasing("Overridden", "被覆盖")}</small>}
+          {status === "overridden" && <ExceptedBy rule={rule} by={by} />}
           {status === "off" && <><small className="off-mark">{phrasing("Turned off for them", "对 TA 关掉了")}</small>
             <Button className="subtle" onClick={() => void toggle(rule, true)}><RotateCcw size={12} />{phrasing("Turn back on", "恢复")}</Button></>}
           {status === "active" && rule.can_turn_off && !own && <Button className="subtle rule-off" onClick={() => void toggle(rule, false)}>{phrasing("Turn off for them", "对 TA 关掉")}</Button>}
@@ -236,8 +256,10 @@ function SettingDialog({ contact, name, setting, onClose }: { contact: string; n
 export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: RuleView; onClose: () => void }) {
   const { phrasing } = useStrings()
   const refresh = useRefresh()
-  const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts()
-  const [form, setForm] = useState({ text: rule?.text ?? "", kind: rule?.kind ?? "must" as Kind, scope: rule?.scope ?? scope, why: rule?.why ?? "" })
+  const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), all = useAllRules()
+  const [form, setForm] = useState({ text: rule?.text ?? "", kind: rule?.kind ?? "must" as Kind, scope: rule?.scope ?? scope, why: rule?.why ?? "", exception_of: rule?.exception_of ?? "" })
+  // After the dry run: a possible conflict to decide on, or a must-hold rule about to be turned off.
+  const [step, setStep] = useState<{ conflicts?: { rule_id: string; text: string }[]; warning?: string }>()
   const [error, setError] = useState<unknown>()
   const members = useMembers(form.scope)
   const scopes = [{ id: "global", name: phrasing("Everyone", "所有人") },
@@ -245,13 +267,48 @@ export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: Rul
     ...(tags.data ?? []).map((t) => ({ id: `tag:${t.name}`, name: `${phrasing("Tag", "标签")} · ${t.name}` })),
     ...(groups.data ?? []).map((g) => ({ id: `group:${g.id}`, name: `${phrasing("Chat", "群")} · ${g.name}` })),
     ...(contacts.data ?? []).map((c) => ({ id: `contact:${c.id}`, name: `${phrasing("Only for", "只对")} ${c.name}` }))]
-  const save = async () => {
+  const scopeName = (id: string) => id === "global" ? phrasing("Everyone", "所有人") : (scopes.find((x) => x.id === id)?.name ?? id)
+  // Wider rules still on in this layer: what this one can be an exception to.
+  const off = new Set((members.data?.turned_off ?? []).map((r) => r.id))
+  const wider = (all.data ?? []).filter((r) => scopeRank(r.scope) < scopeRank(form.scope) && r.id !== rule?.id && (!off.has(r.id) || r.id === form.exception_of))
+  const ruleName = (id: string) => { const r = (all.data ?? []).find((x) => x.id === id); return r ? `${scopeName(r.scope)} · ${r.text}` : id }
+  const body = (exceptionOf = form.exception_of) => ({ text: form.text.trim(), kind: form.kind, scope: form.scope, ...(form.why.trim() ? { why: form.why.trim() } : {}), ...(exceptionOf ? { exception_of: exceptionOf } : {}) })
+  const send = (b: object, flags = "") => rule ? write(`rules/${encodeURIComponent(rule.id)}${flags}`, "PATCH", b) : write(`rules${flags}`, "POST", b)
+  // A dry run answers with what would change; warning and maybe_conflicts may sit under details.
+  const preview = async (b: object) => {
+    const a = await (rule ? write<RuleAnswer & { details?: RuleAnswer }>(`rules/${encodeURIComponent(rule.id)}`, "PATCH", b, true) : write<RuleAnswer & { details?: RuleAnswer }>("rules", "POST", b, true))
+    return { warning: a.warning ?? a.details?.warning, maybe_conflicts: a.maybe_conflicts?.length ? a.maybe_conflicts : a.details?.maybe_conflicts }
+  }
+  const finish = async (b: object, confirm = false) => { await send(b, confirm ? "?confirm=1" : ""); await refresh(); onClose() }
+  const save = async (exceptionOf = form.exception_of, keepBoth = false) => {
     setError(undefined)
-    const body = { text: form.text.trim(), kind: form.kind, scope: form.scope, ...(form.why.trim() ? { why: form.why.trim() } : {}) }
-    try { await (rule ? write(`rules/${encodeURIComponent(rule.id)}`, "PATCH", body) : write("rules", "POST", body)); await refresh(); onClose() } catch (e) { setError(e) }
+    try {
+      const b = body(exceptionOf)
+      const dry = await preview(b)
+      if (!exceptionOf && !keepBoth && dry.maybe_conflicts?.length) { setStep({ conflicts: dry.maybe_conflicts }); return }
+      if (exceptionOf && dry.warning) { setForm({ ...form, exception_of: exceptionOf }); setStep({ warning: dry.warning }); return }
+      await finish(b)
+    } catch (e) { setError(e) }
   }
   const count = members.data?.count ?? 0
-  return <Modal open onOpenChange={(o) => !o && onClose()} title={rule ? phrasing("Edit the rule", "改这条规矩") : phrasing("Add a rule", "加一条规矩")} footer={<>
+  const title = rule ? phrasing("Edit the rule", "改这条规矩") : phrasing("Add a rule", "加一条规矩")
+  if (step?.conflicts) return <Modal open onOpenChange={(o) => !o && onClose()} title={title} footer={<>
+    <Button onClick={() => void save("", true)}>{phrasing("Keep both", "两条都留着")}</Button>
+    <Button className="primary" onClick={() => void save(step.conflicts![0].rule_id)}>{phrasing("Turn it off (exception)", "关掉它（例外）")}</Button></>}>
+    {step.conflicts.map((c) => <p className="notice warning-note" role="note" key={c.rule_id}>{phrasing(
+      `This may conflict with “${ruleName(c.rule_id)}”. As it stands both apply, and checks still block. Turn that one off in this layer?`,
+      `这条可能和『${ruleName(c.rule_id)}』冲突。现在两条都会生效，检查时还是会拦。要不要把它在这一层关掉？`)}</p>)}
+    {error != null && <ErrorNotice error={error} />}
+  </Modal>
+  if (step?.warning) return <Modal open onOpenChange={(o) => !o && onClose()} title={title} footer={<>
+    <Button onClick={() => setStep(undefined)}>{phrasing("Back", "返回")}</Button>
+    <Button className="danger" onClick={() => void finish(body(), true).catch(setError)}>{phrasing("Save as an exception", "确定，作为例外保存")}</Button></>}>
+    <p>{phrasing(`In “${scopeName(form.scope)}”, this turns off “${ruleName(form.exception_of)}”.`, `在「${scopeName(form.scope)}」这一层，会关掉『${ruleName(form.exception_of)}』。`)}</p>
+    <p className="notice warning-note" role="note">{step.warning}</p>
+    {members.data && <p className="muted">{phrasing(`Affects ${count}: `, `影响 ${count} 人：`)}{members.data.members.map((m) => m.name).join(phrasing(", ", "、"))}</p>}
+    {error != null && <ErrorNotice error={error} />}
+  </Modal>
+  return <Modal open onOpenChange={(o) => !o && onClose()} title={title} footer={<>
     <Button onClick={onClose}>{phrasing("Cancel", "取消")}</Button>
     <Button className="primary" disabled={!form.text.trim()} onClick={() => void save()}>{rule ? phrasing("Save", "保存") : phrasing("Add", "加上")}</Button></>}>
     <label className="edit-field"><span>{phrasing("In one sentence", "一句话")}</span><input autoFocus value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} /></label>
@@ -259,7 +316,11 @@ export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: Rul
       <div className="segments kind-choice" role="group" aria-label={phrasing("Kind", "类型")}>
         {(Object.keys(kindNames) as Kind[]).map((k) => <Button key={k} aria-pressed={form.kind === k} onClick={() => setForm({ ...form, kind: k })}>{phrasing(...kindNames[k])}</Button>)}
       </div></div>
-    <div className="edit-field"><span>{phrasing("Applies to", "挂在哪")}</span><ContextSelect label={phrasing("Applies to", "挂在哪")} empty="—" value={form.scope} choices={scopes} onChange={(s) => s && setForm({ ...form, scope: s })} /></div>
+    <div className="edit-field"><span>{phrasing("Applies to", "挂在哪")}</span><ContextSelect label={phrasing("Applies to", "挂在哪")} empty="—" value={form.scope} choices={scopes} onChange={(s) => s && setForm({ ...form, scope: s, exception_of: "" })} /></div>
+    {form.scope !== "global" && <div className="edit-field"><span>{phrasing("Exception to (optional)", "是哪条规矩的例外（可选）")}</span>
+      <ContextSelect label={phrasing("Exception to", "是哪条规矩的例外")} empty={phrasing("None", "不是例外")} value={form.exception_of}
+        choices={wider.map((r) => ({ id: r.id, name: `${scopeName(r.scope)} · ${r.text}` }))} onChange={(id) => setForm({ ...form, exception_of: id })} /></div>}
+    {form.exception_of && <p className="field-hint muted">{phrasing("Saving turns that rule off for everyone this one applies to; this rule takes its place.", "保存后，那条规矩对这一层的人关掉，由这条代替。")}</p>}
     <label className="edit-field"><span>{phrasing("Why (optional)", "为什么（可选）")}</span><input value={form.why} placeholder={phrasing("Helps you remember later", "以后回头看时有用")} onChange={(e) => setForm({ ...form, why: e.target.value })} /></label>
     {!form.scope.startsWith("contact:") && members.data && <div className="notice impact" role="note"><div>
       <b>{phrasing(`Affects ${count} ${count === 1 ? "person" : "people"}`, `会影响 ${count} 个人`)}</b>
@@ -268,6 +329,7 @@ export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: Rul
     {error != null && <ErrorNotice error={error} />}
   </Modal>
 }
+type RuleAnswer = { warning?: string; maybe_conflicts?: { rule_id: string; text: string; reason: string }[] }
 
 /** One scope's rules with add, edit and delete. */
 export function ScopeRules({ scope, title, action, focus }: { scope: string; title: ReactNode; action?: ReactNode; focus?: string }) {
@@ -281,7 +343,7 @@ export function ScopeRules({ scope, title, action, focus }: { scope: string; tit
   useEffect(() => { focused.current?.scrollIntoView({ block: "center" }) }, [focus, list.length])
   return <section className="panel scope-rules">
     <h3>{title}{action}<span className="ml-auto flex items-center gap-1">{scope === "global" && <RestoreDefaults />}<Button className="subtle" onClick={() => setEditing("new")}><Plus size={13} />{phrasing("Add a rule", "加一条")}</Button></span></h3>
-    {list.map((r) => <div className={`rule-row ${r.id === focus ? "focused" : ""}`} key={r.id} ref={r.id === focus ? focused : undefined} aria-current={r.id === focus ? "true" : undefined}><KindTag kind={r.kind} /><span>{r.text}{r.why && <small className="rule-why">{r.why}</small>}<WhenTag when={r.when} /></span>
+    {list.map((r) => <div className={`rule-row ${r.id === focus ? "focused" : ""}`} key={r.id} ref={r.id === focus ? focused : undefined} aria-current={r.id === focus ? "true" : undefined}><KindTag kind={r.kind} /><span>{r.text}{r.why && <small className="rule-why">{r.why}</small>}<WhenTag when={r.when} />{r.exception_of && <ExceptionTag of={r.exception_of} />}</span>
       {<span className="flex gap-1 row-actions">
         <Button className="icon-button" aria-label={phrasing(`Edit: ${r.text}`, `改：${r.text}`)} onClick={() => setEditing(r)}><Pencil size={13} /></Button>
         <Button className="icon-button" aria-label={phrasing(`Delete: ${r.text}`, `删除：${r.text}`)} onClick={() => setRemoving(r)}><Trash2 size={13} /></Button></span>}
@@ -320,14 +382,17 @@ function RestoreDefaults() {
 function RemoveRule({ rule, onClose, onDone }: { rule: RuleView; onClose: () => void; onDone: () => Promise<unknown> }) {
   const { phrasing } = useStrings()
   const path = `rules/${encodeURIComponent(rule.id)}`
-  const [preview, setPreview] = useState<{ turned_off_for: string[] }>()
+  const [preview, setPreview] = useState<{ turned_off_for: string[]; hint?: string; details?: { hint?: string } }>()
+  const [reopen, setReopen] = useState(true)
   const [error, setError] = useState<unknown>()
   useEffect(() => { write<{ turned_off_for: string[] }>(path, "DELETE", undefined, true).then(setPreview, setError) }, [path])
   return <Modal open onOpenChange={(o) => !o && onClose()} title={phrasing("Delete this rule?", "删除这条规矩？")} footer={<>
     <Button onClick={onClose}>{phrasing("Keep", "不删了")}</Button>
-    <Button className="danger" disabled={!preview} onClick={() => void write(path, "DELETE").then(async () => { await onDone(); onClose() }, setError)}><Trash2 size={14} />{phrasing("Delete", "删除")}</Button></>}>
+    <Button className="danger" disabled={!preview} onClick={() => void write(rule.exception_of && reopen ? `${path}?reopen=1` : path, "DELETE").then(async () => { await onDone(); onClose() }, setError)}><Trash2 size={14} />{phrasing("Delete", "删除")}</Button></>}>
     <p><KindTag kind={rule.kind} /> {rule.text}</p>
     {strict.includes(rule.kind) && <p className="notice warning-note" role="note">{strictWarning(phrasing, rule.kind, true, rule.affects)}</p>}
+    {rule.exception_of && <label className="check-row"><input type="checkbox" checked={reopen} onChange={(e) => setReopen(e.target.checked)} />
+      <span>{phrasing("Turn the rule it stood in for back on in this layer", "同时在这一层重新打开它代替的那条规矩")}</span></label>}
     <p className="muted">{phrasing(`It applies to ${rule.affects} ${rule.affects === 1 ? "person" : "people"}.`, `它现在对 ${rule.affects} 个人生效。`)}
       {!!preview?.turned_off_for.length && phrasing(` It is also cleared from ${preview.turned_off_for.length} people's “turned off” list.`, `也会从 ${preview.turned_off_for.length} 个人的「关掉」列表里去掉。`)}</p>
     {error != null && <ErrorNotice error={error} />}
@@ -383,7 +448,68 @@ function LayerDetail({ scope, name, focus }: { scope: string; name: string; focu
     <header className="layer-head"><div>{type !== "global" && <span className={`source-kind ${type}`}>{phrasing(...(layerNames[type] ?? [type, type]))}</span>}<h2>{name}</h2>
       <p className="muted">{members.data ? phrasing(`Affects ${members.data.count}: `, `影响 ${members.data.count} 人：`) + members.data.members.map((m) => m.name).join(phrasing(", ", "、")) : ""}</p></div></header>
     <ScopeRules scope={scope} title={phrasing("Rules", "规矩")} focus={focus} />
+    {["role", "tag", "group"].includes(type) && <LayerExceptions scope={scope} name={name} />}
   </>
+}
+
+/** The wider rules a layer turns off, to turn back on; and turning one more off. */
+function LayerExceptions({ scope, name }: { scope: string; name: string }) {
+  const { phrasing } = useStrings()
+  const members = useMembers(scope)
+  const all = useAllRules()
+  const refresh = useRefresh()
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const off = members.data?.turned_off ?? []
+  const exceptionRule = (id: string) => (all.data ?? []).find((r) => r.scope === scope && r.exception_of === id)
+  const reopen = (id: string) => { setError(undefined); write(`layers/${encodeURIComponent(scope)}/rules/${encodeURIComponent(id)}/off`, "DELETE").then(refresh, setError) }
+  return <section className="panel layer-exceptions" aria-labelledby="layer-exceptions">
+    <h3 id="layer-exceptions">{phrasing("Exceptions in this layer", "这一层的例外")}<span className="muted">{phrasing("wider rules turned off here", "在这一层关掉的宽规矩")}</span>
+      <Button className="subtle ml-auto" onClick={() => setAdding(true)}><Plus size={13} />{phrasing("Make an exception…", "在这一层例外…")}</Button></h3>
+    {off.map((r) => { const by = exceptionRule(r.id)
+      return <div className="rule-row turned-off" key={r.id}><KindTag kind={r.kind} /><span className="rule-text"><s>{r.text}</s>
+        {by && <small className="rule-why">{phrasing("replaced here by: ", "这一层改为：")}<a className="directory-link" href={`#rules/${encodeURIComponent(scope)}/${encodeURIComponent(by.id)}`}>{by.text}</a></small>}</span>
+        <Button className="subtle" onClick={() => reopen(r.id)}><RotateCcw size={12} />{phrasing("Turn back on", "重新打开")}</Button></div> })}
+    {members.isSuccess && !off.length && <p className="rule-row muted">{phrasing("Every wider rule applies here.", "更宽的规矩在这一层都生效。")}</p>}
+    {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
+    {adding && <ExceptionDialog scope={scope} name={name} onClose={() => setAdding(false)} />}
+  </section>
+}
+
+/** Turn a wider rule off for a whole layer; rules that must hold are confirmed with who it affects. */
+function ExceptionDialog({ scope, name, onClose }: { scope: string; name: string; onClose: () => void }) {
+  const { phrasing } = useStrings()
+  const all = useAllRules(), members = useMembers(scope)
+  const refresh = useRefresh()
+  const [rule, setRule] = useState("")
+  const [preview, setPreview] = useState<{ warning?: string; people: { name: string }[]; affects: number }>()
+  const [error, setError] = useState<unknown>()
+  const off = new Set((members.data?.turned_off ?? []).map((r) => r.id))
+  const wider = (all.data ?? []).filter((r) => scopeRank(r.scope) < scopeRank(scope) && !off.has(r.id))
+  const path = (id: string) => `layers/${encodeURIComponent(scope)}/rules/${encodeURIComponent(id)}/off`
+  useEffect(() => {
+    setPreview(undefined); setError(undefined)
+    if (!rule) return
+    write<Record<string, unknown>>(path(rule), "POST", undefined, true).then((a) => {
+      const d = { ...a, ...(a.details as object ?? {}) } as { warning?: string; people?: { name: string }[]; affects?: number }
+      setPreview({ warning: d.warning, people: d.people ?? [], affects: d.affects ?? 0 })
+    }, setError)
+  }, [rule]) // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = wider.find((r) => r.id === rule)
+  const apply = async () => {
+    try { await write(`${path(rule)}?confirm=1`, "POST"); await refresh(); onClose() } catch (e) { setError(e) }
+  }
+  return <Modal open onOpenChange={(o) => !o && onClose()} title={phrasing(`An exception for ${name}`, `在「${name}」这一层例外`)} footer={<>
+    <Button onClick={onClose}>{phrasing("Cancel", "取消")}</Button>
+    <Button className={chosen && strict.includes(chosen.kind) ? "danger" : "primary"} disabled={!preview} onClick={() => void apply()}>{phrasing("Turn it off here", "在这一层关掉")}</Button></>}>
+    <div className="edit-field"><span>{phrasing("Rule", "规矩")}</span>
+      <ContextSelect label={phrasing("Rule to turn off", "要关掉的规矩")} empty={phrasing("Choose a rule", "选一条规矩")} value={rule}
+        choices={wider.map((r) => ({ id: r.id, name: `${r.scope === "global" ? phrasing("Everyone", "所有人") : r.source.name} · ${r.text}` }))} onChange={setRule} /></div>
+    {chosen && <p><KindTag kind={chosen.kind} /> {chosen.text}</p>}
+    {preview?.warning && <p className="notice warning-note" role="note">{preview.warning}</p>}
+    {preview && <p className="muted">{phrasing(`Turned off for ${preview.affects}: `, `会对 ${preview.affects} 人关掉：`)}{preview.people.map((p) => p.name).join(phrasing(", ", "、"))}</p>}
+    {error != null && <ErrorNotice error={error} />}
+  </Modal>
 }
 
 function TagsDialog({ onClose }: { onClose: () => void }) {

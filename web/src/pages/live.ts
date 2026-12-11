@@ -10,6 +10,10 @@ export type RuleView = {
   auto_check: boolean; can_turn_off: boolean; affects: number
   /** as_user: applies only to messages sent as the user */
   when?: string
+  /** the wider rule this one turns off in its layer */
+  exception_of?: string
+  /** narrower rules that turn this one off in their layer */
+  excepted_by?: { rule_id: string; scope: string }[]
 }
 export type PersonRef = { id: string; name: string; has_avatar: boolean }
 export type PersonRules = {
@@ -19,7 +23,7 @@ export type PersonRules = {
   knobs: { path: string; value: unknown; source: Source; overridden?: { value: unknown; source: Source }[] }[]
 }
 export type TagView = { name: string; description: string; members: number; rules: number; knobs: boolean }
-export type Members = { scope: string; source: Source; count: number; members: PersonRef[] }
+export type Members = { scope: string; source: Source; count: number; members: PersonRef[]; turned_off?: RuleView[] }
 
 const get = <T,>(path: string) => ({ queryKey: [path], queryFn: ({ signal }: { signal: AbortSignal }) => api<T>(path, signal) })
 export const useContacts = () => useQuery(get<Contact[]>("contacts"))
@@ -47,4 +51,10 @@ export function useSetup() {
     queryKey: ["setup"], retry: false, staleTime: 60_000, refetchOnWindowFocus: false,
     queryFn: ({ signal }) => api<SetupView>("setup", signal).catch((e) => { if (e instanceof RequestError && e.code === "not_found") return null; throw e }),
   })
+}
+
+/** How wide a scope is: a rule can be an exception only to a wider one. */
+export function scopeRank(scope: string) {
+  const layer = scope.split(":")[0]
+  return ({ global: 0, locale: 1, familiarity: 1, attr: 1, role: 2, tag: 3, group: 4, contact: 5 } as Record<string, number>)[layer] ?? 9
 }

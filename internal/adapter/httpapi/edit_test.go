@@ -553,7 +553,13 @@ func TestLayerExceptions(t *testing.T) {
 	if !found {
 		t.Fatalf("no_secrets not overridden by the tag: %+v", pr)
 	}
+	if b := post("GET", "/api/scopes/tag:可以收密码/members", "", 200); !strings.Contains(b, `"turned_off":[{"id":"no_secrets"`) {
+		t.Fatalf("the layer's exceptions: %s", b)
+	}
 	post("DELETE", "/api/layers/tag:可以收密码/rules/no_secrets/off", "", 200)
+	if b := post("GET", "/api/scopes/tag:可以收密码/members", "", 200); !strings.Contains(b, `"turned_off":[]`) {
+		t.Fatalf("no exceptions left: %s", b)
+	}
 	post("POST", "/api/layers/global/rules/no_secrets/off", "", 400)
 
 	// The same as an exception rule, with the conflict hint before it.

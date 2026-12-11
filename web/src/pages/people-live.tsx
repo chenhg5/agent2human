@@ -48,7 +48,6 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
       <div className="list-header">
         <div className="list-top">
           <SearchField label={phrasing("Search people and chats", "搜索人和群")} value={query} onChange={setQuery} />
-          <Button className="icon-button" aria-label={phrasing("New contact", "新建联系人")} title={phrasing("New contact", "新建联系人")} onClick={() => setCreating(true)}><UserPlus size={16} /></Button>
           {fold}
         </div>
         <div className="people-filters" role="group" aria-label={phrasing("Filter", "筛选")}>
@@ -81,6 +80,7 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
         {tab === "chats" && !chats.length && people.length > 0 && <button type="button" className="link-button other-tab-hint" onClick={() => setTab("people")}>{phrasing(`No chats match; ${people.length} people do`, `没有符合的群；有 ${people.length} 个人符合`)}</button>}
         {!people.length && !chats.length && <p className="muted px-3 py-4">{phrasing("Nobody matches.", "没有符合的人。")}</p>}
       </div>
+      <div className="list-footer"><Button className="list-add" onClick={() => setCreating(true)}><UserPlus size={15} />{phrasing("New contact", "新建联系人")}</Button></div>
     </div>}>
     {active ? <PersonLive key={active.id} contact={active} catalog={catalog} platforms={platforms} onGone={() => onSelect("")} />
       : activeGroup ? <GroupLive key={activeGroup.id} group={activeGroup} catalog={catalog} onPerson={onSelect} />
@@ -151,7 +151,7 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
       <div><h2>{contact.name}</h2><p>{[contact.title, contact.org].filter(Boolean).join(" · ")}</p>
         <div className="contact-tags">{contact.tags.map((tag) => <span className="chip" key={tag}><TagIcon size={11} />{tag}</span>)}</div></div>
       {!editing && <div className="contact-edit-button flex gap-2"><Button onClick={() => setEditing(true)}><Pencil size={14} />{phrasing("Edit", "编辑")}</Button>
-        <Button className="icon-button" aria-label={phrasing(`Delete ${contact.name}`, `删除${contact.name}`)} onClick={() => setDeleting(true)}><Trash2 size={15} /></Button></div>}
+        <Button aria-label={phrasing(`Delete ${contact.name}`, `删除${contact.name}`)} onClick={() => setDeleting(true)}><Trash2 size={14} />{phrasing("Delete", "删除")}</Button></div>}
     </header>
     {editing ? <ContactEditor contact={contact} data={catalog} onDone={() => setEditing(false)} /> : <>
       <div className="person-facts">
