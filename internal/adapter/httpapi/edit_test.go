@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -724,4 +726,24 @@ func TestDigestRoute(t *testing.T) {
 		t.Fatalf("risky change: %v\n%s", r, d.Text)
 	}
 	do(t, c, "GET", base+"/api/digest?since=lately", "", "", "", 400)
+}
+
+// GET /api/meta says which a2h runs and, from the last new-version check,
+// whether a newer one is out.
+func TestMetaRoute(t *testing.T) {
+	entry, base, svc := startTestServer(t) // a test build: no version
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	_, body := do(t, c, "GET", base+"/api/meta", "", "", "", 200)
+	if !strings.Contains(body, `"version":`) || !strings.Contains(body, `"update_available":false`) {
+		t.Fatalf("meta: %s", body)
+	}
+	cache := `{"checked_at":"2026-01-01T00:00:00Z","latest":"v0.8.0","highlights":"Self-update."}`
+	if err := os.WriteFile(filepath.Join(svc.Home, app.UpdateFile), []byte(cache), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, body = do(t, c, "GET", base+"/api/meta", "", "", "", 200)
+	if !strings.Contains(body, `"latest":"v0.8.0"`) || !strings.Contains(body, `"update_available":true`) || !strings.Contains(body, `"highlights":"Self-update."`) {
+		t.Fatalf("meta: %s", body)
+	}
 }

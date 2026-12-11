@@ -243,6 +243,16 @@ not proof: record honestly what they said.
   first, with a link to To do. a2h does not schedule it and never sends anything by itself; you decide when, they
   decide whether.
 
+## A new a2h version
+
+`brief get`, `draft check` and `setup status` may carry `notices: [{code: "update_available", current, latest,
+message}]` (at most once a day per version; `a2h version` shows `latest` and `update_available` too). When you see
+one, finish the task at hand, then tell your human in their language that a2h `latest` is out and the gist from
+`message` (one or two sentences), and ask whether to update. Only after a clear yes run `a2h self-update`; report
+`from`, `to` and `skills_updated` (the skills you are reading are refreshed too; reload them). Never update
+silently, never downgrade unless they ask (`--version vX.Y.Z --yes`). If it fails with `retryable: true`, nothing
+changed: try once more later or tell them.
+
 ## Hard rules
 
 - Never send a message whose check is not `ok` (exit 0, after `draft judge` when it was `21`), and never skip

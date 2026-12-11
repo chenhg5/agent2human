@@ -10,7 +10,9 @@ func commandTable(a *App) []*Command {
 		uiCommand(),
 		helpCommand(a),
 		digestCommand(),
+		selfUpdateCommand(),
 	}
+	cmds = append(cmds, skillsCommands()...)
 	cmds = append(cmds, uiControlCommands()...)
 	cmds = append(cmds, policyCommands()...)
 	cmds = append(cmds, catalogCommands()...)

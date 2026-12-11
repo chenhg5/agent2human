@@ -19,6 +19,7 @@ type Error struct {
 	Message    string
 	Suggestion string
 	Details    any
+	Retryable  bool // the same call may work later (a network failure)
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Message }
@@ -45,4 +46,12 @@ func Conflict(code, suggestion, format string, args ...any) *Error {
 // Internal wraps an unexpected error.
 func Internal(err error, suggestion string) *Error {
 	return &Error{Kind: KindInternal, Code: "internal", Message: err.Error(), Suggestion: suggestion}
+}
+
+// Unavailable is a failure that may go away on its own (the network, a
+// download): retryable, and nothing was changed.
+func Unavailable(code, suggestion, format string, args ...any) *Error {
+	e := newErr(KindInternal, code, suggestion, format, args...)
+	e.Retryable = true
+	return e
 }

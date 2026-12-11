@@ -29,4 +29,12 @@ a2h ui stop
 
 More in [examples/README.md](../examples/README.md). For agents, install the skill in [skills/a2h-communicate](../skills/a2h-communicate/SKILL.md): it teaches find, brief, draft, check, hand over.
 
+Install the skills for your agent and keep a2h current (the skills are updated with it):
+
+```sh
+a2h skills install --target claude           # or codex, or a directory
+a2h self-update --check                      # newer release? a2h also checks once a day in the background
+a2h self-update                              # verified against the release checksums, replaced in place
+```
+
 Useful anytime: `a2h --help`, `a2h <noun> --help`, `a2h schema`.

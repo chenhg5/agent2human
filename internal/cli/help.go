@@ -47,11 +47,10 @@ func (a *App) rootHelp() string {
 	}
 	b.WriteString("\n")
 	writeFlags(&b, "Global flags", GlobalFlags)
-	b.WriteString("\nExit codes:\n")
+	b.WriteString("\nExit codes (output: JSON on stdout when not a terminal; errors are JSON on stderr):\n")
 	for _, e := range ExitCodes {
 		fmt.Fprintf(&b, "  %-3d %s\n", e.Code, e.Meaning)
 	}
-	b.WriteString("\nOutput: JSON on stdout when not a terminal; errors are JSON on stderr.\n")
 	return b.String()
 }
 

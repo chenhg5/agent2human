@@ -57,6 +57,10 @@ type VersionInfo struct {
 	Go            string `json:"go"`
 	SchemaVersion int    `json:"schema_version"`
 	PolicyFormat  int    `json:"policy_format"`
+	// Latest and UpdateAvailable come from the last new-version check
+	// (at most daily, in the background; off with A2H_NO_UPDATE_CHECK=1).
+	Latest          string `json:"latest,omitempty"`
+	UpdateAvailable bool   `json:"update_available"`
 }
 
 func versionCommand(a *App) *Command {
@@ -65,16 +69,25 @@ func versionCommand(a *App) *Command {
 		Summary:   "Show the a2h version, database schema version and policy format version",
 		Examples:  []Example{{"a2h version", ""}, {"a2h version --format text", "human-readable"}},
 		ExitCodes: []int{ExitOK},
-		Output:    "{version, commit, date, go, schema_version, policy_format}",
+		Output:    "{version, commit, date, go, schema_version, policy_format, latest, update_available}",
 		Run: func(*Context) (any, error) {
 			version, commit, date := buildVersion()
+			var latest string
+			var available bool
+			if svc, err := a.service(); err == nil && !a.updateChecksOff() {
+				a.maybeCheckForUpdate(svc)
+				st := svc.UpdateStatus()
+				latest, available = st.Latest, st.UpdateAvailable
+			}
 			return VersionInfo{
-				Version:       version,
-				Commit:        commit,
-				Date:          date,
-				Go:            runtime.Version(),
-				SchemaVersion: len(a.Stores.Migrations()),
-				PolicyFormat:  policy.FormatVersion,
+				Latest:          latest,
+				UpdateAvailable: available,
+				Version:         version,
+				Commit:          commit,
+				Date:            date,
+				Go:              runtime.Version(),
+				SchemaVersion:   len(a.Stores.Migrations()),
+				PolicyFormat:    policy.FormatVersion,
 			}, nil
 		},
 	}

@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -29,6 +30,14 @@ type Service struct {
 	// agreed in a conversation. Both go into the records of what is
 	// decided (policy versions, approvals): a trail, not proof.
 	Via, Said string
+	// Releases and Bin serve a2h self-update and the new-version check;
+	// SkillFiles holds the skills built into this binary (skills/). Any
+	// may be nil: the commands that need them then fail.
+	Releases   port.Releases
+	Bin        port.SelfBinary
+	SkillFiles fs.FS
+	// GOOS and GOARCH pick the release package; runtime values when empty.
+	GOOS, GOARCH string
 }
 
 // DBPath is the database file of this home.

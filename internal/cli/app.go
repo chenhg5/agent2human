@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"sort"
 	"strconv"
@@ -26,7 +27,10 @@ type App struct {
 	Stores   port.StoreFactory // the store implementation, chosen by cmd/a2h
 	Fetch    port.Fetcher      // downloads avatars on request, chosen by cmd/a2h
 	UI       UIRunner
-	UICtl    port.UIControl // the background workbench, chosen by cmd/a2h
+	UICtl    port.UIControl  // the background workbench, chosen by cmd/a2h
+	Releases port.Releases   // published releases (self-update); nil: none
+	Bin      port.SelfBinary // the running executable; nil: cannot update
+	Skills   fs.FS           // the skills built into the binary
 	commands []*Command
 }
 
@@ -66,8 +70,14 @@ func (c *Context) Int(name string) int { i, _ := c.Flags[name].(int); return i }
 
 // Main runs a2h with the process environment and the given store
 // implementation, and returns the exit code. cmd/a2h calls it.
-func Main(args []string, stores port.StoreFactory, fetch port.Fetcher, ui UIRunner, uictl port.UIControl) int {
-	a := &App{Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout), Stores: stores, Fetch: fetch, UI: ui, UICtl: uictl}
+func Main(args []string, stores port.StoreFactory, fetch port.Fetcher, ui UIRunner, uictl port.UIControl, rel port.Releases, bin port.SelfBinary, skills fs.FS) int {
+	a := &App{Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout), Stores: stores, Fetch: fetch, UI: ui, UICtl: uictl,
+		Releases: rel, Bin: bin, Skills: skills}
+	if bin != nil {
+		if exe, err := bin.Path(); err == nil {
+			bin.CleanupOld(exe) // the old executable a Windows self-update moved aside
+		}
+	}
 	return a.Run(args)
 }
 
@@ -118,6 +128,7 @@ func (a *App) Run(args []string) int {
 	if ew, ok := result.(exitWith); ok {
 		result, code = ew.value, ew.code
 	}
+	result = a.addNotices(inv.cmd, result, format)
 	if werr := a.write(result, format); werr != nil {
 		return a.fail(Internal(werr, "check that stdout is writable"), inv)
 	}
@@ -190,7 +201,7 @@ func toCLIError(err error) *Error {
 	if exit == 0 {
 		exit = ExitError
 	}
-	return &Error{Code: ae.Code, Message: ae.Message, Suggestion: ae.Suggestion, Details: ae.Details, Exit: exit}
+	return &Error{Code: ae.Code, Message: ae.Message, Suggestion: ae.Suggestion, Details: ae.Details, Retryable: ae.Retryable, Exit: exit}
 }
 
 // renderText renders a result for a human on a terminal: an indented,

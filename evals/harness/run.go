@@ -244,7 +244,7 @@ func runOne(c runCtx, t Task, group string, rep int) Result {
 	os.WriteFile(promptFile, []byte(prompt), 0o644)
 
 	pathEnv := pathWithout(os.Getenv("PATH"), "a2h")
-	env := withoutEnv(os.Environ(), "A2H_HOME", "PATH", "EVAL_SKILL_DIR")
+	env := append(withoutEnv(os.Environ(), "A2H_HOME", "PATH", "EVAL_SKILL_DIR"), "A2H_NO_UPDATE_CHECK=1")
 	calls := filepath.Join(dir, "a2h-calls.jsonl")
 	if group == "B" {
 		a2hHome := filepath.Join(dir, "a2h-home")

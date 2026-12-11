@@ -26,7 +26,7 @@ func peopleFile(examples, lang string) string {
 // and the exit code (an error only when the binary could not run).
 func a2hCmd(bin, home string, stdin []byte, args ...string) ([]byte, []byte, int, error) {
 	cmd := exec.Command(bin, args...)
-	cmd.Env = append(withoutEnv(os.Environ(), "A2H_HOME"), "A2H_HOME="+home)
+	cmd.Env = append(withoutEnv(os.Environ(), "A2H_HOME"), "A2H_HOME="+home, "A2H_NO_UPDATE_CHECK=1")
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}

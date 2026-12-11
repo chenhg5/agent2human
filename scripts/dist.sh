@@ -23,6 +23,7 @@ for dir in bin/a2h_*_*; do
 	mkdir -p "$stage/docs"
 	cp "$root/docs/ui.md" "$root/docs/ui.zh-CN.md" "$root/docs/contacts.md" "$root/docs/contacts.zh-CN.md" "$root/docs/records.md" "$root/docs/records.zh-CN.md" "$stage/docs/"
 	cp -R "$root/skills" "$stage/skills"
+	rm -f "$stage/skills/"*.go # the embed file is for the binary, not the package
 	cp -R "$root/examples" "$stage/examples"
 	case "$platform" in
 	windows_*) (cd stage && zip -qr "../$name.zip" "$name") ;;

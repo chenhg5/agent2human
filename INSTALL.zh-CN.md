@@ -2,7 +2,7 @@
 
 [English](INSTALL.md)
 
-在 Agent 运行的机器上，用 POSIX shell（Linux、macOS 或 WSL）执行下面的命令。命令都不需要交互。请在同一个 shell 里做完全部步骤，这样导出的环境变量一直有效。
+在 Agent 运行的机器上，用 POSIX shell（Linux、macOS 或 WSL）执行下面的命令；原生 Windows 请看第 2 步里的 PowerShell 函数。命令都不需要交互。请在同一个 shell 里做完全部步骤，这样导出的环境变量一直有效。
 
 ## 1. 检查前置条件
 
@@ -20,7 +20,7 @@ if command -v make >/dev/null 2>&1; then make --version; fi
 
 ### 下载预编译二进制
 
-每个 [GitHub Release](https://github.com/chenhg5/agent2human/releases) 都附有 Linux、macOS、Windows（amd64 和 arm64）的预编译二进制，以及一份 `checksums.txt`。下面的函数会按本机系统和架构选包、校验 SHA-256，再把 `a2h` 装到 `~/.local/bin`。安装包里还带有 `skills/` 和 `examples/`，所以函数会顺便设置 `A2H_SRC`，供第 4、5 步使用。Windows 请直接从 Release 页面下载 `.zip`。
+每个 [GitHub Release](https://github.com/chenhg5/agent2human/releases) 都附有 Linux、macOS、Windows（amd64 和 arm64）的预编译二进制，以及一份 `checksums.txt`。下面的函数会按本机系统和架构选包、校验 SHA-256，再把 `a2h` 装到 `~/.local/bin`。安装包里还带有 `skills/` 和 `examples/`，所以函数会顺便设置 `A2H_SRC`，供第 5 步使用。Windows 请用下面的 PowerShell 函数。
 
 ```sh
 a2h_install() {
@@ -53,6 +53,42 @@ a2h_install && command -v a2h && a2h version --format json
 ```
 
 校验那一行应该以 `OK` 结尾，`command -v` 应该指向 `~/.local/bin/a2h`，`a2h version` 应该显示发布的版本号。要装别的版本，设置 `A2H_VERSION` 即可。如果新开的 shell 里 `~/.local/bin` 不在 `PATH` 中，请把它加到 shell 的配置文件里。
+
+### Windows（PowerShell）
+
+在 PowerShell 5.1 及以上版本里做同样的事：按本机架构选包、校验 SHA-256，再把 `a2h.exe` 装到 `%LOCALAPPDATA%\Programs\a2h`。
+
+```powershell
+function a2h_install {
+  $version = if ($env:A2H_VERSION) { $env:A2H_VERSION } else { "v0.7.0" }
+  $base = if ($env:A2H_BASE_URL) { $env:A2H_BASE_URL } else { "https://github.com/chenhg5/agent2human/releases/download/$version" }
+  $arch = switch ($env:PROCESSOR_ARCHITECTURE) { "AMD64" { "amd64" } "ARM64" { "arm64" } default { throw "unsupported architecture $env:PROCESSOR_ARCHITECTURE" } }
+  $name = "a2h_$($version.TrimStart('v'))_windows_$arch"
+  $dir = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
+  New-Item -ItemType Directory -Path $dir | Out-Null
+  Invoke-WebRequest -UseBasicParsing -Uri "$base/$name.zip" -OutFile "$dir\$name.zip"
+  Invoke-WebRequest -UseBasicParsing -Uri "$base/checksums.txt" -OutFile "$dir\checksums.txt"
+  $line = Select-String -Path "$dir\checksums.txt" -Pattern " $name.zip$" | Select-Object -First 1
+  if (-not $line) { throw "no checksum for $name.zip" }
+  $want = ($line.Line -split '\s+')[0]
+  $got = (Get-FileHash -Algorithm SHA256 "$dir\$name.zip").Hash
+  if ($got -ne $want) { throw "checksum mismatch for $name.zip" }
+  "$name.zip: OK"
+  Expand-Archive -Path "$dir\$name.zip" -DestinationPath $dir
+  $bin = Join-Path $env:LOCALAPPDATA "Programs\a2h"
+  New-Item -ItemType Directory -Force -Path $bin | Out-Null
+  Copy-Item "$dir\$name\a2h.exe" "$bin\a2h.exe" -Force
+  $env:Path = "$bin;$env:Path"
+  $env:A2H_SRC = "$dir\$name"
+  if (-not ([Environment]::GetEnvironmentVariable("Path", "User") -split ';' -contains $bin)) {
+    "Add $bin to your user PATH for new shells:"
+    "  [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';$bin', 'User')"
+  }
+}
+a2h_install; Get-Command a2h; a2h version --format json
+```
+
+校验后应该输出 `OK`，`Get-Command` 应该指向 `%LOCALAPPDATA%\Programs\a2h\a2h.exe`，`a2h version` 应该显示发布的版本号。如果这个目录还不在用户的 `PATH` 里，函数会打印把它加进去的命令。后面的步骤用的是 POSIX shell 写法；在 PowerShell 里，`a2h skills install`（第 4 步）和各条 `a2h` 命令照样能用。
 
 ### 用 Go 安装
 
@@ -103,7 +139,33 @@ ls -ld "$A2H_HOME" "$A2H_HOME/a2h.db"
 
 ## 4. 安装 Skill
 
-如果用的是 `go install`，需要另外获取仓库里的 Skill 和示例；下载二进制或从源码构建时，`A2H_SRC` 已经设置好了。
+Skill 已经内置在 `a2h` 里。`a2h-communicate` 用来给人写消息；`a2h-setup` 用用户的聊天来填通讯录（见第 6 节）。`a2h skills install` 把两个 Skill 目录复制到 Agent 的 Skill 目录，并记下这个位置，以后 `a2h self-update`（第 7 节）会连同二进制一起更新它们。它只替换其中的 `a2h-communicate` 和 `a2h-setup` 两个目录，别的不动。按你使用的 Agent 执行对应的一行。
+
+**Claude Code**
+
+```sh
+a2h skills install --target claude --format json
+```
+
+`"dir"` 应该是 `~/.claude/skills`，并且 `"recorded": true`。新开一个本地 Claude Code 会话后，就可以用 `/a2h-communicate` 和 `/a2h-setup` 调用。如果只想装在某个仓库里，在该仓库根目录下运行 `a2h skills install --target .claude/skills`。参见 [Claude Code 的 Skill 目录说明](https://code.claude.com/docs/en/skills#choose-where-skills-load)。
+
+**Codex**
+
+```sh
+a2h skills install --target codex --format json
+```
+
+`"dir"` 应该是 `~/.agents/skills`。新开一个本地 Codex 会话后，用 `$a2h-communicate` 或 `$a2h-setup` 调用。如果只想装在某个仓库里，在该仓库根目录下用 `--target .agents/skills`。参见 [OpenAI 官方文档](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)。
+
+然后检查：
+
+```sh
+a2h skills list --format json
+```
+
+每个目录都应该是 `"installed": true` 和 `"up_to_date": true`。
+
+第 5 步要用到附带的示例。如果用的是 `go install`，需要另外获取仓库；下载二进制或从源码构建时，`A2H_SRC` 已经设置好了。
 
 ```sh
 if [ -z "${A2H_SRC:-}" ]; then
@@ -111,34 +173,8 @@ if [ -z "${A2H_SRC:-}" ]; then
   export A2H_SRC="$A2H_SRC_ROOT/agent2human"
   git clone https://github.com/chenhg5/agent2human.git "$A2H_SRC"
 fi
-test -f "$A2H_SRC/skills/a2h-communicate/SKILL.md" && test -f "$A2H_SRC/skills/a2h-setup/SKILL.md"
+test -f "$A2H_SRC/examples/en/people.yaml"
 ```
-
-应该返回 `0`，两个 Skill 都在。`a2h-communicate` 用来给人写消息；`a2h-setup` 用用户的聊天来填通讯录（见第 6 节）。按你使用的 Agent 执行对应的命令，把整个 Skill 目录装到当前用户的 Skill 目录里。
-
-**Claude Code**
-
-```sh
-for s in a2h-communicate a2h-setup; do
-  mkdir -p "$HOME/.claude/skills/$s"
-  cp -R "$A2H_SRC/skills/$s/." "$HOME/.claude/skills/$s/"
-  cmp "$A2H_SRC/skills/$s/SKILL.md" "$HOME/.claude/skills/$s/SKILL.md"
-done
-```
-
-`cmp` 应该返回 `0` 且没有输出。新开一个本地 Claude Code 会话后，就可以用 `/a2h-communicate` 和 `/a2h-setup` 调用。如果只想装在某个仓库里，改用该仓库根目录下的 `.claude/skills/a2h-communicate/`。参见 [Claude Code 的 Skill 目录说明](https://code.claude.com/docs/en/skills#choose-where-skills-load)。
-
-**Codex**
-
-```sh
-for s in a2h-communicate a2h-setup; do
-  mkdir -p "$HOME/.agents/skills/$s"
-  cp -R "$A2H_SRC/skills/$s/." "$HOME/.agents/skills/$s/"
-  cmp "$A2H_SRC/skills/$s/SKILL.md" "$HOME/.agents/skills/$s/SKILL.md"
-done
-```
-
-`cmp` 应该返回 `0` 且没有输出。新开一个本地 Codex 会话后，用 `$a2h-communicate` 或 `$a2h-setup` 调用。如果只想装在某个仓库里，改用该仓库根目录下的 `.agents/skills/a2h-communicate/`。参见 [OpenAI 官方文档](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)。
 
 ## 5. 导入并验证示例
 
@@ -185,6 +221,21 @@ a2h setup import --file "$A2H_SRC/examples/setup/candidates.json" --dry-run --fo
 ```
 
 应该返回 `10`（演练），输出里有 `"people": 22`、`"merged": 2`、`"guessed": 16`，以及 5 个问题。详见 [docs/setup.zh-CN.md](docs/setup.zh-CN.md)。
+
+## 7. 更新
+
+```sh
+a2h self-update --check --format json
+a2h self-update --format json
+```
+
+`--check` 只查最新的正式版（不含预发布），什么都不下载。`a2h self-update` 从这个版本下载本机对应的包，用同一发布里的 `checksums.txt` 校验 SHA-256，原地替换 `a2h` 可执行文件，再更新 `a2h skills install` 记下的 Skill 目录。应该看到 `"verified": true`、`"replaced": true`，`skills_updated` 里是那些目录。任何一步失败，旧的 `a2h` 都保持不动，错误里的 `retryable` 说明重试是否可能有用。已经是最新版时，它返回 `0` 并说明已是最新。`--version vX.Y.Z` 安装指定版本；比当前旧的版本还需要加 `--yes`。`--dry-run` 列出会做哪些事。
+
+校验和只能防止下载损坏，不能证明发布者是谁。发布签名以后再做。
+
+a2h 也会自己检查有没有新版本：最多一天一次，在后台、短超时，任何命令都不会等它；没网就安静跳过。有新版本时，`a2h version` 会显示 `latest` 和 `update_available`，`brief get`、`draft check`、`setup status` 每天一次在输出里带上 `notices: [{code: "update_available", current, latest, message}]`。Skill 会让 Agent 先征得用户同意再更新。设置 `A2H_NO_UPDATE_CHECK=1` 可以完全关掉检查。
+
+Windows 上正在运行的 `a2h.exe` 不能被覆盖，所以它会先改名为 `a2h.exe.old`，下次启动 `a2h` 时删掉。
 
 ## 常见问题
 

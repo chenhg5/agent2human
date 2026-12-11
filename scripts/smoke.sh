@@ -1,12 +1,14 @@
 #!/bin/sh
 # Smoke test of a built a2h: init, the background workbench (started
-# detached, reused, signed into, stopped), a decision trail and the digest.
+# detached, reused, signed into, stopped), a decision trail, the digest
+# and installing skills.
 # Usage: scripts/smoke.sh [path/to/a2h]   (make smoke builds it first)
 set -eu
 A2H=${1:-bin/a2h}
 case $A2H in /*) ;; *) A2H=$(pwd)/$A2H ;; esac
 A2H_HOME=$(mktemp -d)
 export A2H_HOME
+export A2H_NO_UPDATE_CHECK=1 # never reach GitHub from a test
 trap '"$A2H" ui stop >/dev/null 2>&1 || true; rm -rf "$A2H_HOME"' EXIT
 fail() { echo "smoke: $*" >&2; [ -f "$A2H_HOME/ui.log" ] && cat "$A2H_HOME/ui.log" >&2; exit 1; }
 
@@ -45,6 +47,14 @@ fi
 "$A2H" rule off --id no_insults --for c_li --yes --via chat --said "ok" >/dev/null || fail "rule off"
 "$A2H" policy history --limit 1 --format json | grep -q '"via": "chat"' || fail "policy history"
 "$A2H" digest --no-link --format text | grep -q . || fail "digest"
+
+# Skills install from the binary and are recorded for updates; with the
+# check off, version reports no update.
+skills=$A2H_HOME/agent-skills
+"$A2H" skills install --target "$skills" --format json | grep -q '"recorded": true' || fail "skills install"
+[ -f "$skills/a2h-setup/SKILL.md" ] && [ -f "$skills/a2h-communicate/SKILL.md" ] || fail "skills not copied"
+"$A2H" skills list --format json | grep -q '"up_to_date": true' || fail "skills list"
+"$A2H" version --format json | grep -q '"update_available": false' || fail "version"
 
 "$A2H" ui stop --format json | grep -q '"running": false' || fail "stop"
 "$A2H" ui status --format json | grep -q '"running": false' || fail "still running after stop"

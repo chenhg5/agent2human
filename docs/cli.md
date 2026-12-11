@@ -332,7 +332,23 @@ Flags on an entry:
 
 ### `a2h version`
 
-`{version, commit, date, go, schema_version, policy_format}`.
+`{version, commit, date, go, schema_version, policy_format, latest, update_available}`. `latest` and `update_available` come from the last new-version check (see below); `latest` is left out before the first one.
+
+### `a2h self-update [--version vX.Y.Z] [--check] [--yes] [--dry-run]`
+
+Updates a2h to the latest release (never a pre-release), or to `--version`. It looks the release up through the GitHub REST API (`repos/chenhg5/agent2human/releases/latest`; `A2H_UPDATE_URL` replaces the repository URL, for tests), downloads this platform's package (`a2h_<version>_<os>_<arch>.tar.gz`, `.zip` on Windows), verifies its SHA-256 against the release's `checksums.txt`, and replaces the running executable: on Unix a file written next to it is renamed over it; on Windows the running `a2h.exe` is renamed to `a2h.exe.old` (removed on a later start) and the new file takes its name. Then it refreshes the skill directories `a2h skills install` recorded, replacing only the `a2h-communicate` and `a2h-setup` folders. Output: `{from, to, up_to_date, update_available, downgrade, asset, verified, replaced, executable, skills_updated[], highlights, url, message}`.
+
+- Already on the latest release: exit 0, `up_to_date: true`, nothing downloaded.
+- `--check` only looks (and records what it found for the notices); `--dry-run` lists the steps in `details.steps` (exit 10).
+- An older release needs `--version` and `--yes` (otherwise exit 2 `confirmation_required`).
+- If anything fails before the replace, nothing is changed. Errors: `release_lookup_failed` and `download_failed` (exit 1, `retryable: true`), `checksum_mismatch` (exit 1, retryable), `release_not_found`, `package_not_found`, `checksum_missing` (exit 3), `package_incomplete` (exit 1), `invalid_version` (exit 2).
+- The checksum only protects against a damaged download, not against a forged release; signed releases come later.
+
+**New-version check.** At most once a day (a failed attempt is retried after an hour), `brief get`, `draft check`, `setup status` and `version` start `a2h self-update --check` in the background, detached, with a short timeout: no command waits for the network, and without one nothing is shown. The result is cached in `update.json` in `A2H_HOME`. When a newer release is known, the JSON output of `brief get`, `draft check` and `setup status` gets a top-level `notices: [{code: "update_available", current, latest, message}]`, at most once a day per version and home; `message` names the version, one or two sentences from the release notes, and asks the agent to update only after the user agrees. `A2H_NO_UPDATE_CHECK=1` turns the check and the notices off.
+
+### `a2h skills install --target <claude|codex|agents|dir>`, `a2h skills update`, `a2h skills list`
+
+`install` copies the skills built into this a2h into `~/.claude/skills` (claude), `~/.agents/skills` (codex, agents) or a directory, replacing only the `a2h-communicate` and `a2h-setup` folders there, and records the directory in `skills.json` in `A2H_HOME`: `{dir, skills[], files, recorded}`. `update` copies them into every recorded directory: `{updated[], missing[]}` (`missing`: directories that no longer exist, skipped). `list`: `[{dir, installed, up_to_date}]`, where `up_to_date` compares with the skills in this binary. `self-update` refreshes the recorded directories from the new release's package.
 
 ### `a2h schema [command]`
 

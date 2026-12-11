@@ -29,4 +29,12 @@ a2h ui stop
 
 更多见 [examples/README.zh-CN.md](../examples/README.zh-CN.md)。给 Agent 用时，安装 [skills/a2h-communicate](../skills/a2h-communicate/SKILL.md)：它教 Agent 走「找人、拿简报、写草稿、检查、交给本人」的流程。
 
+给 Agent 装上 Skill，并让 a2h 保持最新（Skill 会一起更新）：
+
+```sh
+a2h skills install --target claude           # 也可以是 codex，或一个目录
+a2h self-update --check                      # 有新版本吗？a2h 每天也会在后台查一次
+a2h self-update                              # 按发布的校验和核对后原地替换
+```
+
 随时可用：`a2h --help`、`a2h <noun> --help`、`a2h schema`。

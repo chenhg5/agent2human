@@ -4,6 +4,11 @@ All notable changes for users of a2h. Each version has the English notes first, 
 
 ## Unreleased
 
+- **`a2h self-update`.** Installs the latest release (never a pre-release) or `--version vX.Y.Z` (older ones also need `--yes`): downloads this platform's package, verifies its SHA-256 against the release's `checksums.txt`, and replaces the executable in place (on Windows the running file moves aside to `a2h.exe.old`, removed on a later start). Any failure before the replace leaves the old a2h untouched, with a structured, retryable error where it helps. `--check` only looks; `--dry-run` lists the steps; already current exits 0. The checksum only guards against damaged downloads; signed releases come later.
+- **`a2h skills install|update|list`.** The skills are built into the binary. `install --target claude|codex|agents|<dir>` copies them and records the directory; `self-update` then refreshes every recorded directory from the new release. Only the `a2h-communicate` and `a2h-setup` folders are ever replaced. INSTALL uses it instead of copying by hand.
+- **New-version notices.** At most once a day, in the background and with a short timeout (no command waits; offline is silent), a2h checks for a newer release. `a2h version` shows `latest` and `update_available`; `brief get`, `draft check` and `setup status` add `notices: [{code: "update_available", current, latest, message}]` once a day per version; `GET /api/meta` gives the same for the workbench. The skills tell agents to ask the user before running `a2h self-update`. `A2H_NO_UPDATE_CHECK=1` turns it all off.
+- **Windows install.** INSTALL has a PowerShell function matching the shell one: picks the architecture, verifies the checksum, installs into `%LOCALAPPDATA%\Programs\a2h` and shows how to add it to `PATH`.
+
 - **Digest lines say what changed.** A risky change in `a2h digest` now reads like "turned off \"No insults\" (for Li), agreed in the conversation, saying ...": which rule or pack, for whom, what was done. `policy history` entries (and `GET /api/policy/versions`) carry `action`, `rule_id`, `rule_text`, `scope` and `pack_id` (migration 0019, schema 19). New `GET /api/digest?since=7d` returns the same content as `a2h digest --format json`, for the To do page.
 
 - **Fewer false conflict hints.** `maybe_conflicts` now reports only conflicts that may be real: a permission ("may", "allowed") against a wider restriction on the same check, words or category; a requirement against a prohibition over shared words; or a numeric limit looser than a wider one, which will not take effect (`looser_limit:<check>`, with a `note` naming the stricter rule). Two restrictions pointing the same way, such as two character limits or forbidding "guarantee" next to "make no promises", are no longer reported.
@@ -28,6 +33,11 @@ All notable changes for users of a2h. Each version has the English notes first, 
 - **`a2h judge eval --file <set.json> [--lang zh|en] [--cached]`** runs the judge over labelled drafts and counts, per rule and in total, what it caught, missed, raised wrongly and left open, with each draft's verdict, the average and largest time per call and the token usage. `examples/judge-eval` has 15 synthetic drafts and how to extend them.
 
 **中文**
+
+- **`a2h self-update`。** 安装最新的正式版（不含预发布），或 `--version vX.Y.Z` 指定的版本（比当前旧的还要加 `--yes`）：下载本机对应的包，用同一发布的 `checksums.txt` 校验 SHA-256，再原地替换可执行文件（Windows 上把正在运行的文件改名为 `a2h.exe.old`，下次启动时删掉）。替换前任何一步失败，旧版本都不动，错误结构化，能重试的会标明。`--check` 只查不下，`--dry-run` 列出步骤，已是最新返回 0。校验和只能防下载损坏，发布签名以后再做。
+- **`a2h skills install|update|list`。** Skill 内置在二进制里。`install --target claude|codex|agents|<目录>` 复制过去并记下目录；之后 `self-update` 会用新版本的包更新所有记下的目录。只替换 `a2h-communicate` 和 `a2h-setup` 两个目录，别的不碰。INSTALL 改用它，不再手工复制。
+- **新版本提醒。** 最多一天一次，在后台、短超时检查有没有新版本（命令不等它，没网就安静跳过）。`a2h version` 显示 `latest` 和 `update_available`；`brief get`、`draft check`、`setup status` 每个版本每天一次带上 `notices: [{code: "update_available", current, latest, message}]`；网页用 `GET /api/meta`。Skill 让 Agent 先征得用户同意再运行 `a2h self-update`。设置 `A2H_NO_UPDATE_CHECK=1` 全部关掉。
+- **Windows 安装。** INSTALL 加了和 shell 版对等的 PowerShell 函数：选架构、校验 checksum、装到 `%LOCALAPPDATA%\Programs\a2h`，并提示怎么加到 `PATH`。
 
 - **周报里写清改了什么。** `a2h digest` 里的风险改动现在写成「关掉了「不骂人」（对李工），在对话里同意，你说：「…」」：哪条规矩或哪个规矩包、对谁、做了什么。`policy history` 每条（以及 `GET /api/policy/versions`）带上 `action`、`rule_id`、`rule_text`、`scope`、`pack_id`（迁移 0019，schema 19）。新增 `GET /api/digest?since=7d`，内容和 `a2h digest --format json` 一样，给网页的待处理用。
 

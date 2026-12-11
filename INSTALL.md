@@ -2,7 +2,7 @@
 
 [Chinese version](INSTALL.zh-CN.md)
 
-Run these commands in a POSIX shell (Linux, macOS, or WSL) on the machine where the agent runs. Commands are non-interactive. Keep the same shell for the steps below so the exported variables stay available.
+Run these commands in a POSIX shell (Linux, macOS, or WSL) on the machine where the agent runs; for native Windows, step 2 has a PowerShell function. Commands are non-interactive. Keep the same shell for the steps below so the exported variables stay available.
 
 ## 1. Check prerequisites
 
@@ -20,7 +20,7 @@ Choose one option.
 
 ### Download a prebuilt binary
 
-Prebuilt binaries for Linux, macOS and Windows (amd64 and arm64) are attached to each [GitHub release](https://github.com/chenhg5/agent2human/releases), with a `checksums.txt` file. The function below picks the package for this machine, verifies its SHA-256 checksum, and installs `a2h` into `~/.local/bin`. The package also contains `skills/` and `examples/`, so it sets `A2H_SRC` for steps 4 and 5. On Windows, download the `.zip` from the release page instead.
+Prebuilt binaries for Linux, macOS and Windows (amd64 and arm64) are attached to each [GitHub release](https://github.com/chenhg5/agent2human/releases), with a `checksums.txt` file. The function below picks the package for this machine, verifies its SHA-256 checksum, and installs `a2h` into `~/.local/bin`. The package also contains `skills/` and `examples/`, so it sets `A2H_SRC` for step 5. On Windows, use the PowerShell function below.
 
 ```sh
 a2h_install() {
@@ -53,6 +53,42 @@ a2h_install && command -v a2h && a2h version --format json
 ```
 
 Expect the checksum line to end in `OK`, `command -v` to point to `~/.local/bin/a2h`, and `a2h version` to report the release version. Set `A2H_VERSION` to install another release. If `~/.local/bin` is not on your `PATH` in new shells, add it to your shell profile.
+
+### Windows (PowerShell)
+
+The same steps in PowerShell 5.1 or newer: pick the package for this machine's architecture, verify its SHA-256 checksum, and install `a2h.exe` into `%LOCALAPPDATA%\Programs\a2h`.
+
+```powershell
+function a2h_install {
+  $version = if ($env:A2H_VERSION) { $env:A2H_VERSION } else { "v0.7.0" }
+  $base = if ($env:A2H_BASE_URL) { $env:A2H_BASE_URL } else { "https://github.com/chenhg5/agent2human/releases/download/$version" }
+  $arch = switch ($env:PROCESSOR_ARCHITECTURE) { "AMD64" { "amd64" } "ARM64" { "arm64" } default { throw "unsupported architecture $env:PROCESSOR_ARCHITECTURE" } }
+  $name = "a2h_$($version.TrimStart('v'))_windows_$arch"
+  $dir = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
+  New-Item -ItemType Directory -Path $dir | Out-Null
+  Invoke-WebRequest -UseBasicParsing -Uri "$base/$name.zip" -OutFile "$dir\$name.zip"
+  Invoke-WebRequest -UseBasicParsing -Uri "$base/checksums.txt" -OutFile "$dir\checksums.txt"
+  $line = Select-String -Path "$dir\checksums.txt" -Pattern " $name.zip$" | Select-Object -First 1
+  if (-not $line) { throw "no checksum for $name.zip" }
+  $want = ($line.Line -split '\s+')[0]
+  $got = (Get-FileHash -Algorithm SHA256 "$dir\$name.zip").Hash
+  if ($got -ne $want) { throw "checksum mismatch for $name.zip" }
+  "$name.zip: OK"
+  Expand-Archive -Path "$dir\$name.zip" -DestinationPath $dir
+  $bin = Join-Path $env:LOCALAPPDATA "Programs\a2h"
+  New-Item -ItemType Directory -Force -Path $bin | Out-Null
+  Copy-Item "$dir\$name\a2h.exe" "$bin\a2h.exe" -Force
+  $env:Path = "$bin;$env:Path"
+  $env:A2H_SRC = "$dir\$name"
+  if (-not ([Environment]::GetEnvironmentVariable("Path", "User") -split ';' -contains $bin)) {
+    "Add $bin to your user PATH for new shells:"
+    "  [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';$bin', 'User')"
+  }
+}
+a2h_install; Get-Command a2h; a2h version --format json
+```
+
+Expect `OK` after the checksum, `Get-Command` to point to `%LOCALAPPDATA%\Programs\a2h\a2h.exe`, and `a2h version` to report the release version. The function prints the command that adds the directory to your user `PATH` if it is not there yet. The later steps use POSIX shell syntax; in PowerShell, `a2h skills install` (step 4) and the `a2h` commands work as shown.
 
 ### Install with Go
 
@@ -103,7 +139,33 @@ Expect exit `0` and the database path in the result. `--lang en` loads the Engli
 
 ## 4. Install the skill
 
-If you used `go install`, fetch the repository for the skill and examples. The binary download and the source build already set `A2H_SRC`.
+The skills are built into `a2h`. `a2h-communicate` is for writing to people; `a2h-setup` fills the address book from the user's chats (section 6). `a2h skills install` copies both skill folders into the agent's skill directory and remembers it, so `a2h self-update` (section 7) refreshes them with the binary. It replaces only the `a2h-communicate` and `a2h-setup` folders there. Run the line for your agent.
+
+**Claude Code**
+
+```sh
+a2h skills install --target claude --format json
+```
+
+Expect `"dir"` to be `~/.claude/skills` and `"recorded": true`. In a new local Claude Code session, the skills are available as `/a2h-communicate` and `/a2h-setup`. For a repository-scoped install, run `a2h skills install --target .claude/skills` in the target repository root. [Claude Code skill locations](https://code.claude.com/docs/en/skills#choose-where-skills-load)
+
+**Codex**
+
+```sh
+a2h skills install --target codex --format json
+```
+
+Expect `"dir"` to be `~/.agents/skills`. In a new local Codex session, invoke `$a2h-communicate` or `$a2h-setup`. For a repository-scoped install, use `--target .agents/skills` in the target repository root. [Official OpenAI documentation](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+
+Then check:
+
+```sh
+a2h skills list --format json
+```
+
+Expect each directory with `"installed": true` and `"up_to_date": true`.
+
+Step 5 uses the bundled examples. If you used `go install`, fetch the repository for them; the binary download and the source build already set `A2H_SRC`.
 
 ```sh
 if [ -z "${A2H_SRC:-}" ]; then
@@ -111,34 +173,8 @@ if [ -z "${A2H_SRC:-}" ]; then
   export A2H_SRC="$A2H_SRC_ROOT/agent2human"
   git clone https://github.com/chenhg5/agent2human.git "$A2H_SRC"
 fi
-test -f "$A2H_SRC/skills/a2h-communicate/SKILL.md" && test -f "$A2H_SRC/skills/a2h-setup/SKILL.md"
+test -f "$A2H_SRC/examples/en/people.yaml"
 ```
-
-Expect exit `0`: both skills are there. `a2h-communicate` is for writing to people; `a2h-setup` fills the address book from the user's chats (section 6). Run the block for your agent. These commands install the full skill folders in the local user's skill directory.
-
-**Claude Code**
-
-```sh
-for s in a2h-communicate a2h-setup; do
-  mkdir -p "$HOME/.claude/skills/$s"
-  cp -R "$A2H_SRC/skills/$s/." "$HOME/.claude/skills/$s/"
-  cmp "$A2H_SRC/skills/$s/SKILL.md" "$HOME/.claude/skills/$s/SKILL.md"
-done
-```
-
-Expect `cmp` to exit `0` with no output. In a new local Claude Code session, the skills are available as `/a2h-communicate` and `/a2h-setup`. For a repository-scoped install, use `.claude/skills/a2h-communicate/` under the target repository root. [Claude Code skill locations](https://code.claude.com/docs/en/skills#choose-where-skills-load)
-
-**Codex**
-
-```sh
-for s in a2h-communicate a2h-setup; do
-  mkdir -p "$HOME/.agents/skills/$s"
-  cp -R "$A2H_SRC/skills/$s/." "$HOME/.agents/skills/$s/"
-  cmp "$A2H_SRC/skills/$s/SKILL.md" "$HOME/.agents/skills/$s/SKILL.md"
-done
-```
-
-Expect `cmp` to exit `0` with no output. In a new local Codex session, invoke `$a2h-communicate` or `$a2h-setup`. For a repository-scoped install, use `.agents/skills/a2h-communicate/` under the target repository root. [Official OpenAI documentation](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
 
 ## 5. Import and verify the bundled examples
 
@@ -190,6 +226,21 @@ a2h setup import --file "$A2H_SRC/examples/setup/candidates.json" --dry-run --fo
 
 Expect exit `10` (dry run), `"people": 22`, `"merged": 2` and `"guessed": 16` in the output, and five questions.
 Details: [docs/setup.md](docs/setup.md).
+
+## 7. Update
+
+```sh
+a2h self-update --check --format json
+a2h self-update --format json
+```
+
+`--check` looks up the latest release (never a pre-release) and downloads nothing. `a2h self-update` downloads this platform's package from that release, verifies its SHA-256 against the release's `checksums.txt`, replaces the `a2h` executable in place, and refreshes the skill directories `a2h skills install` recorded. Expect `"verified": true`, `"replaced": true` and those directories in `skills_updated`. If any step fails, the old `a2h` stays as it was and the error says whether a retry may help (`retryable`). Already on the latest release, it exits `0` and says so. `--version vX.Y.Z` installs a given release; an older one also needs `--yes`. `--dry-run` lists what it would do.
+
+The checksum only protects against a damaged download; it does not prove who published the release. Signed releases come later.
+
+a2h also checks for a new release on its own, at most once a day, in the background and with a short timeout, so no command waits for it; without a network it stays quiet. When one is out, `a2h version` shows `latest` and `update_available`, and `brief get`, `draft check` and `setup status` add `notices: [{code: "update_available", current, latest, message}]` once a day. The skills tell the agent to ask the user before updating. Set `A2H_NO_UPDATE_CHECK=1` to turn the check off entirely.
+
+On Windows the running `a2h.exe` cannot be overwritten, so it is renamed to `a2h.exe.old` and removed the next time `a2h` starts.
 
 ## Troubleshooting
 

@@ -133,3 +133,5 @@ Until a value is confirmed, briefs warn `guessed_values` for that person: mentio
 - Ask at most 4 questions per AskUserQuestion call and at most 2–3 rounds; the review page does the rest.
 - `a2h setup reset` deletes the session (the written contacts stay); rerunning setup later keeps earlier answers
   and the exclude list.
+- If an a2h output carries `notices` with `update_available`, tell the user after setup and ask before running
+  `a2h self-update` (the a2h-communicate skill has the details); never update silently.

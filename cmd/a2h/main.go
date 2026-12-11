@@ -21,13 +21,17 @@ import (
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/typesafe" // decision provider typesafe
 	"github.com/chenhg5/agent2human/internal/adapter/sqlite"
 	"github.com/chenhg5/agent2human/internal/adapter/uictl"
+	"github.com/chenhg5/agent2human/internal/adapter/update/github"
+	"github.com/chenhg5/agent2human/internal/adapter/update/selfbin"
 	"github.com/chenhg5/agent2human/internal/app"
 	"github.com/chenhg5/agent2human/internal/cli"
 	"github.com/chenhg5/agent2human/internal/web"
+	"github.com/chenhg5/agent2human/skills"
 )
 
 func main() {
-	os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, runUI, uictl.Controller{}))
+	releases := github.Releases{Base: os.Getenv("A2H_UPDATE_URL")}
+	os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, runUI, uictl.Controller{}, releases, selfbin.Binary{}, skills.FS))
 }
 
 func runUI(svc *app.Service, o cli.UIOptions, announce func(string, int) error) error {
