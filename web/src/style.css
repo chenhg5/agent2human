@@ -1491,3 +1491,25 @@ input[aria-invalid="true"] { border-color: var(--block); }
 .stars svg.off { color: var(--line-strong); opacity: .7; }
 s .stars, .overridden-list .stars { color: var(--muted); }
 .stars + .stars-num { margin-left: 6px; font-weight: 400; color: var(--muted); font-size: 12px; }
+
+/* Signing for one message: the choice in Try a message, how it will look, and the mark on what was sent */
+.try-sign { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.try-sign-label { color: var(--secondary); font-size: 12.5px; }
+.try-sign .segments .btn[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.try-sign > small { flex-basis: 100%; }
+.sent-look { display: grid; gap: 6px; margin-top: 4px; }
+.sent-look > b { font-size: 13px; }
+.sent-look-body { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
+.sent-look-body p { margin: 0; white-space: pre-wrap; line-height: 1.6; }
+.sent-footer { margin-top: 10px !important; padding-top: 8px; border-top: 1px dashed var(--line-strong); color: var(--muted); font-size: 12.5px; }
+.override-note { display: inline-flex; gap: 6px; align-items: baseline; color: var(--accent); font-size: 12.5px; line-height: 1.5; }
+.override-note > svg { flex-shrink: 0; align-self: center; }
+.override-note small { color: var(--secondary); font-size: 12px; }
+.override-chip { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); }
+.override-detail { margin-top: 4px; }
+.approval-override { padding-top: 0; }
+.notice.leftovers-note { align-items: flex-start; margin-bottom: 14px; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); }
+.notice.leftovers-note > svg { color: var(--accent); }
+.leftovers-note ul { margin: 6px 0 0; padding-left: 16px; list-style: disc; }
+.leftovers-note li { margin: 2px 0; }
+.leftovers-note .link-button { font-size: inherit; }

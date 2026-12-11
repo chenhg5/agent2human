@@ -19,6 +19,9 @@ type messageSummary struct {
 	Flags     []string `json:"flags"`
 	Identity  string   `json:"identity,omitempty"`
 	Preview   string   `json:"preview,omitempty"`
+	// IdentityOverride: signed differently from the settings for this
+	// message only, because the user asked (from the check).
+	IdentityOverride *domain.IdentityOverride `json:"identity_override,omitempty"`
 }
 
 // The timeline needs metadata and the start of the text (the full text is
@@ -29,6 +32,7 @@ func summarizeMessage(record domain.MessageRecord) messageSummary {
 		ID: record.ID, CreatedAt: record.CreatedAt, To: record.To,
 		Platform: record.Platform, Scenario: record.Scenario, Method: record.Method, Status: record.Status,
 		Flags: append([]string{}, record.Flags()...), Identity: record.Identity, Preview: domain.MessagePreview(record.Text),
+		IdentityOverride: record.IdentityOverride,
 	}
 }
 

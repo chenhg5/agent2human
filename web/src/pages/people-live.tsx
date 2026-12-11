@@ -213,7 +213,7 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
       <AllRulesLive id={contact.id} name={contact.name} />
       <VoiceExamples id={contact.id} name={contact.name} ghost={mode !== "agent"} />
       <VoiceCorrections id={contact.id} name={contact.name} ghost={mode !== "agent"} />
-      <TryMessageLive to={contact.id} name={contact.name} judge={judge.data} ghost={mode} format={mode === "agent" ? fmtId : undefined} />
+      <TryMessageLive to={contact.id} name={contact.name} judge={judge.data} ghost={mode} />
       <div className="person-more">
         <AccountsLive owner={contact} platforms={platforms} />
         <Panel title={phrasing("Chats", "所在的群")}>{contact.groups.map((g) => <p className="plain-row" key={g.group}>{g.name}{g.key && <small className="chip ml-2">{t("keyMember")}</small>}</p>)}
@@ -382,7 +382,7 @@ function GroupLive({ group, catalog, onPerson }: { group: Group; catalog: Catalo
     {picking && <FormatPickDialog name={group.name} current={groupFmt} ghost={groupMode !== "agent"} onClose={() => setPicking(false)}
       targets={[{ scope: `group:${group.id}`, label: group.name }]} />}
     <ScopeRules scope={`group:${group.id}`} title={phrasing("Rules in this chat", "在这个群里的规矩")} />
-    <TryMessageLive to={group.id} name={group.name} judge={judge.data} ghost={groupMode} format={groupMode === "agent" ? groupFmt : undefined} />
+    <TryMessageLive to={group.id} name={group.name} judge={judge.data} ghost={groupMode} />
     <Panel title={phrasing("Members", "成员")}>
       {group.members.map((m) => <div className="kv" key={m.contact}>
         <a href={`#people/${m.contact}`} className="directory-link" onClick={(e) => { e.preventDefault(); onPerson(m.contact) }}>{m.name}</a>

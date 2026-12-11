@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowRight, CircleAlert, CircleCheck, CircleX, Eye } from "lucide-react"
-import { api, type MessageFlag } from "../api"
+import { api, type IdentityOverride, type MessageFlag } from "../api"
 import { useStrings } from "../strings"
 import { Button, ContextSelect } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { useContacts, useGroups, useRefresh, write, type Source } from "./live"
-import { filledSlots, FormatPreview, SlotInputs, useFormats } from "./formats"
+import { filledSlots, FormatPreview, SlotInputs, type FormatDef } from "./formats"
+import { modeWord, OverrideNote } from "../components/override"
 
 type Named = { id: string; name: string }
 type Guide = { about: Named | null; abouts: Named[]; lines: { text: string; why: ({ source: Source } & ({ rule_id: string } | { knob: string }))[] }[] }
@@ -20,12 +21,13 @@ export type Report = {
   summary: { rules: number; rules_failed: number; judgment: number; judged: number; judgment_failed: number; judged_by: string }
   checks: CheckItem[]; judge: JudgeItem[]; judged_by: string; judge_error?: { code: string; message: string }
   gate: { approval: "required" | "none"; reasons: { rule_id: string; text: string }[] }
+  identity_override?: IdentityOverride
 }
 export type JudgeSettings = { configured: boolean; type: string; provider?: string; model?: string; base_url?: string; key_env?: string; command?: string[]; timeout_seconds?: number; pass_above?: number; fail_below?: number; key_present: boolean; judged_by?: string; types: string[] }
 
 const layerNames: Record<string, [string, string]> = {
   global: ["Anywhere", "任何场合"], audience: ["Audience", "对象"], pack: ["Rule pack", "规矩包"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
-  locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], group_kind: ["Kind of chat", "群的类型"], merged: ["Combined", "合并"], scenario: ["About", "要说的事"], channel: ["Platform", "平台"], platform: ["Platform", "平台"],
+  locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], group_kind: ["Kind of chat", "群的类型"], merged: ["Combined", "合并"], scenario: ["Removed scenario", "已去掉的场景"], channel: ["Platform", "平台"], platform: ["Platform", "平台"],
 }
 
 /** Who judged tone, from judged_by: model:<id>, decision:<id>, decision:typesafe/<model>, command:<name>, subagent,
@@ -96,16 +98,23 @@ export function Findings({ text, checks, judge }: { text: string; checks: CheckI
 }
 
 /** Try a message: hard rules answer at once; the judge's answer replaces it when it comes back. */
-export function TryMessageLive({ to, name, judge, ghost = "agent", format }: { to: string; name: string; judge?: JudgeSettings; ghost?: "agent" | "as_user" | "as_user_direct"; format?: string }) {
+type TryBrief = { format: { identity: string; footer: string; template?: FormatDef | null; template_note?: string } }
+
+export function TryMessageLive({ to, name, judge, ghost = "agent" }: { to: string; name: string; judge?: JudgeSettings; ghost?: "agent" | "as_user" | "as_user_direct" }) {
   const { phrasing } = useStrings()
-  // With a message format picked for them, the message is written part by part (slots).
-  const formats = useFormats()
-  const fmt = format ? formats.data?.find((f) => f.id === format) : undefined
+  // How this one message is signed: their setting, or the other way for this message only
+  // (never "without review": that can only be set on the person or chat).
+  const [sign, setSign] = useState<"" | "agent" | "as_user">("")
+  const other = ghost === "agent" ? "as_user" : "agent"
+  const briefPath = `brief?to=${encodeURIComponent(to)}${sign ? `&identity=${sign}` : ""}`
+  const brief = useQuery<TryBrief>({ queryKey: [briefPath], placeholderData: (prev) => prev, queryFn: ({ signal }) => api<TryBrief>(briefPath, signal) })
+  const mode = (sign || ghost) as string
+  // With a message format in effect (signed by the agent), the message is written part by part (slots).
+  const fmt = brief.data?.format.template ?? undefined
+  const footer = brief.data?.format.footer ?? ""
   const [slots, setSlots] = useState<Record<string, unknown>>({})
   const filled = filledSlots(slots)
   const slotKey = fmt ? JSON.stringify(filled) : ""
-  const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: ({ signal }) => api<Named[]>("scenarios", signal) })
-  const [about, setAbout] = useState("")
   const [text, setText] = useState("")
   const [hard, setHard] = useState<Report>()
   const [full, setFull] = useState<Report>()
@@ -118,7 +127,7 @@ export function TryMessageLive({ to, name, judge, ghost = "agent", format }: { t
     setError(undefined)
     if (fmt ? !Object.keys(filled).length : !text.trim()) { setHard(undefined); return }
     const timer = setTimeout(async () => {
-      const body = { to: [to], ...(about && { scenario: about }), draft: fmt ? { slots: filled } : { text } }
+      const body = { to: [to], ...(sign && { identity: sign }), draft: fmt ? { slots: filled } : { text } }
       try {
         const first = await api<Report>("draft/check", undefined, { ...body, judge: false })
         if (id !== run.current) return
@@ -134,7 +143,7 @@ export function TryMessageLive({ to, name, judge, ghost = "agent", format }: { t
       }
     }, 450)
     return () => clearTimeout(timer)
-  }, [text, slotKey, fmt?.id, to, about, judge?.configured])
+  }, [text, slotKey, fmt?.id, to, sign, judge?.configured])
   const report = full ?? hard
   const titles: Record<Report["verdict"], [string, string]> = {
     ok: ["Good to send", "能发"], revise: ["Revise first", "改一下再发"], blocked: ["Don't send", "不能发"],
@@ -146,12 +155,21 @@ export function TryMessageLive({ to, name, judge, ghost = "agent", format }: { t
   const why = report?.judge_error?.code
   const s = report?.summary
   return <section className="panel try-message" aria-labelledby="try-message">
-    <h3 id="try-message">{phrasing("Try a message", "试写一条")}<span className="muted">{phrasing(`to ${name}`, `给${name}`)}</span>
-      <span className="ml-auto"><ContextSelect compact label={phrasing("What it's about", "要说的事")} empty={phrasing("Anything", "随便说说")} value={about}
-        choices={(scenarios.data ?? []).map(({ id, name }) => ({ id, name }))} onChange={setAbout} /></span></h3>
-    {ghost !== "agent" && <p className="plain-row ghost-note">{ghost === "as_user_direct"
+    <h3 id="try-message">{phrasing("Try a message", "试写一条")}<span className="muted">{phrasing(`to ${name}`, `给${name}`)}</span></h3>
+    <div className="plain-row try-sign"><span className="try-sign-label">{phrasing("How this one is signed", "这条怎么署名")}</span>
+      <div className="segments" role="radiogroup" aria-label={phrasing("How this one is signed", "这条怎么署名")}>
+        <button type="button" role="radio" className="btn" aria-checked={!sign} onClick={() => setSign("")}>
+          {phrasing(`Their setting: ${modeWord(phrasing, ghost)}`, `按 TA 的设置：${modeWord(phrasing, ghost)}`)}</button>
+        <button type="button" role="radio" className="btn" aria-checked={sign === other} onClick={() => setSign(other)}>
+          {phrasing(`This one only: ${modeWord(phrasing, other)}`, `只这一条：${modeWord(phrasing, other)}`)}</button>
+      </div>
+      {sign && <small className="muted">{other === "as_user" ? phrasing("Written the way you write to them, no footer, plain text; no message format.", "用你的口吻写，不带署名，只出纯文本，不用消息格式。")
+        : phrasing("Signed by the agent, with its footer; a message format and cards can be used.", "由 agent 署名，带署名尾巴，可以用消息格式和卡片。")}</small>}
+    </div>
+    {mode !== "agent" && <p className="plain-row ghost-note">{mode === "as_user_direct"
       ? phrasing("Sent as you, without your review: it is also checked for whether it reads like you and for agent-style writing.", "代你发，不经你过目：还会检查读起来像不像你本人，以及有没有 agent 腔。")
       : phrasing("Sent as you: it is also checked for whether it reads like you and for agent-style writing.", "代你发：还会检查读起来像不像你本人，以及有没有 agent 腔。")}</p>}
+    {brief.data?.format.template_note && <p className="plain-row muted format-note">{brief.data.format.template_note}</p>}
     {fmt ? <div className="plain-row try-slots">
       <p className="muted format-note">{phrasing(`Messages to ${name} use the ${fmt.name} format: fill in its parts.`, `给${name}的消息用「${fmt.name}」格式，按格子写。`)}
         <a className="directory-link" href={`#rules/format:${fmt.id}`}>{phrasing("See the format", "看这个格式")}</a></p>
@@ -163,7 +181,8 @@ export function TryMessageLive({ to, name, judge, ghost = "agent", format }: { t
       <div className={`try-verdict ${report.verdict}`} role="status"><span className="verdict-icon">{icons[report.verdict]}</span><b>{phrasing(...titles[report.verdict])}</b></div>
       <Findings text={report.text} checks={report.checks} judge={report.judge} />
       {report.gate.approval === "required" && <p className="notice approval-note"><Eye size={15} /><span><b>{phrasing("You check it first", "要你先过目")}</b> · {report.gate.reasons.map((r) => r.text).join(phrasing("; ", "；"))}</span></p>}
-      {s && ghost !== "agent" && <dl className="checked-what voice-checks">
+      {report.identity_override && <p className="plain-row-inner"><OverrideNote override={report.identity_override} /></p>}
+      {s && mode !== "agent" && <dl className="checked-what voice-checks">
         <div><dt>{phrasing("Reads like you", "像不像你本人")}</dt><dd>{(() => {
           const j = report.judge.find((x) => x.rule_id === "as_user_sounds_like_you")
           return !j ? phrasing("Not asked", "这条没在检查") : j.status === "pass" ? phrasing("Yes", "像") : j.status === "fail" ? phrasing("Not quite", "不太像") + (j.answer?.reason ? ` · ${j.answer.reason}` : "")
@@ -190,7 +209,10 @@ export function TryMessageLive({ to, name, judge, ghost = "agent", format }: { t
           : <>{phrasing(`${s.judgment} not checked: no checking model yet. `, `${s.judgment} 条没检查：还没配检查模型。`)}<a href="#settings" className="directory-link">{phrasing("Set one up", "去设置")}</a></>}</dd></div>
       </dl>}
       {s && s.judged > 0 && <JudgeBreakdown items={report.judge} judgedBy={report.judged_by} open={s.judged < s.judgment} />}
-      {fmt && <FormatPreview id={fmt.id} slots={slots} title={<b>{phrasing("How it will look", "发出去的样子")}</b>} />}
+      {fmt ? <FormatPreview id={fmt.id} slots={slots} title={<b>{phrasing("How it will look", "发出去的样子")}</b>} />
+        : <section className="sent-look" aria-label={phrasing("How it will look", "发出去的样子")}><b>{phrasing("How it will look", "发出去的样子")}</b>
+          <div className="sent-look-body"><p>{report.text}</p>
+            {footer ? <p className="sent-footer">{footer}</p> : <small className="muted">{phrasing("In your voice: no footer.", "用你的口吻：不带署名。")}</small>}</div></section>}
     </div>}
   </section>
 }
@@ -330,7 +352,7 @@ export function JudgeSettingsLive() {
   </section>
 }
 
-export type MessageSummary = { id: string; created_at: string; to: string[]; platform: string; scenario: string; method: string; status: string; flags: MessageFlag[]; identity?: string }
+export type MessageSummary = { id: string; created_at: string; to: string[]; platform: string; scenario: string; method: string; status: string; flags: MessageFlag[]; identity?: string; identity_override?: IdentityOverride }
 export type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; judged_by?: string
   approved_by?: string; approved_at?: string; approval_id?: string; approval_edited?: boolean; policy_version?: string; approval_via?: string; approval_said?: string }
 export const flagNames: Record<MessageFlag, [string, string]> = {

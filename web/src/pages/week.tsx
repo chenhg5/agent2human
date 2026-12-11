@@ -3,7 +3,7 @@
 // Until the endpoint exists, the same digest is worked out from what the page
 // already reads (messages, approvals, setup, the change log).
 import { useQuery } from "@tanstack/react-query"
-import { CircleAlert, CircleCheck, Eye, History, Users } from "lucide-react"
+import { CircleAlert, CircleCheck, Eye, History, PenLine, Users } from "lucide-react"
 import { api, RequestError } from "../api"
 import { useStrings } from "../strings"
 import { SaidQuote, ViaChip } from "../components/trail"
@@ -19,6 +19,8 @@ export type Digest = {
   approvals: { pending: { id: string }[]; decided: { id: string; status: string; decided_via?: string; said?: string }[] }
   people_to_confirm: number
   risky_changes: PolicyVersion[]
+  /** sent messages signed differently from the settings, because the user asked, for that one only */
+  identity_overrides?: { id: string; created_at: string; to: string[]; mode: string; configured: string; said?: string; via: string; summary: string }[]
 }
 
 const WEEK = 7 * 24 * 3600 * 1000
@@ -61,7 +63,7 @@ export function WeekDigest({ go }: { go: (hash: string) => void }) {
   const problems = d.problems.unchecked + d.problems.approval_missing + d.problems.text_changed_after_check
   const pending = d.approvals.pending.length, decided = d.approvals.decided
   const viaChat = decided.filter((a) => a.decided_via === "chat").length
-  const calm = !problems && !pending && !d.people_to_confirm && !d.risky_changes.length
+  const calm = !problems && !pending && !d.people_to_confirm && !d.risky_changes.length && !(d.identity_overrides ?? []).length
   const sentLine = phrasing(`${d.sent.total} sent for you (${d.sent.agent} signed as the agent, ${d.sent.as_user} as you)`,
     `替你发了 ${d.sent.total} 条（${d.sent.agent} 条署名 agent，${d.sent.as_user} 条用你的口吻）`)
   return <section className={`week ${calm ? "calm" : ""}`} aria-labelledby="week-title">
@@ -81,6 +83,11 @@ export function WeekDigest({ go }: { go: (hash: string) => void }) {
         {d.risky_changes.length > 0 && <li><History size={15} aria-hidden="true" /><span><b>{phrasing(`${d.risky_changes.length} ${d.risky_changes.length === 1 ? "change" : "changes"} you agreed to`, `${d.risky_changes.length} 次需要你同意的改动`)}</b>
           {d.risky_changes.slice(0, 3).map((v) => <span className="week-change" key={v.id}><small>{v.summary ?? describe(v)}<ViaChip via={v.via} /></small><SaidQuote said={v.said} /></span>)}</span>
           <button type="button" className="link-button" onClick={() => go("rules/changes")}>{phrasing("Change log", "改动记录")}</button></li>}
+        {(d.identity_overrides ?? []).length > 0 && <li><PenLine size={15} aria-hidden="true" /><span>
+          <b>{phrasing(`${d.identity_overrides!.length} signed differently, as you asked for that one`, `${d.identity_overrides!.length} 条按你的要求临时改了署名`)}</b>
+          {d.identity_overrides!.slice(0, 3).map((o) => <span className="week-change" key={o.id}>
+            <small>{o.summary}</small></span>)}</span>
+          <button type="button" className="link-button" onClick={() => go(`messages/${d.identity_overrides![0].id}`)}>{phrasing("See it", "去看看")}</button></li>}
         <li className="quiet"><CircleCheck size={15} aria-hidden="true" /><span>{sentLine}{decided.length > 0 && phrasing(`; you decided ${decided.length} drafts${viaChat ? `, ${viaChat} in a conversation` : ""}`, `；你处理了 ${decided.length} 条过目${viaChat ? `，其中 ${viaChat} 条在对话里` : ""}`)}</span></li>
       </ul>}
   </section>

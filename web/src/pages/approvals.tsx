@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowRight, Check, CircleX, Eye, MessageSquareQuote, PencilLine, Undo2, X } from "lucide-react"
-import { api, RequestError } from "../api"
+import { api, RequestError, type IdentityOverride } from "../api"
 import { useStrings } from "../strings"
 import { Button } from "../components/ui"
 import { ErrorNotice } from "../components/common"
@@ -12,6 +12,7 @@ import { useContacts, useGroups, useRefresh, write } from "./live"
 import { identityMode } from "./signing"
 import { Findings, type CheckItem, type JudgeItem } from "./check-live"
 import { SaidQuote, ViaChip } from "../components/trail"
+import { OverrideNote } from "../components/override"
 
 export type Approval = {
   id: string; check_id: string; status: "pending" | "approved" | "rejected"; created_at: string; note?: string; text: string
@@ -20,6 +21,8 @@ export type Approval = {
   decided_by?: string; decided_at?: string; reason?: string; edited: boolean; final_text?: string; send_text: string
   /** where the user decided (web, chat, cli) and their words in a conversation */
   decided_via?: string; said?: string
+  /** asked for this draft alone: why it is written in the user's voice (or signed by the agent) */
+  identity_override?: IdentityOverride
 }
 
 export function usePendingApprovals() {
@@ -105,7 +108,8 @@ function PendingApproval({ approval: a, focused = false, onEdited }: { approval:
       {a.scenario && <span className="chip static">{a.scenario.name}</span>}
       <time className="muted ml-auto" dateTime={a.created_at}>{when.format(new Date(a.created_at))}</time></h3>
     <ul className="approval-reasons" aria-label={phrasing("Why you check it", "为什么要你过目")}>
-      {a.reasons.map((r) => <li key={r.rule_id}><Eye size={14} />{r.text}</li>)}</ul>
+      {a.reasons.map((r) => <li key={r.rule_id + r.text}><Eye size={14} />{r.text}</li>)}</ul>
+    {a.identity_override && <p className="plain-row approval-override"><OverrideNote override={a.identity_override} /></p>}
     {a.note && <p className="plain-row approval-note"><b>{phrasing("The agent says", "agent 说")}</b><q className="agent-note-text">{a.note.trim()}</q></p>}
     <div className="plain-row">
       {mode === "edit"

@@ -25,6 +25,9 @@ type ApprovalView struct {
 	// the edited text and its check, or the original.
 	SendText    string `json:"send_text"`
 	SendCheckID string `json:"send_check_id"`
+	// IdentityOverride is the signature asked for this draft alone, from
+	// its check, so the page can say why it is written in the user's voice.
+	IdentityOverride *domain.IdentityOverride `json:"identity_override,omitempty"`
 }
 
 func (s *Service) approvalView(a *domain.Approval) *ApprovalView {
@@ -55,6 +58,7 @@ func (s *Service) approvalView(a *domain.Approval) *ApprovalView {
 		}
 	}
 	v.Channel = ck.Channel
+	v.IdentityOverride = ck.IdentityOverride
 	// The reasons the check found (from the text too: money, bad news,
 	// ...), then any the brief adds now; older checks have only the brief's.
 	seen := map[string]bool{}

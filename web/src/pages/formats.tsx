@@ -45,7 +45,6 @@ export function useDebounced<T>(value: T, ms = 300) {
 export function useScopeName() {
   const { phrasing } = useStrings()
   const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), platformLabel = usePlatformLabel()
-  const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: ({ signal }) => api<{ id: string; name: string }[]>("scenarios", signal) })
   return (scope: string) => {
     const [layer, ...rest] = scope.split(":"), id = rest.join(":")
     const audiences: Record<string, [string, string]> = { dm: ["All direct messages", "所有私聊"], group: ["All group chats", "所有群聊"], public: ["All public posts", "所有公开发布"] }
@@ -55,7 +54,8 @@ export function useScopeName() {
     if (layer === "tag") return phrasing("Tag · ", "标签 · ") + id
     if (layer === "group") return phrasing("Chat · ", "群 · ") + ((groups.data ?? []).find((g) => g.id === id)?.name ?? id)
     if (layer === "contact") return (contacts.data ?? []).find((c) => c.id === id)?.name ?? id
-    if (layer === "scenario") return phrasing("About · ", "场景 · ") + ((scenarios.data ?? []).find((s) => s.id === id)?.name ?? id)
+    // left over from before scenarios were removed; no longer applies
+    if (layer === "scenario") return phrasing(`Removed scenario · ${id}`, `已去掉的场景 · ${id}`)
     if (layer === "platform" || layer === "channel") return phrasing("Platform · ", "平台 · ") + platformLabel(id)
     if (layer === "familiarity" || layer === "attr" || layer === "locale") return `${layer} · ${id}`
     void tags
@@ -67,7 +67,6 @@ export function useScopeName() {
 export function useScopeChoices() {
   const { phrasing } = useStrings()
   const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), platformLabel = usePlatformLabel()
-  const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: ({ signal }) => api<{ id: string; name: string }[]>("scenarios", signal) })
   const name = useScopeName()
   const platforms = [...new Set([...(contacts.data ?? []).flatMap((c) => c.accounts.map((a) => a.platform)), ...(groups.data ?? []).map((g) => g.platform).filter(Boolean) as string[], "lark", "slack"])]
   void platformLabel
@@ -77,7 +76,6 @@ export function useScopeChoices() {
     ...(roles.data ?? []).map((r) => `role:${r.id}`),
     ...(tags.data ?? []).map((t) => `tag:${t.name}`),
     ...(groups.data ?? []).map((g) => `group:${g.id}`),
-    ...(scenarios.data ?? []).map((s) => `scenario:${s.id}`),
     ...(contacts.data ?? []).map((c) => `contact:${c.id}`),
   ].map((id) => ({ id, name: id.startsWith("contact:") ? phrasing("Only for ", "只对 ") + name(id) : name(id) }))
 }

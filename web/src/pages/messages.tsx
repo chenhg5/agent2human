@@ -11,6 +11,7 @@ import { ErrorNotice } from "../components/common"
 import { useContacts, useGroups } from "./live"
 import { flagNames, JudgedBy, type MessageDetail, type MessageSummary } from "./check-live"
 import { DecisionTrail } from "../components/trail"
+import { OverrideNote } from "../components/override"
 import { MessageVoice } from "../components/voice"
 
 type Summary = MessageSummary & { preview?: string }
@@ -127,6 +128,7 @@ export function MessagesLive({ current, onSelect, platforms }: { current: string
                 <span>{phrasing("To ", "发给 ")}<b>{highlight(to, q)}</b></span>
                 {m.platform && <span>{platformName(m.platform)}</span>}
                 {asYou(m.identity) && <span className="as-you"><PenLine size={11} />{phrasing("as you", "以你的名义")}</span>}
+                <OverrideNote override={m.identity_override} compact />
                 {m.status !== "sent" && <span className={m.status === "failed" ? "row-failed" : ""}>{phrasing(...(statuses[m.status] ?? [m.status, m.status]))}</span>}
                 {m.flags.map((f) => <span key={f} className="row-problem">{phrasing(...flagNames[f])}</span>)}
               </span>
@@ -164,7 +166,8 @@ function MessageView({ id, name, preview }: { id: string; name: (id: string) => 
         : phrasing("Not checked", "没检查")}</dd></div>
       {d.check_id && <div><dt>{phrasing("Tone checked by", "语气由谁检查")}</dt><dd><JudgedBy value={d.judged_by || "none"} /></dd></div>}
       <div><dt>{phrasing("Signed", "署名")}</dt><dd>{d.identity === "as_user" ? phrasing("As you; important ones came to you first", "代你发，重要的先给你看")
-        : d.identity === "as_user_direct" ? phrasing("As you, without review", "代你发，不用审核") : phrasing("As the agent", "署名 agent")}</dd></div>
+        : d.identity === "as_user_direct" ? phrasing("As you, without review", "代你发，不用审核") : phrasing("As the agent", "署名 agent")}
+        {d.identity_override && <div className="override-detail"><OverrideNote override={d.identity_override} /></div>}</dd></div>
       {d.approved_by && <div><dt>{phrasing("Approved", "审批")}</dt><dd>{[d.approved_by === "user" ? phrasing("By you", "你通过的") : phrasing(`By ${d.approved_by}`, `${d.approved_by} 通过的`),
         d.approved_at && when.format(new Date(d.approved_at)), d.approval_edited ? phrasing("you edited the text", "你改过正文") : ""].filter(Boolean).join(" · ")}
         <DecisionTrail via={d.approval_via} said={d.approval_said} /></dd></div>}

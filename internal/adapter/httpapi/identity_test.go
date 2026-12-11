@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"net/http"
+
+	"github.com/chenhg5/agent2human/internal/domain"
 	"net/url"
 	"strings"
 	"testing"
@@ -39,5 +41,17 @@ func TestIdentityOverrideRoutes(t *testing.T) {
 	_, ck = do(t, client, "POST", base+"/api/draft/check", base, "", `{"to":["c_zhang"],"draft":{"text":"张总，好的"},"judge":false,"identity":"as_user"}`, 200)
 	if !strings.Contains(ck, `"identity_override":{"mode":"as_user","configured":"agent"`) || !strings.Contains(ck, `"via":"web"`) || strings.Contains(ck, `"said"`) {
 		t.Fatalf("as_user check: %s", ck)
+	}
+}
+
+// The timeline marks a message signed differently for that one: the
+// summary carries the override from its check.
+func TestMessageSummaryCarriesOverride(t *testing.T) {
+	rec := domain.MessageRecord{ID: "ml_0001", To: []string{"c_zhang"}, IdentityOverride: &domain.IdentityOverride{Mode: "as_user", Configured: "agent", Via: "chat", Said: "这条用我的口吻"}}
+	if o := summarizeMessage(rec).IdentityOverride; o == nil || o.Mode != "as_user" || o.Said != "这条用我的口吻" {
+		t.Fatalf("summary lost the override: %+v", o)
+	}
+	if summarizeMessage(domain.MessageRecord{ID: "ml_0002"}).IdentityOverride != nil {
+		t.Fatal("a message without an override got one")
 	}
 }

@@ -228,6 +228,8 @@ The queue of drafts the user looks at before they are sent (the To do page). The
  "send_text": "Dana, the payment API slips...", "send_check_id": "ck_0012"}
 ```
 
+A draft whose check asked for a signature for that message alone also carries `identity_override` (`{mode, configured, configured_from, said?, via}`, as on the check).
+
 An edited `text` is checked again against the same people and channel (and the signature the check was made with): if its rules fail the answer is `409 edited_text_fails` with `details.checks`; otherwise the approval keeps `final_text` and `final_check_id`, and the user's approval stands for the tone. A reject needs a `reason` (`400 missing_reason`). Deciding twice is `409 approval_decided`.
 
 ## Judge (settings)

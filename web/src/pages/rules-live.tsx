@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "../api"
-import { ArrowUpRight, BadgeCheck, ChevronRight, Globe, Hash, HeartHandshake, Languages, History, LayoutTemplate, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
+import { ArrowUpRight, BadgeCheck, ChevronRight, Globe, Hash, HeartHandshake, Info, Languages, History, LayoutTemplate, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
 import { familiarityName, useStrings } from "../strings"
 import { SplitView } from "../components/split"
 import { onPlatform, PlatformInput, platformProblem, usedPlatforms, usePlatformLabel } from "./platforms"
@@ -23,7 +23,7 @@ const kindClass: Record<Kind, string> = { must: "must", should: "better", avoid:
 const layerNames: Record<string, [string, string]> = {
   global: ["Anywhere", "任何场合"], audience: ["Who it's for", "对象"], pack: ["Rule packs", "规矩包"], format: ["Message formats", "消息格式"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
   locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], attr: ["Attribute", "属性"],
-  scenario: ["About", "要说的事"], channel: ["Platform", "平台"], platform: ["Platform", "平台"], public_place: ["Public places", "公开发布的地方"],
+  scenario: ["Removed scenario", "已去掉的场景"], channel: ["Platform", "平台"], platform: ["Platform", "平台"], public_place: ["Public places", "公开发布的地方"],
 }
 const audienceNames: Record<string, [string, string]> = { dm: ["Direct messages", "私聊"], group: ["Group chats", "群"], public: ["Public posts", "公开发布"] }
 const mainLayers = ["global", "role", "tag", "group", "contact"]
@@ -300,7 +300,8 @@ export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: Rul
   const { phrasing } = useStrings()
   const refresh = useRefresh()
   const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), all = useAllRules(), packsForForm = usePacks()
-  const [form, setForm] = useState({ text: rule?.text ?? "", kind: rule?.kind ?? "must" as Kind, scope: rule?.scope ?? scope, why: rule?.why ?? "", exception_of: rule?.exception_of ?? "" })
+  // a rule left on a removed scenario has to be moved somewhere that applies
+  const [form, setForm] = useState({ text: rule?.text ?? "", kind: rule?.kind ?? "must" as Kind, scope: (rule?.scope ?? scope).startsWith("scenario:") ? "" : rule?.scope ?? scope, why: rule?.why ?? "", exception_of: rule?.exception_of ?? "" })
   // An automatic check from a template (new rules only): body or title length, or words that must not appear.
   const [check, setCheck] = useState<{ type: "" | CheckTemplate; value: string }>({ type: "", value: "" })
   const [autoText, setAutoText] = useState("")
@@ -369,7 +370,7 @@ export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: Rul
   </Modal>
   return <Modal open onOpenChange={(o) => !o && onClose()} title={title} footer={<>
     <Button onClick={onClose}>{phrasing("Cancel", "取消")}</Button>
-    <Button className="primary" disabled={!form.text.trim() || (!!check.type && !checkBody)} onClick={() => void save()}>{rule ? phrasing("Save", "保存") : phrasing("Add", "加上")}</Button></>}>
+    <Button className="primary" disabled={!form.text.trim() || !form.scope || (!!check.type && !checkBody)} onClick={() => void save()}>{rule ? phrasing("Save", "保存") : phrasing("Add", "加上")}</Button></>}>
     <label className="edit-field"><span>{phrasing("In one sentence", "一句话")}</span><input autoFocus value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} /></label>
     <div className="edit-field"><span>{phrasing("Kind", "类型")}</span>
       <div className="segments kind-choice" role="group" aria-label={phrasing("Kind", "类型")}>
@@ -550,7 +551,7 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
         <button type="button" className="contact-row layer-row" aria-current={current === "changes"} onClick={() => setCurrent("changes")}><span className="layer-icon more" aria-hidden="true"><History size={14} /></span><span className="min-w-0"><b>{phrasing("Change log", "改动记录")}</b><small>{phrasing("what changed, where you agreed", "改了什么、在哪儿同意的")}</small></span></button></section>}
       {query && !shownLayers.length && <p className="muted layer-none">{phrasing("Nothing matches.", "没有符合的。")}</p>}
     </div></div>}>
-    <div className="contact-detail rules-detail">{current === "changes" ? <ChangeLog />
+    <div className="contact-detail rules-detail"><ScenarioLeftovers />{current === "changes" ? <ChangeLog />
       : !active ? extra
       : active.scope.startsWith("format:") ? <FormatDetail key={active.scope} id={active.scope.slice(7)} onOpen={(id) => setCurrent(`format:${id}`)} onGone={() => setCurrent("global")} />
       : active.scope.startsWith("pack:") ? <PackDetail key={active.scope} id={active.scope.slice(5)} focus={focus} onGone={() => setCurrent("global")} />
@@ -560,6 +561,32 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
     {newPack && <NewPackDialog onClose={(id) => { setNewPack(false); if (id) setCurrent(`pack:${id}`) }} />}
     {newPlatform && <NewPlatformDialog onClose={(name) => { setNewPlatform(false); if (name) setCurrent(`platform:${name}`) }} />}
   </SplitView>
+}
+
+/** Rules and settings still on a scenario: scenarios were removed (v0.11), so they no longer apply.
+ * Rules come from the rule list; settings only from the brief's warning (scenario_leftovers). */
+function ScenarioLeftovers() {
+  const { phrasing } = useStrings()
+  const rules = useAllRules(), contacts = useContacts()
+  const first = contacts.data?.[0]?.id
+  const brief = useQuery({ queryKey: [`brief?to=${first}&leftovers`], enabled: !!first, staleTime: 60_000,
+    queryFn: ({ signal }) => api<{ warnings?: string[] }>(`brief?to=${encodeURIComponent(first!)}`, signal) })
+  const [moving, setMoving] = useState<RuleView>()
+  const left = (rules.data ?? []).filter((r) => r.scope.startsWith("scenario:"))
+  const warning = brief.data?.warnings?.find((w) => w.startsWith("scenario_leftovers:")) ?? ""
+  // "... and the settings on scenario:a, scenario:b no longer apply; ..."
+  const settingsPart = warning.match(/settings on (.*?) no longer apply/)?.[1] ?? ""
+  const settings = [...settingsPart.matchAll(/scenario:([a-z0-9_]+)/g)].map((m) => m[1])
+  if (!left.length && !settings.length) return null
+  return <div className="notice leftovers-note" role="note"><Info size={15} aria-hidden="true" /><div>
+    <b>{phrasing("Some rules and settings were on a scenario and no longer apply.", "这些挂在场景上的规矩和设置已经不生效了。")}</b>
+    <span className="muted">{phrasing(" Scenarios were removed; move them to a person, chat, tag or message format.", "场景已经去掉了，可以挪到人、群、标签或消息格式上。")}</span>
+    <ul>{left.map((r) => <li key={r.id}><button type="button" className="link-button" onClick={() => setMoving(r)}>{r.text}</button>
+      <small className="muted"> · {r.scope.slice(9)}</small></li>)}
+      {settings.map((id) => <li key={id}>{phrasing(`Settings on ${id}`, `${id} 上的设置`)}<small className="muted">{phrasing(" · tell your agent where they should go", " · 在对话里告诉 agent 挪到哪")}</small></li>)}</ul>
+  </div>
+    {moving && <RuleDialog scope={moving.scope} rule={moving} onClose={() => setMoving(undefined)} />}
+  </div>
 }
 
 function LayerDetail({ scope, name, focus }: { scope: string; name: string; focus?: string }) {

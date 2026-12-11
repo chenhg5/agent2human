@@ -119,6 +119,14 @@ func TestIdentityOverrideToAsUser(t *testing.T) {
 	// The approval's re-check of an edited text keeps the request.
 	var a struct{ ID string }
 	ok(t, home, &a, "approval", "request", "--check-id", d.CheckID)
+	// The approval says the draft was asked for in the user's voice.
+	var av struct {
+		IdentityOverride *struct{ Mode, Configured, Via string } `json:"identity_override"`
+	}
+	ok(t, home, &av, "approval", "get", "--id", a.ID)
+	if av.IdentityOverride == nil || av.IdentityOverride.Mode != "as_user" || av.IdentityOverride.Configured != "agent" || av.IdentityOverride.Via != "cli" {
+		t.Fatalf("approval view lost the override: %+v", av.IdentityOverride)
+	}
 	var ap struct {
 		FinalCheckID string `json:"final_check_id"`
 	}

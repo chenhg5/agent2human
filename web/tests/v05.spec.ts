@@ -2,7 +2,7 @@
 // what to keep in mind, trying a message, the judge, messages and the to-do list.
 import { spawn, execFileSync, type ChildProcess } from "node:child_process"
 import { createServer, type Server } from "node:http"
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { test, expect, type Page } from "@playwright/test"
@@ -1461,3 +1461,98 @@ for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280]
     })
   })
 }
+
+// Scenarios are gone: nothing on the pages mentions them; rules left on one are pointed out.
+// A signature asked for one message: chosen in Try a message, marked on what was sent.
+async function restartWithDatabase(db: string) {
+  const stopped = new Promise((resolve) => server.once("exit", resolve))
+  server.kill()
+  await stopped
+  copyFileSync(db, join(home, "a2h.db"))
+  // Open it once from the command line, so the one-time upgrade of an older database is done
+  // before the page's parallel requests arrive (on the first open, the rule list came back empty now and then).
+  execFileSync(binary, ["rule", "list", "--format", "json"], { env: { ...process.env, A2H_HOME: home } })
+  server = spawn(binary, ["ui", "--no-open", "--format", "json"], { env: { ...process.env, A2H_HOME: home } })
+  startupURL = await new Promise<string>((resolve, reject) => {
+    let stdout = ""
+    server.stdout?.on("data", (data) => { stdout += data; try { resolve(JSON.parse(stdout).url) } catch { /* wait */ } })
+    server.once("exit", (code) => reject(new Error(`a2h ui exited ${code}`)))
+  })
+}
+
+const signCopy = {
+  zh: { person: "c_li", name: "李工", text: "李工，接口文档更新好了，有问题找我。", footer: "由 agent 代发", theirs: "按 TA 的设置：由 agent 署名", mine: "只这一条：用你的口吻",
+    noFooter: "用你的口吻：不带署名", said: "这条用我的口吻发", switched: "这条临时改成用你的口吻（原本由 agent 署名）", chip: "这条临时改了署名", sign: "这条怎么署名", web: "你在网页上选的" },
+  en: { person: "c_alex", name: "Alex Kim", text: "Alex, the API docs are updated; ping me with questions.", footer: "Sent by", theirs: "Their setting: signed by the agent", mine: "This one only: in your voice",
+    noFooter: "In your voice: no footer.", said: "send this one in my voice", switched: "This one was switched to in your voice (normally signed by the agent)", chip: "signature changed for this one", sign: "How this one is signed", web: "you picked it on the web" },
+}
+
+for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280], ["en", "en-US", "dark", 1440]] as const) {
+  test.describe(`signing one message ${lang} ${colorScheme} ${width}`, () => {
+    test.use({ locale, colorScheme, viewport: { width, height: 900 } })
+    const c = signCopy[lang]
+
+    test("switches the signature for one message in Try a message, and the preview follows", async ({ page }) => {
+      await open(page, `people/${c.person}`)
+      const panel = page.locator(".try-message")
+      const choice = panel.getByRole("radiogroup", { name: c.sign })
+      await expect(choice.getByRole("radio", { name: c.theirs })).toHaveAttribute("aria-checked", "true")
+      await panel.getByRole("textbox").first().fill(c.text)
+      const look = panel.getByRole("region", { name: lang === "zh" ? "发出去的样子" : "How it will look" })
+      await expect(look.locator(".sent-footer")).toContainText(c.footer)
+      await choice.getByRole("radio", { name: c.mine }).click()
+      await expect(choice.getByRole("radio", { name: c.mine })).toHaveAttribute("aria-checked", "true")
+      await expect(look.locator(".sent-footer")).toHaveCount(0)
+      await expect(look).toContainText(c.noFooter)
+      await expect(panel.locator(".override-note")).toContainText(c.web)
+      await noAxeViolations(page)
+      await choice.getByRole("radio", { name: c.theirs }).click()
+      await expect(look.locator(".sent-footer")).toContainText(c.footer)
+    })
+
+    test("marks a message sent with its signature changed, with the words the user said", async ({ page }) => {
+      let out: string
+      try {
+        out = execFileSync(binary, ["draft", "check", "--to", c.person, "--file", "-", "--identity", "as_user", "--said", c.said, "--format", "json"],
+          { env: { ...process.env, A2H_HOME: home }, input: JSON.stringify({ text: c.text }) }).toString()
+      } catch (e) { out = String((e as { stdout: Buffer }).stdout) } // exit codes 20-22 are verdicts
+      const check = JSON.parse(out) as { check_id: string }
+      a2h("message", "log", "add", "--to", c.person, "--method", "api", "--status", "sent", "--check-id", check.check_id, "--text", c.text, "--platform", "lark")
+      await open(page, "messages")
+      const row = page.locator(".log-row").first()
+      await expect(row).toContainText(c.chip)
+      await row.click()
+      const detail = page.getByRole("region", { name: lang === "zh" ? "消息" : "Message" })
+      await expect(detail.locator(".override-note")).toContainText(c.switched)
+      await expect(detail.locator(".override-note")).toContainText(c.said)
+      await noAxeViolations(page)
+    })
+  })
+}
+
+test.describe("no scenarios zh light", () => {
+  test.use({ locale: "zh-CN", colorScheme: "light", viewport: { width: 1360, height: 900 } })
+
+  test("no page mentions scenarios", async ({ page }) => {
+    await open(page, "home")
+    for (const hash of ["home", "todo", "people/c_li", "people/c_zhang", "rules/global", "rules/role:boss", "rules/format:weekly_report", "messages"]) {
+      await page.goto(page.url().replace(/#.*$/, "") + "#" + hash)
+      await page.waitForLoadState("networkidle")
+      await page.waitForTimeout(300)
+      await expect(page.locator("body")).not.toContainText("场景")
+      await expect(page.locator("body")).not.toContainText("要说的事")
+    }
+  })
+
+  test("points out rules and settings left on a scenario, and moves a rule", async ({ page }) => {
+    await restartWithDatabase(join(root, "internal", "cli", "testdata", "v0.10.1", "a2h.db"))
+    await open(page, "rules/global")
+    const note = page.getByRole("note").filter({ hasText: "挂在场景上的规矩和设置已经不生效了" })
+    await expect(note).toBeVisible()
+    await expect(note).toContainText("client_reply")
+    await note.getByRole("button", { name: "坏消息先说对客户的影响" }).click()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog.getByRole("button", { name: "保存" })).toBeDisabled()
+    await noAxeViolations(page)
+  })
+})
