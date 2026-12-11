@@ -11,7 +11,8 @@ import { Logo } from "../brand/logo"
 import { PeopleLive } from "./people-live"
 import { RulesLive } from "./rules-live"
 import { SearchDialog } from "./search"
-import { InboxLive, JudgeSettingsLive } from "./check-live"
+import { JudgeSettingsLive } from "./check-live"
+import { HomeLive } from "./home"
 import { MessagesLive } from "./messages"
 import { useSetup } from "./live"
 import { usePendingApprovals } from "./approvals"
@@ -109,7 +110,7 @@ export function App({ language, changeLanguage, theme, setTheme }: {
         <ThemeSwitch theme={theme} setTheme={setTheme} />
       </header>
       <div className="page-content">
-        {page === "inbox" && <InboxLive go={go} />}
+        {page === "inbox" && <HomeLive go={go} platforms={platforms.data ?? []} />}
         {page === "people" && <PeopleLive current={subject} onSelect={(id) => go(id ? `people/${id}` : "people")} platforms={platforms.data ?? []} />}
         {page === "rules" && <RulesLive key={subject} initial={subject.includes(":") || subject.startsWith("global") ? subject : undefined} extra={<MoreRules />} />}
         {page === "messages" && <MessagesLive current={subject} onSelect={(id) => go(`messages/${id}`)} platforms={platforms.data ?? []} />}

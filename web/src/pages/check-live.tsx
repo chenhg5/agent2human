@@ -1,14 +1,13 @@
 // What to keep in mind, try a message, the checking model, to do and messages,
 // on the real API (docs/api.md: guide, draft check, judge, messages, setup).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowRight, CircleAlert, CircleCheck, CircleX, Eye, ShieldAlert, Users } from "lucide-react"
-import { api, type MessageFlag, type Platform, type SetupView } from "../api"
+import { ArrowRight, CircleAlert, CircleCheck, CircleX, Eye } from "lucide-react"
+import { api, type MessageFlag } from "../api"
 import { useStrings } from "../strings"
 import { Button, ContextSelect } from "../components/ui"
 import { ErrorNotice } from "../components/common"
-import { useContacts, useGroups, useRefresh, useSetup, write, type Source } from "./live"
-import { ApprovalsLive, usePendingApprovals } from "./approvals"
+import { useContacts, useGroups, useRefresh, write, type Source } from "./live"
 
 type Named = { id: string; name: string }
 type Guide = { about: Named | null; abouts: Named[]; lines: { text: string; why: ({ source: Source } & ({ rule_id: string } | { knob: string }))[] }[] }
@@ -241,38 +240,4 @@ export function useNames() {
   return (id: string) => contacts.data?.find((c) => c.id === id)?.name ?? groups.data?.find((g) => g.id === id)?.name ?? id
 }
 
-/** To do: what needs the user, from setup and the message log. */
-export function InboxLive({ go }: { go: (hash: string) => void }) {
-  const { phrasing, locale } = useStrings()
-  const name = useNames()
-  const setup = useSetup()
-  const messages = useQuery({ queryKey: ["messages?limit=200"], queryFn: ({ signal }) => api<MessageSummary[]>("messages?limit=200", signal) })
-  const approvals = usePendingApprovals()
-  const when = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale])
-  const list = messages.data ?? []
-  const people = setup.data && !setup.data.done ? setup.data.progress.guessed + setup.data.progress.pending : 0
-  const groups: { key: string; title: [string, string]; icon: ReactNode; items: { id: string; title: string; detail: string; hash: string }[] }[] = [
-    { key: "setup", title: ["People to confirm", "待确认的人"], icon: <Users size={16} />, items: people ? [{ id: "setup", title: phrasing(`${people} people from setup to confirm`, `导入的 ${people} 个人待确认`),
-      detail: phrasing("Relationship and familiarity were guessed", "关系和熟悉程度是推测的"), hash: "people" }] : [] },
-    ...(["approval_missing", "unchecked", "text_changed_after_check"] as const).map((flag) => ({
-      key: flag, title: flagNames[flag], icon: flag === "approval_missing" ? <Eye size={16} /> : flag === "unchecked" ? <CircleAlert size={16} /> : <ShieldAlert size={16} />,
-      items: list.filter((m) => m.flags.includes(flag)).map((m) => ({ id: m.id, title: phrasing(`To ${m.to.map(name).join(", ")}`, `给${m.to.map(name).join("、")}`), detail: when.format(new Date(m.created_at)), hash: `messages/${m.id}` })),
-    })),
-  ]
-  const empty = groups.every((g) => !g.items.length) && approvals.isSuccess && !approvals.data.length
-  return <div className="proto-page inbox-page">
-    <ApprovalsLive />
-    <div className="inbox-grid">
-    {messages.error != null && <ErrorNotice error={messages.error} />}
-    {empty && messages.isSuccess && <p className="inbox-empty muted">{phrasing("Nothing needs you right now.", "现在没有要你处理的事。")}</p>}
-    {groups.filter((g) => g.items.length).map((g) => <section className={`panel inbox-card ${g.key}`} key={g.key} aria-labelledby={`inbox-${g.key}`}>
-      <h3 id={`inbox-${g.key}`}>{g.icon}{phrasing(...g.title)}<span className="nav-count">{g.items.length}</span></h3>
-      <ul>{g.items.slice(0, 6).map((item) => <li key={item.id} className="inbox-row">
-        <div><b>{item.title}</b><small>{item.detail}</small></div>
-        <Button className="subtle" aria-label={`${phrasing("Open", "去看看")} ${item.title}`} onClick={() => go(item.hash)}>{phrasing("Open", "去看看")}<ArrowRight size={13} /></Button>
-      </li>)}</ul>
-    </section>)}
-    </div>
-  </div>
-}
 
