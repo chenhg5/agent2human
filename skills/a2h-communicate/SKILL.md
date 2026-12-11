@@ -56,8 +56,9 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    **If `brief.format.template` is set** (a message format such as a weekly report or an incident update), write
    the draft in its slots instead: `{"slots": {"<slot id>": ...}}`, a string for `line` and `text`, a list of
    strings for `list`, `{"question", "options", "deadline"}` for `ask`, `[{"title", "url"}]` for `links`, an
-   object of name → value for `fields`. Respect `required`, `max_chars` and `max_items`; a plain-text draft is sent
-   back (`format_slots`, revise). Do not build a card yourself: a2h renders the slots as a Lark or Slack card. Only
+   object of name → value for `fields`. Respect `required`, `max_chars` and `max_items`: with a format these are the
+   length limits, not `length.max_lines` (`template.length_note`). A plain-text draft or a slot problem is sent back
+   (`format_slots`, revise). Do not build a card yourself: a2h renders the slots as a Lark or Slack card. Only
    when the format cannot say what is needed, write your own card in `{"card": {"platform": "lark"|"slack",
    "payload": ...}}`; it is checked (`card_valid`) and its text goes through the same rules. In your human's voice
    there is no format (`template_note` says so) and no card: plain text.

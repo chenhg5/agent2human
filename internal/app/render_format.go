@@ -1,6 +1,7 @@
 package app
 
 import (
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -24,7 +25,8 @@ func renderFormat(p domain.RenderPlan, channel string, caps domain.Capabilities)
 		if len(blocks) > 50 {
 			return nil, Invalid("render_too_long", "shorten the slots and check the draft again", "Slack message has more than 50 blocks")
 		}
-		r.Payload = map[string]any{"text": text, "blocks": blocks}
+		// The notification text is mrkdwn too: bullets, not "- ".
+		r.Payload = map[string]any{"text": slackListItems.ReplaceAllString(text, "• "), "blocks": blocks}
 	default:
 		r.Channel = "text"
 	}
@@ -117,10 +119,19 @@ func larkFormatCard(f *domain.FormatDef, slots map[string]any, lang, footer stri
 		if sv.Slot.ID == titleSlot {
 			continue
 		}
+		// A folded slot's label is the panel's title; it is not repeated
+		// inside the panel.
+		folded := f.Folded("lark", sv.Slot.ID)
+		head := "**" + larkMarkdown(sv.Slot.Label) + "**\n"
+		if folded {
+			head = ""
+		}
 		var block []any
 		switch sv.Slot.Kind {
 		case "links":
-			block = append(block, map[string]any{"tag": "markdown", "content": "**" + larkMarkdown(sv.Slot.Label) + "**"})
+			if !folded {
+				block = append(block, map[string]any{"tag": "markdown", "content": strings.TrimSuffix(head, "\n")})
+			}
 			for _, l := range sv.Value.Links {
 				label := l.Title
 				if label == "" {
@@ -135,11 +146,11 @@ func larkFormatCard(f *domain.FormatDef, slots map[string]any, lang, footer stri
 			for _, kv := range sv.Value.Fields {
 				lines = append(lines, "**"+larkMarkdown(kv[0])+"**："+larkMarkdown(kv[1]))
 			}
-			block = append(block, map[string]any{"tag": "markdown", "content": "**" + larkMarkdown(sv.Slot.Label) + "**\n" + strings.Join(lines, "\n")})
+			block = append(block, map[string]any{"tag": "markdown", "content": head + strings.Join(lines, "\n")})
 		default:
-			block = append(block, map[string]any{"tag": "markdown", "content": "**" + larkMarkdown(sv.Slot.Label) + "**\n" + larkMarkdown(sv.Value.PlainText(lang))})
+			block = append(block, map[string]any{"tag": "markdown", "content": head + larkMarkdown(sv.Value.PlainText(lang))})
 		}
-		if f.Folded("lark", sv.Slot.ID) {
+		if folded {
 			elements = append(elements, map[string]any{"tag": "collapsible_panel", "expanded": false,
 				"header":   map[string]any{"title": map[string]any{"tag": "plain_text", "content": sv.Slot.Label}},
 				"elements": block})
@@ -200,13 +211,28 @@ func slackFormatBlocks(f *domain.FormatDef, slots map[string]any, lang, footer s
 			blocks = append(blocks, map[string]any{"type": "actions", "elements": buttons})
 		default:
 			blocks = append(blocks, map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn",
-				"text": cut(label+"\n"+slackMrkdwn.Replace(sv.Value.PlainText(lang)), 3000)}})
+				"text": cut(label+"\n"+slackMrkdwn.Replace(slackBody(sv.Value, lang)), 3000)}})
 		}
 	}
 	if footer != "" {
 		blocks = append(blocks, map[string]any{"type": "context", "elements": []any{slackText(footer)}})
 	}
 	return blocks
+}
+
+var slackListItems = regexp.MustCompile(`(?m)^- `)
+
+// slackBody is a slot value as Slack text. mrkdwn has no list syntax, so
+// list items get a bullet instead of "- ".
+func slackBody(v domain.SlotValue, lang string) string {
+	if len(v.Items) == 0 || v.Text != "" {
+		return v.PlainText(lang)
+	}
+	lines := make([]string, len(v.Items))
+	for i, it := range v.Items {
+		lines[i] = "• " + it
+	}
+	return strings.Join(lines, "\n")
 }
 
 // PreviewFormat renders a format (saved or not) with slots, or with its

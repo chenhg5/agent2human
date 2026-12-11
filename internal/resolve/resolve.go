@@ -677,6 +677,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		}
 	}
 	b.Checks = append(b.Checks, knobChecks(b.Knobs)...)
+	untightened := append([]Check(nil), b.Checks...)
 	b.Checks = tightenChecks(b.Checks)
 
 	var dis []*domain.Rule
@@ -691,7 +692,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	}
 	b.Format = messageFormat(b, ch)
 	ghostwrite(b, in)
-	messageTemplate(b, p)
+	messageTemplate(b, p, untightened)
 	if b.Format.Layout == "layered" && b.Format.DetailsMaxLines > 0 {
 		b.Checks = append(b.Checks, Check{RuleID: DetailsLimitRule, Type: "max_lines", Strength: "must",
 			From:   b.Knobs["format.details_max_lines"].From,

@@ -453,3 +453,28 @@ func (p *Policy) ClearTemplate(id string) {
 		}
 	}
 }
+
+// MinSlotsText is the shortest text this format can show: every required
+// slot holding a single character, labels included. Policy validation
+// compares it with character limits.
+func (f *FormatDef) MinSlotsText(lang string) string {
+	slots := map[string]any{}
+	for _, s := range f.Slots {
+		if !s.Required {
+			continue
+		}
+		switch s.Kind {
+		case "list":
+			slots[s.ID] = []any{"x"}
+		case "ask":
+			slots[s.ID] = map[string]any{"question": "x"}
+		case "links":
+			slots[s.ID] = []any{map[string]any{"url": "x"}}
+		case "fields":
+			slots[s.ID] = map[string]any{"x": "x"}
+		default:
+			slots[s.ID] = "x"
+		}
+	}
+	return f.SlotsText(slots, lang)
+}

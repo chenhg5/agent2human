@@ -73,6 +73,78 @@ func TestBuiltinFormatsRender(t *testing.T) {
 			t.Errorf("lark card lacks %s: %s", want, raw)
 		}
 	}
+	// The folded panel's title is the label; the panel does not repeat it.
+	if strings.Contains(string(raw), `**风险**`) || !strings.Contains(string(raw), `"content":"风险"`) {
+		t.Errorf("folded label repeated: %s", raw)
+	}
+	if !strings.Contains(string(raw), `**本周进展**`) {
+		t.Errorf("unfolded slot lost its label: %s", raw)
+	}
+	// Slack mrkdwn has no lists: items get a bullet, not "- ".
+	var sr renderOut
+	ok(t, home, &sr, "format", "preview", "--id", "weekly_report", "--platform", "slack")
+	raw, _ = json.Marshal(sr.Payload)
+	if !strings.Contains(string(raw), `• `) || strings.Contains(string(raw), `\n- `) {
+		t.Errorf("slack list items: %s", raw)
+	}
+}
+
+// With a format, the length knobs give way to the slots' own limits; a
+// character limit written in a rule still checks the text as shown.
+func TestFormatLength(t *testing.T) {
+	home := judgeHome(t)
+	useFakeJudge(t, home, "ok")
+	ok(t, home, nil, "knob", "set", "--scope", "contact:c_zhang", "--set", "length.max_lines=3")
+	report := `{"slots": {"title": "支付组周报", "progress": ["回调重试上线", "对账脚本提速一倍", "灰度到 30%"], "next": ["全量上线", "补监控"], "ask": {"question": "周四前确认是否全量"}}}`
+	var before fdraft
+	before = fcheck(t, home, "c_zhang", `{"text": "第一行\n第二行\n第三行\n第四行\n第五行"}`)
+	if failed, _ := before.failed("max_lines"); !failed {
+		t.Fatalf("without a format the line limit applies: %s", before.raw)
+	}
+	ok(t, home, nil, "knob", "set", "--scope", "contact:c_zhang", "--set", "format.template=weekly_report")
+	var b struct {
+		Format struct {
+			MaxLines int `json:"max_lines"`
+			Template *struct {
+				LengthNote string `json:"length_note"`
+			}
+		}
+		Checks []struct{ RuleID, Type string }
+	}
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "ask_info")
+	if b.Format.Template == nil || !strings.Contains(b.Format.Template.LengthNote, "length.max_lines") || b.Format.MaxLines != 0 {
+		t.Fatalf("brief: %+v", b.Format)
+	}
+	for _, c := range b.Checks {
+		if strings.HasPrefix(c.RuleID, "knob:length.") {
+			t.Fatalf("length knob still checked: %+v", b.Checks)
+		}
+	}
+	if g := run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "ask_info", "--plain"); g.code != 0 || !strings.Contains(g.stdout, "让位") {
+		t.Errorf("guide does not say the length knobs give way: %s", g.stdout)
+	}
+	d := fcheck(t, home, "c_zhang", report)
+	if d.Verdict != "ok" {
+		t.Fatalf("a valid weekly report to a three-line boss: %s", d.raw)
+	}
+	// A character limit written in a rule still applies, to the text as shown.
+	ok(t, home, nil, "rule", "add", "--scope", "contact:c_zhang", "--kind", "should", "--text", "不超过 40 字", "--check", "max_chars:40", "--id", "zhang_short")
+	d = fcheck(t, home, "c_zhang", report)
+	if failed, _ := d.failed("max_chars"); d.Verdict != "revise" || !failed {
+		t.Fatalf("rule limit: %s", d.raw)
+	}
+	// policy validate warns when the required slots alone pass that limit.
+	ok(t, home, nil, "rule", "add", "--scope", "contact:c_zhang", "--kind", "should", "--text", "不超过 10 字", "--check", "max_chars:10", "--id", "zhang_tiny")
+	exported := run(t, home, "policy", "export")
+	var v struct{ Warnings []string }
+	ok(t, home, &v, "policy", "validate", "--file", writeFile(t, "p.yaml", exported.stdout))
+	found := false
+	for _, w := range v.Warnings {
+		found = found || strings.Contains(w, "format weekly_report") && strings.Contains(w, "zhang_tiny")
+	}
+	if !found {
+		t.Fatalf("no fit warning: %v", v.Warnings)
+	}
 }
 
 // Where a format applies: the most specific layer wins; writing in the
@@ -100,7 +172,7 @@ func TestFormatMounting(t *testing.T) {
 	}
 	hasCheck := false
 	for _, c := range b.Checks {
-		hasCheck = hasCheck || c.Type == "format_slots" && c.Strength == "must"
+		hasCheck = hasCheck || c.Type == "format_slots" && c.Strength == "should"
 	}
 	if !hasCheck {
 		t.Fatal("no format_slots check")
@@ -185,10 +257,10 @@ func TestFormatDrafts(t *testing.T) {
 		}
 	}
 
-	// Missing and too long: blocked, said slot by slot.
+	// Missing and too long: a format problem, so revise, said slot by slot.
 	d = fcheck(t, home, "c_li", `{"slots": {"title": "`+strings.Repeat("长", 31)+`", "risks": ["x"]}}`)
 	failed, notes := d.failed("format_slots")
-	if d.Verdict != "blocked" || !failed || !strings.Contains(notes, "缺少「本周进展」") || !strings.Contains(notes, "「标题」有 31 字，最多 30 字") {
+	if d.Verdict != "revise" || !failed || !strings.Contains(notes, "缺少「本周进展」") || !strings.Contains(notes, "「标题」有 31 字，最多 30 字") {
 		t.Fatalf("bad slots: %s", d.raw)
 	}
 	// Plain text where the format is asked for: revise, with the format named.
@@ -197,9 +269,9 @@ func TestFormatDrafts(t *testing.T) {
 	if d.Verdict != "revise" || !failed || !strings.Contains(notes, "「周报」格式") {
 		t.Fatalf("text only: %s", d.raw)
 	}
-	// The slots' text goes through the other rules.
+	// The slots' text goes through the other rules; content is still blocked.
 	d = fcheck(t, home, "c_li", `{"slots": {"title": "周报", "progress": ["测试库密码是 hunter2hunter2，token=ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"]}}`)
-	if failed, _ := d.failed("secret_patterns"); !failed || strings.Contains(d.raw, "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") {
+	if failed, _ := d.failed("secret_patterns"); d.Verdict != "blocked" || !failed || strings.Contains(d.raw, "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") {
 		t.Fatalf("secret in a slot: %s", d.raw)
 	}
 }
@@ -224,9 +296,9 @@ func TestOwnCards(t *testing.T) {
 	if r.Channel != "lark" || r.Layout != "card" || !strings.Contains(mustJSON(r.Payload), "回调重试上线") || !strings.Contains(mustJSON(r.Payload), "由 agent 代发") {
 		t.Fatalf("card render: %+v", r)
 	}
-	// Unknown element: blocked.
+	// Unknown element: revise (the agent fixes the card).
 	d = fcheck(t, home, "c_li", larkCard(`{"tag": "marquee", "content": "**本周进展** x"}`))
-	if failed, notes := d.failed("card_valid"); d.Verdict != "blocked" || !failed || !strings.Contains(notes, "marquee") {
+	if failed, notes := d.failed("card_valid"); d.Verdict != "revise" || !failed || !strings.Contains(notes, "marquee") {
 		t.Fatalf("unknown element: %s", d.raw)
 	}
 	// A required slot not in the card.

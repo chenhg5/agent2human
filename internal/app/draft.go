@@ -223,14 +223,11 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	specs := make([]check.Spec, 0, len(b.Checks)+1)
 	var extraSecrets []string
 	for _, c := range b.Checks {
-		params, strength := c.Params, c.Strength
+		params := c.Params
 		if c.Type == "format_slots" {
 			params = map[string]any{"format": c.Params["format"], "slots": d.Slots, "mode": mode}
-			if mode == "text" {
-				strength = "should" // a draft in plain text where a format is asked for: revise
-			}
 		}
-		specs = append(specs, check.Spec{RuleID: c.RuleID, Type: c.Type, Params: params, Strength: strength, From: c.From})
+		specs = append(specs, check.Spec{RuleID: c.RuleID, Type: c.Type, Params: params, Strength: c.Strength, From: c.From})
 		if c.Type == "secret_patterns" {
 			if list, ok := c.Params["patterns"].([]any); ok {
 				for _, p := range list {
@@ -244,13 +241,14 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	if d.Card != nil {
 		// A card the agent wrote: its structure, and with a format, the
 		// required slots in it. In the user's voice there are no cards.
-		cs := check.Spec{RuleID: "card_valid", Type: "card_valid", Strength: "must", From: "a2h",
+		// A format problem is the agent's to fix: revise, never blocked.
+		cs := check.Spec{RuleID: "card_valid", Type: "card_valid", Strength: "should", From: "a2h",
 			Params: map[string]any{"card": map[string]any{"platform": d.Card.Platform, "payload": d.Card.Payload}}}
 		if fdef != nil {
 			cs.Params["format"] = fdef
 		}
 		if ghost {
-			cs.Params["ghostwrite"], cs.Strength = true, "should"
+			cs.Params["ghostwrite"] = true
 		}
 		specs = append(specs, cs)
 	}

@@ -71,7 +71,11 @@ func Guide(p *domain.Policy, b *Brief) []GuideLine {
 		why = append(why, w)
 		why = append(why, ruleWhy("conclusion_first")...)
 	}
-	if v, w, ok := knob("length.max_lines"); ok {
+	if t := b.Format.Template; t != nil && t.LengthNote != "" {
+		// A format's slots carry the length limits instead.
+		parts = append(parts, t.LengthNote)
+		why = append(why, GuideWhy{From: t.From, Knob: "format.template"})
+	} else if v, w, ok := knob("length.max_lines"); ok {
 		parts = append(parts, i18n.T(lang, "guide.max_lines", num(v)))
 		why = append(why, w)
 	} else if v, w, ok := knob("length.level"); ok {

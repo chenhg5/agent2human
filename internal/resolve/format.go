@@ -2,6 +2,7 @@ package resolve
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/i18n"
@@ -34,6 +35,10 @@ type TemplateView struct {
 	Slots []SlotView `json:"slots"`
 	How   string     `json:"how"`
 	Look  []string   `json:"looks,omitempty"` // platforms with a card look
+	// LengthNote says that the length knobs (length.max_lines,
+	// length.max_chars) give way to the slots' own limits; empty when no
+	// length knob applies.
+	LengthNote string `json:"length_note,omitempty"`
 }
 
 // SlotView is one slot of a format.
@@ -51,7 +56,7 @@ const FormatRuleID = "format_slots"
 
 // messageTemplate fills in the picked message format and its check. Messages
 // written in the user's voice never use one: a person types plain text.
-func messageTemplate(b *Brief, p *domain.Policy) {
+func messageTemplate(b *Brief, p *domain.Policy, untightened []Check) {
 	k := b.Knobs["format.template"]
 	id, _ := k.Value.(string)
 	if id == "" {
@@ -75,8 +80,35 @@ func messageTemplate(b *Brief, p *domain.Policy) {
 			v.Look = append(v.Look, pl)
 		}
 	}
+	// With a format, length is the slots' business: the length knobs no
+	// longer check the joined text (a labelled weekly report never fits a
+	// three-line limit). Rules that name max_chars or max_lines still check
+	// the text as shown.
+	var kept []Check
+	var yielded []string
+	for _, c := range untightened {
+		if c.RuleID == "knob:length.max_lines" || c.RuleID == "knob:length.max_chars" {
+			yielded = append(yielded, strings.TrimPrefix(c.RuleID, "knob:"))
+			continue
+		}
+		kept = append(kept, c)
+	}
+	if len(yielded) > 0 {
+		b.Checks = tightenChecks(kept)
+		b.Format.MaxLines, b.Format.MaxChars = 0, 0
+		for _, c := range b.Checks {
+			limit := int(num(c.Params["value"]))
+			if c.Type == "max_lines" && (b.Format.MaxLines == 0 || limit < b.Format.MaxLines) {
+				b.Format.MaxLines = limit
+			}
+			if c.Type == "max_chars" && (b.Format.MaxChars == 0 || limit < b.Format.MaxChars) {
+				b.Format.MaxChars = limit
+			}
+		}
+		v.LengthNote = i18n.T(lang, "format.length_yields", strings.Join(yielded, ", "))
+	}
 	b.Format.Template = v
-	b.Checks = append(b.Checks, Check{RuleID: FormatRuleID, Type: "format_slots", Strength: "must", From: k.From,
+	b.Checks = append(b.Checks, Check{RuleID: FormatRuleID, Type: "format_slots", Strength: "should", From: k.From,
 		Params: map[string]any{"format": formatMap(f)}})
 }
 
