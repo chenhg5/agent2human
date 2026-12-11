@@ -861,7 +861,7 @@ func (p *Policy) ValidateRefs() []Problem {
 		switch w := rules[r.ExceptionOf]; {
 		case w == nil:
 			add("rules["+r.ID+"].exception_of", "unknown rule %q", r.ExceptionOf)
-		case !p.RuleWider(w, r.Scope):
+		case !p.CanTurnOffIn(w, r.Scope):
 			add("rules["+r.ID+"].exception_of", "rule %q (%s) is not wider than %s", w.ID, w.Scope, r.Scope)
 		}
 	}

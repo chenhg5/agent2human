@@ -85,6 +85,16 @@ func (p *Policy) RuleWider(r *Rule, scope string) bool {
 	return false
 }
 
+// CanTurnOffIn reports whether rule r can be turned off in layer scope: it
+// hangs on a wider layer, or it is a pack's rule and the pack is attached
+// to that layer (turning it off there takes it off where the pack applies).
+func (p *Policy) CanTurnOffIn(r *Rule, scope string) bool {
+	if p.RuleWider(r, scope) {
+		return true
+	}
+	return r.ScopeType() == "pack" && Contains(p.PackScopes(r.ScopeID()), scope)
+}
+
 // AttachableScope reports whether a pack can be attached to scope: any
 // rule scope except global and another pack.
 func AttachableScope(scope string) bool {

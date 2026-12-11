@@ -169,7 +169,7 @@ rules:
     enforcement: [guide, judge]
 ```
 
-A pack's knobs come just before the attached layer's own, so the layer's settings win. When a pack is attached to several scopes that all apply to someone, its rules apply once, at the widest of them. `a2h contact rules` and `GET /api/people/{id}/rules` show `pack` and `via` (the attaching scope) for each rule from a pack. Turning a pack's rule off works like any other: `rule off --id conclusion_first --scope tag:friends`.
+A pack's knobs come just before the attached layer's own, so the layer's settings win. When a pack is attached to several scopes that all apply to someone, its rules apply once, at the widest of them. `a2h contact rules` and `GET /api/people/{id}/rules` show `pack` and `via` (the attaching scope) for each rule from a pack. Turning a pack's rule off works like any other (`rule off --id conclusion_first --scope tag:friends`), and also at a layer the pack is attached to: `rule off --id public_review --scope audience:public` turns it off wherever that attachment applies.
 
 Commands: `a2h pack list|show|add|update|remove`, `a2h pack attach|detach --id <pack> --scope <scope>`, `a2h rule add --pack <id> ...` and `a2h knob set --scope pack:<id> ...`. Detaching, turning off or removing a pack that has must, no_topic or approve rules needs `--yes` (HTTP `?confirm=1`); the dry run shows `warning`, `affects` and `people[]`. Attaching and `rule add --pack` return `maybe_conflicts`.
 
@@ -177,7 +177,7 @@ Commands: `a2h pack list|show|add|update|remove`, `a2h pack attach|detach --id <
 
 | Rule | Kind | What |
 |---|---|---|
-| `public_review` | approve | a public post waits for you; turn it off for one place with `rule off --id public_review --scope group:<id> --yes` |
+| `public_review` | approve | a public post waits for you; turn it off for every public place with `rule off --id public_review --scope audience:public --yes`, or for one with `--scope group:<id>` |
 | `public_no_names` | must, check `contact_names` | no names or aliases of anyone in your address book (the brief fills in the names; evidence quotes each) |
 | `public_no_internal_links` | must, check `internal_links` | no internal links: other schemes than http(s), IP addresses, localhost and one-word hosts, intranet suffixes (`.local`, `.internal`, `.corp`, ...), Lark/Feishu documents |
 | `public_no_mention_strangers` | should, judged | do not @mention people you do not know |

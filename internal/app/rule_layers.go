@@ -55,8 +55,8 @@ func layerDisables(p *domain.Policy, scope string) (*[]string, error) {
 // consent, which must, no_topic and approve rules need unless dryRun; the
 // returned warning says what turning it off means.
 func turnOffIn(p *domain.Policy, scope string, w *domain.Rule, confirm, dryRun bool) (string, error) {
-	if !p.RuleWider(w, scope) {
-		return "", Invalid("invalid_scope", "a layer can only turn off rules from wider layers (everyone, a role it extends, ...); change or remove the rule itself instead",
+	if !p.CanTurnOffIn(w, scope) {
+		return "", Invalid("invalid_scope", "a layer can only turn off rules from wider layers (anywhere, an audience, a role it extends, ...) or from a pack attached to it; change or remove the rule itself instead",
 			"rule %s hangs on %s, which is not wider than %s", w.ID, w.Scope, scope)
 	}
 	list, err := layerDisables(p, scope)

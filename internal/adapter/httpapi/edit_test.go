@@ -614,6 +614,9 @@ func TestPacksAndPublicHTTP(t *testing.T) {
 	post("PATCH", "/api/packs/sales", `{"name":"销售守则"}`, 200)
 	post("DELETE", "/api/packs/sales", "", 200)
 
+	post("POST", "/api/layers/audience:public/rules/public_review/off", "", 400)
+	post("POST", "/api/layers/audience:public/rules/public_review/off?confirm=1", "", 200)
+	post("DELETE", "/api/layers/audience:public/rules/public_review/off", "", 200)
 	post("PATCH", "/api/channels/twitter", `{"max_chars":4000}`, 200)
 	post("POST", "/api/channels", `{"id":"mastodon","name":"Mastodon","max_chars":500,"public":true}`, 200)
 	b := post("POST", "/api/groups", `{"id":"p_m","name":"我的长毛象","kind":"public","platform":"mastodon","audience_note":"开发者","handle":"@me"}`, 200)

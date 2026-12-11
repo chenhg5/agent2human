@@ -261,3 +261,23 @@ func TestChannels(t *testing.T) {
 		t.Fatalf("mastodon limit: %+v", d.Checks)
 	}
 }
+
+// A pack's rule can be turned off where the pack is attached: review off
+// for every public place, with confirmation.
+func TestPackRuleOffAtAttachedLayer(t *testing.T) {
+	home := initHome(t)
+	ok(t, home, nil, "group", "add", "--id", "p_twitter", "--name", "我的推特", "--kind", "public", "--platform", "twitter")
+	assertError(t, run(t, home, "rule", "off", "--id", "public_review", "--scope", "audience:public"), ExitUsage, "confirmation_required")
+	ok(t, home, nil, "rule", "off", "--id", "public_review", "--scope", "audience:public", "--yes")
+	d, _ := checkDraft(t, home, "p_twitter", map[string]string{"text": "新版本发布了，欢迎试用"})
+	if d.Gate.Approval == "required" {
+		t.Fatalf("review still on: %+v", d.Gate)
+	}
+	ok(t, home, nil, "rule", "on", "--id", "public_review", "--scope", "audience:public")
+	d, _ = checkDraft(t, home, "p_twitter", map[string]string{"text": "新版本发布了，欢迎试用"})
+	if d.Gate.Approval != "required" {
+		t.Fatalf("review not back: %+v", d.Gate)
+	}
+	// Still not for a layer the pack is not attached to and that is not narrower.
+	assertError(t, run(t, home, "rule", "off", "--id", "public_review", "--scope", "audience:dm", "--yes"), ExitUsage, "invalid_scope")
+}
