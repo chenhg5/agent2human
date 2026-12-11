@@ -64,9 +64,15 @@ process.stdin.on("end", () => setTimeout(() => {
   return file
 }
 
-async function open(page: Page, hash: string) {
-  await page.goto(startupURL)
+async function signIn(page: Page, entry = startupURL) {
+  await page.goto(entry)
+  await page.getByRole("button", { name: /^(进入工作台|Open workbench)$/ }).click()
   await expect(page).not.toHaveURL(/token=/)
+  await expect(page.getByRole("navigation", { name: /^(Pages|页面)$/ })).toBeVisible()
+}
+
+async function open(page: Page, hash: string) {
+  await signIn(page)
   await page.goto(page.url().replace(/#.*$/, "") + "#" + hash)
 }
 
@@ -219,15 +225,19 @@ test.describe("workbench zh light", () => {
   test.use({ locale: "zh-CN", colorScheme: "light", viewport: { width: 1360, height: 700 } })
 
   test("redeems the entry link once, needs the session, and never scrolls the window", async ({ page, browser }) => {
-    await page.goto(startupURL)
-    await expect(page).not.toHaveURL(/token=/)
+    const visitor = await browser.newContext()
+    const preview = await visitor.newPage()
+    expect((await preview.goto(startupURL))?.status()).toBe(200)
+    expect((await visitor.cookies()).length).toBe(0)
+    await visitor.close()
+    await signIn(page)
     await expect(page.getByRole("heading", { name: "待处理", exact: true })).toBeVisible()
     const clean = page.url()
-    const stranger = await browser.newContext()
+    const stranger = await browser.newContext({ locale: "en-US" })
     const other = await stranger.newPage()
     const response = await other.goto(clean)
     expect(response?.status()).toBe(401)
-    expect(await response?.json()).toMatchObject({ error: "session_required" })
+    await expect(other.getByText(/fresh URL/)).toBeVisible()
     const reused = await other.goto(startupURL)
     expect(reused?.status()).toBe(401)
     await stranger.close()
@@ -273,7 +283,7 @@ test.describe("workbench zh light", () => {
     a2h("setup", "apply")
     const guessed = (a2h("contact", "list") as { id: string; name: string; confirmed_by_user: boolean }[]).filter((c) => !c.confirmed_by_user)
     expect(guessed.length).toBeGreaterThan(1)
-    await page.goto(`${startupURL}&page=setup`)
+    await signIn(page, `${startupURL}&page=setup`)
     await expect(page).toHaveURL(/#people$/)
     await expect(page.getByRole("button", { name: /^未确认/ })).toHaveAttribute("aria-pressed", "true")
     const list = page.locator(".contact-list .contact-row")

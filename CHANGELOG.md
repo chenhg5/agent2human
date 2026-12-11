@@ -2,6 +2,14 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## Unreleased
+
+- Open the workbench with a sign-in button so link previews leave the one-time entry available. Expired browser sessions show recovery instructions.
+
+**中文**
+
+- 打开工作台入口后，点击按钮才登录，链接预览不会消耗一次性入口。浏览器会话失效时，页面会给出恢复方法。
+
 ## v0.5.0
 
 Released 2026-12-11. a2h now really checks what a draft says, not only how long it is: insulting the boss is blocked, and tone and judgment are answered by a judge you choose, or by a subagent of the agent, never waved through. People see plain words: a person's page tells you in five to eight sentences what to keep in mind, a draft is "good to send", "revise first", "don't send" or "the rules pass, tone not checked yet", and drafts that need your look wait in a queue you approve, edit or send back. Rules hang where you want them (everyone, a role, a tag, a group or one person), and you can see every rule a person gets and where it comes from.

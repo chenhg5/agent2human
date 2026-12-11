@@ -25,7 +25,7 @@ func TestDirectoryEndpointsRequireSession(t *testing.T) {
 func TestDirectoryGroupsAndChatBrief(t *testing.T) {
 	entry, base, _ := startTestServer(t)
 	client := testClient(t)
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 
 	_, body := do(t, client, "GET", base+"/api/groups?kind=chat", "", "", "", http.StatusOK)
 	var groups []app.GroupView
@@ -68,7 +68,7 @@ func TestDirectoryGroupsAndChatBrief(t *testing.T) {
 func TestDirectoryAttributesAndFind(t *testing.T) {
 	entry, base, _ := startTestServer(t)
 	client := testClient(t)
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	res, body := do(t, client, "GET", base+"/api/attributes", "", "", "", http.StatusOK)
 	if res.Header.Get("Cache-Control") != "no-store" || !strings.Contains(body, "客户等级") {
 		t.Fatalf("unexpected attributes: %s", body)
@@ -100,7 +100,7 @@ func TestSensitivityEndpoint(t *testing.T) {
 	client := testClient(t)
 	path := base + "/api/sensitivity"
 	do(t, client, "GET", path, "", "", "", http.StatusUnauthorized)
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	res, body := do(t, client, "GET", path, "", "", "", http.StatusOK)
 	expected, err := svc.ListSensitivity()
 	if err != nil {

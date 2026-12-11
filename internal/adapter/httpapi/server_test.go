@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -92,19 +93,62 @@ func do(t *testing.T, client *http.Client, method, url, origin, host, payload st
 	return res, string(body)
 }
 
+func signInTest(t *testing.T, client *http.Client, entry, base, origin string, status int) (*http.Response, string) {
+	t.Helper()
+	u, err := url.Parse(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest(http.MethodPost, base+"/session", strings.NewReader(u.Query().Encode()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", origin)
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(res.Body)
+	if err != nil || res.StatusCode != status {
+		t.Fatalf("sign-in HTTP %d, want %d: %v", res.StatusCode, status, err)
+	}
+	return res, string(body)
+}
+
 func TestSessionAndOrigin(t *testing.T) {
 	entry, base, _ := startTestServer(t)
 	client := testClient(t)
 	do(t, client, "GET", base+"/api/contacts", "", "", "", 401)
 	do(t, client, "GET", entry, "", "evil.example", "", 403)
-	response, body := do(t, client, "GET", entry, "", "", "", 302)
+	preview := testClient(t)
+	for _, method := range []string{"HEAD", "GET", "GET"} {
+		res, body := do(t, preview, method, entry, "", "", "", http.StatusOK)
+		if len(res.Cookies()) != 0 || res.Header.Get("Location") != "" || res.Header.Get("Cache-Control") != "no-store" {
+			t.Fatal("a preview must leave the one-time entry unused")
+		}
+		if method == "GET" && !strings.Contains(body, `action="/session"`) {
+			t.Fatal("entry page is missing the sign-in form")
+		}
+	}
+	signInTest(t, preview, entry, base, "https://elsewhere.example", http.StatusForbidden)
+	signInTest(t, preview, entry, base, "", http.StatusForbidden)
+	response, body := signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	cookies := response.Cookies()
 	if response.Header.Get("Location") != "/" || len(cookies) != 1 || !cookies[0].HttpOnly ||
 		cookies[0].SameSite != http.SameSiteStrictMode || strings.Contains(entry, cookies[0].Value) ||
 		strings.Contains(body, "token=") || response.Header.Get("Referrer-Policy") != "no-referrer" {
 		t.Fatal("startup capability was not exchanged for a separate HttpOnly session")
 	}
-	do(t, testClient(t), "GET", entry, "", "", "", 401)
+	for _, location := range []string{entry, base + "/"} {
+		res, body := do(t, preview, "GET", location, "", "", "", http.StatusUnauthorized)
+		if !strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") || !strings.Contains(body, "fresh URL") {
+			t.Fatal("the browser should get a recovery page")
+		}
+	}
+	signInTest(t, preview, entry, base, base, http.StatusUnauthorized)
+	do(t, client, "GET", entry, "", "", "", http.StatusSeeOther)
 	do(t, client, "GET", base+"/", "", "", "", 200)
 	for _, origin := range []string{"", "https://elsewhere.example", "null", base + ".evil.example", base + "/"} {
 		do(t, client, "POST", base+"/api/draft/check", origin, "", "{}", 403)
@@ -122,7 +166,7 @@ func TestSessionAndOrigin(t *testing.T) {
 func TestReadAndCheckEndpoints(t *testing.T) {
 	entry, base, _ := startTestServer(t)
 	client := testClient(t)
-	do(t, client, "GET", entry, "", "", "", 302)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	for _, item := range []struct{ path, contains string }{
 		{"contacts", "c_zhang"}, {"contacts/c_zhang", "masked"}, {"roles", "boss"},
 		{"scenarios", "bad_news"}, {"channels", "lark"}, {"rules", "no_commitment"},
@@ -184,7 +228,7 @@ func TestDraftRenderEndpoint(t *testing.T) {
 	client := testClient(t)
 	render := base + "/api/draft/render"
 	do(t, client, "POST", render, base, "", "{}", 401)
-	do(t, client, "GET", entry, "", "", "", 302)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	do(t, client, "POST", render, "https://elsewhere.example", "", "{}", 403)
 	do(t, client, "POST", render, base, "", "{}", 400)
 	do(t, client, "POST", render, base, "", `{"check_id":"missing"}`, 404)
@@ -234,5 +278,19 @@ func judgeAllOK(t *testing.T, svc *app.Service, checkID string) {
 	raw, _ := json.Marshal(map[string]any{"answers": answers})
 	if r, err := svc.DraftJudge(checkID, raw, "subagent"); err != nil || r.Verdict != "ok" {
 		t.Fatalf("judge: %+v %v", r, err)
+	}
+}
+
+func TestSignInPreservesSetupDestination(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	client := testClient(t)
+	entry += "&page=setup"
+	_, body := do(t, client, "GET", entry, "", "", "", http.StatusOK)
+	if !strings.Contains(body, `name="page" value="setup"`) {
+		t.Fatal("sign-in form dropped the setup destination")
+	}
+	res, _ := signInTest(t, client, entry, base, base, http.StatusSeeOther)
+	if got := res.Header.Get("Location"); got != "/?page=setup" {
+		t.Fatalf("sign-in redirected to %q", got)
 	}
 }

@@ -7,12 +7,14 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"html"
 	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -97,15 +99,20 @@ func (s *session) protect(next http.Handler) http.Handler {
 			return
 		}
 
-		if r.Method == http.MethodGet && r.URL.Path == "/" && r.URL.Query().Has("token") {
+		if r.Method == http.MethodPost && r.URL.Path == "/session" {
+			s.signIn(w, r)
+			return
+		}
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.URL.Path == "/" {
 			token := r.URL.Query().Get("token")
-			if r.Header.Get("Sec-Fetch-Site") != "cross-site" && subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) == 1 && s.redeemed.CompareAndSwap(false, true) {
-				http.SetCookie(w, &http.Cookie{Name: s.cookie, Value: s.secret, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
-				http.Redirect(w, r, landing(r), http.StatusFound)
+			signedIn := s.authorized(r)
+			if !signedIn {
+				valid := subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) == 1 && !s.redeemed.Load()
+				s.renderSignIn(w, r, token, valid)
 				return
 			}
-			if s.authorized(r) {
-				http.Redirect(w, r, landing(r), http.StatusFound)
+			if r.URL.Query().Has("token") {
+				http.Redirect(w, r, landing(r.URL.Query().Get("page")), http.StatusSeeOther)
 				return
 			}
 		}
@@ -122,11 +129,64 @@ func (s *session) authorized(r *http.Request) bool {
 	return err == nil && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(s.secret)) == 1
 }
 
-// landing is where the redeemed entry URL goes: the workbench, on the page
-// the entry URL named (only known pages).
-func landing(r *http.Request) string {
-	if page := r.URL.Query().Get("page"); page == "setup" {
-		return "/?page=" + page
+func (s *session) signIn(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	if err := r.ParseForm(); err != nil || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		s.renderSignIn(w, r, "", false)
+		return
+	}
+	if !s.authorized(r) {
+		token := r.PostForm.Get("token")
+		if subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) != 1 || !s.redeemed.CompareAndSwap(false, true) {
+			s.renderSignIn(w, r, "", false)
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: s.cookie, Value: s.secret, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	}
+	http.Redirect(w, r, landing(r.PostForm.Get("page")), http.StatusSeeOther)
+}
+
+func (s *session) renderSignIn(w http.ResponseWriter, r *http.Request, token string, valid bool) {
+	lang, title := "en", "Open the a2h workbench"
+	action, info := "Open workbench", "Click to start a session in this browser."
+	recover := "Open a fresh URL from <code>a2h ui</code> or return to the browser where you already signed in."
+	if strings.HasPrefix(strings.ToLower(r.Header.Get("Accept-Language")), "zh") {
+		lang, title = "zh-CN", "打开 a2h 工作台"
+		action, info = "进入工作台", "点击按钮，在当前浏览器登录。"
+		recover = "请用 <code>a2h ui</code> 打开新入口，或返回已登录的浏览器窗口。"
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Vary", "Accept-Language")
+	if valid {
+		// The form POST needs a same-origin Origin header. Send just the origin
+		// as the referrer so the token in the entry URL stays out of it.
+		h.Set("Referrer-Policy", "origin")
+		h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+	} else {
+		w.WriteHeader(http.StatusUnauthorized)
+	}
+	if r.Method == http.MethodHead {
+		return
+	}
+	fmt.Fprintf(w, `<!doctype html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s</title>
+<style>html{color-scheme:light dark}body{margin:0;font:1rem system-ui;line-height:1.55}main{max-width:36rem;margin:12vh auto;padding:1.5rem}button{font:inherit;padding:.55rem .9rem;cursor:pointer}</style></head><body><main><h1>%s</h1>`, lang, title, title)
+	if valid {
+		page := ""
+		if r.URL.Query().Get("page") == "setup" {
+			page = "setup"
+		}
+		fmt.Fprintf(w, `<p>%s</p><form method="post" action="/session"><input type="hidden" name="token" value="%s"><input type="hidden" name="page" value="%s"><button type="submit">%s</button></form>`, info, html.EscapeString(token), page, action)
+	} else {
+		fmt.Fprintf(w, "<p>%s</p>", recover)
+	}
+	fmt.Fprint(w, "</main></body></html>")
+}
+
+// landing keeps the optional setup destination and drops the token.
+func landing(page string) string {
+	if page == "setup" {
+		return "/?page=setup"
 	}
 	return "/"
 }

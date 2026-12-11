@@ -46,7 +46,7 @@ func TestEditRoutesNeedSessionAndOrigin(t *testing.T) {
 		do(t, anon, w.method, base+pathEscape(w.path), base, "", w.body, http.StatusUnauthorized)
 	}
 	client := testClient(t)
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	for _, w := range writes {
 		do(t, client, w.method, base+pathEscape(w.path), "", "", w.body, http.StatusForbidden)
 		do(t, client, w.method, base+pathEscape(w.path), "https://elsewhere.example", "", w.body, http.StatusForbidden)
@@ -82,7 +82,7 @@ type ruleOut struct {
 func TestRulesTagsAndPersonRules(t *testing.T) {
 	entry, base, _ := startTestServer(t)
 	c := testClient(t)
-	do(t, c, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
 	post := func(method, path, body string, status int) string {
 		t.Helper()
 		_, b := do(t, c, method, base+pathEscape(path), base, "", body, status)
@@ -242,7 +242,7 @@ func TestRulesTagsAndPersonRules(t *testing.T) {
 func TestContactAndGroupWrites(t *testing.T) {
 	entry, base, _ := startTestServer(t)
 	c := testClient(t)
-	do(t, c, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
 	post := func(method, path, body string, status int) string {
 		t.Helper()
 		_, b := do(t, c, method, base+pathEscape(path), base, "", body, status)
@@ -338,7 +338,7 @@ func TestContactAndGroupWrites(t *testing.T) {
 func TestImplicitTagSurvivesBatchAndDelete(t *testing.T) {
 	entry, base, _ := startTestServer(t)
 	c := testClient(t)
-	do(t, c, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
 	call := func(method, path, body string, status int) string {
 		t.Helper()
 		_, b := do(t, c, method, base+pathEscape(path), base, "", body, status)
@@ -370,7 +370,7 @@ func TestImplicitTagSurvivesBatchAndDelete(t *testing.T) {
 func TestJudgeSettingsEndpoints(t *testing.T) {
 	entry, base, _ := startTestServer(t)
 	c := testClient(t)
-	do(t, c, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
 	_, body := do(t, c, "GET", base+"/api/judge", "", "", "", 200)
 	if !strings.Contains(body, `"configured":false`) || !strings.Contains(body, `"command"`) {
 		t.Fatalf("empty judge: %s", body)
@@ -395,7 +395,7 @@ func TestJudgeSettingsEndpoints(t *testing.T) {
 func TestApprovalEndpoints(t *testing.T) {
 	entry, base, svc := startTestServer(t)
 	anon, c := testClient(t), testClient(t)
-	do(t, c, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
 	newApproval := func(text string) string {
 		t.Helper()
 		r, err := svc.DraftCheck(app.DraftCheckInput{To: []string{"c_zhang"}, Scenario: "status_update", Draft: []byte(`{"text":"` + text + `"}`), File: "d.json", Record: true})

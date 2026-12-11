@@ -16,7 +16,7 @@ func TestContactAccounts(t *testing.T) {
 	client := testClient(t)
 	public, _ := do(t, client, "GET", path+"?reveal=1", "", "", "", 401)
 	assertNoStore(t, public)
-	do(t, client, "GET", entry, "", "", "", 302)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 
 	masked, content := do(t, client, "GET", path, "", "", "", 200)
 	assertNoStore(t, masked)
@@ -77,7 +77,7 @@ func TestMessageRecords(t *testing.T) {
 	client := testClient(t)
 	do(t, client, "GET", base+"/api/messages", "", "", "", 401)
 	do(t, client, "GET", base+"/api/messages/"+ids[0], "", "", "", 401)
-	do(t, client, "GET", entry, "", "", "", 302)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	for _, tc := range []struct {
 		query string
 		want  []string

@@ -12,7 +12,7 @@ func TestEditContact(t *testing.T) {
 	entry, base, svc := startTestServer(t)
 	client := testClient(t)
 	do(t, client, "PATCH", base+"/api/contacts/c_li", base, "", `{"title":"x"}`, http.StatusUnauthorized)
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 
 	do(t, client, "PATCH", base+"/api/contacts/c_li", "", "", `{"title":"x"}`, http.StatusForbidden)
 	do(t, client, "PATCH", base+"/api/contacts/c_li", base, "", `{"title":"x","phone":"1"}`, http.StatusBadRequest)
@@ -62,7 +62,7 @@ func TestEditContact(t *testing.T) {
 func TestContactAvatarUpload(t *testing.T) {
 	entry, base, _ := startTestServer(t)
 	client := testClient(t)
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	png, _ := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNgYPj/n4GBgYGB4T+QAQAz+AT9IMhcOAAAAABJRU5ErkJggg==")
 
 	do(t, client, "PUT", base+"/api/contacts/c_li/avatar", "", "", string(png), http.StatusForbidden)

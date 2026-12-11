@@ -20,7 +20,7 @@ func TestStyleExampleEndpoints(t *testing.T) {
 			t.Fatalf("%s %s: %s", req.method, req.path, body)
 		}
 	}
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 
 	do(t, client, "POST", base+"/api/style/examples", "", "", `{"text":"收到"}`, http.StatusForbidden)
 	do(t, client, "POST", base+"/api/style/examples", base, "", `{"text":"收到","extra":1}`, http.StatusBadRequest)
@@ -58,7 +58,7 @@ func TestStyleExampleEndpoints(t *testing.T) {
 func TestConfirmContactGuesses(t *testing.T) {
 	entry, base, svc := startTestServer(t)
 	client := testClient(t)
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	data, err := os.ReadFile("../../../examples/setup/candidates.json")
 	if err != nil {
 		t.Fatal(err)

@@ -27,7 +27,7 @@ func TestSetupEndpointsRequireSession(t *testing.T) {
 func TestSetupReviewFlow(t *testing.T) {
 	entry, base, svc := startTestServer(t)
 	client := testClient(t)
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	do(t, client, "GET", base+"/api/setup", "", "", "", http.StatusNotFound)
 
 	data, err := os.ReadFile("../../../examples/setup/candidates.json")
@@ -122,7 +122,7 @@ func TestContactAvatarEndpoint(t *testing.T) {
 	if res.Header.Get("Cache-Control") != "no-store" {
 		t.Fatal("401 without no-store")
 	}
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	do(t, client, "GET", base+"/api/contacts/c_zhang/avatar", "", "", "", http.StatusNotFound)
 	do(t, client, "GET", base+"/api/contacts/c_nobody/avatar", "", "", "", http.StatusNotFound)
 	img := []byte("RIFF\x00\x00\x00\x00WEBPVP8 ")

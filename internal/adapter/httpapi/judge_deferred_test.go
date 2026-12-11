@@ -10,7 +10,7 @@ import (
 func TestDraftCheckWithoutJudge(t *testing.T) {
 	entry, base, _ := startTestServer(t)
 	client := testClient(t)
-	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	signInTest(t, client, entry, base, base, http.StatusSeeOther)
 	var report struct {
 		Verdict    string `json:"verdict"`
 		JudgeError struct {

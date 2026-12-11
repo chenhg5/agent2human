@@ -19,7 +19,7 @@ The example directory contains fictional contacts. If you already use a2h, run `
 - `a2h ui --port 8080` requests port 8080. The default `0` selects a free port.
 - Press Ctrl+C to stop the server. `a2h ui --help` and `a2h schema ui` describe the command.
 
-Treat the URL printed at startup as a temporary credential. The first visit exchanges its token for an HttpOnly session cookie and redirects to a clean URL; reload that URL in the same browser. Restart a2h to get a new entry URL. The server binds only to `127.0.0.1`, checks the request Host, and requires its own Origin on every write.
+Treat the URL printed at startup as a temporary credential. Select **Open workbench** to exchange the token for an HttpOnly session cookie and go to the workbench. Link previews can load the entry page without using the token. Reload the resulting address in the same browser. Restart a2h to get a new entry URL. The server binds only to `127.0.0.1`, checks the request Host, and requires its own Origin on every write.
 
 ## Pages
 
