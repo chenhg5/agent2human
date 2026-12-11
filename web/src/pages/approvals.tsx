@@ -91,7 +91,7 @@ function PendingApproval({ approval: a, focused = false }: { approval: Approval;
       <time className="muted ml-auto" dateTime={a.created_at}>{when.format(new Date(a.created_at))}</time></h3>
     <ul className="approval-reasons" aria-label={phrasing("Why you check it", "为什么要你过目")}>
       {a.reasons.map((r) => <li key={r.rule_id}><Eye size={14} />{r.text}</li>)}</ul>
-    {a.note && <p className="plain-row approval-note"><b>{phrasing("The agent says", "agent 说")}</b>{a.note}</p>}
+    {a.note && <p className="plain-row approval-note"><b>{phrasing("The agent says", "agent 说")}</b><q className="agent-note-text">{a.note.trim()}</q></p>}
     <div className="plain-row">
       {mode === "edit"
         ? <textarea aria-label={phrasing("Edited message", "改后的正文")} rows={Math.max(3, text.split("\n").length + 1)} value={text}

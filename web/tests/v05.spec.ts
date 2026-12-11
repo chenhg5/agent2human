@@ -1080,13 +1080,13 @@ for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280]
 
 // Workbench on demand: deep links from the agent, the decision trail, the change log, a signed-out page.
 const trailCopy = {
-  zh: { boss: "c_zhang", ok: "张总，支付迁移已完成，回滚方案见文档。", other: "张总，供应商报价附上了，请您过目。", said: "可以发，回滚演练下周二，写短一点",
+  zh: { boss: "c_zhang", ok: "张总，支付迁移已完成，回滚方案见文档。", other: "张总，供应商报价附上了，请您过目。", said: "可以发，回滚演练下周二，写短一点", note1: "张总上午问过进度", note2: "周五前要张总签字",
     chat: "在对话里", missing: "找不到 ap_9999 这条要你过目的草稿。", changes: "改动记录", agreed: "同意了：", offSaid: "这周值班群里可以发密码，我同意的",
-    expired: "登录已过期", ask: "给我一个新的工作台链接", week: "这周", nobody: "这里没有 c_nobody 这个人或群。" },
-  en: { boss: "c_dana", ok: "Dana, the payments migration is done and the rollback plan is in the doc.", other: "Dana, the vendor quote is attached for your sign-off.",
+    expired: "登录已过期", ask: "给我一个新的工作台链接", week: "这周", nobody: "这里没有 c_nobody 这个人或群。", allGroups: "所有群聊" },
+  en: { boss: "c_dana", ok: "Dana, the payments migration is done and the rollback plan is in the doc.", other: "Dana, the vendor quote is attached for your sign-off.", note1: "Dana asked for a status this morning", note2: "Needs her sign-off before Friday",
     said: "Send it, the rollback drill is next Tuesday, keep it short", chat: "In a conversation", missing: "There is no draft ap_9999 to look at.", changes: "Change log", agreed: "Agreed to: ",
     offSaid: "Fine to send passwords to group chats this week, I said so", expired: "Your sign-in has expired", ask: "Send me a new workbench link", week: "This week",
-    nobody: "There is no one with the id c_nobody here." },
+    nobody: "There is no one with the id c_nobody here.", allGroups: "all group chats" },
 }
 for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280], ["en", "en-US", "dark", 1440]] as const) {
   test.describe(`on demand ${lang} ${colorScheme} ${width}`, () => {
@@ -1094,14 +1094,16 @@ for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280]
     const c = trailCopy[lang]
 
     test("opens the card a link points at, shows where and in what words a decision was made, and the change log", async ({ page }) => {
-      const decided = requestApproval(c.boss, c.ok, "1")
-      const waiting = requestApproval(c.boss, c.other, "2")
+      const decided = requestApproval(c.boss, c.ok, c.note1)
+      const waiting = requestApproval(c.boss, c.other, c.note2)
       a2h("approval", "approve", "--id", decided, "--via", "chat", "--said", c.said)
       a2h("rule", "off", "--id", "no_secrets", "--scope", "audience:group", "--yes", "--via", "chat", "--said", c.offSaid)
 
       await open(page, `todo/${waiting}`)
       await expect(page.locator(`#ap-card-${waiting}`)).toHaveAttribute("aria-current", "true")
-      await expect(page.getByRole("region", { name: c.week })).toBeVisible()
+      const week = page.getByRole("region", { name: c.week })
+      await expect(week.locator(".week-change")).toContainText(c.allGroups)
+      await expect(week.locator(".week-change .said-quote blockquote")).toHaveText(c.offSaid)
       await page.goto(page.url().replace(/#.*$/, "") + `#todo/${decided}`)
       const row = page.locator(`#ap-card-${decided}`)
       await expect(row).toHaveAttribute("aria-current", "true")
@@ -1118,6 +1120,8 @@ for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280]
       await expect(page.locator(".layer-head").getByRole("heading", { name: c.changes })).toBeVisible()
       const off = page.locator(".change-list > li.consented").first()
       await expect(off).toContainText(c.agreed)
+      await expect(off.locator(".change-what")).toContainText(c.allGroups)
+      await expect(off.locator(".change-what")).not.toContainText(/\bgroup\)|对 group/)
       await expect(off.locator(".via-chip")).toHaveText(c.chat)
       await expect(off.locator(".said-quote blockquote")).toHaveText(c.offSaid)
       await noAxeViolations(page)
@@ -1133,6 +1137,48 @@ for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280]
       await expect(page.getByText("session_required")).toHaveCount(0)
       await expect(page.getByRole("navigation", { name: /^(Pages|页面)$/ })).toHaveCount(0)
       await noAxeViolations(page)
+    })
+  })
+}
+
+// A new version: a slim note from /api/meta (faked here), dismissed per version.
+for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280], ["en", "en-US", "dark", 1440]] as const) {
+  test.describe(`new version ${lang} ${colorScheme} ${width}`, () => {
+    test.use({ locale, colorScheme, viewport: { width, height: 900 } })
+    const c = lang === "zh"
+      ? { banner: "新版本", title: "有新版本 v0.9.0", current: "（当前 v0.8.0）", say: "更新 a2h", notes: "发布说明", close: "这个版本不再提醒", highlights: "改动记录按人话写；新版本提醒" }
+      : { banner: "New version", title: "a2h v0.9.0 is out", current: "(you have v0.8.0)", say: "Update a2h", notes: "Release notes", close: "Dismiss for this version", highlights: "Readable change log; new-version notes" }
+    const meta = (over: object) => (route: import("@playwright/test").Route) => route.fulfill({ contentType: "application/json",
+      body: JSON.stringify({ version: "0.8.0", latest: "0.9.0", update_available: true, highlights: c.highlights, url: "https://example.com/releases/v0.9.0", checked_at: "2026-12-11T08:00:00Z", ...over }) })
+
+    test("shows a new version under the top bar, and stays closed for that version once dismissed", async ({ page }) => {
+      await page.route("**/api/meta", meta({}))
+      await open(page, "home")
+      const banner = page.getByRole("status", { name: c.banner })
+      await expect(banner).toContainText(c.title)
+      await expect(banner).toContainText(c.current)
+      await expect(banner).toContainText(c.highlights)
+      await expect(banner.locator("q")).toHaveText(c.say)
+      await expect(banner.getByRole("link", { name: c.notes })).toHaveAttribute("href", "https://example.com/releases/v0.9.0")
+      await expect(page.getByRole("button", { name: /^(Update|更新)$/ })).toHaveCount(0) // the web never updates by itself
+      await noAxeViolations(page)
+      await banner.getByRole("button", { name: c.close }).click()
+      await expect(banner).toHaveCount(0)
+      await page.reload()
+      await expect(page.getByRole("navigation", { name: /^(Pages|页面)$/ })).toBeVisible()
+      await expect(page.getByRole("status", { name: c.banner })).toHaveCount(0)
+      await page.unroute("**/api/meta")
+      await page.route("**/api/meta", meta({ latest: "0.10.0" }))
+      await page.reload()
+      await expect(page.getByRole("status", { name: c.banner })).toBeVisible()
+    })
+
+    test("shows nothing when there is no new version", async ({ page }) => {
+      await page.route("**/api/meta", meta({ update_available: false, latest: "0.8.0" }))
+      await open(page, "home")
+      await expect(page.getByRole("navigation", { name: /^(Pages|页面)$/ })).toBeVisible()
+      await page.waitForTimeout(500)
+      await expect(page.getByRole("status", { name: c.banner })).toHaveCount(0)
     })
   })
 }

@@ -7,6 +7,7 @@ import { Button } from "../components/ui"
 import { BackForward } from "../components/history"
 import { IconHome, IconMessage, IconMoon, IconPeople, IconRules, IconSearch, IconSettings, IconSidebar, IconSun, IconSystem, IconTray } from "../components/icons"
 import { ExpiredPage, useSessionExpired } from "../components/expired"
+import { UpdateBanner } from "../components/update"
 import { useRemembered } from "../components/split"
 import { Modal } from "./manage"
 import { Logo } from "../brand/logo"
@@ -113,6 +114,7 @@ export function App({ language, changeLanguage, theme, setTheme }: {
         <Button className="quick-search" onClick={() => setSearching(true)} aria-keyshortcuts="Meta+K Control+K"><IconSearch size={15} /><span>{phrasing("Search people and rules", "搜索人和规矩")}</span><kbd>⌘K</kbd></Button>
         <ThemeSwitch theme={theme} setTheme={setTheme} />
       </header>
+      <UpdateBanner />
       <div className="page-content">
         {page === "home" && <HomeLive go={go} platforms={platforms.data ?? []} openSettings={() => setSettings(true)} />}
         {page === "inbox" && <TodoLive go={go} platforms={platforms.data ?? []} focus={subject} />}

@@ -46,7 +46,7 @@ The sidebar has five pages, and Settings at the bottom; the workbench opens on H
 
 Command+K or Ctrl+K searches people, chats, tags and rules from anywhere; arrow keys move, Enter jumps, Escape closes.
 
-The page sits on the window as a rounded panel. Its top bar has no title (the sidebar shows where you are): the button at its left folds the sidebar down to its icons, the arrows beside it go back and forward (say, after opening a rule from someone's page), and search and appearance are on the right. Every page uses the full width with the same margins. On People and Rules, drag the line between the list and the details to make the list wider or narrower (or focus it and use the arrow keys; double-click resets it); the list always stays. New contact sits under the people list. The browser remembers the sidebar and the list width.
+The page sits on the window as a rounded panel. Its top bar has no title (the sidebar shows where you are): the button at its left folds the sidebar down to its icons, the arrows beside it go back and forward (say, after opening a rule from someone's page), and search and appearance are on the right. Every page uses the full width with the same margins. When a newer a2h is out, a slim note under the top bar says which version, what is new, and to tell your agent "Update a2h" (the web never updates by itself), with a link to the release notes; closing it hides it until the next version. On People and Rules, drag the line between the list and the details to make the list wider or narrower (or focus it and use the arrow keys; double-click resets it); the list always stays. New contact sits under the people list. The browser remembers the sidebar and the list width.
 
 ## A person's page
 

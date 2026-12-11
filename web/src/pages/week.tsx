@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query"
 import { CircleAlert, CircleCheck, Eye, History, Users } from "lucide-react"
 import { api, RequestError } from "../api"
 import { useStrings } from "../strings"
-import { ViaChip } from "../components/trail"
+import { SaidQuote, ViaChip } from "../components/trail"
 import { useSetup } from "./live"
 import type { MessageSummary } from "./check-live"
 import type { Approval } from "./approvals"
@@ -79,7 +79,7 @@ export function WeekDigest({ go }: { go: (hash: string) => void }) {
         {d.people_to_confirm > 0 && <li><Users size={15} aria-hidden="true" /><span><b>{phrasing(`${d.people_to_confirm} ${d.people_to_confirm === 1 ? "person" : "people"} to confirm`, `${d.people_to_confirm} 个人待确认`)}</b></span>
           <button type="button" className="link-button" onClick={() => go("setup")}>{phrasing("Confirm", "去确认")}</button></li>}
         {d.risky_changes.length > 0 && <li><History size={15} aria-hidden="true" /><span><b>{phrasing(`${d.risky_changes.length} ${d.risky_changes.length === 1 ? "change" : "changes"} you agreed to`, `${d.risky_changes.length} 次需要你同意的改动`)}</b>
-          {d.risky_changes.slice(0, 3).map((v) => <small key={v.id}>{describe(v)}<ViaChip via={v.via} /></small>)}</span>
+          {d.risky_changes.slice(0, 3).map((v) => <span className="week-change" key={v.id}><small>{v.summary ?? describe(v)}<ViaChip via={v.via} /></small><SaidQuote said={v.said} /></span>)}</span>
           <button type="button" className="link-button" onClick={() => go("rules/changes")}>{phrasing("Change log", "改动记录")}</button></li>}
         <li className="quiet"><CircleCheck size={15} aria-hidden="true" /><span>{sentLine}{decided.length > 0 && phrasing(`; you decided ${decided.length} drafts${viaChat ? `, ${viaChat} in a conversation` : ""}`, `；你处理了 ${decided.length} 条过目${viaChat ? `，其中 ${viaChat} 条在对话里` : ""}`)}</span></li>
       </ul>}

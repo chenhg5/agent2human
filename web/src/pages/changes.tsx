@@ -9,11 +9,14 @@ import { useStrings } from "../strings"
 import { ErrorNotice } from "../components/common"
 import { SaidQuote, ViaChip } from "../components/trail"
 import { useContacts, useGroups, useRoles } from "./live"
+import { usePlatformLabel } from "./platforms"
 
 export type PolicyVersion = {
   id: string; created_at: string; source: string; via?: string; said?: string; consent?: string
   /** structured, when recorded: what was done, to which rule, where */
   action?: string; rule_id?: string; rule_text?: string; scope?: string; pack?: string
+  /** in words, when the server says it: "turned off “…” (for all group chats)", and who/which layer */
+  summary?: string; scope_name?: string
 }
 
 type P = (en: string, zh: string) => string
@@ -40,11 +43,13 @@ const actions: Record<string, [string, string]> = {
 export function useDescribeChange() {
   const { phrasing } = useStrings()
   const contacts = useContacts(), groups = useGroups(), roles = useRoles()
-  const audiences: Record<string, [string, string]> = { dm: ["direct messages", "私聊"], group: ["group chats", "群"], public: ["public posts", "公开发布"] }
+  const audiences: Record<string, [string, string]> = { dm: ["all direct messages", "所有私聊"], group: ["all group chats", "所有群聊"], public: ["all public posts", "所有公开发布"] }
+  const platformLabel = usePlatformLabel()
   const scopeName = (scope?: string) => {
     if (!scope || scope === "global") return phrasing("anywhere", "任何场合")
     const [kind, id] = scope.split(/:(.*)/s)
     if (kind === "audience" && audiences[id]) return phrasing(`for ${audiences[id][0]}`, `对${audiences[id][1]}`)
+    if (kind === "platform" || kind === "channel") return phrasing(`on ${platformLabel(id)}`, `在 ${platformLabel(id)} 上`)
     const named = kind === "contact" ? contacts.data?.find((c) => c.id === id)?.name : kind === "group" ? groups.data?.find((g) => g.id === id)?.name : kind === "role" ? roles.data?.find((r) => r.id === id)?.name : undefined
     const kinds: Record<string, [string, string]> = { contact: ["for", "对"], group: ["in", "在群"], role: ["for the role", "对角色"], tag: ["for the tag", "对标签"],
       audience: ["for", "对"], platform: ["on", "在平台"], channel: ["on", "在平台"], pack: ["in the pack", "在规矩包"] }
@@ -52,6 +57,11 @@ export function useDescribeChange() {
     return k ? phrasing(`${k[0]} ${named ?? id}`, `${k[1]} ${named ?? id}`) : scope
   }
   const describe = (v: PolicyVersion) => {
+    if (v.summary) return v.summary
+    if (v.scope_name && v.action && actions[v.action] && v.rule_text) {
+      const verb = phrasing(...actions[v.action])
+      return phrasing(`${verb} “${v.rule_text}” (for ${v.scope_name})`, `${verb}『${v.rule_text}』（对${v.scope_name}）`)
+    }
     if (v.action && actions[v.action]) {
       const verb = phrasing(...actions[v.action])
       return v.rule_text ? phrasing(`${verb} “${v.rule_text}” (${scopeName(v.scope)})`, `${verb}『${v.rule_text}』（${scopeName(v.scope)}）`) : `${verb} ${v.rule_id ?? ""}`
@@ -93,7 +103,6 @@ export function ChangeLog() {
           {v.consent && <p className="change-consent"><ShieldCheck size={13} aria-hidden="true" />{phrasing("Agreed to: ", "同意了：")}{v.consent}</p>}
           <SaidQuote said={v.said} />
         </div>
-        <code className="change-id">{v.id}</code>
       </li>)}</ol>
     </section>)}
   </>
