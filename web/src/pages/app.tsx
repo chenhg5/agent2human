@@ -5,6 +5,7 @@ import { api, type MessageFlag, type Platform, type Policy, type SetupView, type
 import { useStrings } from "../strings"
 import { LanguageMenu, type Language } from "../components/language"
 import { Button } from "../components/ui"
+import { BackForward } from "../components/history"
 import { useRemembered } from "../components/split"
 import { Modal } from "./manage"
 import { Logo } from "../brand/logo"
@@ -64,10 +65,10 @@ export function App({ language, changeLanguage, theme, setTheme }: {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setSearching((open) => !open) }
     }
     const onHash = () => {
-      if (wantsSettings()) { setSettings(true); history.replaceState(null, "", `#${pageHash.current}`); return }
+      if (wantsSettings()) { setSettings(true); history.replaceState(history.state, "", `#${pageHash.current}`); return }
       setSettings(false); setPage(readPage()); setSubject(readSubject())
     }
-    if (wantsSettings()) history.replaceState(null, "", "#inbox")
+    if (wantsSettings()) history.replaceState(history.state, "", "#home")
     addEventListener("keydown", onKey)
     addEventListener("hashchange", onHash)
     return () => { removeEventListener("keydown", onKey); removeEventListener("hashchange", onHash) }
@@ -101,6 +102,7 @@ export function App({ language, changeLanguage, theme, setTheme }: {
         <Button className="icon-button fold-sidebar" aria-label={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")}
           title={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
           {folded ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</Button>
+        <BackForward />
         {/* The sidebar shows where you are; the page title stays for screen readers and the window title. */}
         <h1 className="sr-only">{title}</h1>
         <Button className="quick-search" onClick={() => setSearching(true)} aria-keyshortcuts="Meta+K Control+K"><Search size={15} /><span>{phrasing("Search people and rules", "搜索人和规矩")}</span><kbd>⌘K</kbd></Button>

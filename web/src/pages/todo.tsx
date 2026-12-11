@@ -1,11 +1,12 @@
 // To do: the work waiting for you. Drafts waiting for your approval come
 // first (they block an agent), then sent messages with a problem, then
 // people from setup to confirm. The overview lives on Home.
-import { useMemo } from "react"
+import { useMemo, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowRight, CircleAlert, CircleCheck, Users } from "lucide-react"
+import { ArrowRight, CircleAlert, CircleCheck, Eye, Users } from "lucide-react"
 import { api, type Platform } from "../api"
 import { useStrings } from "../strings"
+import { Logo } from "../brand/logo"
 import { Button } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { useSetup } from "./live"
@@ -28,7 +29,7 @@ export function TodoLive({ go, platforms }: { go: (hash: string) => void; platfo
   const waiting = approvals.data?.length ?? 0
   const empty = messages.isSuccess && approvals.isSuccess && !waiting && !flagged.length && !people
   return <div className="proto-page home-page todo-page">
-    {empty && <p className="todo-empty"><CircleCheck size={18} />{phrasing("Nothing needs you right now.", "现在没有要你处理的事。")}</p>}
+    {empty && <TodoEmpty go={go} week={all.filter((m) => Date.now() - new Date(m.created_at).getTime() < 7 * 24 * 3600 * 1000).length} />}
     <ApprovalsLive />
 
     {messages.error != null && <ErrorNotice error={messages.error} />}
@@ -66,4 +67,27 @@ export function TodoLive({ go, platforms }: { go: (hash: string) => void; platfo
       </div>
     </section>}
   </div>
+}
+
+/** Nothing to do: say so calmly, show what is being watched (all at zero), and where to go next. */
+function TodoEmpty({ go, week }: { go: (hash: string) => void; week: number }) {
+  const { phrasing } = useStrings()
+  const watched: [ReactNode, [string, string], [string, string]][] = [
+    [<Eye size={15} />, ["Waiting for your approval", "等你过目"], ["Drafts an agent asked you to look at before sending", "agent 发之前请你看的草稿"]],
+    [<CircleAlert size={15} />, ["Sent with a problem", "发出去有问题"], ["Sent without a check, without your check, or changed after it", "没检查、没经你过目、检查后又改过"]],
+    [<Users size={15} />, ["People to confirm", "待确认的人"], ["Relationships guessed during setup", "导入时推测的关系"]],
+  ]
+  return <section className="todo-empty" aria-labelledby="todo-empty-title">
+    <div className="todo-empty-mark" aria-hidden="true"><Logo className="todo-watermark" /><span className="todo-empty-tile"><CircleCheck size={26} /></span></div>
+    <h2 id="todo-empty-title">{phrasing("All caught up", "都处理完了")}</h2>
+    <p className="muted">{phrasing("No agent is waiting on you, and nothing sent has a problem. New items show up here as soon as they happen.",
+      "没有 agent 在等你决定，发出去的消息也没发现问题。有新情况会第一时间出现在这里。")}</p>
+    <ul className="todo-watched" aria-label={phrasing("What To do watches", "待处理在留意的事")}>
+      {watched.map(([icon, label, hint]) => <li key={label[0]}>{icon}<span><b>{phrasing(...label)}</b><small>{phrasing(...hint)}</small></span><span className="todo-zero">0</span></li>)}
+    </ul>
+    <div className="todo-next">
+      <Button onClick={() => go("messages")}>{week ? phrasing(`See the ${week} sent this week`, `看看这周发的 ${week} 条`) : phrasing("See messages", "看看消息")}<ArrowRight size={13} /></Button>
+      <Button onClick={() => go("home")}>{phrasing("Back to Home", "回首页")}<ArrowRight size={13} /></Button>
+    </div>
+  </section>
 }

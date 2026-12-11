@@ -433,6 +433,30 @@ test.describe("search en dark", () => {
 test.describe("checking zh light", () => {
   test.use({ locale: "zh-CN", colorScheme: "light", viewport: { width: 1360, height: 900 } })
 
+  test("says calmly when nothing needs you, and goes back and forth after jumping to a rule", async ({ page }) => {
+    await open(page, "inbox")
+    const empty = page.getByRole("region", { name: "都处理完了" })
+    await expect(empty).toBeVisible()
+    const watched = empty.getByRole("list", { name: "待处理在留意的事" })
+    await expect(watched.getByRole("listitem")).toHaveCount(3)
+    await expect(watched.locator(".todo-zero")).toHaveText(["0", "0", "0"])
+    await noAxeViolations(page)
+
+    await page.goto(page.url().replace(/#.*$/, "") + "#people/c_li")
+    const back = page.locator(".toolbar").getByRole("button", { name: "后退" })
+    const forward = page.locator(".toolbar").getByRole("button", { name: "前进" })
+    await expect(forward).toBeDisabled()
+    await page.locator(".person-page .rule-open").first().click()
+    await expect(page).toHaveURL(/#rules\//)
+    await expect(back).toBeEnabled()
+    await back.click()
+    await expect(page).toHaveURL(/#people\/c_li$/)
+    await expect(forward).toBeEnabled()
+    await forward.click()
+    await expect(page).toHaveURL(/#rules\//)
+    await expect(forward).toBeDisabled()
+  })
+
   test("opens each rule where it is kept, and changes a setting for one person", async ({ page }) => {
     await open(page, "people/c_zhang")
     const rules = page.getByRole("region", { name: "张总的规矩" })

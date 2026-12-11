@@ -1110,3 +1110,26 @@ input[aria-invalid="true"] { border-color: var(--block); }
 .platform-rules { display: grid; gap: 4px; margin: 6px 0 2px; }
 .platform-rules .rule-open { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
 .add-platform-rule { display: inline-flex; align-items: center; gap: 3px; margin-top: 6px; font-size: 12px; }
+.back-forward { display: inline-flex; gap: 2px; margin-left: 2px; }
+.back-forward .icon-button { color: var(--secondary); }
+.back-forward .icon-button:disabled { color: var(--muted); opacity: .45; cursor: default; background: transparent; }
+
+/* To do, nothing to do: a calm, centered state over a faint logo; what is watched, greyed at zero */
+.todo-empty { display: grid; justify-items: center; text-align: center; gap: 0; padding: 9vh 0 24px; color: var(--text); font-size: inherit; }
+.todo-empty-mark { position: relative; display: grid; place-items: center; width: 220px; height: 120px; margin-bottom: 14px; }
+.todo-watermark { position: absolute; inset: 0; margin: auto; width: 200px; height: auto; opacity: .05; color: var(--text);
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 95%); mask-image: linear-gradient(to bottom, #000 30%, transparent 95%); }
+.todo-empty-tile { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--pass-soft); color: var(--pass);
+  box-shadow: 0 0 0 .5px color-mix(in srgb, var(--pass) 30%, transparent), 0 6px 20px color-mix(in srgb, var(--pass) 14%, transparent); }
+.todo-empty h2 { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.todo-empty > p { max-width: 440px; margin-top: 6px; font-size: 13.5px; line-height: 1.6; }
+.todo-watched { width: min(520px, 100%); margin-top: 26px; display: grid; text-align: left; border-radius: var(--radius); background: var(--surface); box-shadow: 0 0 0 .5px var(--line), var(--shadow); }
+.todo-watched li { display: flex; align-items: center; gap: 12px; padding: 11px 16px; color: var(--muted); }
+.todo-watched li + li { border-top: 1px solid var(--line); }
+.todo-watched li > svg { flex: none; color: var(--muted); }
+.todo-watched li > span:nth-of-type(1) { flex: 1; min-width: 0; }
+.todo-watched b { display: block; font-weight: 500; color: var(--secondary); font-size: 13.5px; }
+.todo-watched small { display: block; font-size: 12px; color: var(--muted); }
+.todo-zero { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 500; color: var(--muted); min-width: 1.5em; text-align: right; }
+.todo-next { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; }
+.todo-next .btn { gap: 6px; }
