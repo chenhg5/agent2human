@@ -176,6 +176,8 @@ func invalidPack(err error, file string) error {
 // broken references are invalid, identities claimed twice a conflict.
 func plan(cur *domain.Policy, pack *policy.Pack, prune bool, file string) (*domain.Policy, []policy.Change, error) {
 	merged := policy.Merge(cur, pack.Policy, prune)
+	merged.EnsureTags()
+	merged.Sort()
 	if ps := merged.ValidateRefs(); len(ps) > 0 {
 		return nil, nil, invalidPack(&policy.InvalidError{Problems: pack.Locate(ps)}, file)
 	}

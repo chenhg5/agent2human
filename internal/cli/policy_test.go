@@ -91,7 +91,7 @@ func TestApplyIsIdempotent(t *testing.T) {
 	home := initHome(t)
 	file := writeFile(t, "team.yaml", teamPack)
 	first := apply(t, home, "--file", file)
-	if !first.Changed || first.Summary["create"] != 4 || first.PolicyVersion.ID != "pv_0002" {
+	if !first.Changed || first.Summary["create"] != 5 || /* 4 objects and the tag 只看结论 */ first.PolicyVersion.ID != "pv_0002" {
 		t.Fatalf("first apply: %+v", first)
 	}
 	second := apply(t, home, "--file", file)
@@ -130,7 +130,7 @@ func TestApplyDryRunWritesNothing(t *testing.T) {
 		t.Fatalf("exit %d: %s", r.code, r.stderr)
 	}
 	plan := decode(t, r.stdout)
-	if len(plan["changes"].([]any)) != 4 {
+	if len(plan["changes"].([]any)) != 5 {
 		t.Fatalf("dry-run changes: %v", plan["changes"])
 	}
 	if after := run(t, home, "policy", "export").stdout; after != before {

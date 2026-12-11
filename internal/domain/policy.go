@@ -322,6 +322,7 @@ func (p *Policy) Normalize() []Problem {
 			*k.v = nil
 		}
 	}
+	p.EnsureTags()
 	p.Sort()
 	return ps
 }

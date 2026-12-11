@@ -47,6 +47,8 @@ CREATE TABLE tags (
     description         TEXT NOT NULL DEFAULT '',
     disabled_rules_json TEXT NOT NULL DEFAULT '[]'
 );
+-- Every tag a contact carries gets a record: a tag lives until tag remove.
+INSERT OR IGNORE INTO tags(name) SELECT DISTINCT j.value FROM contacts c, json_each(c.tags_json) j WHERE j.value <> '';
 
 -- checks is referenced by message_log, so it is extended rather than
 -- rebuilt: verdict keeps the programmatic checks' result (pass | revise |

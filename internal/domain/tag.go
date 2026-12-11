@@ -81,3 +81,14 @@ func (p *Policy) tags(withRules bool) []string {
 	sort.Strings(out)
 	return out
 }
+
+// EnsureTags gives every tag a contact carries or a rule hangs on a layer
+// entry, so a tag lives until it is removed (tag remove), not until its
+// last member loses it.
+func (p *Policy) EnsureTags() {
+	for _, t := range p.AllTags() {
+		if p.Tag(t) == nil && CheckTag(t) == nil {
+			p.Tags = append(p.Tags, TagLayer{Name: t})
+		}
+	}
+}

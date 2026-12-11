@@ -42,10 +42,35 @@ func contactsSection(t *testing.T, pack string) string {
 	t.Helper()
 	start := strings.Index(pack, "\ncontacts:\n")
 	end := strings.Index(pack, "\nrules:\n")
+	if t := strings.Index(pack, "\ntags:\n"); t > start && t < end {
+		end = t // tag records (format 4) come between contacts and rules
+	}
 	if start < 0 || end < start {
 		t.Fatalf("no contacts section in:\n%s", pack)
 	}
 	return pack[start+1 : end+1]
+}
+
+// withoutTagRecords removes the top-level tags: section (format 4) from an
+// export and returns the tag names it listed.
+func withoutTagRecords(pack string) (string, []string) {
+	var out, names []string
+	in := false
+	for _, l := range strings.Split(pack, "\n") {
+		switch {
+		case l == "tags:":
+			in = true
+			continue
+		case in && strings.HasPrefix(l, "  "):
+			if name, ok := strings.CutPrefix(l, "  - name: "); ok {
+				names = append(names, name)
+			}
+			continue
+		}
+		in = false
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n"), names
 }
 
 func TestUpgradeFromV010(t *testing.T) {
@@ -178,8 +203,12 @@ func TestUpgradeFromV020(t *testing.T) {
 	// Line for line the v0.2.0 export, except the format number (now 4) and the
 	// clearance migration 0008 gives the default roles.
 	want := strings.Replace(string(before), "version: 2\n", "version: 4\n", 1)
+	exported, tags := withoutTagRecords(r.stdout)
+	if len(tags) == 0 {
+		t.Errorf("migration 0013 should give the contacts' tags records:\n%s", r.stdout)
+	}
 	var kept, clearances []string
-	for _, l := range strings.Split(r.stdout, "\n") {
+	for _, l := range strings.Split(exported, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(l), "clearance: ") {
 			clearances = append(clearances, strings.TrimSpace(l))
 			continue

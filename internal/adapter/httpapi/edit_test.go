@@ -327,3 +327,35 @@ func TestContactAndGroupWrites(t *testing.T) {
 	post("DELETE", "/api/contacts/c_zhao", "", 200)
 	post("GET", "/api/contacts/c_zhao", "", 404)
 }
+
+func TestImplicitTagSurvivesBatchAndDelete(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	do(t, c, "GET", entry, "", "", "", http.StatusFound)
+	call := func(method, path, body string, status int) string {
+		t.Helper()
+		_, b := do(t, c, method, base+pathEscape(path), base, "", body, status)
+		return b
+	}
+	// 后端 lives only on c_li in the example pack.
+	call("POST", "/api/rules", `{"scope":"tag:后端","text":"尽量别说「绝对没问题」","kind":"avoid"}`, 200)
+	call("POST", "/api/contacts/batch?dry_run=1", `{"ids":["c_li"],"remove_tags":["后端"]}`, 200)
+	call("POST", "/api/contacts/batch", `{"ids":["c_li"],"remove_tags":["后端"]}`, 200)
+	call("POST", "/api/contacts/batch", `{"ids":["c_li"],"add_tags":["后端"]}`, 200)
+	call("DELETE", "/api/contacts/c_li?dry_run=1", "", 200)
+	call("DELETE", "/api/contacts/c_li", "", 200)
+	var tags []struct {
+		Name           string
+		Members, Rules int
+	}
+	json.Unmarshal([]byte(call("GET", "/api/tags", "", 200)), &tags)
+	for _, tg := range tags {
+		if tg.Name == "后端" {
+			if tg.Members != 0 || tg.Rules != 1 {
+				t.Fatalf("后端: %+v", tg)
+			}
+			return
+		}
+	}
+	t.Fatalf("tag 后端 disappeared: %+v", tags)
+}

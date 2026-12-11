@@ -100,3 +100,36 @@ func TestRuleTagKnobCommands(t *testing.T) {
 		t.Fatalf("rule went with its tag: %d %s", r.code, r.stderr)
 	}
 }
+
+// A tag that only lived on a contact keeps its record (and its rules) when
+// the last member loses it or is deleted; only tag remove deletes it.
+func TestImplicitTagOutlivesLastMember(t *testing.T) {
+	home := initHome(t)
+	ok(t, home, nil, "contact", "add", "--id", "c_zhang", "--name", "张总", "--tag", "大客户")
+	ok(t, home, nil, "rule", "add", "--scope", "tag:大客户", "--text", "尽量别说「绝对没问题」", "--kind", "avoid")
+	if r := run(t, home, "contact", "update", "--id", "c_zhang", "--remove-tag", "大客户", "--dry-run"); r.code != ExitDryRun {
+		t.Fatalf("remove tag dry run: %d %s", r.code, r.stderr)
+	}
+	if r := run(t, home, "contact", "delete", "--id", "c_zhang", "--dry-run"); r.code != ExitDryRun {
+		t.Fatalf("delete dry run: %d %s", r.code, r.stderr)
+	}
+	ok(t, home, nil, "contact", "update", "--id", "c_zhang", "--remove-tag", "大客户")
+	var tags []struct {
+		Name           string
+		Members, Rules int
+	}
+	ok(t, home, &tags, "tag", "list")
+	if len(tags) != 1 || tags[0].Members != 0 || tags[0].Rules != 1 {
+		t.Fatalf("tag after its last member left: %+v", tags)
+	}
+	// Renamed tags behave the same.
+	ok(t, home, nil, "contact", "update", "--id", "c_zhang", "--add-tag", "大客户")
+	ok(t, home, nil, "tag", "update", "--name", "大客户", "--to", "重点客户")
+	if r := run(t, home, "contact", "delete", "--id", "c_zhang", "--yes"); r.code != ExitOK {
+		t.Fatalf("delete after rename: %d %s", r.code, r.stderr)
+	}
+	ok(t, home, &tags, "tag", "list")
+	if len(tags) != 1 || tags[0].Name != "重点客户" || tags[0].Rules != 1 {
+		t.Fatalf("tag after its last member was deleted: %+v", tags)
+	}
+}

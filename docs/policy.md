@@ -258,7 +258,7 @@ When the text states something a program can check, a2h adds the check and repla
 
 ### Tags
 
-Contacts carry free-form `tags`. A tag is also a layer: rules hang on it with `scope: tag:<name>`, and a `tags[]` entry gives it `knobs`, `disable_rules` and a `description`. A tag name has at most 40 characters and no `:`, `,` or control characters. A rule can hang on a tag that a contact has or that `tags[]` declares.
+Contacts carry free-form `tags`. A tag is also a layer: rules hang on it with `scope: tag:<name>`, and a `tags[]` entry gives it `knobs`, `disable_rules` and a `description`. A tag name has at most 40 characters and no `:`, `,` or control characters. A rule can hang on a tag that a contact has or that `tags[]` declares. Every tag in use gets a `tags[]` entry (apply and every edit add it, and migration 0013 adds one for each tag stored contacts carry), so a tag and its rules outlive its last member; only `a2h tag remove` deletes them.
 
 ```yaml
 tags:
