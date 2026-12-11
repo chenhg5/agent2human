@@ -24,7 +24,7 @@ export type Report = {
 export type JudgeSettings = { configured: boolean; type: string; provider?: string; model?: string; base_url?: string; key_env?: string; command?: string[]; timeout_seconds?: number; key_present: boolean; judged_by?: string; types: string[] }
 
 const layerNames: Record<string, [string, string]> = {
-  global: ["Everyone", "所有人"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
+  global: ["Anywhere", "任何场合"], audience: ["Audience", "对象"], pack: ["Rule pack", "规矩包"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
   locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], group_kind: ["Kind of chat", "群的类型"], merged: ["Combined", "合并"], scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
 }
 
@@ -62,7 +62,7 @@ function marked(text: string, ranges: { start: number; end: number }[]): ReactNo
 
 /** What failed in a checked text: the text with the failing words marked, and each failed rule with how to fix it. */
 export function Findings({ text, checks, judge }: { text: string; checks: CheckItem[]; judge?: JudgeItem[] }) {
-  const { checkName } = useStrings()
+  const { checkName, phrasing } = useStrings()
   const failed = checks.filter((c) => !c.pass)
   const judgeFailed = (judge ?? []).filter((j) => j.status === "fail")
   if (!failed.length && !judgeFailed.length) return null
@@ -73,7 +73,7 @@ export function Findings({ text, checks, judge }: { text: string; checks: CheckI
   return <>
     {ranges.length > 0 && <p className="try-text">{marked(text, ranges)}</p>}
     <ul className="try-issues">
-      {failed.map((c) => <li key={c.rule_id}><b>{checkName(c.type)}</b>{c.evidence?.filter((e) => e.snippet).map((e, i) => <q key={i}>{e.snippet}</q>)}
+      {failed.map((c) => <li key={c.rule_id}><b>{c.rule_id === "platform_limit" ? phrasing("Over the platform's limit", "超出平台的字数") : checkName(c.type)}</b>{c.evidence?.filter((e) => e.snippet).map((e, i) => <q key={i}>{e.snippet}</q>)}
         {c.evidence?.filter((e) => e.note).map((e, i) => <p className="evidence-note muted" key={i}>{e.note}</p>)}
         {c.suggestion && <div className="suggestion"><ArrowRight size={14} /><span>{c.suggestion}</span></div>}</li>)}
       {judgeFailed.map((j) => <li key={j.rule_id}><b>{j.text ?? j.question}</b>{j.answer?.quote && <q>{j.answer.quote}</q>}

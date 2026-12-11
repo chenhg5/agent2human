@@ -17,7 +17,7 @@ export type MessageSummary = {
 export type MessageDetail = MessageSummary & { text: string | null; check_id?: string; verdict?: Report["verdict"]; policy_version?: string }
 export type Identity = { kind: string; value: string; masked: boolean }
 export type Familiarity = "stranger" | "acquaintance" | "familiar" | "close"
-export type GroupRef = Named & { kind: "chat" | "team" | "project" }
+export type GroupRef = Named & { kind: "chat" | "team" | "project" | "public" }
 export type GroupMember = { contact: string; name: string; role?: string; key: boolean }
 export type Clearance = "public" | "internal" | "confidential" | "restricted"
 export type LimitedBy = Named & { via?: string; from: string }
@@ -28,6 +28,8 @@ export type Group = GroupRef & {
   clearance: Clearance; limited_by?: LimitedBy
   aliases: string[]; purpose?: string; members: GroupMember[]; links: GroupRef[]; linked_from: GroupRef[]; accounts: Account[]
   knobs?: Record<string, unknown>
+  /** group or public; a public place has a platform and who reads it, and no members */
+  audience?: "group" | "public"; platform?: string; audience_note?: string
 }
 export type Attribute = { name: string; description: string }
 export type AboutResult = {

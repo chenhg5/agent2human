@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, RequestError, type Contact, type Group, type Role, type SetupView } from "../api"
 
-export type Layer = "global" | "locale" | "role" | "familiarity" | "attr" | "tag" | "group" | "contact" | "scenario" | "channel"
+export type Layer = "global" | "audience" | "pack" | "locale" | "role" | "familiarity" | "attr" | "tag" | "group" | "contact" | "scenario" | "channel"
 export type Source = { layer: Layer; id: string; scope: string; name: string }
 export type Kind = "must" | "should" | "avoid" | "no_topic" | "approve"
 export type RuleView = {
@@ -19,7 +19,7 @@ export type PersonRef = { id: string; name: string; has_avatar: boolean }
 export type PersonRules = {
   person: PersonRef
   sources: { source: Source; affects: number }[]
-  rules: { rule: RuleView; status: "active" | "off" | "overridden"; by?: Source; only_in?: Source }[]
+  rules: { rule: RuleView; status: "active" | "off" | "overridden"; by?: Source; only_in?: Source; pack?: string; via?: Source }[]
   knobs: { path: string; value: unknown; source: Source; overridden?: { value: unknown; source: Source }[] }[]
 }
 export type TagView = { name: string; description: string; members: number; rules: number; knobs: boolean }
@@ -56,5 +56,11 @@ export function useSetup() {
 /** How wide a scope is: a rule can be an exception only to a wider one. */
 export function scopeRank(scope: string) {
   const layer = scope.split(":")[0]
-  return ({ global: 0, locale: 1, familiarity: 1, attr: 1, role: 2, tag: 3, group: 4, contact: 5 } as Record<string, number>)[layer] ?? 9
+  return ({ global: 0, audience: 0.5, pack: 0.5, locale: 1, familiarity: 1, attr: 1, role: 2, tag: 3, group: 4, contact: 5 } as Record<string, number>)[layer] ?? 9
 }
+
+export type Pack = { id: string; name: string; description?: string; off: boolean; scopes: Source[]; rules: RuleView[]; knobs?: Record<string, unknown>; affects: number }
+export type Capabilities = { max_chars?: number; title_max_chars?: number; hashtags?: boolean; public?: boolean; markdown?: boolean }
+export type Channel = { id: string; name: string; description?: string; capabilities?: Capabilities; knobs?: Record<string, unknown> }
+export const usePacks = () => useQuery(get<Pack[]>("packs"))
+export const useChannels = () => useQuery(get<Channel[]>("channels"))

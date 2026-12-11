@@ -63,7 +63,7 @@ export function SigningDialog({ kind, id, name, mode, onClose }: { kind: "contac
       await refresh(); onClose()
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
-  const sourceName = (s?: Source) => !s ? "" : s.layer === "contact" ? phrasing("only for them", "只对 TA") : s.layer === "global" ? phrasing("everyone", "所有人") : s.name
+  const sourceName = (s?: Source) => !s ? "" : s.layer === "contact" ? phrasing("only for them", "只对 TA") : s.layer === "global" ? phrasing("anywhere", "任何场合") : s.name
   return <Modal open onOpenChange={(o) => !o && onClose()} title={phrasing(`How messages to ${name} are signed`, `给${name}的消息怎么署名`)} footer={<>
     <Button onClick={onClose}>{phrasing("Cancel", "取消")}</Button>
     <Button className={ghost && choice !== mode ? "danger" : "primary"} disabled={busy || choice === mode || (ghost && !preview)} onClick={() => void save()}>

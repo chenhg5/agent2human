@@ -6,20 +6,23 @@ import { api } from "../api"
 import { ArrowUpRight, Pencil, Plus, RotateCcw, Tag as TagIcon, Trash2 } from "lucide-react"
 import { familiarityName, useStrings } from "../strings"
 import { SplitView } from "../components/split"
+import { limitsText } from "./public"
+import { NewPackDialog, PackDetail, PlatformDetail, useAudienceCount } from "./packs"
 import { Button, ContextSelect, Fold, LevelPicker, Panel } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { Modal } from "./manage"
-import { scopeRank, useAllRules, useContacts, useGroups, useMembers, usePersonRules, useRefresh, useRoles, useTags, write, type Kind, type RuleView, type Source } from "./live"
+import { scopeRank, useAllRules, useChannels, usePacks, type Pack, useContacts, useGroups, useMembers, usePersonRules, useRefresh, useRoles, useTags, write, type Kind, type RuleView, type Source } from "./live"
 
 export const kindNames: Record<Kind, [string, string]> = {
   must: ["Must", "一定要"], should: ["Better to", "最好"], avoid: ["Try not to", "尽量别"], no_topic: ["Don't bring up", "不能谈"], approve: ["You check it first", "要你先过目"],
 }
 const kindClass: Record<Kind, string> = { must: "must", should: "better", avoid: "avoid", no_topic: "no_topic", approve: "approve" }
 const layerNames: Record<string, [string, string]> = {
-  global: ["Everyone", "所有人"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
+  global: ["Anywhere", "任何场合"], audience: ["Who it's for", "对象"], pack: ["Rule packs", "规矩包"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
   locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], attr: ["Attribute", "属性"],
-  scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
+  scenario: ["About", "要说的事"], channel: ["Platform", "平台"], public_place: ["Public places", "公开发布的地方"],
 }
+const audienceNames: Record<string, [string, string]> = { dm: ["Direct messages", "私聊"], group: ["Group chats", "群"], public: ["Public posts", "公开发布"] }
 const mainLayers = ["global", "role", "tag", "group", "contact"]
 
 /** Why an inherited rule is off for them: the exception that replaced it, or the layer that turned it off. */
@@ -107,6 +110,7 @@ export function AllRulesLive({ id, name }: { id: string; name: string }) {
         {own ? <span className="source-link static"><SourceLabel source={source} /></span>
           : <a className="source-link" href={`#rules/${encodeURIComponent(source.scope)}`} title={phrasing("Open where these rules are kept", "去这一层看和改")}><SourceLabel source={source} /><ArrowUpRight size={12} /></a>}
         {list[0]?.only_in && <small className="muted">{phrasing("only when writing in this chat", "只在这个群里说话时适用")}</small>}
+        {list[0]?.via && <small className="muted">{phrasing(`switched on for ${list[0].via.name}`, `挂在「${list[0].via.name}」上`)}</small>}
         {derived.includes(source.layer) && <small className="muted">{phrasing("follows from their facts; change those with Edit", "跟着 TA 的资料带出来；改资料点「编辑」")}</small>}
         <Button className="subtle ml-auto" onClick={() => setAdding(source.scope)}><Plus size={13} />{phrasing("Add", "加一条")}</Button></div>
       {list.map(({ rule, status, by }) => {
@@ -153,7 +157,7 @@ function strictWarning(phrasing: (en: string, zh: string) => string, kind: Kind,
 }
 // Rules that come with a person's facts (language, familiarity, attributes) rather than a layer you pick.
 const derived = ["locale", "familiarity", "attr"]
-const layerOrder = ["global", "locale", "familiarity", "attr", "role", "tag", "group", "contact"]
+const layerOrder = ["global", "audience", "pack", "locale", "familiarity", "attr", "role", "tag", "group", "contact"]
 
 /** How to write to them: each setting in effect, where it comes from, and a way to change it. */
 function HowToWrite({ id, name, knobs }: { id: string; name: string; knobs: PersonRulesKnob[] }) {
@@ -171,7 +175,7 @@ function HowToWrite({ id, name, knobs }: { id: string; name: string; knobs: Pers
 function useSourceName() {
   const { phrasing } = useStrings()
   return (source: Source) => source.layer === "contact" ? phrasing("Only for them", "只对 TA")
-    : source.layer === "global" ? source.name || phrasing("Everyone", "所有人") : `${phrasing(...(layerNames[source.layer] ?? [source.layer, source.layer]))} · ${source.name}`
+    : source.layer === "global" ? source.name || phrasing("Anywhere", "任何场合") : `${phrasing(...(layerNames[source.layer] ?? [source.layer, source.layer]))} · ${source.name}`
 }
 
 function useSettingValue(path: string) {
@@ -256,18 +260,20 @@ function SettingDialog({ contact, name, setting, onClose }: { contact: string; n
 export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: RuleView; onClose: () => void }) {
   const { phrasing } = useStrings()
   const refresh = useRefresh()
-  const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), all = useAllRules()
+  const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), all = useAllRules(), packsForForm = usePacks()
   const [form, setForm] = useState({ text: rule?.text ?? "", kind: rule?.kind ?? "must" as Kind, scope: rule?.scope ?? scope, why: rule?.why ?? "", exception_of: rule?.exception_of ?? "" })
   // After the dry run: a possible conflict to decide on, or a must-hold rule about to be turned off.
   const [step, setStep] = useState<{ conflicts?: { rule_id: string; text: string }[]; warning?: string }>()
   const [error, setError] = useState<unknown>()
   const members = useMembers(form.scope)
-  const scopes = [{ id: "global", name: phrasing("Everyone", "所有人") },
+  const scopes = [{ id: "global", name: phrasing("Anywhere", "任何场合") },
     ...(roles.data ?? []).map((r) => ({ id: `role:${r.id}`, name: `${phrasing("Role", "角色")} · ${r.name}` })),
     ...(tags.data ?? []).map((t) => ({ id: `tag:${t.name}`, name: `${phrasing("Tag", "标签")} · ${t.name}` })),
     ...(groups.data ?? []).map((g) => ({ id: `group:${g.id}`, name: `${phrasing("Chat", "群")} · ${g.name}` })),
-    ...(contacts.data ?? []).map((c) => ({ id: `contact:${c.id}`, name: `${phrasing("Only for", "只对")} ${c.name}` }))]
-  const scopeName = (id: string) => id === "global" ? phrasing("Everyone", "所有人") : (scopes.find((x) => x.id === id)?.name ?? id)
+    ...(contacts.data ?? []).map((c) => ({ id: `contact:${c.id}`, name: `${phrasing("Only for", "只对")} ${c.name}` })),
+    ...["dm", "group", "public"].map((a) => ({ id: `audience:${a}`, name: `${phrasing("Who it's for", "对象")} · ${phrasing(...audienceNames[a])}` })),
+    ...(packsForForm.data ?? []).map((p) => ({ id: `pack:${p.id}`, name: `${phrasing("Rule pack", "规矩包")} · ${p.name}` }))]
+  const scopeName = (id: string) => id === "global" ? phrasing("Anywhere", "任何场合") : (scopes.find((x) => x.id === id)?.name ?? id)
   // Wider rules still on in this layer: what this one can be an exception to.
   const off = new Set((members.data?.turned_off ?? []).map((r) => r.id))
   const wider = (all.data ?? []).filter((r) => scopeRank(r.scope) < scopeRank(form.scope) && r.id !== rule?.id && (!off.has(r.id) || r.id === form.exception_of))
@@ -402,7 +408,7 @@ function RemoveRule({ rule, onClose, onDone }: { rule: RuleView; onClose: () => 
 /** The rules page: where rules hang, widest first, each with who it covers. */
 export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; initial?: string }) {
   const { phrasing, t } = useStrings()
-  const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), rules = useAllRules()
+  const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), rules = useAllRules(), packs = usePacks(), channels = useChannels()
   // #rules/<scope> or #rules/<scope>/<rule id>: the layer to open and the rule to point at.
   const cut = initial.lastIndexOf("/")
   const [current, setCurrent] = useState(cut > 0 ? initial.slice(0, cut) : initial)
@@ -412,31 +418,46 @@ export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; ini
   const rolePeople = (id: string) => (contacts.data ?? []).filter((c) => c.roles.some((r) => (roles.data ?? []).find((x) => x.id === r.role)?.chain.includes(id))).length
   const used = (prefix: string) => [...new Set((rules.data ?? []).map((r) => r.scope).filter((s) => s.startsWith(prefix)))]
   const levels = ["stranger", "acquaintance", "familiar", "close"] as const
-  const layers: { type: string; items: { scope: string; name: string; people?: number }[] }[] = [
-    { type: "global", items: [{ scope: "global", name: phrasing("Everyone", "所有人"), people: contacts.data?.length ?? 0 }] },
+  const packsOn = (scope: string) => (packs.data ?? []).filter((p) => !p.off && p.scopes.some((x) => x.scope === scope)).map((p) => p.name)
+  const audienceSub = (scope: string) => [phrasing(`${count(scope)} rules`, `${count(scope)} 条`), ...packsOn(scope).map((n) => phrasing(`pack ${n}`, `规矩包 ${n}`))].join(" · ")
+  const where = (p: Pack) => p.scopes.map((x) => x.layer === "audience" ? audienceName(x.id) : x.name).join(phrasing(", ", "、"))
+  const audienceName = (id: string) => phrasing(...(audienceNames[id] ?? [id, id]))
+  const allGroups = groups.data ?? []
+  const layers: { type: string; items: { scope: string; name: string; people?: number; sub?: string }[] }[] = [
+    { type: "global", items: [{ scope: "global", name: phrasing("Anywhere", "任何场合"), sub: phrasing(`${count("global")} rules · every audience`, `${count("global")} 条 · 所有对象`) }] },
+    { type: "audience", items: ["dm", "group", "public"].map((id) => ({ scope: `audience:${id}`, name: audienceName(id), sub: audienceSub(`audience:${id}`) })) },
+    { type: "channel", items: (channels.data ?? []).filter((c) => c.capabilities?.public).map((c) => ({ scope: `channel:${c.id}`, name: c.name, sub: limitsText(phrasing, c) || phrasing("No limits set", "没设限制") })) },
+    { type: "pack", items: (packs.data ?? []).map((p) => ({ scope: `pack:${p.id}`, name: p.name, sub: p.off ? phrasing(`${p.rules.length} rules · off`, `${p.rules.length} 条 · 已停用`) : phrasing(`${p.rules.length} rules · on ${where(p) || "nothing"}`, `${p.rules.length} 条 · 挂在 ${where(p) || "（还没挂）"}`) })) },
     { type: "role", items: (roles.data ?? []).map((r) => ({ scope: `role:${r.id}`, name: r.name, people: rolePeople(r.id) })) },
     { type: "tag", items: (tags.data ?? []).map((t) => ({ scope: `tag:${t.name}`, name: t.name, people: t.members })) },
-    { type: "group", items: (groups.data ?? []).map((g) => ({ scope: `group:${g.id}`, name: g.name, people: g.members.length })) },
+    { type: "group", items: allGroups.filter((g) => g.audience !== "public").map((g) => ({ scope: `group:${g.id}`, name: g.name, people: g.members.length })) },
+    { type: "public_place", items: allGroups.filter((g) => g.audience === "public").map((g) => ({ scope: `group:${g.id}`, name: g.name, sub: phrasing(`${count(`group:${g.id}`)} rules`, `${count(`group:${g.id}`)} 条`) })) },
     { type: "familiarity", items: levels.map((l) => ({ scope: `familiarity:${l}`, name: t(familiarityName(l)), people: (contacts.data ?? []).filter((c) => c.familiarity === l).length }))
       .filter((i) => count(i.scope) > 0 || i.scope === current) },
     { type: "locale", items: used("locale:").map((scope) => ({ scope, name: scope.slice("locale:".length) })) },
-  ].filter((l) => l.items.length || ["role", "tag", "group"].includes(l.type))
+  ].filter((l) => l.items.length || ["role", "tag", "group", "pack"].includes(l.type))
+  const [newPack, setNewPack] = useState(false)
   const active = layers.flatMap((l) => l.items).find((i) => i.scope === current)
   return <SplitView id="rules" list={(fold) => <div className="contact-list">
     <div className="list-header list-top"><b className="list-title">{phrasing("Where rules apply", "规矩挂在哪")}</b>{fold}</div>
     <div className="list-body layer-list">
       {layers.map((layer) => <section key={layer.type}>
-        <h2 className="nav-group">{phrasing(...layerNames[layer.type])}{layer.type === "tag" && <button type="button" className="link-button" onClick={() => setManaging(true)}>{phrasing("Manage tags", "管理标签")}</button>}</h2>
+        <h2 className="nav-group">{phrasing(...layerNames[layer.type])}{layer.type === "tag" && <button type="button" className="link-button" onClick={() => setManaging(true)}>{phrasing("Manage tags", "管理标签")}</button>}
+          {layer.type === "pack" && <button type="button" className="link-button" onClick={() => setNewPack(true)}>{phrasing("New pack", "新建规矩包")}</button>}</h2>
         {layer.items.map((i) => <button type="button" key={i.scope} className="contact-row" aria-current={i.scope === current} onClick={() => setCurrent(i.scope)}>
-          <span className="min-w-0"><b>{i.name}</b><small>{i.people === undefined ? phrasing(`${count(i.scope)} rules`, `${count(i.scope)} 条`)
-            : phrasing(`${count(i.scope)} rules · affects ${i.people}`, `${count(i.scope)} 条 · 影响 ${i.people} 人`)}</small></span></button>)}
+          <span className="min-w-0"><b>{i.name}</b><small>{i.sub ?? (i.people === undefined ? phrasing(`${count(i.scope)} rules`, `${count(i.scope)} 条`)
+            : phrasing(`${count(i.scope)} rules · affects ${i.people}`, `${count(i.scope)} 条 · 影响 ${i.people} 人`))}</small></span></button>)}
         {!layer.items.length && <p className="muted px-3 py-1 text-xs">{phrasing("None yet", "还没有")}</p>}
       </section>)}
       <section><h2 className="nav-group">{phrasing("More", "更多")}</h2>
         <button type="button" className="contact-row" aria-current={current === "more"} onClick={() => setCurrent("more")}><span><b>{phrasing("Topics, signing, format", "不能说的事、署名、格式")}</b></span></button></section>
     </div></div>}>
-    <div className="contact-detail">{active ? <LayerDetail scope={active.scope} name={active.name} focus={focus} /> : extra}</div>
+    <div className="contact-detail">{!active ? extra
+      : active.scope.startsWith("pack:") ? <PackDetail key={active.scope} id={active.scope.slice(5)} focus={focus} onGone={() => setCurrent("global")} />
+      : active.scope.startsWith("channel:") ? <PlatformDetail key={active.scope} id={active.scope.slice(8)} />
+      : <LayerDetail scope={active.scope} name={active.name} focus={focus} />}</div>
     {managing && <TagsDialog onClose={() => setManaging(false)} />}
+    {newPack && <NewPackDialog onClose={(id) => { setNewPack(false); if (id) setCurrent(`pack:${id}`) }} />}
   </SplitView>
 }
 
@@ -444,12 +465,28 @@ function LayerDetail({ scope, name, focus }: { scope: string; name: string; focu
   const { phrasing } = useStrings()
   const members = useMembers(scope)
   const type = scope.split(":")[0]
+  const audienceCount = useAudienceCount(scope.slice("audience:".length))
+  const covers = type === "audience" ? audienceCount
+    : type === "global" ? phrasing("Every audience: direct messages, group chats and public posts", "所有对象：私聊、群和公开发布")
+    : members.data ? phrasing(`Affects ${members.data.count}: `, `影响 ${members.data.count} 人：`) + members.data.members.map((m) => m.name).join(phrasing(", ", "、")) : ""
   return <>
     <header className="layer-head"><div>{type !== "global" && <span className={`source-kind ${type}`}>{phrasing(...(layerNames[type] ?? [type, type]))}</span>}<h2>{name}</h2>
-      <p className="muted">{members.data ? phrasing(`Affects ${members.data.count}: `, `影响 ${members.data.count} 人：`) + members.data.members.map((m) => m.name).join(phrasing(", ", "、")) : ""}</p></div></header>
+      <p className="muted">{covers}</p></div></header>
     <ScopeRules scope={scope} title={phrasing("Rules", "规矩")} focus={focus} />
-    {["role", "tag", "group"].includes(type) && <LayerExceptions scope={scope} name={name} />}
+    {type === "audience" && <AttachedPacks scope={scope} />}
+    {["audience", "role", "tag", "group"].includes(type) && <LayerExceptions scope={scope} name={name} />}
   </>
+}
+
+/** The packs switched on for an audience, each linking to its page. */
+function AttachedPacks({ scope }: { scope: string }) {
+  const { phrasing } = useStrings()
+  const packs = usePacks()
+  const list = (packs.data ?? []).filter((p) => p.scopes.some((s) => s.scope === scope))
+  return <section className="panel attached-packs" aria-labelledby="attached-packs"><h3 id="attached-packs">{phrasing("Rule packs on here", "挂在这里的规矩包")}</h3>
+    {list.map((p) => <a className="plain-row pack-row" key={p.id} href={`#rules/pack:${p.id}`}><b>{p.name}</b><span className="muted">{p.off ? phrasing("off", "已停用") : phrasing(`${p.rules.length} rules`, `${p.rules.length} 条`)}</span></a>)}
+    {packs.isSuccess && !list.length && <p className="plain-row muted">{phrasing("None. Open a pack to switch it on here.", "还没有。打开一个规矩包就能挂到这里。")}</p>}
+  </section>
 }
 
 /** The wider rules a layer turns off, to turn back on; and turning one more off. */
@@ -479,13 +516,14 @@ function LayerExceptions({ scope, name }: { scope: string; name: string }) {
 /** Turn a wider rule off for a whole layer; rules that must hold are confirmed with who it affects. */
 function ExceptionDialog({ scope, name, onClose }: { scope: string; name: string; onClose: () => void }) {
   const { phrasing } = useStrings()
-  const all = useAllRules(), members = useMembers(scope)
+  const all = useAllRules(), members = useMembers(scope), packsHere = usePacks()
   const refresh = useRefresh()
   const [rule, setRule] = useState("")
   const [preview, setPreview] = useState<{ warning?: string; people: { name: string }[]; affects: number }>()
   const [error, setError] = useState<unknown>()
   const off = new Set((members.data?.turned_off ?? []).map((r) => r.id))
-  const wider = (all.data ?? []).filter((r) => scopeRank(r.scope) < scopeRank(scope) && !off.has(r.id))
+  const attachedHere = new Set((packsHere.data ?? []).filter((p) => p.scopes.some((x) => x.scope === scope)).map((p) => `pack:${p.id}`))
+  const wider = (all.data ?? []).filter((r) => (r.scope.startsWith("pack:") ? attachedHere.has(r.scope) : scopeRank(r.scope) < scopeRank(scope)) && !off.has(r.id))
   const path = (id: string) => `layers/${encodeURIComponent(scope)}/rules/${encodeURIComponent(id)}/off`
   useEffect(() => {
     setPreview(undefined); setError(undefined)
@@ -504,7 +542,7 @@ function ExceptionDialog({ scope, name, onClose }: { scope: string; name: string
     <Button className={chosen && strict.includes(chosen.kind) ? "danger" : "primary"} disabled={!preview} onClick={() => void apply()}>{phrasing("Turn it off here", "在这一层关掉")}</Button></>}>
     <div className="edit-field"><span>{phrasing("Rule", "规矩")}</span>
       <ContextSelect label={phrasing("Rule to turn off", "要关掉的规矩")} empty={phrasing("Choose a rule", "选一条规矩")} value={rule}
-        choices={wider.map((r) => ({ id: r.id, name: `${r.scope === "global" ? phrasing("Everyone", "所有人") : r.source.name} · ${r.text}` }))} onChange={setRule} /></div>
+        choices={wider.map((r) => ({ id: r.id, name: `${r.scope === "global" ? phrasing("Anywhere", "任何场合") : r.source.name} · ${r.text}` }))} onChange={setRule} /></div>
     {chosen && <p><KindTag kind={chosen.kind} /> {chosen.text}</p>}
     {preview?.warning && <p className="notice warning-note" role="note">{preview.warning}</p>}
     {preview && <p className="muted">{phrasing(`Turned off for ${preview.affects}: `, `会对 ${preview.affects} 人关掉：`)}{preview.people.map((p) => p.name).join(phrasing(", ", "、"))}</p>}

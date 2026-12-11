@@ -87,11 +87,12 @@ test.describe("people zh light", () => {
   test("shows all of a person's rules by source, and turns one off and back on", async ({ page }) => {
     await open(page, "people/c_zhang")
     const rules = page.getByRole("region", { name: "张总的规矩" })
-    await expect(rules.locator(".rule-source-head").filter({ hasText: "所有人" })).toBeVisible()
+    await expect(rules.locator(".rule-source-head").filter({ hasText: "任何场合" })).toBeVisible()
+    await expect(rules.locator(".rule-source-head").filter({ hasText: "工作沟通" })).toContainText("挂在「私聊」上")
     await expect(rules.locator(".rule-source-head").filter({ hasText: "老板" })).toBeVisible()
     await expect(rules.locator(".rule-source-head").filter({ hasText: "只对 TA" })).toBeVisible()
     await expect(rules.getByText("a2h 内置")).toHaveCount(0)
-    const formerlyBuiltin = rules.locator(".rule-source-group").filter({ hasText: "所有人" }).locator(".rule-row").filter({ hasText: "不否认自己是 agent" })
+    const formerlyBuiltin = rules.locator(".rule-source-group").filter({ hasText: "任何场合" }).locator(".rule-row").filter({ hasText: "不否认自己是 agent" })
     await expect(formerlyBuiltin.getByRole("link")).toHaveAttribute("href", /#rules\/global\/no_denying_agent$/)
     const row = rules.locator(".rule-row").filter({ hasText: "先说结论或请求" })
     await row.hover()
@@ -386,7 +387,7 @@ test.describe("workbench zh light", () => {
     await expect(row.locator(".overridden-list")).toHaveCount(0)
     await more.click()
     await expect(row.locator(".overridden-list li")).not.toHaveCount(0)
-    await expect(row.locator(".overridden-list")).toContainText("所有人")
+    await expect(row.locator(".overridden-list")).toContainText("对象 · 私聊")
     await expect(page.locator(".setting-row").filter({ hasText: "亲近程度" })).toBeVisible()
   })
 })
@@ -409,8 +410,8 @@ test.describe("search en dark", () => {
     await box.fill("quiet hours")
     await expect(page.getByRole("option").filter({ hasText: "Rule" }).first()).toBeVisible()
     await box.press("Enter")
-    await expect(page).toHaveURL(/#rules\/global$/)
-    await expect(page.locator(".layer-head h2")).toHaveText("Everyone")
+    await expect(page).toHaveURL(/#rules\/pack:work$/)
+    await expect(page.locator(".layer-head h2")).toHaveText("Work")
 
     await page.keyboard.press("Control+k")
     await box.fill("payments")
@@ -436,7 +437,7 @@ test.describe("checking zh light", () => {
     const rules = page.getByRole("region", { name: "张总的规矩" })
     await expect(rules.locator(".rule-source-head").filter({ hasText: "a2h 内置" }).getByRole("link")).toHaveCount(0)
     await rules.locator(".rule-row").filter({ hasText: "先说结论或请求" }).getByRole("link").click()
-    await expect(page).toHaveURL(/#rules\/global\//)
+    await expect(page).toHaveURL(/#rules\/pack%3Awork\//)
     const focused = page.locator(".scope-rules .rule-row.focused")
     await expect(focused).toContainText("先说结论或请求")
     await expect(focused).toBeInViewport()
@@ -770,7 +771,7 @@ test.describe("exceptions zh light", () => {
     await form.getByRole("textbox", { name: "一句话" }).fill("可以直接发测试环境密码")
     await form.getByRole("button", { name: "最好", exact: true }).click()
     await form.getByRole("button", { name: "加上" }).click()
-    await expect(form.getByRole("note")).toContainText("这条可能和『所有人 · 不发送密码、密钥、令牌等凭证』冲突。现在两条都会生效，检查时还是会拦。要不要把它在这一层关掉？")
+    await expect(form.getByRole("note")).toContainText("这条可能和『任何场合 · 不发送密码、密钥、令牌等凭证』冲突。现在两条都会生效，检查时还是会拦。要不要把它在这一层关掉？")
     await noAxeViolations(page)
     await form.getByRole("button", { name: "关掉它（例外）" }).click()
     await expect(form.getByRole("note")).toContainText("一定要遵守")
@@ -799,11 +800,87 @@ test.describe("exceptions zh light", () => {
     await exceptions.getByRole("button", { name: "在这一层例外…" }).click()
     const dialog = page.getByRole("dialog", { name: "在「可以收密码」这一层例外" })
     await dialog.getByRole("combobox", { name: /^要关掉的规矩/ }).click()
-    await page.getByRole("option", { name: "所有人 · 不发送密码、密钥、令牌等凭证" }).click()
+    await page.getByRole("option", { name: "任何场合 · 不发送密码、密钥、令牌等凭证" }).click()
     await expect(dialog.getByRole("note")).toBeVisible()
     await expect(dialog).toContainText("会对 1 人关掉：李工")
     await dialog.getByRole("button", { name: "在这一层关掉" }).click()
     await expect(exceptions).toContainText("不发送密码、密钥、令牌等凭证")
     expect(draftCheck("c_li", secret).verdict).not.toBe("blocked")
+  })
+})
+
+// v0.7: public places, rule packs and platform limits.
+for (const [locale, colorScheme, width] of [["zh-CN", "light", 1280], ["en-US", "dark", 1440]] as const) {
+  const zh = locale === "zh-CN"
+  const c = zh
+    ? { pub: "公开", add: "新建公开发布", dialog: "新建公开发布", platform: "推特", name: "我的推特", nameField: "名字", who: "谁会看到", note: "推特关注者，多是开发者", ok: "加上", fixed: "固定",
+        guard: "发到这里时，一直这样", tryIt: "试写一条", box: "要发的话", draft: `李工上周把支付接口重构完了，内网文档 http://wiki.corp.local/pay ，${"很好".repeat(150)}`, colleague: "李工",
+        names: "提到了通讯录里的人", links: "内部链接", length: "超出平台的字数", blocked: "不能发", review: "要你先过目" }
+    : { pub: "Public", add: "New public place", dialog: "New public place", platform: "Twitter/X", name: "My Twitter", nameField: "Name", who: "Who reads it", note: "followers, mostly developers", ok: "Add", fixed: "fixed",
+        guard: "Posts here always", tryIt: "Try a message", box: "Your message", draft: `Alex Kim finished the payments API rework, doc at http://wiki.corp.local/pay , ${"great ".repeat(60)}`, colleague: "Alex Kim",
+        names: "Names from your address book", links: "Internal link", length: "Over the platform's limit", blocked: "Don't send", review: "You check it first" }
+  test.describe(`public places ${locale} ${colorScheme} ${width}`, () => {
+    test.use({ locale, colorScheme, viewport: { width, height: 900 } })
+
+    test("adds a public place and checks a post for names, internal links and the platform's length", async ({ page }) => {
+      await open(page, "people")
+      await page.getByRole("tab", { name: new RegExp(`^${c.pub}`) }).click()
+      await page.getByRole("button", { name: c.add }).click()
+      const dialog = page.getByRole("dialog", { name: c.dialog })
+      await dialog.getByRole("radio", { name: c.platform, exact: true }).click()
+      await dialog.getByRole("textbox", { name: c.nameField }).fill(c.name)
+      await dialog.getByRole("textbox", { name: c.who }).fill(c.note)
+      await noAxeViolations(page)
+      await dialog.getByRole("button", { name: c.ok, exact: true }).click()
+      await expect(dialog).toHaveCount(0)
+      const detail = page.locator(".public-page")
+      await expect(detail.getByRole("heading", { name: c.name, level: 2 })).toBeVisible()
+      await expect(detail.locator(".person-fact").filter({ hasText: c.fixed })).toHaveCount(2)
+      await expect(page.getByRole("region", { name: c.guard })).toBeVisible()
+      const places = a2h("group", "list") as { id: string; kind: string; platform?: string }[]
+      expect(places.find((g) => g.kind === "public")?.platform).toBe("twitter")
+
+      const panel = page.getByRole("region", { name: c.tryIt })
+      await panel.getByRole("textbox", { name: c.box }).fill(c.draft)
+      await expect(panel.getByRole("status")).toHaveText(c.blocked)
+      const issues = panel.locator(".try-issues")
+      await expect(issues).toContainText(c.names)
+      await expect(issues).toContainText(c.links)
+      await expect(issues).toContainText(c.length)
+      await expect(panel.locator(".try-text mark").first()).toHaveText(c.colleague)
+      await expect(panel).toContainText(c.review)
+      await noAxeViolations(page)
+    })
+  })
+}
+
+test.describe("packs and platforms en dark", () => {
+  test.use({ locale: "en-US", colorScheme: "dark", viewport: { width: 1360, height: 900 } })
+
+  test("takes a pack off an audience after a warning, puts it back, and changes a platform's limit", async ({ page }) => {
+    await open(page, "rules/pack:work")
+    const groupsSwitch = page.getByRole("switch", { name: /^Group chats/ })
+    await expect(groupsSwitch).toHaveAttribute("aria-checked", "true")
+    await groupsSwitch.click()
+    const confirm = page.getByRole("dialog", { name: "Take “Work” off Group chats?" })
+    await expect(confirm.getByRole("note")).toBeVisible()
+    await noAxeViolations(page)
+    await confirm.getByRole("button", { name: "Keep it" }).click()
+    await expect(groupsSwitch).toHaveAttribute("aria-checked", "true")
+    await groupsSwitch.click()
+    await confirm.getByRole("button", { name: "Go ahead" }).click()
+    await expect(groupsSwitch).toHaveAttribute("aria-checked", "false")
+    expect((a2h("pack", "show", "--id", "work").scopes as { scope: string }[]).map((s) => s.scope)).not.toContain("audience:group")
+    await groupsSwitch.click()
+    await expect(groupsSwitch).toHaveAttribute("aria-checked", "true")
+
+    await page.goto(page.url().replace(/#.*$/, "") + "#rules/channel:twitter")
+    const limits = page.getByRole("region", { name: "Limits" })
+    await limits.getByRole("textbox", { name: "Body, at most" }).fill("140")
+    await limits.getByRole("button", { name: "Save" }).click()
+    await expect(limits.getByRole("status")).toContainText("body up to 140 characters")
+    const twitter = (a2h("channel", "list") as { id: string; capabilities?: { max_chars?: number } }[]).find((x) => x.id === "twitter")
+    expect(twitter?.capabilities?.max_chars).toBe(140)
+    await noAxeViolations(page)
   })
 })

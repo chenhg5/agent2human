@@ -13,21 +13,23 @@ import { ContactEditor } from "../components/contact-edit"
 import { fieldLabel } from "../components/accounts"
 import { Modal } from "./manage"
 import { AllRulesLive, ScopeRules } from "./rules-live"
-import { useContacts, useGroups, useRoles, useTags, useRefresh, useSetup, write } from "./live"
+import { useChannels, useContacts, useGroups, useRoles, useTags, useRefresh, useSetup, write } from "./live"
 import { TryMessageLive, useJudge } from "./check-live"
 import { identityMode, modeNames, SigningDialog, VoiceExamples } from "./signing"
+import { NewPublicLive, PublicLive, platformInitial, platformName } from "./public"
 
 
 export function PeopleLive({ current, onSelect, platforms }: { current: string; onSelect: (id: string) => void; platforms: Platform[] }) {
   const { phrasing } = useStrings()
-  const contacts = useContacts(), groups = useGroups(), roles = useRoles(), tags = useTags()
+  const contacts = useContacts(), groups = useGroups(), roles = useRoles(), tags = useTags(), publicChannels = useChannels()
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState(() => ({ role: "", tag: "", channel: "", unconfirmed: sessionStorage.getItem("people-unconfirmed") === "1" }))
   useEffect(() => { sessionStorage.removeItem("people-unconfirmed") }, [])
   const [selected, setSelected] = useState<string[]>([])
-  const [tab, setTab] = useState<"people" | "chats">("people")
-  // Opening a chat (a link, search) shows the chats.
-  useEffect(() => { if (groups.data?.some((g) => g.id === current)) setTab("chats") }, [current, groups.data])
+  const [tab, setTab] = useState<"people" | "chats" | "public">("people")
+  const [creatingPublic, setCreatingPublic] = useState(false)
+  // Opening a chat or a public place (a link, search) shows its tab.
+  useEffect(() => { const g = groups.data?.find((x) => x.id === current); if (g) setTab(g.audience === "public" ? "public" : "chats") }, [current, groups.data])
   const [creating, setCreating] = useState(false)
   if (contacts.error || groups.error) return <div className="content-state"><ErrorNotice error={contacts.error ?? groups.error} /></div>
   if (!contacts.data || !groups.data || !roles.data) return <p className="content-state muted" role="status">{phrasing("Loading…", "正在加载…")}</p>
@@ -36,7 +38,9 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
     && (!filter.tag || c.tags.includes(filter.tag)) && (!filter.channel || c.accounts.some((a) => a.platform === filter.channel))
     && (!filter.unconfirmed || !c.confirmed_by_user)
     && [c.name, c.title, c.org, ...c.tags, ...c.aliases].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
-  const chats = groups.data.filter((g) => !filter.role && !filter.tag && !filter.unconfirmed && (!filter.channel || g.accounts.some((a) => a.platform === filter.channel))
+  const matchesGroup = (g: Group) => g.name.toLowerCase().includes(query.trim().toLowerCase()) || (g.audience_note ?? "").toLowerCase().includes(query.trim().toLowerCase())
+  const publics = groups.data.filter((g) => g.audience === "public" && !filter.role && !filter.tag && !filter.unconfirmed && matchesGroup(g))
+  const chats = groups.data.filter((g) => g.audience !== "public" && !filter.role && !filter.tag && !filter.unconfirmed && (!filter.channel || g.accounts.some((a) => a.platform === filter.channel))
     && g.name.toLowerCase().includes(query.trim().toLowerCase()))
   const active = contacts.data.find((c) => c.id === current) ?? (groups.data.find((g) => g.id === current) ? undefined : contacts.data[0])
   const activeGroup = active ? undefined : groups.data.find((g) => g.id === current)
@@ -56,14 +60,15 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
           <ContextSelect compact label={phrasing("Channel", "渠道")} empty={phrasing("Any channel", "全部渠道")} value={filter.channel} choices={channels.map((id) => ({ id, name: platforms.find((p) => p.id === id)?.name ?? id }))} onChange={(channel) => setFilter({ ...filter, channel })} />
           {unconfirmed > 0 && <Button className="filter-button" aria-pressed={filter.unconfirmed} onClick={() => setFilter({ ...filter, unconfirmed: !filter.unconfirmed })}>{phrasing("Unconfirmed", "未确认")} {unconfirmed}</Button>}
         </div>
-        <div className="list-tabs" role="tablist" aria-label={phrasing("Show", "显示")}>
+        <div className="list-tabs three" role="tablist" aria-label={phrasing("Show", "显示")}>
           <Button role="tab" aria-selected={tab === "people"} onClick={() => setTab("people")}>{phrasing("People", "人")}<span className="nav-count">{people.length}</span></Button>
           <Button role="tab" aria-selected={tab === "chats"} onClick={() => setTab("chats")}>{phrasing("Group chats", "群")}<span className="nav-count">{chats.length}</span></Button>
+          <Button role="tab" aria-selected={tab === "public"} onClick={() => setTab("public")}>{phrasing("Public", "公开")}<span className="nav-count">{publics.length}</span></Button>
         </div>
       </div>
       <SetupBanner />
       {selected.length > 0 && <BatchLive ids={selected} roles={catalog.roles} tags={(tags.data ?? []).map((t) => t.name)} onDone={() => setSelected([])} />}
-      <div className={`list-body ${selected.length ? "selecting" : ""}`} role="tabpanel" aria-label={tab === "people" ? phrasing("People", "人") : phrasing("Group chats", "群")}>
+      <div className={`list-body ${selected.length ? "selecting" : ""}`} role="tabpanel" aria-label={tab === "people" ? phrasing("People", "人") : tab === "chats" ? phrasing("Group chats", "群") : phrasing("Public", "公开")}>
         {tab === "people" && people.map((c) => <div className="select-row" key={c.id}>
             <input type="checkbox" aria-label={phrasing(`Select ${c.name}`, `选择${c.name}`)} checked={selected.includes(c.id)} onChange={() => toggle(c.id)} />
             <button type="button" className="contact-row" aria-current={c.id === active?.id} onClick={() => onSelect(c.id)}>
@@ -76,15 +81,25 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
               <span className="avatar" aria-hidden="true">#</span>
               <span className="min-w-0"><b>{g.name}</b><small>{phrasing(`${g.members.length} members`, `${g.members.length} 人`)}{g.purpose ? ` · ${g.purpose}` : ""}</small></span>
             </button></div>)}
+        {tab === "public" && publics.map((g) => <div className="select-row" key={g.id}>
+            <button type="button" className="contact-row" aria-current={g.id === activeGroup?.id} onClick={() => onSelect(g.id)}>
+              <span className="avatar" aria-hidden="true">{platformInitial(publicChannels.data, g.platform)}</span>
+              <span className="min-w-0"><b>{g.name}</b><small>{[platformName(publicChannels.data, g.platform), g.audience_note].filter(Boolean).join(" · ")}</small></span>
+            </button></div>)}
+        {tab === "public" && !publics.length && <p className="muted px-3 py-4">{phrasing("Nowhere public yet. Add your Twitter, WeChat Moments or another public place to check posts before they go out.", "还没有公开发布的地方。加上你的推特、朋友圈或别的公开平台，发之前就能先检查。")}</p>}
         {tab === "people" && !people.length && chats.length > 0 && <button type="button" className="link-button other-tab-hint" onClick={() => setTab("chats")}>{phrasing(`No people match; ${chats.length} chats do`, `没有符合的人；有 ${chats.length} 个群符合`)}</button>}
         {tab === "chats" && !chats.length && people.length > 0 && <button type="button" className="link-button other-tab-hint" onClick={() => setTab("people")}>{phrasing(`No chats match; ${people.length} people do`, `没有符合的群；有 ${people.length} 个人符合`)}</button>}
-        {!people.length && !chats.length && <p className="muted px-3 py-4">{phrasing("Nobody matches.", "没有符合的人。")}</p>}
+        {tab !== "public" && !people.length && !chats.length && <p className="muted px-3 py-4">{phrasing("Nobody matches.", "没有符合的人。")}</p>}
       </div>
-      <div className="list-footer"><Button className="list-add" onClick={() => setCreating(true)}><UserPlus size={15} />{phrasing("New contact", "新建联系人")}</Button></div>
+      <div className="list-footer">{tab === "public"
+        ? <Button className="list-add" onClick={() => setCreatingPublic(true)}><Plus size={15} />{phrasing("New public place", "新建公开发布")}</Button>
+        : <Button className="list-add" onClick={() => setCreating(true)}><UserPlus size={15} />{phrasing("New contact", "新建联系人")}</Button>}</div>
     </div>}>
     {active ? <PersonLive key={active.id} contact={active} catalog={catalog} platforms={platforms} onGone={() => onSelect("")} />
+      : activeGroup?.audience === "public" ? <PublicLive key={activeGroup.id} group={activeGroup} platforms={platforms} onGone={() => onSelect("")} />
       : activeGroup ? <GroupLive key={activeGroup.id} group={activeGroup} catalog={catalog} onPerson={onSelect} />
       : <p className="content-state muted">{phrasing("No contacts yet. Add one, or ask the agent to run setup.", "还没有联系人。新建一个，或者让 agent 做一次 setup。")}</p>}
+    {creatingPublic && <NewPublicLive platforms={platforms} onClose={(id) => { setCreatingPublic(false); if (id) onSelect(id) }} />}
     {creating && <NewContactLive roles={catalog.roles} platforms={platforms} onClose={(id) => { setCreating(false); if (id) onSelect(id) }} />}
   </SplitView>
 }
