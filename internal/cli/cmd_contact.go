@@ -19,7 +19,7 @@ func withService(ctx *Context, fn func(svc) (any, error)) (any, error) {
 }
 
 func ruleFilter(ctx *Context) app.RuleFilter {
-	return app.RuleFilter{Scope: ctx.String("scope"), Strength: ctx.String("strength"), Enforcement: ctx.String("enforcement")}
+	return app.RuleFilter{Scope: ctx.String("scope"), Strength: ctx.String("strength"), Kind: ctx.String("kind"), Enforcement: ctx.String("enforcement")}
 }
 
 // dryRunOr turns a write result into a DryRun when --dry-run was given.

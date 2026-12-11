@@ -101,6 +101,40 @@ func TestPasswordException(t *testing.T) {
 		t.Fatalf("stored exception: %+v", rules)
 	}
 
+	// rule list shows the exception on both sides, and filters by kind.
+	var listed []struct {
+		ID, Kind    string
+		ExceptionOf string `json:"exception_of"`
+		ExceptedBy  []struct {
+			RuleID string `json:"rule_id"`
+			Scope  string
+		} `json:"excepted_by"`
+	}
+	ok(t, home, &listed, "rule", "list", "--scope", "global", "--kind", "no_topic")
+	seen := false
+	for _, l := range listed {
+		if l.Kind != "no_topic" {
+			t.Fatalf("--kind no_topic listed %+v", l)
+		}
+		if l.ID == "no_secrets" {
+			seen = len(l.ExceptedBy) == 1 && l.ExceptedBy[0].RuleID == "ops_passwords" && l.ExceptedBy[0].Scope == "tag:可以收密码"
+		}
+	}
+	if !seen {
+		t.Fatalf("rule list: no_secrets without excepted_by: %+v", listed)
+	}
+	var one struct {
+		ExceptionOf string `json:"exception_of"`
+		Kind        string
+	}
+	ok(t, home, &one, "rule", "get", "--id", "ops_passwords")
+	if one.ExceptionOf != "no_secrets" || one.Kind != "should" {
+		t.Fatalf("rule get: %+v", one)
+	}
+	if r := run(t, home, "rule", "list", "--help"); !strings.Contains(r.stdout, "tag:<name>, group:<id> or contact:<id>") || strings.Contains(r.stdout, "scenario:<id>, channel:<id> or contact") {
+		t.Fatalf("rule list --help: %s", r.stdout)
+	}
+
 	// Tagged: the password goes through; untagged: still blocked.
 	if code, failed := secretDraft(t, home, "c_ops"); failed || code == ExitBlocked {
 		t.Fatalf("tagged person still blocked: %d", code)

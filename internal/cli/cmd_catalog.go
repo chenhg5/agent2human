@@ -49,14 +49,15 @@ func catalogCommands() []*Command {
 			Examples: []Example{
 				{"a2h rule list --scope global", "the general principles"},
 				{"a2h rule list --scope role:boss", ""},
-				{"a2h rule list --strength must --enforcement check", ""},
+				{"a2h rule list --kind no_topic --scope tag:key_account", "what never to bring up with them"},
 			},
 			Flags: []Flag{
-				{Name: "scope", Type: FlagString, Description: "global, role:<id>, scenario:<id>, channel:<id> or contact:<id>"},
-				{Name: "strength", Type: FlagString, Enum: domain.Strengths, Description: "Only rules of this strength"},
+				{Name: "scope", Type: FlagString, Description: "global, role:<id>, tag:<name>, group:<id> or contact:<id> (also locale:, familiarity:, attr:, scenario:, channel:)"},
+				{Name: "kind", Type: FlagString, Enum: domain.RuleKinds, Description: "Only rules of this kind: must, should, avoid, no_topic or approve"},
+				{Name: "strength", Type: FlagString, Enum: domain.Strengths, Description: "Only rules of this stored strength (must, should, avoid; no_topic and approve rules are must)"},
 				{Name: "enforcement", Type: FlagString, Enum: domain.EnforcementKinds, Description: "Only rules enforced this way"},
 			},
-			ExitCodes: read, Output: "[rule] (see docs/policy.md)",
+			ExitCodes: read, Output: "[{rule fields (see docs/policy.md), kind, exception_of, excepted_by[{rule_id, scope}]}]",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) {
 					return s.ListRules(ruleFilter(ctx))
@@ -67,7 +68,7 @@ func catalogCommands() []*Command {
 			Name: "rule get", Summary: "Show one rule, with its version",
 			Examples:  []Example{{"a2h rule get --id no_commitment", ""}, {"a2h rule get --id boss_no_emoji", ""}},
 			Flags:     []Flag{idFlag("Rule")},
-			ExitCodes: read, Output: "rule (see docs/policy.md) plus version",
+			ExitCodes: read, Output: "rule (see docs/policy.md) plus version, kind, exception_of, excepted_by[]",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) { return s.GetRule(ctx.String("id")) })
 			},

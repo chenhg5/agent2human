@@ -104,35 +104,56 @@ func (s *Service) GetScenario(id string) (*ScenarioView, error) {
 
 // RuleFilter narrows ListRules; empty fields match everything.
 type RuleFilter struct {
-	Scope       string // global | role:<id> | scenario:<id> | channel:<id> | contact:<id>
-	Strength    string
+	Scope       string // global | role:<id> | tag:<name> | group:<id> | contact:<id> | ...
+	Strength    string // must | should | avoid (as stored)
+	Kind        string // must | should | avoid | no_topic | approve (as people see it)
 	Enforcement string
 }
 
+// ListedRule is a stored rule with what people see on it: its kind, the
+// wider rule it is an exception to, and its exceptions.
+type ListedRule struct {
+	domain.Rule
+	Kind        string    `json:"kind"`
+	ExceptionOf string    `json:"exception_of"`
+	ExceptedBy  []RuleRef `json:"excepted_by"`
+}
+
+func listedRule(p *domain.Policy, r domain.Rule) ListedRule {
+	by := exceptionsTo(p, r.ID)
+	if by == nil {
+		by = []RuleRef{}
+	}
+	return ListedRule{Rule: r, Kind: r.Kind(), ExceptionOf: r.ExceptionOf, ExceptedBy: by}
+}
+
 // ListRules returns the rules matching f.
-func (s *Service) ListRules(f RuleFilter) ([]domain.Rule, error) {
+func (s *Service) ListRules(f RuleFilter) ([]ListedRule, error) {
 	if f.Scope != "" {
 		t, id, _ := strings.Cut(f.Scope, ":")
 		if !domain.Contains(domain.ScopeTypes, t) || (t == "global") != (id == "") {
-			return nil, Invalid("invalid_scope", "use global, role:<id>, scenario:<id>, channel:<id> or contact:<id>", "bad scope %q", f.Scope)
+			return nil, Invalid("invalid_scope", "use global, role:<id>, tag:<name>, group:<id> or contact:<id> (also locale:, familiarity:, attr:, scenario:, channel:)", "bad scope %q", f.Scope)
 		}
+	}
+	if f.Kind != "" && !domain.Contains(domain.RuleKinds, f.Kind) {
+		return nil, Invalid("invalid_kind", "use must, should, avoid, no_topic or approve", "unknown kind %q", f.Kind)
 	}
 	p, err := s.load()
 	if err != nil {
 		return nil, err
 	}
-	out := []domain.Rule{}
+	out := []ListedRule{}
 	for _, r := range p.Rules {
 		if (f.Scope == "" || r.Scope == f.Scope) && (f.Strength == "" || r.Strength == f.Strength) &&
-			(f.Enforcement == "" || r.Has(f.Enforcement)) {
-			out = append(out, r)
+			(f.Kind == "" || r.Kind() == f.Kind) && (f.Enforcement == "" || r.Has(f.Enforcement)) {
+			out = append(out, listedRule(p, r))
 		}
 	}
 	return out, nil
 }
 
 // GetRule returns one rule.
-func (s *Service) GetRule(id string) (*domain.Rule, error) {
+func (s *Service) GetRule(id string) (*ListedRule, error) {
 	p, err := s.load()
 	if err != nil {
 		return nil, err
@@ -141,5 +162,6 @@ func (s *Service) GetRule(id string) (*domain.Rule, error) {
 	if r == nil {
 		return nil, NotFound("rule_not_found", "run a2h rule list to see rule ids", "no rule %q", id)
 	}
-	return r, nil
+	l := listedRule(p, *r)
+	return &l, nil
 }
