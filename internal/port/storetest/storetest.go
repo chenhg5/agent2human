@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/policy"
@@ -35,6 +36,53 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("VoiceCorrections", func(t *testing.T) { voiceCorrections(t, f) })
 	t.Run("PolicyHistory", func(t *testing.T) { policyHistory(t, f) })
 	t.Run("Snapshot", func(t *testing.T) { snapshot(t, f) })
+	t.Run("UpgradeLock", func(t *testing.T) { upgradeLock(t, f) })
+}
+
+// upgradeLock: a second store on the same file waits for the first
+// holder's unlock, then gets the lock; the holder can still write.
+func upgradeLock(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "a2h.db")
+	a, err := f.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	b, err := f.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	unlockA, err := a.LockUpgrade(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Migrate(ctx); err != nil {
+		t.Fatalf("holder cannot write: %v", err)
+	}
+	got := make(chan error, 1)
+	go func() {
+		unlockB, err := b.LockUpgrade(ctx)
+		if err == nil {
+			unlockB()
+		}
+		got <- err
+	}()
+	select {
+	case err := <-got:
+		t.Fatalf("second lock did not wait (err %v)", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	unlockA()
+	select {
+	case err := <-got:
+		if err != nil {
+			t.Fatalf("second lock after unlock: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("second lock never acquired")
+	}
 }
 
 // snapshot: a copy taken while the store is open is a complete store of

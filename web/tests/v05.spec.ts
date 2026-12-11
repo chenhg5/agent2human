@@ -1469,9 +1469,6 @@ async function restartWithDatabase(db: string) {
   server.kill()
   await stopped
   copyFileSync(db, join(home, "a2h.db"))
-  // Open it once from the command line, so the one-time upgrade of an older database is done
-  // before the page's parallel requests arrive (on the first open, the rule list came back empty now and then).
-  execFileSync(binary, ["rule", "list", "--format", "json"], { env: { ...process.env, A2H_HOME: home } })
   server = spawn(binary, ["ui", "--no-open", "--format", "json"], { env: { ...process.env, A2H_HOME: home } })
   startupURL = await new Promise<string>((resolve, reject) => {
     let stdout = ""

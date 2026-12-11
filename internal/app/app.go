@@ -63,15 +63,28 @@ func (s *Service) open() (port.Store, error) {
 	if err != nil {
 		return nil, Internal(err, "check that "+path+" is readable")
 	}
-	if _, err := st.Migrate(context.Background()); err != nil {
-		st.Close()
-		return nil, Internal(err, "the database could not be upgraded; back it up and report this")
-	}
-	if err := addDefaultRules(context.Background(), st); err != nil {
+	if err := upgrade(context.Background(), st); err != nil {
 		st.Close()
 		return nil, Internal(err, "the database could not be upgraded; back it up and report this")
 	}
 	return st, nil
+}
+
+// upgrade applies pending migrations and the one-time policy upgrades.
+// Processes opening the same database at once (the workbench and agents
+// right after an update) take turns: each holds the store's upgrade lock
+// and rereads the schema version and the upgrade markers inside it, so
+// the first does the work and the others find it done.
+func upgrade(ctx context.Context, st port.Store) error {
+	unlock, err := st.LockUpgrade(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if _, err := st.Migrate(ctx); err != nil {
+		return err
+	}
+	return addDefaultRules(ctx, st)
 }
 
 func exists(path string) bool {

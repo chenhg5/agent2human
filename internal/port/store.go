@@ -31,6 +31,10 @@ type Store interface {
 
 	// Migrate applies pending migrations and returns the ones applied.
 	Migrate(ctx context.Context) ([]Migration, error)
+	// LockUpgrade serializes migrations and one-time upgrades between
+	// processes opening the same store: it waits for another holder and
+	// keeps the lock until unlock is called.
+	LockUpgrade(ctx context.Context) (unlock func(), err error)
 	// SchemaVersion is the highest applied migration (0 for a new store).
 	SchemaVersion(ctx context.Context) (int, error)
 	// SnapshotTo writes a consistent copy of the whole store to a new file

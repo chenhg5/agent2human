@@ -78,7 +78,8 @@ func migrations() []migration {
 
 // Store wraps an open SQLite database.
 type Store struct {
-	DB *sql.DB
+	DB   *sql.DB
+	path string
 }
 
 // Open opens (creating if needed) the database file at path.
@@ -93,13 +94,13 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	restrictPermissions(path)
-	return &Store{DB: db}, nil
+	return &Store{DB: db, path: path}, nil
 }
 
 // restrictPermissions makes the database and its sidecar files owner-only:
 // they hold contact details. Errors are ignored (e.g. a read-only copy).
 func restrictPermissions(path string) {
-	for _, suffix := range []string{"", "-journal", "-wal", "-shm"} {
+	for _, suffix := range []string{"", "-journal", "-wal", "-shm", lockSuffix} {
 		if fi, err := os.Stat(path + suffix); err == nil && fi.Mode().Perm()&0o077 != 0 {
 			os.Chmod(path+suffix, 0o600)
 		}
@@ -139,7 +140,10 @@ func (s *Store) SchemaVersion(ctx context.Context) (int, error) {
 	return int(v.Int64), nil
 }
 
-// Migrate applies all pending migrations, each in its own transaction.
+// Migrate applies all pending migrations, each in its own transaction
+// together with its schema_migrations row, so a failed one leaves nothing
+// behind (SQLite rolls back ALTER TABLE too). Callers that may run in
+// several processes at once hold LockUpgrade around it.
 func (s *Store) Migrate(ctx context.Context) ([]port.Migration, error) {
 	if _, err := s.DB.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version    INTEGER PRIMARY KEY,
@@ -157,6 +161,17 @@ func (s *Store) Migrate(ctx context.Context) ([]port.Migration, error) {
 		tx, err := s.DB.BeginTx(ctx, nil)
 		if err != nil {
 			return nil, err
+		}
+		// Another process may have applied it since pending was read
+		// (one that does not take the upgrade lock, e.g. an older a2h).
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations WHERE version = ?`, m.Version).Scan(&n); err != nil {
+			tx.Rollback()
+			return nil, err
+		}
+		if n > 0 {
+			tx.Rollback()
+			continue
 		}
 		if _, err := tx.ExecContext(ctx, m.SQL); err != nil {
 			tx.Rollback()
