@@ -156,3 +156,23 @@ func TestDigestEnglish(t *testing.T) {
 		t.Fatalf("%q", r.stdout)
 	}
 }
+
+// Taking a pack off an audience names it as all of them.
+func TestDigestAudienceNames(t *testing.T) {
+	for _, c := range []struct{ lang, want string }{
+		{"zh", "把规矩包「工作沟通」从所有群聊上拿掉了"},
+		{"en", "all group chats"},
+	} {
+		home := t.TempDir()
+		if r := run(t, home, "init", "--lang", c.lang); r.code != ExitOK {
+			t.Fatal(r.stderr)
+		}
+		if r := run(t, home, "pack", "detach", "--id", "work", "--scope", "audience:group", "--yes"); r.code != ExitOK {
+			t.Fatalf("%s detach: %s", c.lang, r.stderr)
+		}
+		r := run(t, home, "digest", "--no-link", "--format", "text")
+		if !strings.Contains(r.stdout, c.want) {
+			t.Errorf("%s digest, want %q:\n%s%s", c.lang, c.want, r.stdout, r.stderr)
+		}
+	}
+}

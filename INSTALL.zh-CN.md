@@ -224,6 +224,8 @@ a2h setup import --file "$A2H_SRC/examples/setup/candidates.json" --dry-run --fo
 
 ## 7. 更新
 
+`a2h self-update` 是 v0.7.0 之后才有的。如果 `a2h self-update --help` 报错（v0.7.0 及更早），先按第 2 步重装一次，把 `A2H_VERSION` 设成新版本；之后就能自更新了。以前手工复制的 Skill 目录没有被记下来：对每个目录运行一次 `a2h skills install --target …`，自更新时才会跟着更新。
+
 ```sh
 a2h self-update --check --format json
 a2h self-update --format json

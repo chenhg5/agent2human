@@ -213,6 +213,9 @@ func digestChange(p *domain.Policy, v domain.PolicyVersion, lang string) DigestC
 	c := DigestChange{PolicyVersion: v}
 	if v.Scope != "" {
 		c.ScopeName = sourceOf(p, v.Scope, lang).Name
+		if t, id, _ := strings.Cut(v.Scope, ":"); t == "audience" && i18n.Has(lang, "decision.audience."+id) {
+			c.ScopeName = i18n.T(lang, "decision.audience."+id) // "all group chats", not "Group chats"
+		}
 	}
 	if v.PackID != "" {
 		c.PackName = v.PackID

@@ -229,6 +229,8 @@ Details: [docs/setup.md](docs/setup.md).
 
 ## 7. Update
 
+`a2h self-update` arrived after v0.7.0. If `a2h self-update --help` fails (v0.7.0 or older), install once more with step 2, setting `A2H_VERSION` to the new release; from then on a2h updates itself. Skill folders you copied by hand before are not recorded: run `a2h skills install --target …` for each once, so self-update refreshes them too.
+
 ```sh
 a2h self-update --check --format json
 a2h self-update --format json
