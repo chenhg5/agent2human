@@ -1,0 +1,285 @@
+// "People" on the real API: list, filters, batch edits, new and delete, a person's
+// page with accounts and all rules, and a chat's page. What to keep in mind and
+// try a message still use mock data until /guide and the new check land.
+import { useEffect, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { Check, Pencil, Plus, Star, Tag as TagIcon, Trash2, UserPlus, X } from "lucide-react"
+import { api, type Account, type Contact, type Group, type Platform } from "../api"
+import { familiarityName, useStrings } from "../strings"
+import { Avatar, avatarURL, Button, ContextSelect, GuessMark, Panel, SearchField } from "../components/ui"
+import { ErrorNotice, type Catalog } from "../components/common"
+import { ContactEditor } from "../components/contact-edit"
+import { fieldLabel } from "../components/accounts"
+import { Modal } from "./manage"
+import { AllRulesLive, RuleDialog, ScopeRules } from "./rules-live"
+import { useContacts, useGroups, useRoles, useTags, useRefresh, write, type PersonRef } from "./live"
+import * as mock from "./data"
+
+type Say = ReturnType<typeof useStrings>["phrasing"]
+const levels = ["public", "internal", "confidential", "restricted"] as const
+
+export function PeopleLive({ lang, current, onSelect, platforms, keepInMind, tryMessage }: {
+  lang: mock.Lang; current: string; onSelect: (id: string) => void; platforms: Platform[]
+  keepInMind: (id: string, name: string) => React.ReactNode; tryMessage: (name: string) => React.ReactNode
+}) {
+  const { phrasing } = useStrings()
+  const contacts = useContacts(), groups = useGroups(), roles = useRoles(), tags = useTags()
+  const [query, setQuery] = useState("")
+  const [filter, setFilter] = useState({ role: "", tag: "", channel: "", unconfirmed: false })
+  const [selected, setSelected] = useState<string[]>([])
+  const [creating, setCreating] = useState(false)
+  if (contacts.error || groups.error) return <div className="content-state"><ErrorNotice error={contacts.error ?? groups.error} /></div>
+  if (!contacts.data || !groups.data || !roles.data) return <p className="content-state muted" role="status">{phrasing("Loading…", "正在加载…")}</p>
+  const roleName = (id?: string) => roles.data.find((r) => r.id === id)?.name ?? id ?? ""
+  const people = contacts.data.filter((c) => (!filter.role || c.roles.some((r) => r.role === filter.role))
+    && (!filter.tag || c.tags.includes(filter.tag)) && (!filter.channel || c.accounts.some((a) => a.platform === filter.channel))
+    && (!filter.unconfirmed || !c.confirmed_by_user)
+    && [c.name, c.title, c.org, ...c.tags, ...c.aliases].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+  const chats = groups.data.filter((g) => !filter.role && !filter.tag && !filter.unconfirmed && (!filter.channel || g.accounts.some((a) => a.platform === filter.channel))
+    && g.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const active = contacts.data.find((c) => c.id === current) ?? (groups.data.find((g) => g.id === current) ? undefined : contacts.data[0])
+  const activeGroup = active ? undefined : groups.data.find((g) => g.id === current)
+  const channels = [...new Set([...contacts.data, ...groups.data].flatMap((x) => x.accounts.map((a) => a.platform)))]
+  const catalog: Catalog = { contacts: contacts.data, groups: groups.data, roles: roles.data, scenarios: [], channels: [] }
+  const toggle = (id: string) => setSelected((before) => before.includes(id) ? before.filter((x) => x !== id) : [...before, id])
+  const unconfirmed = contacts.data.filter((c) => !c.confirmed_by_user).length
+  return <div className="contacts-view">
+    <div className="contact-list">
+      <div className="list-header">
+        <SearchField label={phrasing("Search people and chats", "搜索人和群")} value={query} onChange={setQuery} />
+        <div className="people-filters" role="group" aria-label={phrasing("Filter", "筛选")}>
+          <ContextSelect label={phrasing("Role", "角色")} empty={phrasing("Any", "全部")} value={filter.role} choices={roles.data.map(({ id, name }) => ({ id, name }))} onChange={(role) => setFilter({ ...filter, role })} />
+          <ContextSelect label={phrasing("Tag", "标签")} empty={phrasing("Any", "全部")} value={filter.tag} choices={(tags.data ?? []).map(({ name }) => ({ id: name, name }))} onChange={(tag) => setFilter({ ...filter, tag })} />
+          <ContextSelect label={phrasing("Channel", "渠道")} empty={phrasing("Any", "全部")} value={filter.channel} choices={channels.map((id) => ({ id, name: platforms.find((p) => p.id === id)?.name ?? id }))} onChange={(channel) => setFilter({ ...filter, channel })} />
+          {unconfirmed > 0 && <Button className="filter-button" aria-pressed={filter.unconfirmed} onClick={() => setFilter({ ...filter, unconfirmed: !filter.unconfirmed })}>{phrasing("Unconfirmed", "未确认")} {unconfirmed}</Button>}
+          <Button className="icon-button ml-auto" aria-label={phrasing("New contact", "新建联系人")} title={phrasing("New contact", "新建联系人")} onClick={() => setCreating(true)}><UserPlus size={16} /></Button>
+        </div>
+      </div>
+      {selected.length > 0 && <BatchLive ids={selected} roles={catalog.roles} tags={(tags.data ?? []).map((t) => t.name)} onDone={() => setSelected([])} />}
+      <div className="list-body">
+        {people.length > 0 && <section><h2 className="nav-group">{phrasing("People", "人")}</h2>
+          {people.map((c) => <div className="select-row" key={c.id}>
+            <input type="checkbox" aria-label={phrasing(`Select ${c.name}`, `选择${c.name}`)} checked={selected.includes(c.id)} onChange={() => toggle(c.id)} />
+            <button type="button" className="contact-row" aria-current={c.id === active?.id} onClick={() => onSelect(c.id)}>
+              <Avatar name={c.name} src={avatarURL(c.id, c.has_avatar)} />
+              <span className="min-w-0"><b>{c.name}</b><small>{[roleName(c.primary_role), c.title].filter(Boolean).join(" · ")}</small></span>
+              {!c.confirmed_by_user && <span className="guess-mark ml-auto">{phrasing("Guessed", "推测")}</span>}
+            </button></div>)}
+        </section>}
+        {chats.length > 0 && <section><h2 className="nav-group">{phrasing("Group chats", "群")}</h2>
+          {chats.map((g) => <div className="select-row" key={g.id}><span className="select-spacer" />
+            <button type="button" className="contact-row" aria-current={g.id === activeGroup?.id} onClick={() => onSelect(g.id)}>
+              <span className="avatar" aria-hidden="true">#</span>
+              <span className="min-w-0"><b>{g.name}</b><small>{phrasing(`${g.members.length} members`, `${g.members.length} 人`)}{g.purpose ? ` · ${g.purpose}` : ""}</small></span>
+            </button></div>)}
+        </section>}
+        {!people.length && !chats.length && <p className="muted px-3 py-4">{phrasing("Nobody matches.", "没有符合的人。")}</p>}
+      </div>
+    </div>
+    {active ? <PersonLive key={active.id} lang={lang} contact={active} catalog={catalog} platforms={platforms} keepInMind={keepInMind} tryMessage={tryMessage} onGone={() => onSelect("")} />
+      : activeGroup ? <GroupLive key={activeGroup.id} group={activeGroup} catalog={catalog} onPerson={onSelect} />
+      : <p className="content-state muted">{phrasing("No contacts yet. Add one, or ask the agent to run setup.", "还没有联系人。新建一个，或者让 agent 做一次 setup。")}</p>}
+    {creating && <NewContactLive roles={catalog.roles} platforms={platforms} onClose={(id) => { setCreating(false); if (id) onSelect(id) }} />}
+  </div>
+}
+
+function BatchLive({ ids, roles, tags, onDone }: { ids: string[]; roles: Catalog["roles"]; tags: string[]; onDone: () => void }) {
+  const { phrasing } = useStrings()
+  const refresh = useRefresh()
+  const [error, setError] = useState<unknown>()
+  const [tag, setTag] = useState("")
+  const send = async (change: Record<string, string[]>) => {
+    setError(undefined)
+    try { await write("contacts/batch", "POST", { ids, ...change }); await refresh() } catch (e) { setError(e) }
+  }
+  return <div className="batch-bar" role="toolbar" aria-label={phrasing("Selected people", "已选的人")}>
+    <b>{phrasing(`${ids.length} selected`, `已选 ${ids.length} 人`)}</b>
+    <form className="batch-tag" onSubmit={(e) => { e.preventDefault(); if (tag.trim()) { void send({ add_tags: [tag.trim()] }); setTag("") } }}>
+      <TagIcon size={13} /><input list="batch-tags" aria-label={phrasing("Tag to add", "要加的标签")} placeholder={phrasing("Add tag", "加标签")} value={tag} onChange={(e) => setTag(e.target.value)} />
+      <datalist id="batch-tags">{tags.map((t) => <option key={t} value={t} />)}</datalist>
+    </form>
+    <ContextSelect label={phrasing("Remove tag", "去掉标签")} empty="—" value="" choices={tags.map((t) => ({ id: t, name: t }))} onChange={(t) => t && void send({ remove_tags: [t] })} />
+    <ContextSelect label={phrasing("Add role", "加角色")} empty="—" value="" choices={roles.map(({ id, name }) => ({ id, name }))} onChange={(r) => r && void send({ add_roles: [r] })} />
+    <Button className="icon-button ml-auto" aria-label={phrasing("Clear selection", "取消选择")} onClick={onDone}><X size={14} /></Button>
+    {error != null && <div className="batch-error"><ErrorNotice error={error} /></div>}
+  </div>
+}
+
+function PersonLive({ lang, contact, catalog, platforms, keepInMind, tryMessage, onGone }: {
+  lang: mock.Lang; contact: Contact; catalog: Catalog; platforms: Platform[]
+  keepInMind: (id: string, name: string) => React.ReactNode; tryMessage: (name: string) => React.ReactNode; onGone: () => void
+}) {
+  const { phrasing, t } = useStrings()
+  const client = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const roleName = (id?: string) => catalog.roles.find((r) => r.id === id)?.name ?? id ?? ""
+  const guessed = contact.guessed ?? {}
+  const signed = (contact.knobs?.identity as { mode?: string } | undefined)?.mode === "as_user"
+  const confirm = async () => { await api(`contacts/${encodeURIComponent(contact.id)}/confirm`, undefined, undefined, "POST"); await client.invalidateQueries() }
+  const fact = (label: string, value: string, field?: string) => <div className="person-fact"><span>{label}</span><b>{value || "—"}</b>
+    {field && guessed[field] && <GuessMark evidence={contact.evidence} />}</div>
+  return <article className="contact-detail person-page">
+    <header className="contact-header">
+      <Avatar name={contact.name} large src={avatarURL(contact.id, contact.has_avatar)} />
+      <div><h2>{contact.name}</h2><p>{[contact.title, contact.org].filter(Boolean).join(" · ")}</p>
+        <div className="contact-tags">{contact.tags.map((tag) => <span className="chip" key={tag}><TagIcon size={11} />{tag}</span>)}</div></div>
+      {!editing && <div className="contact-edit-button flex gap-2"><Button onClick={() => setEditing(true)}><Pencil size={14} />{phrasing("Edit", "编辑")}</Button>
+        <Button className="icon-button" aria-label={phrasing(`Delete ${contact.name}`, `删除${contact.name}`)} onClick={() => setDeleting(true)}><Trash2 size={15} /></Button></div>}
+    </header>
+    {editing ? <ContactEditor contact={contact} data={catalog} onDone={() => setEditing(false)} /> : <>
+      <div className="person-facts">
+        {fact(phrasing("Relationship", "关系"), roleName(contact.primary_role), "role")}
+        {fact(phrasing("How well you know them", "熟悉程度"), contact.familiarity ? t(familiarityName(contact.familiarity)) : "", "familiarity")}
+        {fact(phrasing("How much they may know", "能知道到哪一级"), t(contact.clearance), "clearance")}
+        {fact(phrasing("Signed", "署名"), signed ? phrasing("In your name", "以你的名义（代笔）") : phrasing("As the agent", "agent"))}
+      </div>
+      {Object.keys(guessed).length > 0 && <div className="guess-banner"><div><b>{phrasing("Some of this was guessed by setup", "部分信息是 setup 推测的")}</b>
+        <ul>{contact.evidence?.map((e) => <li key={e}>{e}</li>)}</ul></div><Button onClick={() => void confirm()}><Check size={14} />{phrasing("Looks right", "没问题")}</Button></div>}
+      {keepInMind(contact.id, contact.name)}
+      <AllRulesLive id={contact.id} name={contact.name} />
+      {tryMessage(contact.name)}
+      <div className="person-more">
+        <AccountsLive owner={contact} platforms={platforms} />
+        <Panel title={phrasing("Chats", "所在的群")}>{contact.groups.map((g) => <p className="plain-row" key={g.group}>{g.name}{g.key && <small className="chip ml-2">{t("keyMember")}</small>}</p>)}
+          {!contact.groups.length && <p className="plain-row muted">{phrasing("None", "没有")}</p>}</Panel>
+      </div>
+    </>}
+    {deleting && <DeleteLive contact={contact} lang={lang} onClose={(gone) => { setDeleting(false); if (gone) onGone() }} />}
+  </article>
+}
+
+/** Accounts per platform: several each, one primary, add and remove. */
+function AccountsLive({ owner, platforms }: { owner: Contact; platforms: Platform[] }) {
+  const { phrasing } = useStrings()
+  const refresh = useRefresh()
+  const [adding, setAdding] = useState(false)
+  const [platform, setPlatform] = useState(platforms[0]?.id ?? "")
+  const [value, setValue] = useState("")
+  const [primary, setPrimary] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const base = `contacts/${encodeURIComponent(owner.id)}/accounts`
+  const idField = platforms.find((p) => p.id === platform)?.id_fields[0]?.name ?? "user_id"
+  const run = async (fn: () => Promise<unknown>) => { setError(undefined); try { await fn(); await refresh() } catch (e) { setError(e) } }
+  const makePrimary = (account: Account) => run(async () => {
+    // Fields come back masked; fetch the clear values of this one platform to send them back unchanged.
+    const clear = await api<Account[]>(`${base}?${new URLSearchParams({ reveal: "1", platform: account.platform })}`)
+    const same = clear.find((a) => (a.label ?? "") === (account.label ?? "")) ?? account
+    await write(`${base}/${encodeURIComponent(account.platform)}`, "PUT", { label: account.label, fields: same.fields, primary: true })
+  })
+  return <Panel title={<>{phrasing("Accounts", "账号")}<Button className="subtle ml-auto" onClick={() => setAdding(!adding)}><Plus size={13} />{phrasing("Add", "加一个")}</Button></>}>
+    {owner.accounts.map((a) => {
+      const name = platforms.find((p) => p.id === a.platform)?.name ?? a.platform
+      const [field, shown] = Object.entries(a.fields).find(([f]) => a.masked?.includes(f)) ?? Object.entries(a.fields)[0] ?? ["", ""]
+      const label = fieldLabel(a.platform, field)
+      return <div className="kv account-line" key={a.platform + (a.label ?? "")}>
+        <span>{name}{a.label && <small className="muted"> · {a.label}</small>}</span>
+        <span><code>{shown}</code> <small className="muted">{label ? phrasing(...label) : field}</small></span>
+        <span className="flex items-center gap-1">{a.primary ? <span className="chip"><Star size={11} fill="currentColor" />{phrasing("Main", "主账号")}</span>
+          : <Button className="subtle" onClick={() => void makePrimary(a)}>{phrasing("Make main", "设为主账号")}</Button>}
+          <Button className="icon-button" aria-label={phrasing(`Remove ${name} account`, `删除${name}账号`)}
+            onClick={() => void run(() => write(`${base}/${encodeURIComponent(a.platform)}${a.label ? `?label=${encodeURIComponent(a.label)}` : ""}`, "DELETE"))}><X size={13} /></Button></span>
+      </div>
+    })}
+    {!owner.accounts.length && <p className="plain-row muted">{phrasing("No accounts yet.", "还没有账号。")}</p>}
+    {adding && <form className="plain-row account-add" onSubmit={(e) => { e.preventDefault(); void run(async () => {
+      await write(`${base}/${encodeURIComponent(platform)}`, "PUT", { fields: { [idField]: value.trim() }, primary }); setValue(""); setAdding(false) }) }}>
+      <ContextSelect label={phrasing("Platform", "平台")} empty="—" value={platform} choices={platforms.map(({ id, name }) => ({ id, name }))} onChange={setPlatform} />
+      <input aria-label={idField} placeholder={idField} value={value} onChange={(e) => setValue(e.target.value)} />
+      <label className="primary-account"><input type="checkbox" checked={primary} onChange={(e) => setPrimary(e.target.checked)} />{phrasing("Main", "主账号")}</label>
+      <Button type="submit" className="primary" disabled={!value.trim()}>{phrasing("Add", "加上")}</Button>
+    </form>}
+    {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
+  </Panel>
+}
+
+function DeleteLive({ contact, onClose }: { contact: Contact; lang: mock.Lang; onClose: (gone: boolean) => void }) {
+  const { phrasing } = useStrings()
+  const refresh = useRefresh()
+  const path = `contacts/${encodeURIComponent(contact.id)}`
+  const [preview, setPreview] = useState<{ rules_removed: string[]; messages_kept: number }>()
+  const [error, setError] = useState<unknown>()
+  useEffect(() => { write<{ rules_removed: string[]; messages_kept: number }>(path, "DELETE", undefined, true).then(setPreview, setError) }, [path])
+  return <Modal open onOpenChange={(o) => !o && onClose(false)} title={phrasing(`Delete ${contact.name}?`, `删除${contact.name}？`)} footer={<>
+    <Button onClick={() => onClose(false)}>{phrasing("Keep", "不删了")}</Button>
+    <Button className="danger" disabled={!preview} onClick={() => void write(path, "DELETE").then(async () => { await refresh(); onClose(true) }, setError)}><Trash2 size={14} />{phrasing("Delete", "删除")}</Button></>}>
+    {preview ? <ul className="delete-effects">
+      <li>{preview.rules_removed.length ? phrasing(`The ${preview.rules_removed.length} rules only for them are deleted too.`, `只对 TA 的 ${preview.rules_removed.length} 条规矩会一起删除。`) : phrasing("They have no rules of their own.", "TA 没有只对自己的规矩。")}</li>
+      <li>{phrasing("Their accounts, tags and chat memberships go with them.", "TA 的账号、标签和所在群的成员关系一起去掉。")}</li>
+      <li>{phrasing(`Message records stay (${preview.messages_kept}).`, `消息记录保留（${preview.messages_kept} 条）。`)}</li>
+    </ul> : !error && <p className="muted">{phrasing("Checking what goes with them…", "正在看会影响什么…")}</p>}
+    {error != null && <ErrorNotice error={error} />}
+  </Modal>
+}
+
+function NewContactLive({ roles, platforms, onClose }: { roles: Catalog["roles"]; platforms: Platform[]; onClose: (id?: string) => void }) {
+  const { phrasing, t } = useStrings()
+  const refresh = useRefresh()
+  const [form, setForm] = useState({ name: "", honorific: "", role: "", tags: "", familiarity: "" })
+  const [accounts, setAccounts] = useState([{ platform: platforms[0]?.id ?? "email", value: "", primary: true }])
+  const [error, setError] = useState<unknown>()
+  const idField = (platform: string) => platforms.find((p) => p.id === platform)?.id_fields[0]?.name ?? "user_id"
+  const create = async () => {
+    setError(undefined)
+    try {
+      const result = await write<{ contact: Contact }>("contacts", "POST", {
+        name: form.name.trim(), ...(form.honorific.trim() && { honorific: form.honorific.trim() }),
+        ...(form.role && { roles: [form.role], primary_role: form.role }), ...(form.familiarity && { familiarity: form.familiarity }),
+        ...(form.tags.trim() && { tags: form.tags.split(/[,，、]/).map((s) => s.trim()).filter(Boolean) }),
+        accounts: accounts.filter((a) => a.value.trim()).map((a) => ({ platform: a.platform, fields: { [idField(a.platform)]: a.value.trim() }, primary: a.primary })),
+      })
+      await refresh()
+      onClose(result.contact.id)
+    } catch (e) { setError(e) }
+  }
+  return <Modal open onOpenChange={(o) => !o && onClose()} title={phrasing("New contact", "新建联系人")} footer={<>
+    <Button onClick={() => onClose()}>{phrasing("Cancel", "取消")}</Button><Button className="primary" disabled={!form.name.trim()} onClick={() => void create()}>{phrasing("Create", "创建")}</Button></>}>
+    <label className="edit-field"><span>{phrasing("Name", "名字")} *</span><input autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+    <label className="edit-field"><span>{phrasing("Call them", "称呼")}</span><input value={form.honorific} onChange={(e) => setForm({ ...form, honorific: e.target.value })} /></label>
+    <div className="edit-field"><span>{phrasing("Relationship", "关系")}</span><ContextSelect label={phrasing("Relationship", "关系")} empty={phrasing("None", "无")} value={form.role} choices={roles.map(({ id, name }) => ({ id, name }))} onChange={(role) => setForm({ ...form, role })} /></div>
+    <div className="edit-field"><span>{phrasing("How well you know them", "熟悉程度")}</span><ContextSelect label={phrasing("How well you know them", "熟悉程度")} empty={phrasing("Not set", "未设置")} value={form.familiarity}
+      choices={(["stranger", "acquaintance", "familiar", "close"] as const).map((id) => ({ id, name: t(familiarityName(id)) }))} onChange={(familiarity) => setForm({ ...form, familiarity })} /></div>
+    <label className="edit-field"><span>{phrasing("Tags", "标签")}</span><input placeholder={phrasing("Comma separated", "用逗号分开")} value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} /></label>
+    <div className="edit-field accounts-field"><span>{phrasing("Accounts", "账号")}</span><div className="account-rows">
+      {accounts.map((a, i) => <div className="account-row" key={i}>
+        <ContextSelect label={phrasing("Platform", "平台")} empty="—" value={a.platform} choices={platforms.map(({ id, name }) => ({ id, name }))}
+          onChange={(platform) => setAccounts(accounts.map((x, j) => j === i ? { ...x, platform } : x))} />
+        <input aria-label={idField(a.platform)} placeholder={idField(a.platform)} value={a.value} onChange={(e) => setAccounts(accounts.map((x, j) => j === i ? { ...x, value: e.target.value } : x))} />
+        <label className="primary-account"><input type="radio" name="primary" checked={a.primary} onChange={() => setAccounts(accounts.map((x, j) => ({ ...x, primary: j === i })))} />{phrasing("Main", "主账号")}</label>
+      </div>)}
+      <Button className="subtle" onClick={() => setAccounts([...accounts, { platform: platforms[0]?.id ?? "email", value: "", primary: false }])}><Plus size={13} />{phrasing("Add an account", "加一个账号")}</Button>
+    </div></div>
+    {error != null && <ErrorNotice error={error} />}
+  </Modal>
+}
+
+function GroupLive({ group, catalog, onPerson }: { group: Group; catalog: Catalog; onPerson: (id: string) => void }) {
+  const { phrasing, t } = useStrings()
+  const refresh = useRefresh()
+  const [error, setError] = useState<unknown>()
+  const base = `groups/${encodeURIComponent(group.id)}/members`
+  const run = async (fn: () => Promise<unknown>) => { setError(undefined); try { await fn(); await refresh() } catch (e) { setError(e) } }
+  const outside = catalog.contacts.filter((c) => !group.members.some((m) => m.contact === c.id))
+  return <article className="contact-detail person-page">
+    <header className="contact-header"><span className="avatar big" aria-hidden="true">#</span>
+      <div><h2>{group.name}</h2><p>{[t(group.kind), group.purpose].filter(Boolean).join(" · ")}</p></div></header>
+    <div className="person-facts"><div className="person-fact"><span>{phrasing("How much it may know", "能知道到哪一级")}</span><b>{t(group.clearance)}</b></div>
+      <div className="person-fact"><span>{phrasing("Members", "成员")}</span><b>{group.members.length}</b></div></div>
+    <ScopeRules scope={`group:${group.id}`} title={phrasing("Rules in this chat", "在这个群里的规矩")} />
+    <Panel title={phrasing("Members", "成员")}>
+      {group.members.map((m) => <div className="kv" key={m.contact}>
+        <a href={`#people/${m.contact}`} className="directory-link" onClick={(e) => { e.preventDefault(); onPerson(m.contact) }}>{m.name}</a>
+        <span className="muted">{m.role ?? ""}</span>
+        <span className="flex gap-1"><Button className="subtle" aria-pressed={m.key} onClick={() => void run(() => write(`${base}/${encodeURIComponent(m.contact)}`, "PUT", { role: m.role, key: !m.key }))}>
+          <Star size={13} fill={m.key ? "currentColor" : "none"} />{t("keyMember")}</Button>
+          <Button className="icon-button" aria-label={phrasing(`Remove ${m.name}`, `移出${m.name}`)} onClick={() => void run(() => write(`${base}/${encodeURIComponent(m.contact)}`, "DELETE"))}><X size={13} /></Button></span>
+      </div>)}
+      {outside.length > 0 && <div className="plain-row"><ContextSelect label={phrasing("Add a member", "加成员")} empty="—" value="" choices={outside.map(({ id, name }) => ({ id, name }))}
+        onChange={(id) => id && void run(() => write(`${base}/${encodeURIComponent(id)}`, "PUT", {}))} /></div>}
+      {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
+    </Panel>
+  </article>
+}
+
+export type { PersonRef, Say }
+export { levels, RuleDialog }

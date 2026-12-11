@@ -14,7 +14,7 @@ import { ContactsView } from "./components/contacts"
 import { DraftWorkspace, emptyEditor, useDraftReview } from "./components/draft"
 import { Button, CommandDialog } from "./components/ui"
 import { ProtoApp } from "./proto/app"
-import { applyBrand, Logo, readBrand } from "./brand/logo"
+import { Logo, setFavicon } from "./brand/logo"
 import "./style.css"
 
 // Pages people open less often load on demand, so the first screen (draft check,
@@ -305,7 +305,7 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 1000, retry: false, refetchOnWindowFocus: true } } })
 document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-applyBrand(readBrand())
+setFavicon()
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <LazyMotion features={motionFeatures} strict><MotionConfig reducedMotion="user" transition={{ duration: 0.26, ease: easing }}>

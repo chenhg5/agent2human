@@ -576,28 +576,31 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .all-rules .kv { grid-template-columns: 140px minmax(0, 1fr) auto; }
 .layer-list { padding-top: 6px; }
 
-/* Brand mark and the three colour schemes (prototype: data-brand a | b | c) */
-:root { --brand: #f04a20; }
-[data-theme="dark"] { --brand: #ff6b45; }
-.brand-logo { height: 17px; width: auto; flex-shrink: 0; color: var(--brand); }
+/* Brand mark: one colour, the text colour (ink in light mode, near-white in dark) */
+.brand-logo { height: 17px; width: auto; flex-shrink: 0; color: var(--text); }
 .brand { gap: 8px; }
-/* b: a muted, deeper orange that is also the accent. "Don't send" moves to crimson and
-   "revise" to ochre, so the three warm colours stay apart. */
-[data-brand="b"] { --brand: hsl(22 74% 40%); --accent: hsl(22 72% 36%); --accent-soft: hsl(26 70% 95%);
-  --block: hsl(350 60% 44%); --block-soft: hsl(350 70% 96%); --revise: hsl(42 75% 29%); --revise-soft: hsl(46 75% 93%); }
-[data-theme="dark"][data-brand="b"] { --brand: hsl(22 80% 63%); --accent: hsl(24 82% 67%); --accent-soft: hsl(22 32% 18%);
-  --block: hsl(350 70% 72%); --block-soft: hsl(350 28% 18%); --revise: hsl(45 65% 63%); --revise-soft: hsl(45 25% 16%); }
-[data-brand="b"] .btn.primary { background: var(--accent); color: var(--bg); }
-[data-brand="b"] .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, var(--text)); }
-[data-brand="b"] .navigation[aria-current="page"] { color: var(--accent); }
-[data-brand="b"] .navigation[aria-current="page"] svg { color: var(--accent); }
-[data-brand="c"] { --brand: var(--text); }
-.brand-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 14px 14px; }
-.brand-option { display: grid; justify-items: center; gap: 8px; padding: 14px 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 12px; color: var(--secondary); }
-.brand-option[aria-pressed="true"] { border-color: var(--text); color: var(--text); }
-.brand-option-logo { height: 26px; width: auto; }
-.brand-option[data-option="a"] .brand-option-logo { color: #f04a20; }
-[data-theme="dark"] .brand-option[data-option="a"] .brand-option-logo { color: #ff6b45; }
-.brand-option[data-option="b"] .brand-option-logo { color: hsl(22 74% 40%); }
-[data-theme="dark"] .brand-option[data-option="b"] .brand-option-logo { color: hsl(22 80% 63%); }
-.brand-option[data-option="c"] .brand-option-logo { color: var(--text); }
+.mock-note { margin-left: auto; padding: 0 6px; border: 1px dashed var(--line-strong); border-radius: 5px; color: var(--muted); font-size: 11px; font-weight: 400; }
+.select-spacer { width: 16px; flex-shrink: 0; }
+.people-filters .context-select { min-height: 26px; padding: 0 8px; font-size: 12px; }
+.batch-bar { flex-wrap: wrap; }
+.batch-bar .context-select { min-height: 26px; padding: 0 8px; font-size: 12px; color: var(--text); }
+.batch-tag { @apply flex items-center; gap: 4px; }
+.batch-tag input { width: 7em; height: 26px; padding: 0 6px; border-radius: 5px; border: 0; background: color-mix(in srgb, var(--bg) 18%, transparent); color: var(--bg); }
+.batch-tag input::placeholder { color: color-mix(in srgb, var(--bg) 65%, transparent); }
+.batch-error { flex-basis: 100%; }
+.account-line { grid-template-columns: 110px minmax(0, 1fr) auto !important; align-items: center; }
+.account-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.account-add input:not([type]) { flex: 1; min-width: 8em; height: var(--control); padding: 0 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface); }
+.account-row .context-select { min-height: 30px; }
+.rule-why { color: var(--muted); }
+.scope-rules h3 { gap: 8px; }
+.rules-more { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.judged-by { display: inline-flex; align-items: center; padding: 0 6px; border-radius: 5px; font-size: 11.5px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.judged-by.subagent { background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); }
+.judged-by.agent_self { background: transparent; color: var(--muted); border: 1px dashed var(--line-strong); }
+.judged-by.none { background: transparent; color: var(--muted); }
+.status-chip .judged-by { background: transparent; padding: 0; color: inherit; }
+.judge-kinds { display: flex; flex-wrap: wrap; margin: 2px 14px 0; }
+.edit-field input.short-input { width: 6em; }
+.edit-field input.mono { font-family: "SF Mono", ui-monospace, monospace; font-size: 12.5px; }
+.settings-page .theme-switch, .settings-page .language-trigger { justify-self: start; }

@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { ArrowRight, BookText, ChevronDown, CircleAlert, CircleCheck, CircleX, Eye, Inbox, MessageSquare, Monitor, Moon, Search, Settings, ShieldAlert, Sun, Tag as TagIcon, Trash2, UserPlus, Users } from "lucide-react"
 import { useStrings } from "../strings"
-import { AllRules, BatchBar, DeleteDialog, NewContactDialog, RulesByLayer, kindNames } from "./manage"
+import { kindNames } from "./manage"
 import { LanguageMenu, type Language } from "../components/language"
 import { Avatar, Button, Panel, SearchField } from "../components/ui"
 import * as mock from "./data"
-import { applyBrand, Logo, readBrand, type Brand } from "../brand/logo"
+import { Logo } from "../brand/logo"
+import { useQuery } from "@tanstack/react-query"
+import { api, type Platform } from "../api"
+import { PeopleLive } from "./people-live"
+import { RulesLive } from "./rules-live"
 
 type Page = "inbox" | "people" | "rules" | "messages" | "settings"
 type Theme = "system" | "light" | "dark"
@@ -30,8 +34,12 @@ export function ProtoApp({ language, changeLanguage, theme, setTheme }: {
   const { chinese, phrasing, t } = useStrings()
   const lang: mock.Lang = chinese ? "zh" : "en"
   const [page, setPage] = useState(readPage)
-  const [person, setPerson] = useState(() => location.hash.split("/")[1] ?? "c_zhang")
-  const [model, setModel] = useState(() => sessionStorage.getItem("proto-model") ?? "")
+  const [person, setPerson] = useState(() => location.hash.split("/")[1] ?? "")
+  const [judge, setJudgeState] = useState<mock.JudgeConfig | undefined>(() => {
+    const saved = sessionStorage.getItem("proto-judge")
+    return saved ? JSON.parse(saved) : undefined
+  })
+  const setJudge = (next?: mock.JudgeConfig) => { if (next) sessionStorage.setItem("proto-judge", JSON.stringify(next)); else sessionStorage.removeItem("proto-judge"); setJudgeState(next) }
   const [languageOpen, setLanguageOpen] = useState(false)
   useEffect(() => {
     const onHash = () => { setPage(readPage()); const id = location.hash.split("/")[1]; if (id) setPerson(id) }
@@ -42,6 +50,7 @@ export function ProtoApp({ language, changeLanguage, theme, setTheme }: {
   const title = page === "settings" ? phrasing("Settings", "设置") : phrasing(...nav.find((n) => n.id === page)!.label)
   useEffect(() => { document.title = `${title} · agent2human` }, [title])
   const waiting = mock.inbox(lang).length
+  const platforms = useQuery({ queryKey: [`platforms?lang=${lang}`], queryFn: ({ signal }) => api<Platform[]>(`platforms?lang=${lang}`, signal) })
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><Logo className="brand-logo" /><b>agent2human</b></div>
@@ -63,10 +72,12 @@ export function ProtoApp({ language, changeLanguage, theme, setTheme }: {
       </header>
       <div className="page-content">
         {page === "inbox" && <InboxPage lang={lang} go={go} />}
-        {page === "people" && <PeoplePage lang={lang} current={person} onSelect={(id) => go("people", id)} model={model} go={go} />}
+        {page === "people" && <PeopleLive lang={lang} current={person} onSelect={(id) => go("people", id)} platforms={platforms.data ?? []}
+          keepInMind={(id, name) => <KeepInMind lang={lang} id={id} name={name} />}
+          tryMessage={(name) => <TryMessage lang={lang} judge={judge} go={go} name={name} />} />}
         {page === "rules" && <RulesPage lang={lang} />}
         {page === "messages" && <MessagesPage lang={lang} />}
-        {page === "settings" && <SettingsPage model={model} setModel={(m) => { sessionStorage.setItem("proto-model", m); setModel(m) }}
+        {page === "settings" && <SettingsPage judge={judge} setJudge={setJudge}
           language={language} changeLanguage={changeLanguage} languageOpen={languageOpen} setLanguageOpen={setLanguageOpen} theme={theme} setTheme={setTheme} />}
       </div>
     </main>
@@ -106,102 +117,8 @@ function InboxPage({ lang, go }: { lang: mock.Lang; go: (p: Page, id?: string) =
 }
 
 /* 人 */
-const relationNames: Record<mock.Person["relation"], [string, string]> = {
-  boss: ["Boss", "老板"], manager: ["Manager", "上级"], peer: ["Peer", "平级"], report: ["Direct report", "下属"], customer: ["Customer", "客户"], chat: ["Group chat", "群"],
-}
-const familiarityNames: Record<mock.Person["familiarity"], [string, string]> = {
-  stranger: ["Never talked", "不认识"], acquaintance: ["Know a little", "认识"], familiar: ["Know well", "熟悉"], close: ["Close", "很熟"],
-}
 const levelNames: Record<mock.Person["mayKnow"], [string, string]> = {
   public: ["Public only", "只能知道公开的"], internal: ["Internal", "内部"], confidential: ["Confidential", "机密"], restricted: ["Everything", "全部"],
-}
-
-function PeoplePage({ lang, current, onSelect, model, go }: { lang: mock.Lang; current: string; onSelect: (id: string) => void; model: string; go: (p: Page) => void }) {
-  const { phrasing } = useStrings()
-  const [query, setQuery] = useState("")
-  const [filter, setFilter] = useState<"" | "pending">("")
-  const [selected, setSelected] = useState<string[]>(() => sessionStorage.getItem("proto-select")?.split(",").filter(Boolean) ?? [])
-  const [creating, setCreating] = useState(false)
-  const all = mock.people(lang)
-  const visible = all.filter((p) => (!filter || p.pendingSetup) && (p.name + p.title).toLowerCase().includes(query.toLowerCase()))
-  const active = all.find((p) => p.id === current) ?? all[0]
-  const toggle = (id: string) => setSelected((before) => before.includes(id) ? before.filter((x) => x !== id) : [...before, id])
-  return <div className="contacts-view">
-    <div className="contact-list">
-      <div className="list-header">
-        <SearchField label={phrasing("Search people and chats", "搜索人和群")} value={query} onChange={setQuery} />
-        <div className="people-filters" role="group" aria-label={phrasing("Filter", "筛选")}>
-          {[phrasing("Role", "角色"), phrasing("Tag", "标签"), phrasing("Channel", "渠道")].map((label) => <Button key={label} className="filter-button">{label}<ChevronDown size={12} /></Button>)}
-          <Button className="filter-button" aria-pressed={filter === "pending"} onClick={() => setFilter(filter ? "" : "pending")}>{phrasing("Unconfirmed", "未确认")} {all.filter((p) => p.pendingSetup).length}</Button>
-          <Button className="icon-button ml-auto" aria-label={phrasing("New contact", "新建联系人")} title={phrasing("New contact", "新建联系人")} onClick={() => setCreating(true)}><UserPlus size={16} /></Button>
-        </div>
-      </div>
-      {selected.length > 0 && <BatchBar count={selected.length} onClear={() => setSelected([])} />}
-      <div className="list-body">
-        {(["person", "group"] as const).map((kind) => {
-          const list = visible.filter((p) => p.kind === kind)
-          return list.length > 0 && <section key={kind}><h2 className="nav-group">{kind === "person" ? phrasing("People", "人") : phrasing("Group chats", "群")}</h2>
-            {list.map((p) => <div className="select-row" key={p.id}>
-              <input type="checkbox" aria-label={phrasing(`Select ${p.name}`, `选择${p.name}`)} checked={selected.includes(p.id)} onChange={() => toggle(p.id)} />
-              <button type="button" className="contact-row" aria-current={p.id === active.id} onClick={() => onSelect(p.id)}>
-              {p.kind === "group" ? <span className="avatar" aria-hidden="true">#</span> : <Avatar name={p.name} />}
-              <span className="min-w-0"><b>{p.name}</b><small>{phrasing(...relationNames[p.relation])} · {p.title}</small></span>
-              {p.guessed && <span className="guess-mark ml-auto">{phrasing("Guessed", "推测")}</span>}
-            </button></div>)}
-          </section>
-        })}
-      </div>
-    </div>
-    <PersonPage key={active.id + lang} lang={lang} person={active} model={model} go={go} />
-    <NewContactDialog open={creating} onOpenChange={setCreating} />
-  </div>
-}
-
-function PersonPage({ lang, person, model, go }: { lang: mock.Lang; person: mock.Person; model: string; go: (p: Page) => void }) {
-  const { phrasing } = useStrings()
-  const [about, setAbout] = useState("bad_news")
-  const [deleting, setDeleting] = useState(false)
-  const lines = mock.guide(lang, person.id, about)
-  const fact = (label: string, value: string, guessed?: boolean) => <div className="person-fact"><span>{label}</span><b>{value}</b>
-    {guessed && <span className="guess-mark" title={person.evidence?.join("; ")}>{phrasing("Guessed", "推测")}</span>}</div>
-  const group = person.kind === "group"
-  return <article className="contact-detail person-page">
-    <header className="contact-header">
-      {group ? <span className="avatar big" aria-hidden="true">#</span> : <Avatar name={person.name} large />}
-      <div><h2>{person.name}</h2><p>{person.title}</p>
-        <div className="contact-tags">{mock.personTags(person.id).map((tag) => <span className="chip" key={tag}><TagIcon size={11} />{mock.tagName(lang, tag)}</span>)}</div></div>
-      <div className="contact-edit-button flex gap-2"><Button>{phrasing("Edit", "编辑")}</Button>
-        <Button className="icon-button" aria-label={phrasing(`Delete ${person.name}`, `删除${person.name}`)} onClick={() => setDeleting(true)}><Trash2 size={15} /></Button></div>
-    </header>
-    <DeleteDialog name={person.name} open={deleting} onOpenChange={setDeleting} />
-    <div className="person-facts">
-      {fact(phrasing("Relationship", "关系"), phrasing(...relationNames[person.relation]), person.guessed?.includes("relation"))}
-      {!group && fact(phrasing("How well you know them", "熟悉程度"), phrasing(...familiarityNames[person.familiarity]), person.guessed?.includes("familiarity"))}
-      {fact(phrasing("How much they may know", "能知道到哪一级"), phrasing(...levelNames[person.mayKnow]))}
-      {person.inYourName && fact(phrasing("Signed", "署名"), phrasing("In your name", "以你的名义（代笔）"))}
-    </div>
-    {person.guessed && <div className="guess-banner"><div><b>{phrasing("Imported by setup; a2h guessed some of this", "这是导入的，部分信息是 a2h 推测的")}</b>
-      <ul>{person.evidence?.map((e) => <li key={e}>{e}</li>)}</ul></div><Button>{phrasing("Looks right", "没问题")}</Button></div>}
-    <section className="panel keep-in-mind" aria-labelledby="keep-in-mind">
-      <h3 id="keep-in-mind">{group ? phrasing("Keep in mind in this chat", "在这个群里说话要注意") : phrasing(`Keep in mind with ${person.name}`, `跟${person.name}说话要注意`)}</h3>
-      <div className="about-switch" role="group" aria-label={phrasing("What it's about", "要说的事")}>
-        <span className="muted">{phrasing("What it's about", "要说的事")}</span>
-        {mock.abouts.map((a) => <button type="button" key={a.id} className="chip" aria-pressed={about === a.id} onClick={() => setAbout(a.id)}>{phrasing(...a.label)}</button>)}
-      </div>
-      <ol className="guide-lines">{lines.map((line, i) => <li key={i}>
-        <details><summary>{line.tag && <Tag tag={line.tag} />}<span>{line.text}</span></summary><p className="muted">{phrasing("Why: ", "为什么：")}{line.why}</p></details>
-      </li>)}</ol>
-    </section>
-    <AllRules lang={lang} person={person} />
-    <TryMessage lang={lang} model={model} go={go} name={person.name} />
-    <div className="person-more">
-      <Panel title={phrasing("Accounts", "账号")}>{person.accounts.map(([platform, value]) => <div className="kv" key={platform}><span>{platform}</span><code>{value}</code></div>)}</Panel>
-      <Panel title={group ? phrasing("Key members", "关键成员") : phrasing("Chats", "所在的群")}>
-        {(group ? person.members ?? [] : person.groups).map((g) => <p className="plain-row" key={g}>{g}</p>)}
-        {!(group ? person.members : person.groups)?.length && <p className="plain-row muted">{phrasing("None", "没有")}</p>}
-      </Panel>
-    </div>
-  </article>
 }
 
 export function Tag({ tag }: { tag: NonNullable<mock.GuideLine["tag"]> | mock.RuleLine["tag"] | mock.Kind }) {
@@ -211,20 +128,30 @@ export function Tag({ tag }: { tag: NonNullable<mock.GuideLine["tag"]> | mock.Ru
   return <span className={`rule-tag ${kind}`}>{phrasing(en, zh)}</span>
 }
 
-function TryMessage({ lang, model, go, name }: { lang: mock.Lang; model: string; go: (p: Page) => void; name: string }) {
+function TryMessage({ lang, judge, go, name }: { lang: mock.Lang; judge?: mock.JudgeConfig; go: (p: Page) => void; name: string }) {
   const { phrasing } = useStrings()
   const [text, setText] = useState(() => sessionStorage.getItem("proto-draft") ?? (lang === "zh" ? mock.sampleDrafts.insult[1] : mock.sampleDrafts.insult[0]))
-  const result = useMemo(() => text.trim() ? mock.check(lang, text, model || undefined) : undefined, [lang, text, model])
+  // Hard rules answer at once; the judge's answer replaces it when it comes back (never a spinner).
+  const hardOnly = useMemo(() => text.trim() ? mock.check(lang, text) : undefined, [lang, text])
+  const [judged, setJudged] = useState<mock.CheckResult>()
+  useEffect(() => {
+    setJudged(undefined)
+    if (!judge || !text.trim() || hardOnly?.verdict === "blocked" || judge.name.includes("timeout")) return
+    const timer = setTimeout(() => setJudged(mock.check(lang, text, judge)), Number(sessionStorage.getItem("proto-judge-delay") ?? 1200))
+    return () => clearTimeout(timer)
+  }, [lang, text, judge, hardOnly?.verdict])
+  const result = judged ?? hardOnly
+  const waiting = !!judge && !judged && result?.verdict === "unjudged"
   const verdicts: Record<mock.Verdict, { title: [string, string]; icon: ReactNode }> = {
     ok: { title: ["Good to send", "能发"], icon: <CircleCheck /> },
     revise: { title: ["Revise first", "改一下再发"], icon: <CircleAlert /> },
     blocked: { title: ["Don't send", "不能发"], icon: <CircleX /> },
-    unjudged: { title: ["Hard rules are fine; tone not checked", "硬规则没问题，语气没检查"], icon: <CircleAlert /> },
+    unjudged: { title: waiting ? ["Hard rules are fine; tone not judged yet", "硬规则没问题，语气还没判断"] : ["Hard rules are fine; tone not checked", "硬规则没问题，语气没检查"], icon: <CircleAlert /> },
   }
   const marked = result?.issues.reduce<ReactNode[]>((parts, issue) => parts.flatMap((part): ReactNode[] => typeof part !== "string" ? [part]
     : part.split(issue.snippet).flatMap((piece, i, all): ReactNode[] => i < all.length - 1 ? [piece, <mark className="must" key={issue.snippet + i}>{issue.snippet}</mark>] : [piece])), [text])
   return <section className="panel try-message" aria-labelledby="try-message">
-    <h3 id="try-message">{phrasing("Try a message", "试写一条")}<span className="muted">{phrasing(`to ${name}`, `给${name}`)}</span></h3>
+    <h3 id="try-message">{phrasing("Try a message", "试写一条")}<span className="muted">{phrasing(`to ${name}`, `给${name}`)}</span><span className="mock-note">{phrasing("sample check", "示例检查")}</span></h3>
     <div className="plain-row"><textarea aria-label={phrasing("Your message", "要发的话")} rows={3} value={text} onChange={(e) => { setText(e.target.value); sessionStorage.setItem("proto-draft", e.target.value) }} /></div>
     {result && <div className="plain-row try-result">
       <div className={`try-verdict ${result.verdict}`} role="status"><span className="verdict-icon">{verdicts[result.verdict].icon}</span><b>{phrasing(...verdicts[result.verdict].title)}</b></div>
@@ -236,20 +163,38 @@ function TryMessage({ lang, model, go, name }: { lang: mock.Lang; model: string;
         <div><dt>{phrasing("Hard rules", "硬规则")}</dt><dd>{result.hard.failed
           ? phrasing(`${result.hard.total} checked automatically · ${result.hard.failed} failed`, `自动检查了 ${result.hard.total} 条 · ${result.hard.failed} 条没过`)
           : phrasing(`${result.hard.total} checked automatically · all fine`, `自动检查了 ${result.hard.total} 条 · 都没问题`)}</dd></div>
-        <div><dt>{phrasing("Tone and judgment", "语气和分寸")}</dt><dd>{result.tone.by === "model"
-          ? phrasing(`${result.tone.total} checked by the checking model (${result.tone.model}) · all fine`, `检查模型（${result.tone.model}）检查了 ${result.tone.total} 条 · 都没问题`)
+        <div><dt>{phrasing("Tone and judgment", "语气和分寸")}</dt><dd>{result.tone.by !== "none"
+          ? <>{phrasing(`${result.tone.total} checked · all fine · `, `检查了 ${result.tone.total} 条 · 都没问题 · `)}<JudgedBy by={result.tone.by} name={result.tone.name} /></>
           : result.verdict === "blocked"
             ? phrasing(`${result.tone.total} not checked: the message already can't go out`, `${result.tone.total} 条没检查：已经不能发了`)
-            : <>{phrasing(`${result.tone.total} not checked: no checking model yet. `, `${result.tone.total} 条没检查：还没配检查模型。`)}<a href="#settings" className="directory-link" onClick={(e) => { e.preventDefault(); go("settings") }}>{phrasing("Set one up", "去设置")}</a></>}</dd></div>
+            : waiting
+              ? judge?.name.includes("timeout")
+                ? phrasing(`${result.tone.total} not judged: ${judge.name} did not answer in time. The agent will have a subagent judge them.`, `${result.tone.total} 条没判断：${judge.name} 没有按时回来。agent 会起一个 subagent 来判断。`)
+                : phrasing(`${result.tone.total} being judged by ${judge?.name}; this updates when it answers.`, `${result.tone.total} 条正在交给 ${judge?.name} 判断，回来后这里会更新。`)
+              : <>{phrasing(`${result.tone.total} not checked: no checking model yet. `, `${result.tone.total} 条没检查：还没配检查模型。`)}<a href="#settings" className="directory-link" onClick={(e) => { e.preventDefault(); go("settings") }}>{phrasing("Set one up", "去设置")}</a></>}</dd></div>
       </dl>
     </div>}
   </section>
 }
 
+/** Who judged tone: a named model, a decision model, a command, a subagent, the agent itself (weaker) or nobody. */
+export function JudgedBy({ by, name }: { by: mock.JudgedBy; name?: string }) {
+  const { phrasing } = useStrings()
+  const labels: Record<mock.JudgedBy, [string, string]> = {
+    model: [`Model · ${name}`, `模型 · ${name}`], decision: [`Decision model · ${name}`, `decision 模型 · ${name}`], command: [`Command · ${name}`, `外部命令 · ${name}`],
+    subagent: ["A subagent", "subagent"], agent_self: ["The agent itself", "agent 自己"], none: ["Not checked", "没检查"],
+  }
+  const notes: Partial<Record<mock.JudgedBy, [string, string]>> = {
+    agent_self: ["Judged in the same context that wrote the message: weaker than a separate judge", "在写这条消息的同一个上下文里判断的，可信度比独立判断弱"],
+    subagent: ["A separate agent judged it, not the one that wrote it", "由另起的 agent 判断，不是写消息的那个"],
+  }
+  return <span className={`judged-by ${by}`} title={notes[by] ? phrasing(...notes[by]!) : undefined}>{phrasing(...labels[by])}</span>
+}
+
 /* 规矩 */
 function RulesPage({ lang }: { lang: mock.Lang }) {
   const { phrasing } = useStrings()
-  return <RulesByLayer lang={lang} extra={<div className="rules-page">
+  return <RulesLive extra={<div className="rules-page">
     <section className="panel" aria-labelledby="rules-topics"><h3 id="rules-topics">{phrasing("Things not to share", "不能随便说的事")}</h3>
       <p className="plain-row muted">{phrasing("Each person may know up to a level. The agent leaves out anything above it.", "每个人能知道到某一级，超过的话题 agent 一律不提。")}</p>
       {mock.topics(lang).map((topic) => <div className="kv" key={topic.name}><b>{topic.name}</b>
@@ -278,7 +223,7 @@ function MessagesPage({ lang }: { lang: mock.Lang }) {
   const status: Record<mock.Message["status"], [string, string]> = { sent: ["Sent", "已发"], waiting: ["Waiting for you", "等你过目"], blocked: ["Held back", "被拦下"] }
   return <div className="proto-page records-layout">
     <ol className="message-list">{list.map((m) => <li key={m.id}><button type="button" className="record-row" aria-current={m.id === current} onClick={() => setCurrent(m.id)}>
-      <time>{m.when}</time><span className="record-summary"><b>{m.to}</b><span className="record-meta">{m.about} · {m.checkedBy}</span></span>
+      <time>{m.when}</time><span className="record-summary"><b>{m.to}</b><span className="record-meta">{m.about} · <JudgedBy by={m.judgedBy} name={m.judgeName} /></span></span>
       <span className={`status-chip ${m.status}`}>{phrasing(...status[m.status])}</span>
     </button></li>)}</ol>
     <section className="record-details">
@@ -287,7 +232,7 @@ function MessagesPage({ lang }: { lang: mock.Lang }) {
       <dl className="panel record-check">
         <div><dt>{phrasing("What it's about", "要说的事")}</dt><dd>{active.about}</dd></div>
         <div><dt>{phrasing("Signed", "署名")}</dt><dd>{active.signed === "you" ? phrasing("In your name", "以你的名义") : phrasing("As the agent", "agent")}</dd></div>
-        <div><dt>{phrasing("Checked by", "谁检查的")}</dt><dd>{active.checkedBy}</dd></div>
+        <div><dt>{phrasing("Tone checked by", "语气由谁检查")}</dt><dd><JudgedBy by={active.judgedBy} name={active.judgeName} /></dd></div>
       </dl>
       {active.status === "waiting" && <div className="flex gap-2"><Button className="primary">{phrasing("Send it", "可以发")}</Button><Button>{phrasing("Don't send", "不发了")}</Button></div>}
     </section>
@@ -295,33 +240,53 @@ function MessagesPage({ lang }: { lang: mock.Lang }) {
 }
 
 /* 设置 */
-function SettingsPage({ model, setModel, language, changeLanguage, languageOpen, setLanguageOpen, theme, setTheme }: {
-  model: string; setModel: (m: string) => void; language: Language; changeLanguage: (l: Language) => void
+function SettingsPage({ judge, setJudge, language, changeLanguage, languageOpen, setLanguageOpen, theme, setTheme }: {
+  judge?: mock.JudgeConfig; setJudge: (j?: mock.JudgeConfig) => void; language: Language; changeLanguage: (l: Language) => void
   languageOpen: boolean; setLanguageOpen: (o: boolean) => void; theme: Theme; setTheme: (t: Theme) => void
 }) {
   const { phrasing } = useStrings()
+  const [kind, setKind] = useState<mock.JudgeKind>(judge?.kind ?? "llm")
   const [provider, setProvider] = useState("anthropic")
-  const [name, setName] = useState(model || "claude-haiku-4-5")
-  const [env, setEnv] = useState(provider === "anthropic" ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY")
+  const [name, setName] = useState(judge?.name ?? "claude-haiku-4-5")
+  const kinds: [mock.JudgeKind, [string, string], [string, string]][] = [
+    ["llm", ["Language model", "普通大模型"], ["Anthropic or any OpenAI-compatible API. a2h writes the prompt and asks for JSON.", "Anthropic，或任何 OpenAI 兼容的接口。a2h 自己组织提示词，要求返回 JSON。"]],
+    ["decision", ["Decision model", "decision 模型"], ["A decision model such as Jev gets each question with the possible answers and picks one, with a reason.", "像 Jev 这样的决策模型：把每个问题和候选答案交给它，它选一个并给出理由。"]],
+    ["command", ["Your own command", "外部命令"], ["Any program: it reads the questions as JSON on stdin and writes the answers as JSON on stdout. Use it for a private model or gateway.", "任何程序：从标准输入读 JSON 格式的问题，把答案以 JSON 写到标准输出。适合接私有模型或网关。"]],
+  ]
+  const field = (label: string, input: ReactNode) => <label className="edit-field"><span>{label}</span>{input}</label>
   return <div className="proto-page settings-page">
     <section className="panel" aria-labelledby="judge"><h3 id="judge">{phrasing("Checking model", "检查模型")}
-      <span className={`status-chip ${model ? "sent" : "waiting"} ml-auto`}>{model ? phrasing(`On · ${model}`, `已开启 · ${model}`) : phrasing("Not set up", "还没配")}</span></h3>
-      <p className="plain-row muted">{phrasing("A separate model reads each message for tone and judgment: insults, blame, hidden bad news, hinting at things not to share. Without it, a2h only checks hard rules and never says “Good to send”.",
-        "一个独立的模型会读每条消息，检查语气和分寸：有没有骂人、甩锅、把坏消息藏起来、暗示不能说的事。不配的话，a2h 只检查硬规则，永远不会说「能发」。")}</p>
+      <span className={`status-chip ${judge ? "sent" : "waiting"} ml-auto`}>{judge ? <JudgedBy by={judge.kind === "llm" ? "model" : judge.kind} name={judge.name} /> : phrasing("Not set up", "还没配")}</span></h3>
+      <p className="plain-row muted">{phrasing("Something other than the writer reads each message for tone and judgment: insults, blame, hidden bad news, hinting at things not to share. Without one, the agent has a subagent judge; a2h never waits for it and never says “Good to send” before it has.",
+        "让写消息之外的另一方，来检查每条消息的语气和分寸：有没有骂人、甩锅、把坏消息藏起来、暗示不能说的事。不配的话，由 agent 另起一个 subagent 来判断；a2h 不会等它，判断回来之前也不会说「能发」。")}</p>
+      <div className="segments judge-kinds plain-row" role="group" aria-label={phrasing("Kind of judge", "判断器类型")}>
+        {kinds.map(([id, label]) => <Button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>{phrasing(...label)}</Button>)}</div>
       <div className="plain-row settings-form">
-        <label className="edit-field"><span>{phrasing("Service", "服务")}</span>
-          <select value={provider} onChange={(e) => { setProvider(e.target.value); setEnv(e.target.value === "anthropic" ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY") }}>
-            <option value="anthropic">Anthropic</option><option value="openai">{phrasing("OpenAI-compatible", "OpenAI 兼容")}</option></select></label>
-        <label className="edit-field"><span>{phrasing("Model", "模型")}</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="edit-field"><span>{phrasing("Key from", "密钥来自")}</span><input value={env} onChange={(e) => setEnv(e.target.value)} /></label>
-        {provider === "openai" && <label className="edit-field"><span>{phrasing("Address", "接口地址")}</span><input placeholder="https://api.example.com/v1" /></label>}
-        <p className="field-hint muted">{phrasing("Only the name of an environment variable is stored. The key itself never enters a2h's database, output or logs. Only the message, the questions and how you relate to the recipient are sent: no accounts, phone numbers or emails.",
-          "只保存环境变量的名字，密钥本身不进 a2h 的数据库、输出和日志。发给模型的只有消息正文、要检查的问题，以及你和收件人的关系；不发账号、电话和邮箱。")}</p>
-        <div className="flex gap-2"><Button className="primary" onClick={() => setModel(name)}>{phrasing("Save and try once", "保存并试一次")}</Button>
-          {model && <Button className="subtle" onClick={() => setModel("")}>{phrasing("Turn off", "关掉")}</Button>}</div>
+        <p className="field-hint muted">{phrasing(...kinds.find(([id]) => id === kind)![2])}</p>
+        {kind === "llm" && <>
+          {field(phrasing("Service", "服务"), <select value={provider} onChange={(e) => setProvider(e.target.value)}><option value="anthropic">Anthropic</option><option value="openai">{phrasing("OpenAI-compatible", "OpenAI 兼容")}</option></select>)}
+          {field(phrasing("Model", "模型"), <input value={name} onChange={(e) => setName(e.target.value)} />)}
+          {field(phrasing("Key from", "密钥来自"), <input defaultValue={provider === "anthropic" ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY"} key={provider} />)}
+          {provider === "openai" && field(phrasing("Address", "接口地址"), <input placeholder="https://api.example.com/v1" />)}
+        </>}
+        {kind === "decision" && <>
+          {field(phrasing("Address", "接口地址"), <input placeholder="https://decision.example.com/v1" />)}
+          {field(phrasing("Model", "模型"), <input value={name === "claude-haiku-4-5" ? "jev-1" : name} onChange={(e) => setName(e.target.value)} />)}
+          {field(phrasing("Key from", "密钥来自"), <input defaultValue="JEV_API_KEY" />)}
+        </>}
+        {kind === "command" && <>
+          {field(phrasing("Command", "命令"), <input className="mono" defaultValue="/usr/local/bin/my-judge --json" />)}
+          {field(phrasing("Name in records", "记录里的名字"), <input value={name === "claude-haiku-4-5" ? "my-judge" : name} onChange={(e) => setName(e.target.value)} />)}
+        </>}
+        {field(phrasing("Give up after", "超时"), <input defaultValue="8" className="short-input" aria-describedby="timeout-hint" />)}
+        <p className="field-hint muted" id="timeout-hint">{phrasing("Seconds. After that the message shows “tone not judged yet” and the agent falls back to a subagent; nothing retries or queues.",
+          "单位是秒。超时后显示「语气还没判断」，由 agent 改用 subagent 判断；不重试，也不排队。")}</p>
+        <p className="field-hint muted">{phrasing("Only the name of an environment variable is stored, never the key. Only the message, the questions and how you relate to the recipient are sent: no accounts, phone numbers or emails.",
+          "只保存环境变量的名字，不保存密钥。发出去的只有消息正文、要判断的问题，以及你和收件人的关系；不发账号、电话和邮箱。")}</p>
+        <div className="flex gap-2"><Button className="primary" onClick={() => setJudge({ kind, name: kind === "llm" ? name : kind === "decision" ? (name === "claude-haiku-4-5" ? "jev-1" : name) : (name === "claude-haiku-4-5" ? "my-judge" : name) })}>{phrasing("Save and try once", "保存并试一次")}</Button>
+          {judge && <Button className="subtle" onClick={() => setJudge(undefined)}>{phrasing("Turn off", "关掉")}</Button>}</div>
       </div>
     </section>
-    <BrandChoice />
     <section className="panel" aria-labelledby="look"><h3 id="look">{phrasing("Language and appearance", "语言和外观")}</h3>
       <div className="kv"><span>{phrasing("Language", "语言")}</span><LanguageMenu value={language} open={languageOpen} onOpenChange={setLanguageOpen} onChange={changeLanguage} /></div>
       <div className="kv"><span>{phrasing("Appearance", "外观")}</span><ThemeSwitch theme={theme} setTheme={setTheme} /></div>
@@ -329,14 +294,19 @@ function SettingsPage({ model, setModel, language, changeLanguage, languageOpen,
   </div>
 }
 
-/** Prototype only: lets glenn compare the three colour schemes for the new mark. */
-function BrandChoice() {
+/** What to keep in mind with someone. Mock lines until GET /api/people/{id}/guide is ready. */
+function KeepInMind({ lang, id, name }: { lang: mock.Lang; id: string; name: string }) {
   const { phrasing } = useStrings()
-  const [brand, setBrand] = useState<Brand>(readBrand)
-  const choose = (next: Brand) => { localStorage.setItem("a2h-brand", next); applyBrand(next); setBrand(next) }
-  const options: [Brand, [string, string]][] = [["a", ["Original orange", "原色橙红"]], ["b", ["Muted orange, also the accent", "柔和的橙，也用作强调色"]], ["c", ["Ink, one colour", "单色墨黑"]]]
-  return <section className="panel" aria-labelledby="brand"><h3 id="brand">{phrasing("Brand colour (prototype)", "品牌配色（原型）")}</h3>
-    <div className="brand-options">{options.map(([id, label]) => <button type="button" key={id} className="brand-option" data-option={id} aria-pressed={brand === id} onClick={() => choose(id)}>
-      <Logo className="brand-option-logo" /><span>{id.toUpperCase()} · {phrasing(...label)}</span></button>)}</div>
+  const [about, setAbout] = useState("bad_news")
+  const lines = mock.guide(lang, id, about)
+  return <section className="panel keep-in-mind" aria-labelledby="keep-in-mind">
+    <h3 id="keep-in-mind">{phrasing(`Keep in mind with ${name}`, `跟${name}说话要注意`)}<span className="mock-note">{phrasing("sample text", "示例内容")}</span></h3>
+    <div className="about-switch" role="group" aria-label={phrasing("What it's about", "要说的事")}>
+      <span className="muted">{phrasing("What it's about", "要说的事")}</span>
+      {mock.abouts.map((a) => <button type="button" key={a.id} className="chip" aria-pressed={about === a.id} onClick={() => setAbout(a.id)}>{phrasing(...a.label)}</button>)}
+    </div>
+    <ol className="guide-lines">{lines.map((line, i) => <li key={i}>
+      <details><summary>{line.tag && <Tag tag={line.tag} />}<span>{line.text}</span></summary><p className="muted">{phrasing("Why: ", "为什么：")}{line.why}</p></details>
+    </li>)}</ol>
   </section>
 }

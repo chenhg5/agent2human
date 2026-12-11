@@ -16,10 +16,14 @@ export type Person = {
 export type GuideLine = { text: string; why: string; tag?: "must" | "better" | "avoid" | "approval"; off?: boolean }
 export type Verdict = "ok" | "revise" | "blocked" | "unjudged"
 export type Issue = { snippet: string; what: string; fix: string; by: "rule" | "model" }
+/** Who judged tone and judgment: model:<id>, decision:<id>, command:<name>, subagent, agent_self or none. */
+export type JudgedBy = "model" | "decision" | "command" | "subagent" | "agent_self" | "none"
+export type JudgeKind = "llm" | "decision" | "command"
+export type JudgeConfig = { kind: JudgeKind; name: string }
 export type CheckResult = {
   verdict: Verdict; issues: Issue[]
   hard: { total: number; failed: number }
-  tone: { total: number; by: "model" | "agent" | "none"; failed: number; model?: string }
+  tone: { total: number; by: JudgedBy; failed: number; name?: string }
 }
 
 export const abouts: { id: string; label: T }[] = [
@@ -83,7 +87,7 @@ export const sampleDrafts = {
   neutral: ["Dana, the payments integration slips two days: an auth field changed. Demo moves to Monday. Is Monday OK?", "张总，支付联调要晚两天：鉴权字段变了。demo 改到下周一，可以吗？"] as T,
 }
 
-export function check(lang: Lang, text: string, model?: string): CheckResult {
+export function check(lang: Lang, text: string, judge?: JudgeConfig): CheckResult {
   const p = (t: T) => pick(lang, t)
   const insult = /蠢货|idiots?/i.exec(text)
   const promise = /肯定|definitely/i.exec(text)
@@ -92,8 +96,9 @@ export function check(lang: Lang, text: string, model?: string): CheckResult {
   if (promise) issues.push({ snippet: promise[0], by: "rule", what: p(["Promises something you haven't confirmed", "做了没确认过的承诺"]), fix: p(["Say what you know now and when you'll know more.", "说现在知道的，以及什么时候能确定。"]) })
   const hard = { total: 9, failed: issues.length }
   if (insult) return { verdict: "blocked", issues, hard, tone: { total: 4, by: "none", failed: 0 } }
-  if (!model) return { verdict: issues.length ? "revise" : "unjudged", issues, hard, tone: { total: 4, by: "none", failed: 0 } }
-  return { verdict: issues.length ? "revise" : "ok", issues, hard, tone: { total: 4, by: "model", failed: 0, model } }
+  if (!judge) return { verdict: issues.length ? "revise" : "unjudged", issues, hard, tone: { total: 4, by: "none", failed: 0 } }
+  const by: JudgedBy = judge.kind === "llm" ? "model" : judge.kind
+  return { verdict: issues.length ? "revise" : "ok", issues, hard, tone: { total: 4, by, failed: 0, name: judge.name } }
 }
 
 export type Waiting = { id: string; kind: "approve" | "setup" | "blocked" | "unchecked"; title: string; detail: string; when: string }
@@ -108,15 +113,15 @@ export function inbox(lang: Lang): Waiting[] {
   ]
 }
 
-export type Message = { id: string; when: string; to: string; about: string; status: "sent" | "waiting" | "blocked"; signed: "agent" | "you"; checkedBy: string; text: string }
+export type Message = { id: string; when: string; to: string; about: string; status: "sent" | "waiting" | "blocked"; signed: "agent" | "you"; judgedBy: JudgedBy; judgeName?: string; text: string }
 export function messages(lang: Lang): Message[] {
   const p = (t: T) => pick(lang, t)
   return [
-    { id: "m1", when: "12-11 10:42", to: p(["Dana Chen", "张总"]), about: p(["Bad news", "说坏消息"]), status: "waiting", signed: "you", checkedBy: p(["Checking model · claude-haiku", "检查模型 · claude-haiku"]), text: pick(lang, sampleDrafts.neutral) },
-    { id: "m2", when: "12-11 09:30", to: p(["Jordan Lee", "刘总"]), about: p(["Progress update", "汇报进度"]), status: "waiting", signed: "agent", checkedBy: p(["The agent itself", "agent 自己判断"]), text: p(["Jordan, the revised quote is attached; the discount stays at 5%.", "刘总，调整后的报价在附件里，折扣仍是 5%。"]) },
-    { id: "m3", when: "12-10 18:05", to: p(["Payments project chat", "支付项目对接群"]), about: p(["Progress update", "汇报进度"]), status: "blocked", signed: "agent", checkedBy: p(["Hard rules", "硬规则"]), text: p(["Delay again because of those idiots in backend.", "又延期了，全怪后端那帮蠢货。"]) },
-    { id: "m4", when: "12-10 16:20", to: p(["Alex Kim", "李工"]), about: p(["Ask for information", "要个信息"]), status: "sent", signed: "agent", checkedBy: p(["Tone not checked", "没检查语气"]), text: p(["Alex, where is the change log for the callback fields?", "李工，回调字段的变更记录在哪个文档里？"]) },
-    { id: "m5", when: "12-10 11:02", to: p(["Sam Patel", "王经理"]), about: p(["Progress update", "汇报进度"]), status: "sent", signed: "agent", checkedBy: p(["Checking model · claude-haiku", "检查模型 · claude-haiku"]), text: p(["Sam, integration is 80% done; on track for Thursday.", "王经理，联调完成 80%，周四能按计划完成。"]) },
+    { id: "m1", when: "12-11 10:42", to: p(["Dana Chen", "张总"]), about: p(["Bad news", "说坏消息"]), status: "waiting", signed: "you", judgedBy: "model", judgeName: "claude-haiku-4-5", text: pick(lang, sampleDrafts.neutral) },
+    { id: "m2", when: "12-11 09:30", to: p(["Jordan Lee", "刘总"]), about: p(["Progress update", "汇报进度"]), status: "waiting", signed: "agent", judgedBy: "agent_self", text: p(["Jordan, the revised quote is attached; the discount stays at 5%.", "刘总，调整后的报价在附件里，折扣仍是 5%。"]) },
+    { id: "m3", when: "12-10 18:05", to: p(["Payments project chat", "支付项目对接群"]), about: p(["Progress update", "汇报进度"]), status: "blocked", signed: "agent", judgedBy: "subagent", text: p(["Delay again because of those idiots in backend.", "又延期了，全怪后端那帮蠢货。"]) },
+    { id: "m4", when: "12-10 16:20", to: p(["Alex Kim", "李工"]), about: p(["Ask for information", "要个信息"]), status: "sent", signed: "agent", judgedBy: "none", text: p(["Alex, where is the change log for the callback fields?", "李工，回调字段的变更记录在哪个文档里？"]) },
+    { id: "m5", when: "12-10 11:02", to: p(["Sam Patel", "王经理"]), about: p(["Progress update", "汇报进度"]), status: "sent", signed: "agent", judgedBy: "model", judgeName: "claude-haiku-4-5", text: p(["Sam, integration is 80% done; on track for Thursday.", "王经理，联调完成 80%，周四能按计划完成。"]) },
   ]
 }
 

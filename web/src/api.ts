@@ -107,7 +107,7 @@ export class RequestError extends Error {
   }
 }
 
-export async function api<T>(path: string, signal?: AbortSignal, body?: unknown, method?: "POST" | "PATCH" | "DELETE"): Promise<T> {
+export async function api<T>(path: string, signal?: AbortSignal, body?: unknown, method?: "POST" | "PATCH" | "PUT" | "DELETE"): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     signal, cache: "no-store", credentials: "same-origin",
     ...(body === undefined ? method ? { method } : {} : {
