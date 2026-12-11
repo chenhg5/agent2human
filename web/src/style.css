@@ -660,3 +660,74 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .decided-diff p { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; white-space: pre-wrap; }
 .decided-diff del { color: var(--muted); }
 .decided-diff ins { text-decoration: none; background: var(--accent-soft); color: var(--text); border-radius: 3px; padding: 0 2px; }
+
+/* Resizable, foldable list beside its details */
+.split-view { grid-template-columns: var(--list-width, 300px) 0 minmax(0, 1fr); }
+.split-view.folded { grid-template-columns: minmax(0, 1fr); }
+.split-view > .contact-list { border-right: 0; }
+.splitter { position: relative; z-index: 2; width: 0; cursor: col-resize; outline: none; }
+.splitter::before { content: ""; position: absolute; inset: 0 -4px; }
+.splitter::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: var(--line); transition: background .15s; }
+.splitter:hover::after, .splitter:focus-visible::after, body.resizing .splitter::after { left: -1px; width: 3px; background: var(--accent); }
+body.resizing { cursor: col-resize; user-select: none; }
+.split-detail { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.split-detail > .contact-detail, .split-detail > .content-state { flex: 1; }
+.unfold-list { position: absolute; top: 10px; left: 8px; z-index: 3; }
+.split-view.folded .split-detail > .contact-detail { padding-left: 52px; }
+.list-top { @apply flex items-center; gap: 4px; }
+.list-top > :first-child { flex: 1; min-width: 0; }
+
+/* Folded sidebar: icons only */
+.sidebar-bottom.one-line { flex-direction: row; align-items: center; padding: 8px 0 0; gap: 2px; }
+.sidebar-bottom.one-line .navigation { flex: 1; min-width: 0; }
+.brand { position: relative; }
+.fold-sidebar { margin-left: auto; color: var(--muted); }
+.app-shell.sidebar-folded { grid-template-columns: 56px minmax(0, 1fr); }
+.sidebar-folded .sidebar { padding-inline: 8px; align-items: center; }
+.sidebar-folded .brand { flex-direction: column; gap: 10px; padding-inline: 0; }
+.sidebar-folded .brand b, .sidebar-folded .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sidebar-folded .fold-sidebar { margin: 0; }
+.sidebar-folded .navigation { justify-content: center; padding-inline: 0; width: 40px; position: relative; }
+.sidebar-folded .navigation .nav-count { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+.sidebar-folded .sidebar-bottom.one-line { flex-direction: column; border-top: 1px solid var(--line); }
+
+/* Filters on one line: a label when empty, the value when set */
+.people-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.people-filters::-webkit-scrollbar { display: none; }
+.context-select.compact { flex: none; gap: 3px; }
+.context-select.compact[data-empty] > span:not(.muted) { display: none; }
+.context-select.compact:not([data-empty]) > .muted { display: none; }
+.context-select.compact:not([data-empty]) { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+
+/* Settings dialog */
+.settings-dialog { width: min(680px, calc(100vw - 32px)); }
+.settings-dialog .proto-dialog-body { display: grid; gap: 16px; }
+.settings-dialog .panel { box-shadow: none; }
+.about-row { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 12px; padding: 9px 14px; font-size: 12.5px; color: var(--secondary); }
+.about-row code { color: var(--text); overflow-wrap: anywhere; }
+
+/* A person's rules and settings: each opens where it can be changed */
+.person-fact { text-align: left; position: relative; cursor: pointer; transition: border-color .15s; }
+.person-fact:hover, .person-fact:focus-visible { border-color: var(--line-strong); }
+.person-fact .fact-edit { position: absolute; top: 9px; right: 9px; color: var(--muted); opacity: 0; transition: opacity .15s; }
+.person-fact:hover .fact-edit, .person-fact:focus-visible .fact-edit { opacity: 1; }
+.source-link { @apply inline-flex items-center; gap: 6px; border-radius: 5px; }
+a.source-link:hover b, a.source-link:focus-visible b { text-decoration: underline; text-underline-offset: 2px; }
+a.source-link > svg { color: var(--muted); }
+.rule-open { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; text-align: left; border-radius: 5px; color: inherit; }
+.rule-open .rule-text { flex: 1; min-width: 0; }
+.rule-open-icon { flex: none; margin-top: 3px; color: var(--muted); opacity: 0; transition: opacity .15s; }
+a.rule-open:hover .rule-text, button.rule-open:hover .rule-text { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.rule-open:hover .rule-open-icon, .rule-open:focus-visible .rule-open-icon, .setting-open:hover .rule-open-icon, .setting-open:focus-visible .rule-open-icon { opacity: 1; }
+.rule-row.overridden .rule-text, .rule-row.off .rule-text { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.rule-row.focused { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.how-to-write { margin-top: 16px; }
+.setting-row .kv { grid-template-columns: minmax(0, 1fr) auto; }
+.setting-open { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; text-align: left; border-radius: 5px; color: inherit; }
+.setting-open > span:first-child { color: var(--secondary); }
+.setting-open:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+.setting-select { height: var(--control); padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface); justify-self: start; min-width: 10em; }
+.list-title { font-size: 12.5px; color: var(--secondary); font-weight: 500; padding-left: 4px; }
+.list-header.list-top { padding-bottom: 8px; }
+.settings-dialog .kv { grid-template-columns: 105px minmax(0, 1fr); }
+.settings-dialog .kv > :nth-child(2), .proto-dialog .edit-field > .segments { justify-self: start; }

@@ -10,7 +10,7 @@ a2h ui
 
 The example directory contains fictional contacts. If you already use a2h, run `a2h ui` alone to keep your policy. Set `A2H_HOME` to try it with a separate database.
 
-![A person's page: what to keep in mind when delivering bad news](images/ui-person-en.png)
+![A person's page: their facts and their rules by where each comes from](images/ui-person-en.png)
 
 ## Start and stop
 
@@ -23,28 +23,31 @@ Treat the URL printed at startup as a temporary credential. The first visit exch
 
 ## Pages
 
-The sidebar has four pages and Settings. Every page has its own address (`#people/c_dana`, `#messages/ml_0003`), so the browser's back button and bookmarks work.
+The sidebar has four pages, and Settings at the bottom. Every page has its own address (`#people/c_dana`, `#rules/role:manager`, `#messages/ml_0003`), so the browser's back button and bookmarks work.
 
 - **To do.** What needs you now. First, messages an agent asked you to look at before sending (below). Then people from setup still to confirm, and messages sent without your check, sent without a check, or changed after the check. The number next to To do counts them all. Open goes to the person or the message.
 - **People.** Everyone you write to, and your group chats. Search, or filter by role, tag, channel, or people still to confirm. Tick several people to add or remove a tag, or add a role, for all of them at once. The plus button adds a contact with its accounts.
 - **Rules.** Every rule by where it comes from: everyone, a role, a tag, a chat, or built into a2h. Add, edit or delete a rule there, and manage tags.
 - **Messages.** What agents logged as sent, newest first. Filter by what went wrong (sent without your check, without a check, changed after the check) and by signature (as the agent, or in your name). Pick one to see its text, how it was signed, the check's result, and who judged its tone.
-- **Settings.** The checking model, the interface language and the appearance.
+- **Settings** opens as a dialog over the page you are on: the checking model, the interface language and the appearance, and the a2h version.
 
 Command+K or Ctrl+K searches people, chats, tags and rules from anywhere; arrow keys move, Enter jumps, Escape closes.
+
+The button next to the logo folds the sidebar down to its icons. On People and Rules, drag the line between the list and the details to make the list wider or narrower (or focus it and use the arrow keys; double-click resets it), and the button next to the search folds the list away. The browser remembers all three.
 
 ## A person's page
 
 From top to bottom:
 
-1. **Keep in mind.** Five to eight plain sentences the agent follows when writing to them: how to address them, length and structure, tone, what needs your look first, what not to bring up, when not to disturb, and their own rules. Choose what the message is about (bad news, a follow-up, a request for a decision, ...) and the lines for that kind of message are added. Open a line to see why: which role, tag, chat or personal rule it comes from.
-2. **All rules.** Every rule that applies to them, grouped by source, then the settings in effect (formality, length, quiet hours, ...). A setting that overrides wider ones says how many layers it overrides; open it to see them. Turn a rule off for this person alone, and turn it back on. Add a rule at any of their sources; the form shows how many people it will affect before you save.
-3. **Try a message.** Type or paste a message to see whether it can go out (below).
-4. **Accounts and chats.** Their accounts per platform, with the main one marked; identifiers are masked. The chats they are in, and whether they are a key member.
+1. **Facts.** Relationship, how well you know them, how much they may know, and how messages to them are signed. Click any of them to edit.
+2. **Rules.** Every rule that applies to them, grouped by where it comes from: built into a2h, everyone, their language and familiarity, their role, tags and chats, and rules for them alone. Click a rule to change it where it is kept: the Rules page opens at that layer with the rule marked; a rule for them alone opens right here. Built-in rules are always on and cannot be changed. Turn a rule off for this person alone, and turn it back on. Add a rule at any of their sources; the form shows how many people it will affect before you save.
+3. **How to write to them.** The settings in effect (formality, length, emoji, quiet hours, ...), each with where it comes from; a setting that overrides wider ones says how many layers it overrides. Click a setting to change it, for this person alone or on the layer it comes from (the dialog says how many people that affects); a setting you set for them alone can be dropped again.
+4. **Try a message.** Type or paste a message to see whether it can go out (below). Choose what it is about to check it against that kind of message's rules too.
+5. **Accounts and chats.** Their accounts per platform, with the main one marked; identifiers are masked. The chats they are in, and whether they are a key member.
 
 Edit changes their name, title, role, familiarity, what they may know, notes and photo, and whether agents write to them in your name. Delete shows what goes with the contact before anything is removed; logged messages are kept.
 
-A chat's page has the same parts for the chat: what to keep in mind in this chat, the chat's own rules, trying a message to it, and its members.
+A chat's page has the chat's own rules, trying a message to it, and its members.
 
 ## Trying a message
 

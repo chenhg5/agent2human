@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import { ArrowRight, CircleAlert, CircleCheck, CircleX, Eye, ShieldAlert, Users } from "lucide-react"
 import { api, type MessageFlag, type Platform, type SetupView } from "../api"
 import { useStrings } from "../strings"
-import { Button } from "../components/ui"
+import { Button, ContextSelect } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { useContacts, useGroups, useRefresh, useSetup, write, type Source } from "./live"
 import { ApprovalsLive, usePendingApprovals } from "./approvals"
@@ -26,27 +26,6 @@ export type JudgeSettings = { configured: boolean; type: string; provider?: stri
 const layerNames: Record<string, [string, string]> = {
   global: ["Everyone", "所有人"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
   a2h: ["Built in", "a2h 内置"], locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], group_kind: ["Kind of chat", "群的类型"], merged: ["Combined", "合并"], scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
-}
-
-/** What to keep in mind with a person or chat, for what the message is about. */
-export function KeepInMindLive({ kind, id, name, about, onAbout }: { kind: "people" | "groups"; id: string; name: string; about: string; onAbout: (about: string) => void }) {
-  const { phrasing } = useStrings()
-  const path = `${kind}/${encodeURIComponent(id)}/guide${about ? `?about=${encodeURIComponent(about)}` : ""}`
-  const guide = useQuery({ queryKey: [path], queryFn: ({ signal }) => api<Guide>(path, signal) })
-  const sourceName = (s: Source) => s.layer === "contact" ? phrasing("Only for them", "只对 TA") : s.layer === "global" || s.layer === "a2h" ? s.name || phrasing(...layerNames[s.layer]) : `${phrasing(...(layerNames[s.layer] ?? [s.layer, s.layer]))} · ${s.name}`
-  return <section className="panel keep-in-mind" aria-labelledby="keep-in-mind">
-    <h3 id="keep-in-mind">{kind === "groups" ? phrasing("Keep in mind in this chat", "在这个群里说话要注意") : phrasing(`Keep in mind with ${name}`, `跟${name}说话要注意`)}</h3>
-    {guide.data && <div className="about-switch" role="group" aria-label={phrasing("What it's about", "要说的事")}>
-      <span className="muted">{phrasing("What it's about", "要说的事")}</span>
-      <button type="button" className="chip" aria-pressed={!about} onClick={() => onAbout("")}>{phrasing("Anything", "随便说说")}</button>
-      {guide.data.abouts.map((a) => <button type="button" key={a.id} className="chip" aria-pressed={about === a.id} onClick={() => onAbout(a.id)}>{a.name}</button>)}
-    </div>}
-    {guide.error != null && <div className="plain-row"><ErrorNotice error={guide.error} /></div>}
-    {guide.data && <ol className="guide-lines">{guide.data.lines.map((line) => <li key={line.text}>
-      <details><summary><span>{line.text}</span></summary>
-        <p className="muted">{phrasing("Why: ", "为什么：")}{[...new Set(line.why.map((w) => sourceName(w.source)))].join(phrasing("; ", "；"))}</p></details>
-    </li>)}</ol>}
-  </section>
 }
 
 /** Who judged tone, from judged_by: model:<id>, decision:<id>, command:<name>, subagent, agent_self or none. */
@@ -104,8 +83,10 @@ export function Findings({ text, checks, judge }: { text: string; checks: CheckI
 }
 
 /** Try a message: hard rules answer at once; the judge's answer replaces it when it comes back. */
-export function TryMessageLive({ to, name, about, judge }: { to: string; name: string; about: string; judge?: JudgeSettings }) {
+export function TryMessageLive({ to, name, judge }: { to: string; name: string; judge?: JudgeSettings }) {
   const { phrasing } = useStrings()
+  const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: ({ signal }) => api<Named[]>("scenarios", signal) })
+  const [about, setAbout] = useState("")
   const [text, setText] = useState("")
   const [hard, setHard] = useState<Report>()
   const [full, setFull] = useState<Report>()
@@ -144,7 +125,9 @@ export function TryMessageLive({ to, name, about, judge }: { to: string; name: s
   const why = report?.judge_error?.code
   const s = report?.summary
   return <section className="panel try-message" aria-labelledby="try-message">
-    <h3 id="try-message">{phrasing("Try a message", "试写一条")}<span className="muted">{phrasing(`to ${name}`, `给${name}`)}</span></h3>
+    <h3 id="try-message">{phrasing("Try a message", "试写一条")}<span className="muted">{phrasing(`to ${name}`, `给${name}`)}</span>
+      <span className="ml-auto"><ContextSelect compact label={phrasing("What it's about", "要说的事")} empty={phrasing("Anything", "随便说说")} value={about}
+        choices={(scenarios.data ?? []).map(({ id, name }) => ({ id, name }))} onChange={setAbout} /></span></h3>
     <div className="plain-row"><textarea aria-label={phrasing("Your message", "要发的话")} rows={3} value={text}
       placeholder={phrasing("Paste or write a message to see whether it can go out.", "贴一段话，看能不能发。")} onChange={(e) => setText(e.target.value)} /></div>
     {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}

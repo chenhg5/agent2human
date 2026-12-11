@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { BookText, Inbox, MessageSquare, Monitor, Moon, Search, Settings, Sun, Users } from "lucide-react"
+import { BookText, Inbox, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Search, Settings, Sun, Users } from "lucide-react"
 import { api, type MessageFlag, type Platform, type Policy, type SetupView, type Sensitivity } from "../api"
 import { useStrings } from "../strings"
 import { LanguageMenu, type Language } from "../components/language"
 import { Button } from "../components/ui"
+import { useRemembered } from "../components/split"
+import { Modal } from "./manage"
 import { Logo } from "../brand/logo"
 import { PeopleLive } from "./people-live"
 import { RulesLive } from "./rules-live"
@@ -13,9 +15,9 @@ import { InboxLive, JudgeSettingsLive, MessagesLive } from "./check-live"
 import { useSetup } from "./live"
 import { usePendingApprovals } from "./approvals"
 
-type Page = "inbox" | "people" | "rules" | "messages" | "settings"
+type Page = "inbox" | "people" | "rules" | "messages"
 type Theme = "system" | "light" | "dark"
-const pages = ["inbox", "people", "rules", "messages", "settings"] as const
+const pages = ["inbox", "people", "rules", "messages"] as const
 const nav: { id: Page; icon: typeof Inbox; label: [string, string] }[] = [
   { id: "inbox", icon: Inbox, label: ["To do", "待处理"] },
   { id: "people", icon: Users, label: ["People", "人"] },
@@ -27,7 +29,6 @@ const subtitles: Record<Page, [string, string]> = {
   people: ["Who you talk to, and what to keep in mind with each", "你跟谁打交道，跟每个人说话要注意什么"],
   rules: ["What the agent always follows", "agent 一直遵守的规矩"],
   messages: ["What the agent sent for you", "agent 替你发了什么"],
-  settings: ["Checking model, language and appearance", "检查模型、语言和外观"],
 }
 
 function readPage(): Page {
@@ -39,6 +40,8 @@ function readPage(): Page {
   }
   return pages.find((p) => location.hash.slice(1).split("/")[0] === p) ?? "inbox"
 }
+// #settings opens the settings dialog over the page you were on.
+const wantsSettings = () => location.hash === "#settings"
 const readSubject = () => decodeURIComponent(location.hash.split("/").slice(1).join("/"))
 
 // A development build reports `git describe` output (v0.4.0-12-gabc1234-dirty); show the release it builds on.
@@ -56,35 +59,46 @@ export function App({ language, changeLanguage, theme, setTheme }: {
   const [subject, setSubject] = useState(readSubject)
   const [searching, setSearching] = useState(false)
   const [languageOpen, setLanguageOpen] = useState(false)
+  const [settings, setSettings] = useState(wantsSettings)
+  const [folded, setFolded] = useRemembered("a2h-sidebar-folded", false)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setSearching((open) => !open) }
     }
-    const onHash = () => { setPage(readPage()); setSubject(readSubject()) }
+    const onHash = () => {
+      if (wantsSettings()) { setSettings(true); history.replaceState(null, "", `#${pageHash.current}`); return }
+      setSettings(false); setPage(readPage()); setSubject(readSubject())
+    }
+    if (wantsSettings()) history.replaceState(null, "", "#inbox")
     addEventListener("keydown", onKey)
     addEventListener("hashchange", onHash)
     return () => { removeEventListener("keydown", onKey); removeEventListener("hashchange", onHash) }
   }, [])
+  const pageHash = useRef("inbox")
+  pageHash.current = subject ? `${page}/${subject}` : page
   const go = (hash: string) => { location.hash = hash }
-  const title = page === "settings" ? phrasing("Settings", "设置") : phrasing(...nav.find((n) => n.id === page)!.label)
+  const title = phrasing(...nav.find((n) => n.id === page)!.label)
   useEffect(() => { document.title = `${title} · agent2human` }, [title])
   const lang = chinese ? "zh" : "en"
   const platforms = useQuery({ queryKey: [`platforms?lang=${lang}`], queryFn: ({ signal }) => api<Platform[]>(`platforms?lang=${lang}`, signal) })
   const info = useQuery({ queryKey: ["policy/version"], queryFn: ({ signal }) => api<Policy>("policy/version", signal) })
   const waiting = useWaitingCount()
-  return <div className="app-shell">
+  const version = shortVersion(info.data?.app_version)
+  return <div className={`app-shell ${folded ? "sidebar-folded" : ""}`}>
     <a className="skip" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById("main-content")?.focus() }}>{t("skip")}</a>
     <aside className="sidebar">
-      <div className="brand"><Logo className="brand-logo" /><b>agent2human</b></div>
+      <div className="brand"><Logo className="brand-logo" /><b>agent2human</b>
+        <Button className="icon-button fold-sidebar" aria-label={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")}
+          title={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+          {folded ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</Button></div>
       <nav aria-label={phrasing("Pages", "页面")}>
-        {nav.map(({ id, icon: Icon, label }) => <a key={id} className="navigation" href={`#${id}`} aria-current={page === id ? "page" : undefined}>
-          <Icon size={16} />{phrasing(...label)}{id === "inbox" && waiting > 0 && <span className="nav-count">{waiting}</span>}
+        {nav.map(({ id, icon: Icon, label }) => <a key={id} className="navigation" href={`#${id}`} aria-current={page === id ? "page" : undefined} title={folded ? phrasing(...label) : undefined}>
+          <Icon size={16} /><span className="nav-label">{phrasing(...label)}</span>{id === "inbox" && waiting > 0 && <span className="nav-count">{waiting}</span>}
         </a>)}
       </nav>
-      <div className="sidebar-bottom proto-bottom">
-        <a className="navigation" href="#settings" aria-current={page === "settings" ? "page" : undefined}><Settings size={16} />{phrasing("Settings", "设置")}</a>
-        <span className="app-version" title={[info.data?.app_version, info.data?.policy_version && `${t("policyVersion")} ${info.data.policy_version}`, info.data?.database].filter(Boolean).join("\n") || undefined}>
-          a2h <code>{shortVersion(info.data?.app_version)}</code></span>
+      <div className="sidebar-bottom one-line">
+        <button type="button" className="navigation" aria-haspopup="dialog" onClick={() => setSettings(true)} title={folded ? phrasing("Settings", "设置") : undefined}>
+          <Settings size={16} /><span className="nav-label">{phrasing("Settings", "设置")}</span></button>
       </div>
     </aside>
     <main id="main-content" tabIndex={-1}>
@@ -96,17 +110,22 @@ export function App({ language, changeLanguage, theme, setTheme }: {
       <div className="page-content">
         {page === "inbox" && <InboxLive go={go} />}
         {page === "people" && <PeopleLive current={subject} onSelect={(id) => go(id ? `people/${id}` : "people")} platforms={platforms.data ?? []} />}
-        {page === "rules" && <RulesLive key={subject} initial={subject.includes(":") || subject === "global" ? subject : undefined} extra={<MoreRules />} />}
+        {page === "rules" && <RulesLive key={subject} initial={subject.includes(":") || subject.startsWith("global") ? subject : undefined} extra={<MoreRules />} />}
         {page === "messages" && <MessagesLive current={subject} onSelect={(id) => go(`messages/${id}`)} platforms={platforms.data ?? []} />}
-        {page === "settings" && <div className="proto-page settings-page">
-          <JudgeSettingsLive />
-          <section className="panel" aria-labelledby="look"><h3 id="look">{phrasing("Language and appearance", "语言和外观")}</h3>
-            <div className="kv"><span>{phrasing("Language", "语言")}</span><LanguageMenu value={language} open={languageOpen} onOpenChange={setLanguageOpen} onChange={changeLanguage} /></div>
-            <div className="kv"><span>{phrasing("Appearance", "外观")}</span><ThemeSwitch theme={theme} setTheme={setTheme} /></div>
-          </section>
-        </div>}
       </div>
     </main>
+    <Modal open={settings} onOpenChange={setSettings} className="settings-dialog" title={phrasing("Settings", "设置")} footer={<Button className="primary" onClick={() => setSettings(false)}>{phrasing("Done", "完成")}</Button>}>
+      <JudgeSettingsLive />
+      <section className="panel" aria-labelledby="look"><h3 id="look">{phrasing("Language and appearance", "语言和外观")}</h3>
+        <div className="kv"><span>{phrasing("Language", "语言")}</span><LanguageMenu value={language} open={languageOpen} onOpenChange={setLanguageOpen} onChange={changeLanguage} /></div>
+        <div className="kv"><span>{phrasing("Appearance", "外观")}</span><ThemeSwitch theme={theme} setTheme={setTheme} /></div>
+      </section>
+      <section className="panel" aria-labelledby="about"><h3 id="about">{phrasing("About", "关于")}</h3>
+        <div className="about-row"><span>{phrasing("Version", "版本")}</span><code title={info.data?.app_version}>a2h {version}</code></div>
+        {info.data?.policy_version && <div className="about-row"><span>{t("policyVersion")}</span><code>{info.data.policy_version}</code></div>}
+        {info.data?.database && <div className="about-row"><span>{phrasing("Database", "数据库")}</span><code>{info.data.database}</code></div>}
+      </section>
+    </Modal>
     <SearchDialog open={searching} onOpenChange={setSearching} go={go} />
   </div>
 }

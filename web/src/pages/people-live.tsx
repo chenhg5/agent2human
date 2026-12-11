@@ -7,13 +7,14 @@ import { Check, CircleCheck, Pencil, Plus, Star, Tag as TagIcon, Trash2, UserPlu
 import { api, type Account, type Contact, type Group, type Platform, type SetupView } from "../api"
 import { familiarityName, useStrings } from "../strings"
 import { Avatar, avatarURL, Button, ContextSelect, GuessMark, Panel, SearchField } from "../components/ui"
+import { SplitView } from "../components/split"
 import { ErrorNotice, type Catalog } from "../components/common"
 import { ContactEditor } from "../components/contact-edit"
 import { fieldLabel } from "../components/accounts"
 import { Modal } from "./manage"
 import { AllRulesLive, ScopeRules } from "./rules-live"
 import { useContacts, useGroups, useRoles, useTags, useRefresh, useSetup, write } from "./live"
-import { KeepInMindLive, TryMessageLive, useJudge } from "./check-live"
+import { TryMessageLive, useJudge } from "./check-live"
 
 
 export function PeopleLive({ current, onSelect, platforms }: { current: string; onSelect: (id: string) => void; platforms: Platform[] }) {
@@ -39,16 +40,18 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
   const catalog: Catalog = { contacts: contacts.data, groups: groups.data, roles: roles.data, scenarios: [], channels: [] }
   const toggle = (id: string) => setSelected((before) => before.includes(id) ? before.filter((x) => x !== id) : [...before, id])
   const unconfirmed = contacts.data.filter((c) => !c.confirmed_by_user).length
-  return <div className="contacts-view">
-    <div className="contact-list">
+  return <SplitView id="people" list={(fold) => <div className="contact-list">
       <div className="list-header">
-        <SearchField label={phrasing("Search people and chats", "搜索人和群")} value={query} onChange={setQuery} />
+        <div className="list-top">
+          <SearchField label={phrasing("Search people and chats", "搜索人和群")} value={query} onChange={setQuery} />
+          <Button className="icon-button" aria-label={phrasing("New contact", "新建联系人")} title={phrasing("New contact", "新建联系人")} onClick={() => setCreating(true)}><UserPlus size={16} /></Button>
+          {fold}
+        </div>
         <div className="people-filters" role="group" aria-label={phrasing("Filter", "筛选")}>
-          <ContextSelect label={phrasing("Role", "角色")} empty={phrasing("Any", "全部")} value={filter.role} choices={roles.data.map(({ id, name }) => ({ id, name }))} onChange={(role) => setFilter({ ...filter, role })} />
-          <ContextSelect label={phrasing("Tag", "标签")} empty={phrasing("Any", "全部")} value={filter.tag} choices={(tags.data ?? []).map(({ name }) => ({ id: name, name }))} onChange={(tag) => setFilter({ ...filter, tag })} />
-          <ContextSelect label={phrasing("Channel", "渠道")} empty={phrasing("Any", "全部")} value={filter.channel} choices={channels.map((id) => ({ id, name: platforms.find((p) => p.id === id)?.name ?? id }))} onChange={(channel) => setFilter({ ...filter, channel })} />
+          <ContextSelect compact label={phrasing("Role", "角色")} empty={phrasing("Any role", "全部角色")} value={filter.role} choices={roles.data.map(({ id, name }) => ({ id, name }))} onChange={(role) => setFilter({ ...filter, role })} />
+          <ContextSelect compact label={phrasing("Tag", "标签")} empty={phrasing("Any tag", "全部标签")} value={filter.tag} choices={(tags.data ?? []).map(({ name }) => ({ id: name, name }))} onChange={(tag) => setFilter({ ...filter, tag })} />
+          <ContextSelect compact label={phrasing("Channel", "渠道")} empty={phrasing("Any channel", "全部渠道")} value={filter.channel} choices={channels.map((id) => ({ id, name: platforms.find((p) => p.id === id)?.name ?? id }))} onChange={(channel) => setFilter({ ...filter, channel })} />
           {unconfirmed > 0 && <Button className="filter-button" aria-pressed={filter.unconfirmed} onClick={() => setFilter({ ...filter, unconfirmed: !filter.unconfirmed })}>{phrasing("Unconfirmed", "未确认")} {unconfirmed}</Button>}
-          <Button className="icon-button ml-auto" aria-label={phrasing("New contact", "新建联系人")} title={phrasing("New contact", "新建联系人")} onClick={() => setCreating(true)}><UserPlus size={16} /></Button>
         </div>
       </div>
       <SetupBanner />
@@ -72,12 +75,12 @@ export function PeopleLive({ current, onSelect, platforms }: { current: string; 
         </section>}
         {!people.length && !chats.length && <p className="muted px-3 py-4">{phrasing("Nobody matches.", "没有符合的人。")}</p>}
       </div>
-    </div>
+    </div>}>
     {active ? <PersonLive key={active.id} contact={active} catalog={catalog} platforms={platforms} onGone={() => onSelect("")} />
       : activeGroup ? <GroupLive key={activeGroup.id} group={activeGroup} catalog={catalog} onPerson={onSelect} />
       : <p className="content-state muted">{phrasing("No contacts yet. Add one, or ask the agent to run setup.", "还没有联系人。新建一个，或者让 agent 做一次 setup。")}</p>}
     {creating && <NewContactLive roles={catalog.roles} platforms={platforms} onClose={(id) => { setCreating(false); if (id) onSelect(id) }} />}
-  </div>
+  </SplitView>
 }
 
 /** While setup waits for the user: what it imported, and Confirm all (the agent is waiting on it). */
@@ -127,14 +130,14 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
   const client = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [about, setAbout] = useState("")
   const judge = useJudge()
   const roleName = (id?: string) => catalog.roles.find((r) => r.id === id)?.name ?? id ?? ""
   const guessed = contact.guessed ?? {}
   const signed = (contact.knobs?.identity as { mode?: string } | undefined)?.mode === "as_user"
   const confirm = async () => { await api(`contacts/${encodeURIComponent(contact.id)}/confirm`, undefined, undefined, "POST"); await client.invalidateQueries() }
-  const fact = (label: string, value: string, field?: string) => <div className="person-fact"><span>{label}</span><b>{value || "—"}</b>
-    {field && guessed[field] && <GuessMark evidence={contact.evidence} />}</div>
+  const fact = (label: string, value: string, field?: string) => <button type="button" className="person-fact" onClick={() => setEditing(true)}
+    aria-label={phrasing(`${label}: ${value || "—"}. Edit`, `${label}：${value || "—"}，点击修改`)}><span>{label}</span><b>{value || "—"}</b>
+    {field && guessed[field] && <GuessMark evidence={contact.evidence} />}<Pencil size={11} className="fact-edit" aria-hidden="true" /></button>
   return <article className="contact-detail person-page">
     <header className="contact-header">
       <Avatar name={contact.name} large src={avatarURL(contact.id, contact.has_avatar)} />
@@ -152,9 +155,8 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
       </div>
       {Object.keys(guessed).length > 0 && <div className="guess-banner"><div><b>{phrasing("Some of this was guessed by setup", "部分信息是 setup 推测的")}</b>
         <ul>{contact.evidence?.map((e) => <li key={e}>{e}</li>)}</ul></div><Button onClick={() => void confirm()}><Check size={14} />{phrasing("Looks right", "没问题")}</Button></div>}
-      <KeepInMindLive kind="people" id={contact.id} name={contact.name} about={about} onAbout={setAbout} />
       <AllRulesLive id={contact.id} name={contact.name} />
-      <TryMessageLive to={contact.id} name={contact.name} about={about} judge={judge.data} />
+      <TryMessageLive to={contact.id} name={contact.name} judge={judge.data} />
       <div className="person-more">
         <AccountsLive owner={contact} platforms={platforms} />
         <Panel title={phrasing("Chats", "所在的群")}>{contact.groups.map((g) => <p className="plain-row" key={g.group}>{g.name}{g.key && <small className="chip ml-2">{t("keyMember")}</small>}</p>)}
@@ -276,16 +278,14 @@ function GroupLive({ group, catalog, onPerson }: { group: Group; catalog: Catalo
   const base = `groups/${encodeURIComponent(group.id)}/members`
   const run = async (fn: () => Promise<unknown>) => { setError(undefined); try { await fn(); await refresh() } catch (e) { setError(e) } }
   const outside = catalog.contacts.filter((c) => !group.members.some((m) => m.contact === c.id))
-  const [about, setAbout] = useState("")
   const judge = useJudge()
   return <article className="contact-detail person-page">
     <header className="contact-header"><span className="avatar big" aria-hidden="true">#</span>
       <div><h2>{group.name}</h2><p>{[t(group.kind), group.purpose].filter(Boolean).join(" · ")}</p></div></header>
     <div className="person-facts"><div className="person-fact"><span>{phrasing("How much it may know", "能知道到哪一级")}</span><b>{t(group.clearance)}</b></div>
       <div className="person-fact"><span>{phrasing("Members", "成员")}</span><b>{group.members.length}</b></div></div>
-    <KeepInMindLive kind="groups" id={group.id} name={group.name} about={about} onAbout={setAbout} />
     <ScopeRules scope={`group:${group.id}`} title={phrasing("Rules in this chat", "在这个群里的规矩")} />
-    <TryMessageLive to={group.id} name={group.name} about={about} judge={judge.data} />
+    <TryMessageLive to={group.id} name={group.name} judge={judge.data} />
     <Panel title={phrasing("Members", "成员")}>
       {group.members.map((m) => <div className="kv" key={m.contact}>
         <a href={`#people/${m.contact}`} className="directory-link" onClick={(e) => { e.preventDefault(); onPerson(m.contact) }}>{m.name}</a>

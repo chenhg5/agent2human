@@ -1,8 +1,9 @@
 // "Rules" on the real API (docs/api.md): a person's rules by source, rules by layer,
 // the rule form with its impact preview, and tags.
-import { useEffect, useState, type ReactNode } from "react"
-import { Pencil, Plus, RotateCcw, Tag as TagIcon, Trash2 } from "lucide-react"
-import { useStrings } from "../strings"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { ArrowUpRight, Pencil, Plus, RotateCcw, Tag as TagIcon, Trash2 } from "lucide-react"
+import { familiarityName, useStrings } from "../strings"
+import { SplitView } from "../components/split"
 import { Button, ContextSelect, Fold, Panel } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { Modal } from "./manage"
@@ -15,6 +16,7 @@ const kindClass: Record<Kind, string> = { must: "must", should: "better", avoid:
 const layerNames: Record<string, [string, string]> = {
   global: ["Everyone", "所有人"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
   a2h: ["Built in", "a2h 内置"], locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], attr: ["Attribute", "属性"],
+  scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
 }
 const mainLayers = ["a2h", "global", "role", "tag", "group", "contact"]
 
@@ -36,62 +38,101 @@ const hiddenSettings = ["clearance", "language", "timing.timezone", "honorific"]
 /** A person's whole rule set, grouped by where each rule comes from. */
 export function AllRulesLive({ id, name }: { id: string; name: string }) {
   const { phrasing } = useStrings()
-  const sourceName = (source: Source) => source.layer === "contact" ? phrasing("Only for them", "只对 TA")
-    : source.layer === "global" ? source.name : `${phrasing(...(layerNames[source.layer] ?? [source.layer, source.layer]))} · ${source.name}`
   const data = usePersonRules(id)
   const refresh = useRefresh()
   const [adding, setAdding] = useState<string>()
+  const [editing, setEditing] = useState<RuleView>()
   const [error, setError] = useState<unknown>()
   if (data.error) return <ErrorNotice error={data.error} />
   if (!data.data) return null
-  const { rules, sources, knobs } = data.data
+  const { rules, sources } = data.data
+  const groupOf = (r: (typeof rules)[number]) => (r.only_in ?? r.rule.source).scope
   const scopes = [...sources.map((s) => s.source), ...rules.map((r) => r.only_in ?? r.rule.source)]
     .filter((s, i, all) => all.findIndex((x) => x.scope === s.scope) === i)
-  const groupOf = (r: (typeof rules)[number]) => (r.only_in ?? r.rule.source).scope
-  const ordered = [...scopes].sort((a, b) => mainLayers.indexOf(a.layer) - mainLayers.indexOf(b.layer))
-  const main = ordered.filter((s) => mainLayers.includes(s.layer))
-  const more = ordered.filter((s) => !mainLayers.includes(s.layer) && rules.some((r) => groupOf(r) === s.scope))
-  if (!main.some((s) => s.layer === "contact")) main.push({ layer: "contact", id, scope: `contact:${id}`, name })
+    .filter((s) => mainLayers.includes(s.layer) || rules.some((r) => groupOf(r) === s.scope))
+    .sort((a, b) => layerOrder.indexOf(a.layer) - layerOrder.indexOf(b.layer))
+  if (!scopes.some((s) => s.layer === "contact")) scopes.push({ layer: "contact", id, scope: `contact:${id}`, name })
   const toggle = (rule: RuleView, on: boolean) => {
     setError(undefined)
     write(`people/${encodeURIComponent(id)}/rules/${encodeURIComponent(rule.id)}/off`, on ? "DELETE" : "POST").then(() => refresh(), setError)
   }
   const block = (source: Source) => {
     const list = rules.filter((r) => groupOf(r) === source.scope)
-    const editable = source.layer !== "a2h" && source.layer !== "locale" && source.layer !== "familiarity" && source.layer !== "attr"
+    const own = source.layer === "contact"
+    const fixed = source.layer === "a2h"
     return <div className="rule-source-group" key={source.scope}>
-      <div className="rule-source-head"><SourceLabel source={source} />
+      <div className="rule-source-head">
+        {fixed || own ? <span className="source-link static"><SourceLabel source={source} /></span>
+          : <a className="source-link" href={`#rules/${encodeURIComponent(source.scope)}`} title={phrasing("Open where these rules are kept", "去这一层看和改")}><SourceLabel source={source} /><ArrowUpRight size={12} /></a>}
         {list[0]?.only_in && <small className="muted">{phrasing("only when writing in this chat", "只在这个群里说话时适用")}</small>}
-        {editable && <Button className="subtle ml-auto" onClick={() => setAdding(source.scope)}><Plus size={13} />{phrasing("Add", "加一条")}</Button>}</div>
-      {list.map(({ rule, status, by }) => <div className={`rule-row ${status}`} key={rule.id}>
-        <KindTag kind={rule.kind} /><span>{rule.text}{rule.why && <small className="rule-why"> · {rule.why}</small>}</span>
-        {status === "overridden" && <small>{by ? phrasing(`Turned off by ${by.name}`, `被「${by.name}」关掉了`) : phrasing("Overridden", "被覆盖")}</small>}
-        {status === "off" && <><small className="off-mark">{phrasing("Turned off for them", "对 TA 关掉了")}</small>
-          <Button className="subtle" onClick={() => toggle(rule, true)}><RotateCcw size={12} />{phrasing("Turn back on", "恢复")}</Button></>}
-        {status === "active" && rule.can_turn_off && source.layer !== "contact" && <Button className="subtle rule-off" onClick={() => toggle(rule, false)}>{phrasing("Turn off for them", "对 TA 关掉")}</Button>}
-      </div>)}
+        {derived.includes(source.layer) && <small className="muted">{phrasing("follows from their facts; change those with Edit", "跟着 TA 的资料带出来；改资料点「编辑」")}</small>}
+        {fixed && <small className="muted">{phrasing("always on", "一直生效")}</small>}
+        {!fixed && <Button className="subtle ml-auto" onClick={() => setAdding(source.scope)}><Plus size={13} />{phrasing("Add", "加一条")}</Button>}</div>
+      {list.map(({ rule, status, by }) => {
+        const text = <><KindTag kind={rule.kind} /><span className="rule-text">{rule.text}{rule.why && <small className="rule-why"> · {rule.why}</small>}</span></>
+        return <div className={`rule-row ${status}`} key={rule.id}>
+          {fixed ? <span className="rule-open static">{text}</span>
+            : own ? <button type="button" className="rule-open" onClick={() => setEditing(rule)} aria-label={phrasing(`Edit: ${rule.text}`, `改：${rule.text}`)}>{text}<Pencil size={12} className="rule-open-icon" /></button>
+            : <a className="rule-open" href={`#rules/${encodeURIComponent(source.scope)}/${encodeURIComponent(rule.id)}`} title={phrasing("Open where this rule is kept", "去改这条规矩")}>{text}<ArrowUpRight size={12} className="rule-open-icon" /></a>}
+          {status === "overridden" && <small>{by ? phrasing(`Turned off by ${by.name}`, `被「${by.name}」关掉了`) : phrasing("Overridden", "被覆盖")}</small>}
+          {status === "off" && <><small className="off-mark">{phrasing("Turned off for them", "对 TA 关掉了")}</small>
+            <Button className="subtle" onClick={() => toggle(rule, true)}><RotateCcw size={12} />{phrasing("Turn back on", "恢复")}</Button></>}
+          {status === "active" && rule.can_turn_off && !own && <Button className="subtle rule-off" onClick={() => toggle(rule, false)}>{phrasing("Turn off for them", "对 TA 关掉")}</Button>}
+        </div>
+      })}
       {!list.length && <p className="rule-row muted">{phrasing("Nothing here yet.", "还没有。")}</p>}
     </div>
   }
-  return <section className="panel all-rules" aria-labelledby="all-rules">
-    <h3 id="all-rules">{phrasing(`All rules for ${name}`, `${name}的全部规矩`)}<span className="muted">{phrasing("by where they come from", "按来源")}</span></h3>
-    {main.map(block)}
-    {more.length > 0 && <Fold className="rules-more" title={phrasing("More: language, familiarity", "更多：语言、熟悉程度")}>{more.map(block)}</Fold>}
-    {knobs.length > 0 && <div className="rule-source-group"><div className="rule-source-head"><b>{phrasing("Settings", "设置")}</b></div>
-      {knobs.filter((k) => !hiddenSettings.includes(k.path)).map((k) => <SettingRow key={k.path} setting={k} sourceName={sourceName} />)}</div>}
-    {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
+  return <>
+    <section className="panel all-rules" aria-labelledby="all-rules">
+      <h3 id="all-rules">{phrasing(`Rules for ${name}`, `${name}的规矩`)}<span className="muted">{phrasing("by where they come from; click one to change it", "按来源；点一条去改")}</span></h3>
+      {scopes.map(block)}
+      {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
+    </section>
+    <HowToWrite id={id} name={name} knobs={data.data.knobs} />
     {adding && <RuleDialog scope={adding} onClose={() => setAdding(undefined)} />}
+    {editing && <RuleDialog scope={editing.scope} rule={editing} onClose={() => setEditing(undefined)} />}
+  </>
+}
+// Rules that come with a person's facts (language, familiarity, attributes) rather than a layer you pick.
+const derived = ["locale", "familiarity", "attr"]
+const layerOrder = ["a2h", "global", "locale", "familiarity", "attr", "role", "tag", "group", "contact"]
+
+/** How to write to them: each setting in effect, where it comes from, and a way to change it. */
+function HowToWrite({ id, name, knobs }: { id: string; name: string; knobs: PersonRulesKnob[] }) {
+  const { phrasing } = useStrings()
+  const [editing, setEditing] = useState<PersonRulesKnob>()
+  const shown = knobs.filter((k) => !hiddenSettings.includes(k.path))
+  if (!shown.length) return null
+  return <section className="panel how-to-write" aria-labelledby="how-to-write">
+    <h3 id="how-to-write">{phrasing("How to write to them", "说话方式")}<span className="muted">{phrasing("click one to change it", "点一项改")}</span></h3>
+    {shown.map((k) => <SettingRow key={k.path} setting={k} onEdit={() => setEditing(k)} />)}
+    {editing && <SettingDialog contact={id} name={name} setting={editing} onClose={() => setEditing(undefined)} />}
   </section>
 }
 
+function useSourceName() {
+  const { phrasing } = useStrings()
+  return (source: Source) => source.layer === "contact" ? phrasing("Only for them", "只对 TA")
+    : source.layer === "global" ? source.name || phrasing("Everyone", "所有人") : `${phrasing(...(layerNames[source.layer] ?? [source.layer, source.layer]))} · ${source.name}`
+}
+
+function useSettingValue(path: string) {
+  const { settingValue } = useStrings()
+  return (v: unknown) => v === undefined || v === null ? "—" : typeof v === "number" && scaled.includes(path) ? `${v} / 5` : settingValue(v as never)
+}
+
 /** One setting: the value in effect and where it comes from; the wider layers it overrides fold away. */
-function SettingRow({ setting, sourceName }: { setting: PersonRulesKnob; sourceName: (s: Source) => string }) {
-  const { phrasing, settingName, settingValue } = useStrings()
+function SettingRow({ setting, onEdit }: { setting: PersonRulesKnob; onEdit: () => void }) {
+  const { phrasing, settingName } = useStrings()
+  const sourceName = useSourceName()
+  const value = useSettingValue(setting.path)
   const [open, setOpen] = useState(false)
-  const value = (v: unknown) => typeof v === "number" && scaled.includes(setting.path) ? `${v} / 5` : settingValue(v as never)
   const overridden = [...(setting.overridden ?? [])].reverse() // narrowest first, as they were overridden
   return <div className="setting-row">
-    <div className="kv"><span title={setting.path}>{settingName(setting.path)}</span><b>{value(setting.value)}</b>
+    <div className="kv">
+      <button type="button" className="setting-open" onClick={onEdit} aria-label={phrasing(`Change ${settingName(setting.path)}`, `改「${settingName(setting.path)}」`)}>
+        <span title={setting.path}>{settingName(setting.path)}</span><b>{value(setting.value)}</b><Pencil size={12} className="rule-open-icon" /></button>
       <span className="setting-source"><small className="muted">{sourceName(setting.source)}</small>
         {overridden.length > 0 && <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen(!open)}>
           {phrasing(`overrides ${overridden.length} ${overridden.length === 1 ? "layer" : "layers"}`, `覆盖了 ${overridden.length} 层`)}</button>}</span></div>
@@ -100,6 +141,57 @@ function SettingRow({ setting, sourceName }: { setting: PersonRulesKnob; sourceN
 }
 const scaled = ["formality", "directness", "warmth"]
 type PersonRulesKnob = { path: string; value: unknown; source: Source; overridden?: { value: unknown; source: Source }[] }
+
+// The choices of each setting (docs/policy.md, knobs); anything else is typed in.
+const settingChoices: Record<string, string[]> = {
+  formality: ["1", "2", "3", "4", "5"], directness: ["1", "2", "3", "4", "5"], warmth: ["1", "2", "3", "4", "5"],
+  "length.level": ["very_short", "short", "medium", "long"], structure: ["conclusion_first", "context_first", "bullets"],
+  emoji: ["none", "few", "free"], ask_style: ["options", "open"], language: ["zh", "en", "mixed"],
+}
+const numeric = ["formality", "directness", "warmth", "length.max_chars", "length.max_lines", "timing.cooldown_minutes"]
+
+/** Change one setting, for this person alone or on the layer it comes from. */
+function SettingDialog({ contact, name, setting, onClose }: { contact: string; name: string; setting: PersonRulesKnob; onClose: () => void }) {
+  const { phrasing, settingName, settingValue } = useStrings()
+  const sourceName = useSourceName()
+  const show = useSettingValue(setting.path)
+  const refresh = useRefresh()
+  const own = `contact:${contact}`
+  const layers = [setting.source, ...(setting.overridden ?? []).map((o) => o.source)]
+    .filter((s, i, all) => all.findIndex((x) => x.scope === s.scope) === i && !["a2h", "familiarity", "attr"].includes(s.layer))
+  const targets = [{ scope: own, label: phrasing(`Only for ${name}`, `只对${name}`) },
+    ...layers.filter((s) => s.scope !== own).map((s) => ({ scope: s.scope, label: sourceName(s) }))]
+  const [scope, setScope] = useState(own)
+  const [value, setValue] = useState(String(setting.value ?? ""))
+  const [error, setError] = useState<unknown>()
+  const members = useMembers(scope === own ? "" : scope)
+  const patch = (v: unknown) => setting.path.split(".").reduceRight<unknown>((inner, key) => ({ [key]: inner }), v)
+  const save = async (v: unknown, target = scope) => {
+    setError(undefined)
+    try { await write(`layers/${encodeURIComponent(target)}/knobs`, "PATCH", patch(v)); await refresh(); onClose() } catch (e) { setError(e) }
+  }
+  const parsed = numeric.includes(setting.path) ? Number(value) : value
+  const choices = settingChoices[setting.path]
+  const ownValue = setting.source.scope === own
+  return <Modal open onOpenChange={(o) => !o && onClose()} title={phrasing(`Change ${settingName(setting.path)}`, `改「${settingName(setting.path)}」`)} footer={<>
+    {ownValue && <Button className="subtle mr-auto" onClick={() => void save(null, own)}>{phrasing("Stop overriding for them", "不再单独给 TA 设")}</Button>}
+    <Button onClick={onClose}>{phrasing("Cancel", "取消")}</Button>
+    <Button className="primary" disabled={value.trim() === "" || (numeric.includes(setting.path) && Number.isNaN(parsed))} onClick={() => void save(parsed)}>{phrasing("Save", "保存")}</Button></>}>
+    <p className="muted">{phrasing(`Now ${show(setting.value)}, from ${sourceName(setting.source)}.`, `现在是「${show(setting.value)}」，来自「${sourceName(setting.source)}」。`)}</p>
+    <div className="edit-field"><span>{phrasing("Change it for", "改在哪")}</span>
+      <div className="segments" role="group" aria-label={phrasing("Change it for", "改在哪")}>
+        {targets.map((t) => <Button key={t.scope} aria-pressed={scope === t.scope} onClick={() => setScope(t.scope)}>{t.label}</Button>)}</div></div>
+    <label className="edit-field"><span>{phrasing("New value", "改成")}</span>
+      {choices ? <select value={value} onChange={(e) => setValue(e.target.value)} className="setting-select">
+        {!choices.includes(value) && <option value={value}>{value || "—"}</option>}
+        {choices.map((c) => <option key={c} value={c}>{scaled.includes(setting.path) ? `${c} / 5` : settingValue(c as never)}</option>)}</select>
+        : <input value={value} inputMode={numeric.includes(setting.path) ? "numeric" : undefined} onChange={(e) => setValue(e.target.value)} />}</label>
+    {scope !== own && members.data && <div className="notice impact" role="note"><div>
+      <b>{phrasing(`Affects ${members.data.count} ${members.data.count === 1 ? "person" : "people"}`, `会影响 ${members.data.count} 个人`)}</b>
+      <div>{members.data.members.map((m) => m.name).join(phrasing(", ", "、"))}</div></div></div>}
+    {error != null && <ErrorNotice error={error} />}
+  </Modal>
+}
 
 /** Add or edit a rule: one sentence, a kind, where it applies, an optional why. */
 export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: RuleView; onClose: () => void }) {
@@ -139,16 +231,18 @@ export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: Rul
 }
 
 /** One scope's rules with add, edit and delete (built-in rules are read only). */
-export function ScopeRules({ scope, title, action }: { scope: string; title: ReactNode; action?: ReactNode }) {
+export function ScopeRules({ scope, title, action, focus }: { scope: string; title: ReactNode; action?: ReactNode; focus?: string }) {
   const { phrasing } = useStrings()
   const rules = useAllRules()
   const refresh = useRefresh()
   const [editing, setEditing] = useState<RuleView | "new">()
   const [removing, setRemoving] = useState<RuleView>()
   const list = (rules.data ?? []).filter((r) => r.scope === scope)
+  const focused = useRef<HTMLDivElement>(null)
+  useEffect(() => { focused.current?.scrollIntoView({ block: "center" }) }, [focus, list.length])
   return <section className="panel scope-rules">
     <h3>{title}{action}<Button className="subtle ml-auto" onClick={() => setEditing("new")}><Plus size={13} />{phrasing("Add a rule", "加一条")}</Button></h3>
-    {list.map((r) => <div className="rule-row" key={r.id}><KindTag kind={r.kind} /><span>{r.text}{r.why && <small className="rule-why"> · {r.why}</small>}</span>
+    {list.map((r) => <div className={`rule-row ${r.id === focus ? "focused" : ""}`} key={r.id} ref={r.id === focus ? focused : undefined} aria-current={r.id === focus ? "true" : undefined}><KindTag kind={r.kind} /><span>{r.text}{r.why && <small className="rule-why"> · {r.why}</small>}</span>
       {r.builtin ? <small>{phrasing("Built in", "内置")}</small> : <span className="flex gap-1">
         <Button className="icon-button" aria-label={phrasing(`Edit: ${r.text}`, `改：${r.text}`)} onClick={() => setEditing(r)}><Pencil size={13} /></Button>
         <Button className="icon-button" aria-label={phrasing(`Delete: ${r.text}`, `删除：${r.text}`)} onClick={() => setRemoving(r)}><Trash2 size={13} /></Button></span>}
@@ -177,43 +271,53 @@ function RemoveRule({ rule, onClose, onDone }: { rule: RuleView; onClose: () => 
 
 /** The rules page: where rules hang, widest first, each with who it covers. */
 export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; initial?: string }) {
-  const { phrasing } = useStrings()
+  const { phrasing, t } = useStrings()
   const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), rules = useAllRules()
-  const [current, setCurrent] = useState(initial)
+  // #rules/<scope> or #rules/<scope>/<rule id>: the layer to open and the rule to point at.
+  const cut = initial.lastIndexOf("/")
+  const [current, setCurrent] = useState(cut > 0 ? initial.slice(0, cut) : initial)
+  const focus = cut > 0 && current === initial.slice(0, cut) ? initial.slice(cut + 1) : ""
   const [managing, setManaging] = useState(false)
   const count = (scope: string) => (rules.data ?? []).filter((r) => r.scope === scope).length
   const rolePeople = (id: string) => (contacts.data ?? []).filter((c) => c.roles.some((r) => (roles.data ?? []).find((x) => x.id === r.role)?.chain.includes(id))).length
-  const layers: { type: string; items: { scope: string; name: string; people: number }[] }[] = [
+  const used = (prefix: string) => [...new Set((rules.data ?? []).map((r) => r.scope).filter((s) => s.startsWith(prefix)))]
+  const levels = ["stranger", "acquaintance", "familiar", "close"] as const
+  const layers: { type: string; items: { scope: string; name: string; people?: number }[] }[] = [
     { type: "global", items: [{ scope: "global", name: phrasing("Everyone", "所有人"), people: contacts.data?.length ?? 0 }] },
     { type: "role", items: (roles.data ?? []).map((r) => ({ scope: `role:${r.id}`, name: r.name, people: rolePeople(r.id) })) },
     { type: "tag", items: (tags.data ?? []).map((t) => ({ scope: `tag:${t.name}`, name: t.name, people: t.members })) },
     { type: "group", items: (groups.data ?? []).map((g) => ({ scope: `group:${g.id}`, name: g.name, people: g.members.length })) },
-  ]
+    { type: "familiarity", items: levels.map((l) => ({ scope: `familiarity:${l}`, name: t(familiarityName(l)), people: (contacts.data ?? []).filter((c) => c.familiarity === l).length }))
+      .filter((i) => count(i.scope) > 0 || i.scope === current) },
+    { type: "locale", items: used("locale:").map((scope) => ({ scope, name: scope.slice("locale:".length) })) },
+  ].filter((l) => l.items.length || ["role", "tag", "group"].includes(l.type))
   const active = layers.flatMap((l) => l.items).find((i) => i.scope === current)
-  return <div className="contacts-view">
-    <div className="contact-list"><div className="list-body layer-list">
+  return <SplitView id="rules" list={(fold) => <div className="contact-list">
+    <div className="list-header list-top"><b className="list-title">{phrasing("Where rules apply", "规矩挂在哪")}</b>{fold}</div>
+    <div className="list-body layer-list">
       {layers.map((layer) => <section key={layer.type}>
         <h2 className="nav-group">{phrasing(...layerNames[layer.type])}{layer.type === "tag" && <button type="button" className="link-button" onClick={() => setManaging(true)}>{phrasing("Manage tags", "管理标签")}</button>}</h2>
         {layer.items.map((i) => <button type="button" key={i.scope} className="contact-row" aria-current={i.scope === current} onClick={() => setCurrent(i.scope)}>
-          <span className="min-w-0"><b>{i.name}</b><small>{phrasing(`${count(i.scope)} rules · affects ${i.people}`, `${count(i.scope)} 条 · 影响 ${i.people} 人`)}</small></span></button>)}
+          <span className="min-w-0"><b>{i.name}</b><small>{i.people === undefined ? phrasing(`${count(i.scope)} rules`, `${count(i.scope)} 条`)
+            : phrasing(`${count(i.scope)} rules · affects ${i.people}`, `${count(i.scope)} 条 · 影响 ${i.people} 人`)}</small></span></button>)}
         {!layer.items.length && <p className="muted px-3 py-1 text-xs">{phrasing("None yet", "还没有")}</p>}
       </section>)}
       <section><h2 className="nav-group">{phrasing("More", "更多")}</h2>
         <button type="button" className="contact-row" aria-current={current === "more"} onClick={() => setCurrent("more")}><span><b>{phrasing("Topics, signing, format", "不能说的事、署名、格式")}</b></span></button></section>
-    </div></div>
-    <div className="contact-detail">{active ? <LayerDetail scope={active.scope} name={active.name} /> : extra}</div>
+    </div></div>}>
+    <div className="contact-detail">{active ? <LayerDetail scope={active.scope} name={active.name} focus={focus} /> : extra}</div>
     {managing && <TagsDialog onClose={() => setManaging(false)} />}
-  </div>
+  </SplitView>
 }
 
-function LayerDetail({ scope, name }: { scope: string; name: string }) {
+function LayerDetail({ scope, name, focus }: { scope: string; name: string; focus?: string }) {
   const { phrasing } = useStrings()
   const members = useMembers(scope)
   const type = scope.split(":")[0]
   return <>
     <header className="layer-head"><div><span className={`source-kind ${type}`}>{phrasing(...(layerNames[type] ?? [type, type]))}</span><h2>{name}</h2>
       <p className="muted">{members.data ? phrasing(`Affects ${members.data.count}: `, `影响 ${members.data.count} 人：`) + members.data.members.map((m) => m.name).join(phrasing(", ", "、")) : ""}</p></div></header>
-    <ScopeRules scope={scope} title={phrasing("Rules", "规矩")} />
+    <ScopeRules scope={scope} title={phrasing("Rules", "规矩")} focus={focus} />
   </>
 }
 

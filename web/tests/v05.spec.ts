@@ -80,7 +80,7 @@ test.describe("people zh light", () => {
 
   test("shows all of a person's rules by source, and turns one off and back on", async ({ page }) => {
     await open(page, "people/c_zhang")
-    const rules = page.getByRole("region", { name: "张总的全部规矩" })
+    const rules = page.getByRole("region", { name: "张总的规矩" })
     await expect(rules.locator(".rule-source-head").filter({ hasText: "所有人" })).toBeVisible()
     await expect(rules.locator(".rule-source-head").filter({ hasText: "老板" })).toBeVisible()
     await expect(rules.locator(".rule-source-head").filter({ hasText: "只对 TA" })).toBeVisible()
@@ -99,7 +99,7 @@ test.describe("people zh light", () => {
 
   test("adds a rule to a tag after showing who it affects", async ({ page }) => {
     await open(page, "people/c_zhang")
-    const rules = page.getByRole("region", { name: "张总的全部规矩" })
+    const rules = page.getByRole("region", { name: "张总的规矩" })
     await rules.locator(".rule-source-head").filter({ hasText: "决策人" }).getByRole("button", { name: "加一条" }).click()
     const dialog = page.getByRole("dialog", { name: "加一条规矩" })
     await expect(dialog.getByRole("note")).toContainText("会影响 1 个人")
@@ -239,7 +239,8 @@ test.describe("workbench zh light", () => {
     expect(await detail.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
     expect(await page.locator(".list-body").evaluate((element) => element.scrollTop)).toBe(0)
     expect(await page.evaluate(() => ({ height: document.documentElement.scrollHeight, inner: innerHeight, y: scrollY }))).toEqual({ height: 700, inner: 700, y: 0 })
-    await expect(page.locator(".app-version")).toHaveText(/^a2h \S+$/)
+    await page.getByRole("button", { name: "设置" }).click()
+    await expect(page.getByRole("dialog", { name: "设置" }).getByText(/^a2h \S+$/)).toBeVisible()
   })
 
   test("switches appearance and language live, and follows the system in System mode", async ({ page }) => {
@@ -257,10 +258,10 @@ test.describe("workbench zh light", () => {
     await page.getByRole("combobox", { name: "界面语言" }).click()
     await page.getByRole("option", { name: "English" }).click()
     await expect(page.locator("html")).toHaveAttribute("lang", "en")
-    await expect(page).toHaveTitle("Settings · agent2human")
-    await expect(page.getByRole("link", { name: "People" })).toBeVisible()
+    await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible()
     await page.reload()
     await expect(page.getByRole("link", { name: "People" })).toBeVisible()
+    await page.getByRole("button", { name: "Settings" }).click()
     await page.getByRole("combobox", { name: "Interface language" }).click()
     await page.getByRole("option", { name: "System" }).click()
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN")
@@ -363,20 +364,62 @@ test.describe("search en dark", () => {
 test.describe("checking zh light", () => {
   test.use({ locale: "zh-CN", colorScheme: "light", viewport: { width: 1360, height: 900 } })
 
-  test("shows what to keep in mind for a person, by what the message is about, with why", async ({ page }) => {
+  test("opens each rule where it is kept, and changes a setting for one person", async ({ page }) => {
     await open(page, "people/c_zhang")
-    const guide = page.getByRole("region", { name: "跟张总说话要注意" })
-    const about = guide.getByRole("group", { name: "要说的事" })
-    await expect(about.getByRole("button", { name: "随便说说" })).toHaveAttribute("aria-pressed", "true")
-    const lines = guide.locator(".guide-lines > li")
-    await expect(lines.first()).toBeVisible()
-    await expect(guide.locator(".guide-lines")).not.toContainText("坏消息开门见山")
-    await about.getByRole("button", { name: "汇报坏消息" }).click()
-    await expect(about.getByRole("button", { name: "汇报坏消息" })).toHaveAttribute("aria-pressed", "true")
-    const early = lines.filter({ hasText: "坏消息开门见山" })
-    await early.locator("summary").click()
-    await expect(early.locator("details p")).toHaveText("为什么：要说的事 · 汇报坏消息")
+    const rules = page.getByRole("region", { name: "张总的规矩" })
+    await expect(rules.locator(".rule-source-head").filter({ hasText: "a2h 内置" }).getByRole("link")).toHaveCount(0)
+    await rules.locator(".rule-row").filter({ hasText: "先说结论或请求" }).getByRole("link").click()
+    await expect(page).toHaveURL(/#rules\/global\//)
+    const focused = page.locator(".scope-rules .rule-row.focused")
+    await expect(focused).toContainText("先说结论或请求")
+    await expect(focused).toBeInViewport()
+    await page.goBack()
+
+    const how = page.getByRole("region", { name: "说话方式" })
+    await how.getByRole("button", { name: "改「正式程度」" }).click()
+    const dialog = page.getByRole("dialog", { name: "改「正式程度」" })
+    await expect(dialog.getByRole("button", { name: "只对张总" })).toHaveAttribute("aria-pressed", "true")
+    await dialog.getByRole("combobox").selectOption("5")
     await noAxeViolations(page)
+    await dialog.getByRole("button", { name: "保存" }).click()
+    await expect(dialog).toHaveCount(0)
+    const row = how.locator(".setting-row").filter({ hasText: "正式程度" })
+    await expect(row).toContainText("5 / 5")
+    await expect(row).toContainText("只对 TA")
+    expect(a2h("contact", "get", "--id", "c_zhang").knobs.formality).toBe(5)
+
+    await how.getByRole("button", { name: "改「正式程度」" }).click()
+    await dialog.getByRole("button", { name: "不再单独给 TA 设" }).click()
+    await expect(row).not.toContainText("只对 TA")
+  })
+
+  test("folds the sidebar and the list, and resizes the list", async ({ page }) => {
+    await open(page, "people/c_zhang")
+    const list = page.locator(".contact-list")
+    const before = (await list.boundingBox())!.width
+    const splitter = page.getByRole("separator", { name: "列表宽度" })
+    await splitter.focus()
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowRight")
+    await expect.poll(async () => (await list.boundingBox())!.width).toBe(before + 40)
+    const box = (await splitter.boundingBox())!
+    await page.mouse.move(box.x + 1, box.y + 200)
+    await page.mouse.down()
+    await page.mouse.move(box.x - 59, box.y + 200, { steps: 4 })
+    await page.mouse.up()
+    await expect.poll(async () => (await list.boundingBox())!.width).toBe(before - 20)
+
+    await page.getByRole("button", { name: "收起列表" }).click()
+    await expect(list).toHaveCount(0)
+    await page.getByRole("button", { name: "收起侧栏" }).click()
+    await expect(page.locator(".app-shell")).toHaveClass(/sidebar-folded/)
+    await expect(page.getByRole("navigation", { name: "页面" }).getByRole("link", { name: "人" })).toBeVisible()
+    await noAxeViolations(page)
+    await page.reload()
+    await expect(list).toHaveCount(0)
+    await page.getByRole("button", { name: "展开列表" }).click()
+    await page.getByRole("button", { name: "展开侧栏" }).click()
+    await expect.poll(async () => (await list.boundingBox())!.width).toBe(before - 20)
   })
 
   test("blocks an insult at once, highlights it, and never says it can go out without a judge", async ({ page }) => {
@@ -395,10 +438,8 @@ test.describe("checking zh light", () => {
     await noAxeViolations(page)
   })
 
-  test("shows what to keep in mind in a group chat and checks a message to it", async ({ page }) => {
+  test("checks a message to a group chat", async ({ page }) => {
     await open(page, "people/g_pay_chat")
-    const guide = page.getByRole("region", { name: "在这个群里说话要注意" })
-    await expect(guide.locator(".guide-lines")).toContainText("「薪酬」")
     const panel = page.getByRole("region", { name: "试写一条" })
     await expect(panel).toContainText("给支付项目对接群")
     await panel.getByRole("textbox", { name: "要发的话" }).fill("你这个蠢货")

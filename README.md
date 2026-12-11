@@ -141,9 +141,9 @@ See the [CLI reference](docs/cli.md) and [policy pack format](docs/policy.md) fo
 
 ## Local web interface
 
-Run `a2h ui` to open the local workbench: what to keep in mind with each person and chat, every rule by where it comes from, trying a message before it goes out, the checking model, and the log of what was sent. People and rules can be edited there. See the [web interface guide](docs/ui.md).
+Run `a2h ui` to open the local workbench: each person's and chat's rules by where they come from, how to write to them, trying a message before it goes out, the checking model, and the log of what was sent. People and rules can be edited there. See the [web interface guide](docs/ui.md).
 
-![The a2h workbench: a person's page with what to keep in mind](docs/images/ui-person-en.png)
+![The a2h workbench: a person's page with their rules](docs/images/ui-person-en.png)
 
 ## Roadmap
 

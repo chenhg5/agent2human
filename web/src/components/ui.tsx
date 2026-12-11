@@ -52,14 +52,16 @@ export function Fold({ title, children, className = "" }: { title: ReactNode; ch
 
 
 
-export function ContextSelect({ label, empty, value, choices, onChange }: {
+export function ContextSelect({ label, empty, value, choices, onChange, compact = false }: {
   label: string; empty: string; value: string; choices: { id: string; name: string }[]; onChange: (value: string) => void
+  /** Show only the label while nothing is chosen, and only the choice once one is. */
+  compact?: boolean
 }) {
   const items = [{ id: "", name: empty }, ...choices]
   const selected = items.find((item) => item.id === value) ?? items[0]
   return <Select.Root value={`item:${selected.id}`} onValueChange={(next) => onChange(next.slice("item:".length))}>
     <Select.Trigger asChild>
-      <Button className="context-select" aria-label={`${label} ${selected.name}`}>
+      <Button className={compact ? "context-select compact" : "context-select"} data-empty={compact && !selected.id ? "" : undefined} aria-label={`${label} ${selected.name}`}>
         <span className="muted">{label}</span><Select.Value />
         <Select.Icon asChild><ChevronDown size={14} /></Select.Icon>
       </Button>
