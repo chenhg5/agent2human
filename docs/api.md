@@ -1,0 +1,196 @@
+# Local HTTP API
+
+`a2h ui` serves the workbench and this JSON API on `127.0.0.1`. The API is for the workbench; agents use the CLI. Every request needs the session cookie that the one-time entry URL sets. Every request other than `GET` and `HEAD` must also carry the UI's own `Origin`. Without the cookie the answer is `401 session_required`; with a foreign `Origin` it is `403 invalid_origin`.
+
+Errors use the CLI's error object: `{error, message, suggestion, retryable, input: {method, path}, details?}`, with `400` for invalid input, `404` for an unknown id, `409` for a conflict (a duplicate rule, a name in use) and `415` when a body is not JSON. Request bodies are JSON objects; unknown fields are rejected.
+
+Writes take `?dry_run=1`: the answer is the same shape with `"dry_run": true` and nothing is saved. Use it for confirmation dialogs ("affects 3 people", "deletes 2 rules").
+
+This page lists the v0.5 endpoints. Read-only endpoints from earlier versions (`/api/contacts`, `/api/groups`, `/api/messages`, `/api/brief`, `/api/setup`, ...) are unchanged unless listed here.
+
+## Shared shapes
+
+**Source**: where something comes from.
+
+```json
+{"layer": "tag", "id": "key_account", "scope": "tag:key_account", "name": "key_account"}
+```
+
+`layer` is one of `global`, `locale`, `role`, `familiarity`, `attr`, `tag`, `group`, `contact`, plus `scenario` and `channel` in briefs and `a2h` for built-in rules. `name` is the display name: the role's, group's or contact's name, the tag itself, and for `global` the localized "Everyone".
+
+Scopes, widest to narrowest: `global` → `role:<id>` → `tag:<name>` → `group:<id>` → `contact:<id>`. The other layers (`locale:<tag>`, `familiarity:<level>`, `attr:<name>=<value>`) still apply; the workbench shows them under "More".
+
+**Rule kind**: what the user picks instead of strength, category and enforcement.
+
+| kind | Meaning | Stored as |
+|---|---|---|
+| `must` | Must | strength `must` |
+| `should` | Better to | strength `should` |
+| `avoid` | Try not to | strength `avoid` |
+| `no_topic` | Never bring up | strength `must`, category `taboo` |
+| `approve` | You check it first | strength `must`, category `approval`, enforcement `approval` |
+
+Rules written through this API are enforced by `guide` and `judge` (the check model or the agent answers a question about them); a2h adds a programmatic `check` itself when the text names forbidden words in quotes (`Never say "guarantee"`). `should` and `avoid` rules can be turned off for one person; `must`, `no_topic` and `approve` cannot.
+
+**RuleView**
+
+```json
+{
+  "id": "r_0007",
+  "scope": "tag:key_account",
+  "source": {"layer": "tag", "id": "key_account", "scope": "tag:key_account", "name": "key_account"},
+  "text": "Reply within one working day",
+  "kind": "should",
+  "why": "They escalate quickly",
+  "auto_check": false,
+  "can_turn_off": true,
+  "builtin": false,
+  "affects": 4
+}
+```
+
+`auto_check` is true when a2h checks the rule by program. `builtin` marks the rules a2h adds itself (never deny being an agent, information boundaries); they cannot be edited or removed. `affects` is the number of people the scope covers.
+
+**PersonRef**: `{"id": "c_zhang", "name": "Zhang Wei", "has_avatar": true}`.
+
+## Rules
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `GET /api/rules?scope=` | | `[RuleView]` |
+| `POST /api/rules` | `{scope, text, kind, why?}` | `{rule: RuleView, policy_version, dry_run?}` |
+| `PATCH /api/rules/{id}` | any of `{scope, text, kind, why}` | `{rule: RuleView, policy_version, dry_run?}` |
+| `DELETE /api/rules/{id}` | | `{removed: "r_0007", turned_off_for: ["c_li"], policy_version, dry_run?}` |
+
+Every change is validated like `a2h policy apply`. A rule whose text, after trimming and folding case and spaces, equals another rule's in the same scope is `409 duplicate_rule`. Deleting a rule also removes it from every `disable_rules` list (`turned_off_for`).
+
+CLI: `a2h rule add --scope tag:key_account --text "..." --kind should [--why "..."]`, `a2h rule update --id r_0007 [--text|--kind|--scope|--why]`, `a2h rule remove --id r_0007`.
+
+## Layer settings (knobs)
+
+`PATCH /api/layers/{scope}/knobs` with a JSON merge patch of the layer's knobs (see docs/policy.md): a value sets a setting, `null` clears it.
+
+```json
+{"formality": 4, "length": {"max_lines": null}, "emoji": "none"}
+```
+
+Answer: `{scope, source: Source, knobs: {...the layer's knobs after the change}, policy_version, dry_run?}`. `scope` is `global`, `role:<id>`, `tag:<name>`, `group:<id>`, `contact:<id>`, `locale:<tag>`, `scenario:<id>` or `channel:<id>`. CLI: `a2h knob set --scope role:boss --set formality=4 --unset length.max_lines`.
+
+## A person's rules
+
+`GET /api/people/{id}/rules`: every rule and setting that applies to the person in a one-to-one message, grouped by where it comes from.
+
+```json
+{
+  "person": {"id": "c_zhang", "name": "Zhang Wei", "has_avatar": false},
+  "sources": [
+    {"source": {"layer": "global", "id": "", "scope": "global", "name": "Everyone"}, "affects": 12},
+    {"source": {"layer": "role", "id": "boss", "scope": "role:boss", "name": "Manager"}, "affects": 2},
+    {"source": {"layer": "tag", "id": "key_account", "scope": "tag:key_account", "name": "key_account"}, "affects": 4},
+    {"source": {"layer": "contact", "id": "c_zhang", "scope": "contact:c_zhang", "name": "Zhang Wei"}, "affects": 1}
+  ],
+  "rules": [
+    {"rule": RuleView, "status": "active"},
+    {"rule": RuleView, "status": "off", "by": Source},
+    {"rule": RuleView, "status": "overridden", "by": Source},
+    {"rule": RuleView, "status": "active", "only_in": Source}
+  ],
+  "knobs": [
+    {"path": "formality", "value": 4, "source": Source,
+     "overridden": [{"value": 3, "source": Source}]}
+  ]
+}
+```
+
+- `status`: `active`; `off` (turned off for this person: their own `disable_rules`); `overridden` (turned off by a narrower shared layer, such as a tag, for everyone in it; `by` names it).
+- `only_in` marks rules of a group the person is in: they apply when writing in that group, not one to one.
+- `knobs` lists each setting's effective value and source, and the wider layers' values it overrides.
+
+Turn an inherited rule off or back on for one person: `POST /api/people/{id}/rules/{rule}/off` and `DELETE /api/people/{id}/rules/{rule}/off`. Answer: the same object as `GET .../rules`. A rule that cannot be turned off is `400 not_overridable`. CLI: `a2h rule off --id r_0007 --for c_zhang`, `a2h rule on --id r_0007 --for c_zhang`.
+
+## Who a scope covers
+
+`GET /api/scopes/{scope}/members` → `{scope, source: Source, count, members: [PersonRef]}`. A role covers people with that role or a role extending it; a tag, people with the tag; a group, its members; `global`, everyone.
+
+## Tags
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `GET /api/tags` | | `[{name, members, rules, knobs: bool, description}]` |
+| `POST /api/tags` | `{name, description?}` | the tag |
+| `PATCH /api/tags/{name}` | `{name?, description?}` | the tag, renamed everywhere: contacts, rule scopes, the tag's settings |
+| `DELETE /api/tags/{name}` | | `{removed, untagged: [PersonRef], rules_removed: ["r_0007"], dry_run?}` |
+
+A tag name is free text without `:`, `,` or line breaks, at most 40 characters. Renaming to a name in use is `409 tag_exists`. CLI: `a2h tag list|add|rename|remove`.
+
+## Contacts and groups
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `POST /api/contacts` | `{name, id?, honorific?, title?, org?, roles?: [id], primary_role?, tags?, familiarity?, clearance?, locale?, notes?, aliases?, responsibilities?, accounts?: [Account]}` | `ContactView` |
+| `PATCH /api/contacts/{id}` | as before, plus `honorific`, `tags`, `roles` (replace the lists) | `ContactView` |
+| `DELETE /api/contacts/{id}` | | `{removed, rules_removed: ["r_0009"], messages_kept: 14, dry_run?}` |
+| `PUT /api/contacts/{id}/accounts/{platform}` | `{label?, fields: {...}, primary?}` | `ContactView` |
+| `DELETE /api/contacts/{id}/accounts/{platform}?label=` | | `ContactView` |
+| `POST /api/contacts/batch` | `{ids: [...], add_tags?, remove_tags?, add_roles?, remove_roles?}` | `{updated: [PersonRef], policy_version, dry_run?}` |
+| `POST /api/groups` | `{name, id?, kind, purpose?, locale?, clearance?}` | `GroupView` |
+| `PATCH /api/groups/{id}` | any of `{name, kind, purpose, locale, clearance, aliases}` | `GroupView` |
+| `DELETE /api/groups/{id}` | | `{removed, rules_removed, dry_run?}` |
+| `PUT /api/groups/{id}/members/{contact}` | `{role?, key?}` | `GroupView` |
+| `DELETE /api/groups/{id}/members/{contact}` | | `GroupView` |
+| `PUT /api/groups/{id}/accounts/{platform}` | `{label?, fields}` | `GroupView` |
+| `DELETE /api/groups/{id}/accounts/{platform}?label=` | | `GroupView` |
+
+Without `id`, a2h makes one from the name (`c_zhang`, `g_weekly`). Deleting a contact deletes the rules only for them and keeps the message log. Identifier fields in answers are masked as in `GET /api/contacts`.
+
+## What to keep in mind (plain guide)
+
+`GET /api/people/{id}/guide?about=<scenario>` and `GET /api/groups/{id}/guide?about=`: five to eight plain sentences for a person, each with its sources. Deterministic: built from templates in the brief's language, no model.
+
+```json
+{
+  "person": {"id": "c_zhang", "name": "Zhang Wei", "has_avatar": false},
+  "about": {"id": "bad_news", "name": "Bad news"},
+  "abouts": [{"id": "status_update", "name": "Status update"}],
+  "lines": [
+    {"text": "Lead with the conclusion; at most 3 lines.", "why": [{"source": Source, "rule_id": "boss_conclusion_first"}, {"source": Source, "knob": "length.max_lines"}]},
+    {"text": "You check bad news before it is sent.", "why": [{"source": Source, "rule_id": "bad_news_approval"}]}
+  ]
+}
+```
+
+CLI: `a2h brief get --to c_zhang --scenario bad_news --plain`.
+
+## Checking a draft
+
+`POST /api/draft/check` with `{to, scenario?, channel?, draft, record?}` as before. The answer changes:
+
+```json
+{
+  "verdict": "unjudged",
+  "summary": {"rules": 9, "rules_failed": 0, "judgment": 3, "judged": 0, "judgment_failed": 0, "judged_by": "none"},
+  "checks": [CheckResult],
+  "judge": [
+    {"rule_id": "no_blame", "question": "Does the message belittle or blame the recipient?", "strength": "must", "from": "global",
+     "status": "not_judged"}
+  ],
+  "judge_error": {"code": "judge_not_configured", "message": "No check model is set up."},
+  "judged_by": "none",
+  "gate": {...}, "text": "...", "check_id": "ck_0012", "next": "..."
+}
+```
+
+- `verdict`: `ok` (good to send), `revise` (revise first), `blocked` (don't send), `unjudged` (no rule broken, but the tone and judgment items were not checked). Only `ok` means everything was checked and passed. CLI exit codes: 0, 20, 22, 21.
+- `judge[].status`: `pass`, `fail` or `not_judged`; a judged item adds `answer: {ok, quote, reason}`.
+- `judged_by`: `model:<id>`, `agent` or `none`. `judge_error` explains `none` (not configured, timeout, bad answer).
+
+## Check model (settings)
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `GET /api/judge` | | `{configured, provider, model, base_url, key_env, key_present}` |
+| `PUT /api/judge` | `{provider: "anthropic" or "openai", model, key_env, base_url?}` | same |
+| `DELETE /api/judge` | | `{configured: false}` |
+| `POST /api/judge/test` | | `{ok, verdict, judged_by, latency_ms, error?}` |
+
+a2h stores only the name of the environment variable that holds the key (`key_env`), never the key; `key_present` says whether that variable is set for the running a2h. `openai` means any OpenAI-compatible API, reached with `base_url`. CLI: `a2h judge set|show|test|clear`.
