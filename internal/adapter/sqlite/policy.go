@@ -505,8 +505,8 @@ func (s *Store) GetPolicyVersion(ctx context.Context, id string) (*domain.Policy
 	return &pv, nil
 }
 
-func each(ctx context.Context, q querier, query string, fn func(*sql.Rows) error) error {
-	rows, err := q.QueryContext(ctx, query)
+func each(ctx context.Context, q querier, query string, fn func(*sql.Rows) error, args ...any) error {
+	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}

@@ -33,6 +33,7 @@ The authoritative, always-current description is `a2h schema` (JSON) and `a2h <c
 | 3 | not_found | contact, scenario, rule or command not found |
 | 5 | conflict | conflicts with existing state (already initialized, identity owned by another contact) |
 | 10 | dry_run | dry run succeeded; nothing was written |
+| 11 | pending | `approval wait`: the user has not decided yet; not an error |
 | 20 | revise | `draft check`: a should-level rule failed |
 | 21 | unjudged | `draft check`: the rules pass, tone and judgment still to judge (not a block): have a subagent run `judge_prompt`, then `draft judge` |
 | 22 | blocked | `draft check`: a must-level rule failed |
@@ -74,7 +75,7 @@ Prints the stored policy as a pack. This command's `--format` (yaml by default) 
 - `a2h rule update --id <rule> [--text] [--kind] [--scope] [--why]`, `a2h rule remove --id <rule>` (also takes it off every `disable_rules`; output lists them as `turned_off_for`).
 - `a2h rule off --id <rule> --for <contact>`, `a2h rule on ...`: turn an inherited `should` or `avoid` rule off for one person, or back on (exit 2 `not_overridable` for the others). Output as `contact rules`.
 - `a2h contact rules --id <contact>`: `{person, sources[{source, affects}], rules[{rule, status: active|off|overridden, by?, only_in?}], knobs[{path, value, source, overridden[]}]}`.
-- `a2h scope members --scope <scope>`: `{scope, source, count, members[{id, name, has_avatar}]}`; how many people a rule there reaches.
+- `a2h rule scope --scope <scope>`: `{scope, source, count, members[{id, name, has_avatar}]}`; how many people a rule there reaches.
 - `a2h knob set --scope <scope> [--set path=value]... [--unset path]...`: change one layer's knobs (`formality=4`, `length.max_lines=3`, `emoji=none`); values that read as numbers or booleans keep that type.
 - `a2h tag list`, `a2h tag add --name <t> [--description]`, `a2h tag update --name <t> [--to <new>] [--description]`, `a2h tag remove --name <t>`: tags with `members`, `rules` and `knobs`; renaming follows contacts and rule scopes; removing untags everyone and deletes the tag's rules (`untagged[]`, `rules_removed[]`).
 
@@ -217,6 +218,12 @@ Output:
 ### `a2h draft judge --check-id <ck> --file <answers.json> [--by subagent|agent_self]`
 
 Records the answers to an `unjudged` check's items: `{"answers": [{"rule_id", "ok": true|false, "quote", "reason"}]}` (a bare array works too). Every item must be answered once with `ok` and a `reason`; a failing answer quotes the draft, and every quote must appear in the checked text (spaces and quote marks are ignored); otherwise exit 2 `invalid_answers` with `details.problems[{rule_id, message}]`. `--by` says who judged: a `subagent` (default), or `agent_self` when no subagent could be started. Output `{check_id, verdict, judged_by, judge[], next}`; exit 0 ok, 20 revise, 22 blocked. A check that is not `unjudged` is exit 5 `check_not_unjudged`. `draft render` needs an `ok` check (exit 5 `check_not_judged` while it is unjudged).
+
+### `a2h approval request|get|list|wait|approve|reject`
+
+The queue of drafts the user looks at before they are sent. `approval request --check-id <ck> [--note]` takes an `ok` check whose gate requires approval (exit 5 `approval_not_required` or `check_not_ok` otherwise) and returns `{id: ap_NNNN, check_id, status: pending, note, text, to[], scenario, channel, reasons[], created_at, ...}`; asking again for the same check returns the same approval. `approval list [--status pending|approved|rejected]`, `approval get --id`. `approval wait --id <ap> [--timeout 10m]` (at most 1h) returns once the user decided (exit 0) or when the timeout passes with the approval still pending (exit **11**, not an error).
+
+The user decides: `approval approve --id <ap> [--text-file edited.txt] [--by <who>]`, or `approval reject --id <ap> --reason "..." [--by]` (a reason is required). An edited text is checked again against the same people, scenario and channel (`recheck`); its rules must pass (exit 5 `edited_text_fails` with the checks otherwise), and the user's approval stands for its tone (`judged_by: user`). After the decision the approval carries `decided_by`, `decided_at`, `reason`, and for an edit `final_text` and `final_check_id`; `send_text` and `send_check_id` say what to send and cite. A decided approval cannot be decided again (exit 5 `approval_decided`). `message log add --check-id` links the approval (`approval_id`) and takes `approved_by` and `approved_at` from it; sending a pending or rejected draft, or the original after an edit, adds a warning. Over HTTP: `GET /api/approvals?status=`, `GET /api/approvals/{id}`, `POST /api/approvals/{id}/approve` (`{text?, by?}`), `POST /api/approvals/{id}/reject` (`{reason, by?}`).
 
 ### `a2h judge set|show|test|clear`
 

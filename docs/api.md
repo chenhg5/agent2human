@@ -190,6 +190,27 @@ CLI: `a2h brief get --to c_zhang --scenario bad_news --plain`.
 
 `GET /api/messages` and `GET /api/messages/{id}` are unchanged, except that the detail adds `judged_by` (who judged tone for the linked check: `model:<id>`, `decision:<id>`, `command:<name>`, `subagent`, `agent_self` or `none`; absent without a check).
 
+## Approvals
+
+The queue of drafts the user looks at before they are sent (the To do page). The agent requests an approval for an `ok` check whose gate requires it (`a2h approval request`); the user approves or rejects it here.
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `GET /api/approvals?status=pending` | | `[Approval]`, newest first; `status` is `pending`, `approved`, `rejected` or empty for all |
+| `GET /api/approvals/{id}` | | `Approval` |
+| `POST /api/approvals/{id}/approve` | nothing, or `{text?, by?}` | `Approval` plus `recheck` (the draft check of the edited text) |
+| `POST /api/approvals/{id}/reject` | `{reason, by?}` | `Approval` |
+
+```json
+{"id": "ap_0003", "check_id": "ck_0012", "status": "pending", "created_at": "...", "note": "Dana asked for a date today",
+ "text": "Dana, the payment API slips by two days...", "to": [PersonRef], "scenario": {"id": "bad_news", "name": "Bad news"}, "channel": "",
+ "reasons": [{"rule_id": "boss_approval", "text": "Messages to the boss need your look first", "from": "role:boss"}],
+ "decided_by": "", "decided_at": "", "reason": "", "edited": false, "final_text": "", "final_check_id": "",
+ "send_text": "Dana, the payment API slips...", "send_check_id": "ck_0012"}
+```
+
+An edited `text` is checked again against the same people, scenario and channel: if its rules fail the answer is `409 edited_text_fails` with `details.checks`; otherwise the approval keeps `final_text` and `final_check_id`, and the user's approval stands for the tone. A reject needs a `reason` (`400 missing_reason`). Deciding twice is `409 approval_decided`.
+
 ## Judge (settings)
 
 | Method and path | Body | Answer |

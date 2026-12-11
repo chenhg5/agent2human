@@ -319,6 +319,42 @@ func messageLog(t *testing.T, f port.StoreFactory) {
 	if by, items, err := s.JudgeCache(ctx, "k1"); err != nil || by != "model:m" || len(items) != 1 {
 		t.Fatalf("cache: %q %v %v", by, items, err)
 	}
+
+	// Approvals: one per check; decided once.
+	a, err := s.SaveApproval(ctx, &domain.Approval{CheckID: "ck_0001", Note: "n", Text: "原文"})
+	if err != nil || a.ID != "ap_0001" || a.Status != "pending" || a.CreatedAt == "" {
+		t.Fatalf("SaveApproval: %+v %v", a, err)
+	}
+	if again, err := s.SaveApproval(ctx, &domain.Approval{CheckID: "ck_0001", Text: "x"}); err != nil || again.ID != "ap_0001" || again.Text != "原文" {
+		t.Fatalf("second request: %+v %v", again, err)
+	}
+	if list, err := s.ListApprovals(ctx, "pending"); err != nil || len(list) != 1 || list[0].CheckID != "ck_0001" {
+		t.Fatalf("pending list: %+v %v", list, err)
+	}
+	edited := &domain.CheckRecord{To: []string{"c_zhang"}, Scenario: "bad_news", TextSHA256: "e", Verdict: "ok", HardVerdict: "ok", Approval: "required"}
+	if err := s.SaveCheck(ctx, edited); err != nil {
+		t.Fatal(err)
+	}
+	a.Status, a.DecidedBy, a.DecidedAt, a.FinalText, a.FinalCheckID = "approved", "用户", "2026-12-11T00:00:00Z", "改过的", edited.ID
+	if ok, err := s.DecideApproval(ctx, a); err != nil || !ok {
+		t.Fatalf("DecideApproval: %v %v", ok, err)
+	}
+	if ok, _ := s.DecideApproval(ctx, a); ok {
+		t.Fatal("decided twice")
+	}
+	got2, err := s.GetApproval(ctx, "ap_0001")
+	if err != nil || got2.Status != "approved" || got2.FinalCheckID != edited.ID || got2.FinalText != "改过的" || got2.DecidedBy != "用户" {
+		t.Fatalf("GetApproval: %+v %v", got2, err)
+	}
+	if byFinal, _ := s.ApprovalForCheck(ctx, edited.ID); byFinal == nil || byFinal.ID != "ap_0001" {
+		t.Fatalf("ApprovalForCheck(final): %+v", byFinal)
+	}
+	if none, _ := s.GetApproval(ctx, "ap_0099"); none != nil {
+		t.Fatal("missing approval found")
+	}
+	if list, _ := s.ListApprovals(ctx, "pending"); len(list) != 0 {
+		t.Fatalf("still pending: %+v", list)
+	}
 	for _, id := range []string{"ck_9", "ml_0001", "", "ck_0099"} {
 		if c, err := s.GetCheck(ctx, id); err != nil || c != nil {
 			t.Fatalf("GetCheck(%q) = %+v %v", id, c, err)

@@ -127,7 +127,7 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 		return err
 	}
 	defer tx.Rollback()
-	var account, text, check any
+	var account, text, check, approval any
 	if m.Account != nil {
 		account = jsonStr(m.Account)
 	}
@@ -137,12 +137,15 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 	if seq, ok := domain.ParseSeq("ck", m.CheckID); ok {
 		check = seq
 	}
+	if seq, ok := domain.ParseSeq("ap", m.ApprovalID); ok {
+		approval = seq
+	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO message_log(created_at, actor, to_json, platform, account_json, scenario, channel, text, text_sha256,
 		check_id, verdict, policy_version, approval, approved_by, approved_at, method, status, error, external_ref, in_reply_to, notes,
-		text_changed_after_check, unchecked, approval_missing, layout, identity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		text_changed_after_check, unchecked, approval_missing, layout, identity, approval_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.CreatedAt, m.Actor, jsonList(m.To), m.Platform, account, m.Scenario, m.Channel, text, m.TextSHA256,
 		check, m.Verdict, m.PolicyVersion, m.Approval, m.ApprovedBy, m.ApprovedAt, m.Method, m.Status, m.Error, m.ExternalRef, m.InReplyTo, m.Notes,
-		m.TextChangedAfterCheck, m.Unchecked, m.ApprovalMissing, m.Layout, m.Identity)
+		m.TextChangedAfterCheck, m.Unchecked, m.ApprovalMissing, m.Layout, m.Identity, approval)
 	if err != nil {
 		return err
 	}
@@ -158,16 +161,16 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 
 const messageColumns = `m.id, m.created_at, m.actor, m.to_json, m.platform, COALESCE(m.account_json, ''), m.scenario, m.channel, m.text, m.text_sha256,
 	COALESCE(m.check_id, 0), m.verdict, m.policy_version, m.approval, m.approved_by, m.approved_at, m.method, m.status, m.error, m.external_ref,
-	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing, m.layout, m.identity`
+	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing, m.layout, m.identity, COALESCE(m.approval_id, 0)`
 
 func scanMessage(rows interface{ Scan(...any) error }) (domain.MessageRecord, error) {
 	var m domain.MessageRecord
 	var to, account string
 	var text sql.NullString
-	var check int64
+	var check, approval int64
 	err := rows.Scan(&m.Seq, &m.CreatedAt, &m.Actor, &to, &m.Platform, &account, &m.Scenario, &m.Channel, &text, &m.TextSHA256,
 		&check, &m.Verdict, &m.PolicyVersion, &m.Approval, &m.ApprovedBy, &m.ApprovedAt, &m.Method, &m.Status, &m.Error, &m.ExternalRef,
-		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing, &m.Layout, &m.Identity)
+		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing, &m.Layout, &m.Identity, &approval)
 	if err != nil {
 		return m, err
 	}
@@ -184,6 +187,9 @@ func scanMessage(rows interface{ Scan(...any) error }) (domain.MessageRecord, er
 	}
 	if check > 0 {
 		m.CheckID = domain.CheckID(check)
+	}
+	if approval > 0 {
+		m.ApprovalID = domain.ApprovalID(approval)
 	}
 	return m, nil
 }
@@ -276,7 +282,15 @@ func (s *Store) PruneMessages(ctx context.Context, before string) (int, error) {
 		return 0, err
 	}
 	n, _ := res.RowsAffected()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM checks WHERE created_at < ? AND id NOT IN (SELECT check_id FROM message_log WHERE check_id IS NOT NULL)`, before); err != nil {
+	// Old approvals no remaining entry refers to go too, then the checks
+	// nothing refers to.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM approvals WHERE created_at < ? AND id NOT IN (SELECT approval_id FROM message_log WHERE approval_id IS NOT NULL)`, before); err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM checks WHERE created_at < ?
+		AND id NOT IN (SELECT check_id FROM message_log WHERE check_id IS NOT NULL)
+		AND id NOT IN (SELECT check_id FROM approvals)
+		AND id NOT IN (SELECT final_check_id FROM approvals WHERE final_check_id IS NOT NULL)`, before); err != nil {
 		return 0, err
 	}
 	return int(n), tx.Commit()

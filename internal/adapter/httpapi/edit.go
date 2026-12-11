@@ -106,6 +106,36 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 	}
 	mux.HandleFunc("GET /api/people/{id}/guide", guide)
 	mux.HandleFunc("GET /api/groups/{id}/guide", guide)
+	mux.HandleFunc("GET /api/approvals", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.ListApprovals(r.URL.Query().Get("status"))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("GET /api/approvals/{id}", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.GetApproval(r.PathValue("id"))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/approvals/{id}/approve", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Text *string `json:"text"`
+			By   string  `json:"by"`
+		}
+		if r.ContentLength != 0 && !readJSON(w, r, &in, "Send nothing, or a JSON object with text (the edited draft) and by.") {
+			return
+		}
+		v, err := svc.Approve(r.PathValue("id"), in.Text, in.By)
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/approvals/{id}/reject", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Reason string `json:"reason"`
+			By     string `json:"by"`
+		}
+		if !readJSON(w, r, &in, "Send a JSON object with reason and optionally by.") {
+			return
+		}
+		v, err := svc.Reject(r.PathValue("id"), in.Reason, in.By)
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("GET /api/judge", func(w http.ResponseWriter, r *http.Request) {
 		v, err := svc.JudgeShow()
 		respond(w, r, v, err)

@@ -64,6 +64,20 @@ type Store interface {
 	// JudgeCache returns who judged and the answers saved under key (a
 	// hash of judge, draft, questions and policy version), or nil.
 	JudgeCache(ctx context.Context, key string) (string, []domain.JudgeRecord, error)
+	// SaveApproval stores a pending approval for a.CheckID and returns it
+	// with ID and CreatedAt; a check that has one returns the existing one.
+	SaveApproval(ctx context.Context, a *domain.Approval) (*domain.Approval, error)
+	// GetApproval returns the approval with this id (ap_0001), or nil.
+	GetApproval(ctx context.Context, id string) (*domain.Approval, error)
+	// ApprovalForCheck returns the approval a check was requested for or
+	// produced (the check of an edited text), or nil.
+	ApprovalForCheck(ctx context.Context, checkID string) (*domain.Approval, error)
+	// ListApprovals returns approvals with status ("" for all), newest first.
+	ListApprovals(ctx context.Context, status string) ([]domain.Approval, error)
+	// DecideApproval stores a decision on a pending approval (status,
+	// decided_by, decided_at, reason, final_text, final_check_id); false
+	// when it is no longer pending.
+	DecideApproval(ctx context.Context, a *domain.Approval) (bool, error)
 	// SaveJudgeCache keeps a judge's answers under key.
 	SaveJudgeCache(ctx context.Context, key, judgedBy string, items []domain.JudgeRecord) error
 	// AddMessage records a message log entry, filling in ID and CreatedAt.

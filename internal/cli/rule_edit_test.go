@@ -82,7 +82,7 @@ func TestRuleTagKnobCommands(t *testing.T) {
 	var tag struct{ Tag struct{ Name string } }
 	ok(t, home, &tag, "tag", "update", "--name", "大客户", "--to", "重点客户")
 	var members struct{ Count int }
-	ok(t, home, &members, "scope", "members", "--scope", "tag:重点客户")
+	ok(t, home, &members, "rule", "scope", "--scope", "tag:重点客户")
 	if members.Count != 1 {
 		t.Fatalf("members after rename: %+v", members)
 	}

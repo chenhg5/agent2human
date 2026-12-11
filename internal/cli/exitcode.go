@@ -9,6 +9,7 @@ const (
 	ExitNotFound = 3  // contact, scenario, rule or command not found
 	ExitConflict = 5  // conflict, e.g. already initialized or identity owned by another contact
 	ExitDryRun   = 10 // --dry-run succeeded; nothing was written
+	ExitPending  = 11 // approval wait: still pending when the wait ended; not an error
 	ExitRevise   = 20 // draft check: a should-level rule failed
 	ExitUnjudged = 21 // draft check: the rules pass, tone is still to judge
 	ExitBlocked  = 22 // draft check: a must-level rule failed
@@ -29,6 +30,7 @@ var ExitCodes = []ExitCode{
 	{ExitNotFound, "not_found", "object not found; list or find it first"},
 	{ExitConflict, "conflict", "conflicts with existing state; see the error for the existing object"},
 	{ExitDryRun, "dry_run", "dry run succeeded; nothing was written"},
+	{ExitPending, "pending", "approval wait: the user has not decided yet; wait again or check later"},
 	{ExitRevise, "revise", "draft check: a should-level rule failed; revise and check again"},
 	{ExitUnjudged, "unjudged", "draft check: rules pass, tone still to judge; have a subagent run judge_prompt"},
 	{ExitBlocked, "blocked", "draft check: a must-level rule failed; stop and tell the human"},

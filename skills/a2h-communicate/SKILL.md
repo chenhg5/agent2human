@@ -67,18 +67,26 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    - `22` blocked → a must rule failed. Stop. Tell your human which rule and why. Do not rephrase to sneak past it.
    - `2` / `3` → read the JSON error on stderr; its `suggestion` says what to fix.
    Keep the output's `check_id` for steps 6 and 7.
-6. **Get approval, then render and send by your own means.** After an `ok` check, run
+6. **Get approval, then render and send by your own means.** If `gate.approval` is `required`, the user looks
+   first, through a2h's approval queue: `a2h approval request --check-id <check_id> [--note "<what they need to
+   know>"]` → an approval id (`ap_…`), status `pending`. Tell your human it is waiting for them (in the a2h workbench,
+   under To do, or `a2h approval approve|reject`), then `a2h approval wait --id <ap_…> --timeout 10m`: exit 0 means
+   decided, exit 11 means still pending (wait again later; it is not an error). `approved` → send `send_text` and
+   cite `send_check_id` (the user may have edited the text; their version was checked again). `rejected` → do not
+   send; revise following `reason` and start over with a new check. Never send before the approval says `approved`,
+   never treat silence or your own judgment as approval, and never route around the queue.
+   After an `ok` check (and its approval, if required), run
    `a2h draft render --check-id <check_id> --channel <lark|slack|text>`. Use the platform interface with the returned
    `payload` and the destination from `contact reach`. If Slack returns a parent timestamp, send any
-   `thread_replies` with that value as `thread_ts`. If you change anything, check and render again. If `gate.approval` is `required`, show your human the text and why
-   (`gate.reasons`) and send only after they agree. Respect `timing.*` and `quiet_hours` from the brief or
+   `thread_replies` with that value as `thread_ts`. If you change anything, check and render again. Respect `timing.*` and `quiet_hours` from the brief or
    `contact reach`: outside them, schedule or wait instead of sending now. Pass on anything you left out or
    assumed. Decisions that belong to your human go back to them, never into the message: compensation or
    refunds, concessions, committing people, time or money, and what to say externally. Name each one and the
    choice they face. If you have no way to send on that platform, give the text to your human to send.
 7. **Record it, every time, also when sending failed:**
    `a2h message log add --check-id <check_id> --to c_dana --platform slack --account slack.user_id=U0EXAMPLE1 --method <cli|api|computer_use|human|other> --status <sent|failed|cancelled|scheduled> --text-file final.txt`
-   Add `--approved-by <who>` when the gate required approval, `--error "..."` when it failed, `--external-ref` if
+   Approval is filled in from the queue (`approval_id`, `approved_by`, `approved_at`); add `--approved-by <who>`
+   only when your human approved outside a2h. Add `--error "..."` when it failed, `--external-ref` if
    the platform gave you a message id. When using the rendered payload, log its equivalent `text` representation.
    The record inherits layout and identity from the check. The output's `flags` say what needs attention: `text_changed_after_check`
    (you sent other text than you checked), `unchecked` (no check), `approval_missing`. Tell your human about any

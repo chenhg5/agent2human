@@ -157,6 +157,26 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 			warnings = append(warnings, "the check's verdict was "+ck.Verdict+", but the message was sent")
 		}
 	}
+	if ck != nil {
+		ap, err := st.ApprovalForCheck(ctx, ck.ID)
+		if err != nil {
+			return nil, Internal(err, "")
+		}
+		if ap != nil {
+			m.ApprovalID = ap.ID
+			switch {
+			case ap.Status == "approved":
+				if strings.TrimSpace(m.ApprovedBy) == "" {
+					m.ApprovedBy, m.ApprovedAt = ap.DecidedBy, ap.DecidedAt
+				}
+				if ap.FinalCheckID != "" && ap.FinalCheckID != ck.ID && m.Status == "sent" {
+					warnings = append(warnings, "approval "+ap.ID+" approved an edited text ("+ap.FinalCheckID+"), but this entry cites the original check "+ck.ID)
+				}
+			case m.Status == "sent":
+				warnings = append(warnings, "approval "+ap.ID+" is "+ap.Status+", but the message was sent")
+			}
+		}
+	}
 	m.SetFlags(ck)
 	if ck != nil && ck.Render != nil {
 		if m.Layout == "" {

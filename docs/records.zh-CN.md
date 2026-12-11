@@ -5,9 +5,9 @@ a2h 不发送消息。Agent 用自己的方式发（接口、命令行、在聊�
 ## 流程
 
 1. `a2h draft check ...`，记下输出里的 `check_id`（`ck_0001`）。a2h 会存下这次检查的文本哈希、结论（`ok`、`revise`、`blocked` 或 `unjudged`）、语气由谁判断（`judged_by`）、审批要求和策略版本。`unjudged` 的检查在 `a2h draft judge` 之后变成 `ok`、`revise` 或 `blocked`。
-2. 简报要求审批时，先拿到审批。
+2. 简报要求审批时：`a2h approval request --check-id ck_0001` 把它放进审批队列；本人在网页或用 `a2h approval approve|reject` 处理，可以先改正文再通过（改过的会重新检查），也可以附一句原因退回；agent 用 `a2h approval wait` 等结果，通过后引用审批里的 `send_check_id`。
 3. 用自己的方式发出去。
-4. 记一笔，发送失败也要记：
+4. 记一笔，发送失败也要记（审批会根据检查自动关联：`approval_id`、`approved_by`、`approved_at`；只有在 a2h 之外得到的批准才需要写 `--approved-by`）：
 
 ```sh
 a2h message log add --check-id ck_0001 --to c_zhang --platform wechat --account wechat.wxid=wxid_example_zhang \

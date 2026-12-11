@@ -78,7 +78,7 @@ These are enforced by `internal/archtest` (it parses every import; `go test ./..
 - [ ] Flags carrying secrets set `Sensitive: true`; flags carrying `kind:value` identities set `Identity: true`. Error output (message, details, `input.argv`) never contains a raw phone number or email (tested by `TestErrorsNeverEchoPhoneNumbers`).
 - [ ] stdout carries data only. JSON when stdout is not a terminal; `--format text` for humans; no ANSI colour.
 - [ ] Errors go to stderr as `{error, message, suggestion, retryable, input}`, always JSON.
-- [ ] Exit codes come from `internal/cli/exitcode.go` only: 0 ok, 1 error, 2 usage, 3 not found, 5 conflict, 10 dry run, 20 revise, 21 unjudged, 22 blocked.
+- [ ] Exit codes come from `internal/cli/exitcode.go` only: 0 ok, 1 error, 2 usage, 3 not found, 5 conflict, 10 dry run, 11 pending (approval wait), 20 revise, 21 unjudged, 22 blocked.
 - [ ] Never prompt, never wait on stdin; missing required input is exit 2.
 - [ ] Every write supports `--dry-run`.
 - [ ] Schema changes are new migration files; never edit an applied migration.

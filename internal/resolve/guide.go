@@ -106,6 +106,9 @@ func Guide(p *domain.Policy, b *Brief) []GuideLine {
 			whys = append(whys, GuideWhy{From: r.From, RuleID: r.RuleID})
 		}
 		what := i18n.T(lang, "guide.gate.any")
+		if len(b.To) > 0 && b.To[0].Kind == "chat" {
+			what = i18n.T(lang, "guide.gate.group")
+		}
 		if b.Scenario.Name != "" && len(whys) > 0 && strings.HasPrefix(whys[0].From, "scenario:") {
 			what = b.Scenario.Name
 		}

@@ -9,6 +9,7 @@ import (
 
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/command"
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/llm"
+	"github.com/chenhg5/agent2human/internal/app"
 )
 
 // Every v0.5 write needs the session cookie and the UI's Origin.
@@ -389,4 +390,47 @@ func TestJudgeSettingsEndpoints(t *testing.T) {
 	if !strings.Contains(body, `"configured":false`) {
 		t.Fatalf("after clear: %s", body)
 	}
+}
+
+func TestApprovalEndpoints(t *testing.T) {
+	entry, base, svc := startTestServer(t)
+	anon, c := testClient(t), testClient(t)
+	do(t, c, "GET", entry, "", "", "", http.StatusFound)
+	newApproval := func(text string) string {
+		t.Helper()
+		r, err := svc.DraftCheck(app.DraftCheckInput{To: []string{"c_zhang"}, Scenario: "status_update", Draft: []byte(`{"text":"` + text + `"}`), File: "d.json", Record: true})
+		if err != nil || r.CheckID == "" || r.Gate.Approval != "required" {
+			t.Fatalf("check: %+v %v", r, err)
+		}
+		judgeAllOK(t, svc, r.CheckID)
+		a, err := svc.RequestApproval(r.CheckID, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.ID
+	}
+	id := newApproval("张总，验收已完成。")
+	for _, w := range []struct{ path, body string }{{"/api/approvals/" + id + "/approve", `{}`}, {"/api/approvals/" + id + "/reject", `{"reason":"x"}`}} {
+		do(t, anon, "POST", base+w.path, base, "", w.body, http.StatusUnauthorized)
+		do(t, c, "POST", base+w.path, "", "", w.body, http.StatusForbidden)
+		do(t, c, "POST", base+w.path, "https://elsewhere.example", "", w.body, http.StatusForbidden)
+	}
+	do(t, anon, "GET", base+"/api/approvals", "", "", "", http.StatusUnauthorized)
+	_, body := do(t, c, "GET", base+"/api/approvals?status=pending", "", "", "", 200)
+	if !strings.Contains(body, `"id":"`+id+`"`) || !strings.Contains(body, `"status":"pending"`) || !strings.Contains(body, "验收已完成") {
+		t.Fatalf("list: %s", body)
+	}
+	do(t, c, "GET", base+"/api/approvals?status=maybe", "", "", "", 400)
+	do(t, c, "POST", base+"/api/approvals/"+id+"/reject", base, "", `{"reason":""}`, 400)
+	_, body = do(t, c, "POST", base+"/api/approvals/"+id+"/approve", base, "", `{"text":"张总，验收已完成，报告见附件。"}`, 200)
+	if !strings.Contains(body, `"status":"approved"`) || !strings.Contains(body, `"edited":true`) || !strings.Contains(body, `"recheck"`) {
+		t.Fatalf("approve: %s", body)
+	}
+	do(t, c, "POST", base+"/api/approvals/"+id+"/approve", base, "", `{}`, 409)
+	id2 := newApproval("张总，验收已完成，下周发布。")
+	_, body = do(t, c, "POST", base+"/api/approvals/"+id2+"/reject", base, "", `{"reason":"下周的日期先别说"}`, 200)
+	if !strings.Contains(body, `"status":"rejected"`) || !strings.Contains(body, "下周的日期先别说") {
+		t.Fatalf("reject: %s", body)
+	}
+	do(t, c, "GET", base+"/api/approvals/ap_0099", "", "", "", 404)
 }

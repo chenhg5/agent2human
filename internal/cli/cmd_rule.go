@@ -107,10 +107,10 @@ func ruleEditCommands() []*Command {
 			},
 		},
 		{
-			Name: "scope members", Summary: "Who a scope covers (how many people a rule there affects)",
+			Name: "rule scope", Summary: "Who a scope covers (how many people a rule there affects)",
 			Examples: []Example{
-				{"a2h scope members --scope tag:key_account", ""},
-				{"a2h scope members --scope role:boss", ""},
+				{"a2h rule scope --scope tag:key_account", ""},
+				{"a2h rule scope --scope role:boss", ""},
 			},
 			Flags:     []Flag{{Name: "scope", Type: FlagString, Required: true, Description: scopeHelp}},
 			ExitCodes: read, Output: "{scope, source, count, members[{id, name, has_avatar}]}",

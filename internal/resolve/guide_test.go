@@ -84,3 +84,26 @@ func TestGuideLinesStartWithACapital(t *testing.T) {
 		}
 	}
 }
+
+// In a group chat the approval line speaks of the group, not of "them".
+func TestGuideGroupWording(t *testing.T) {
+	p := v3()
+	p.Rules = append(p.Rules, rule("boss_ok", "role:boss", "must", "approval"))
+	b := mustResolve(t, p, Input{To: []string{"g_chat"}, Scenario: "s"})
+	all := ""
+	for _, l := range Guide(p, b) {
+		all += l.Text + "\n"
+	}
+	if !strings.Contains(all, "在这个群里发的消息：发出去之前要你先过目") || strings.Contains(all, "给 TA") {
+		t.Fatalf("group guide:\n%s", all)
+	}
+	// One to one it stays "to them".
+	b = mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
+	all = ""
+	for _, l := range Guide(p, b) {
+		all += l.Text + "\n"
+	}
+	if !strings.Contains(all, "给 TA 的消息") {
+		t.Fatalf("person guide:\n%s", all)
+	}
+}

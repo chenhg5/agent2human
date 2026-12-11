@@ -24,14 +24,15 @@ type CheckRecord struct {
 	Approval      string `json:"approval"` // required | none
 	PolicyVersion string `json:"policy_version,omitempty"`
 	// JudgedBy says who judged the semantic items: model:<id>,
-	// decision:<id>, command:<name>, subagent, agent_self or none.
+	// decision:<id>, command:<name>, subagent, agent_self, user (the user
+	// approved a text they edited) or none.
 	JudgedBy string        `json:"judged_by"`
 	Judge    []JudgeRecord `json:"judge"`
 }
 
 // JudgedByValues are the fixed values of CheckRecord.JudgedBy (besides
 // model:<id>, decision:<id> and command:<name>).
-var JudgedByValues = []string{"subagent", "agent_self", "none"}
+var JudgedByValues = []string{"subagent", "agent_self", "user", "none"}
 
 // JudgeRecord is one semantic item of a check and its answer (OK nil: not
 // judged, or the judge could not tell).
@@ -90,6 +91,7 @@ type MessageRecord struct {
 	Approval      string      `json:"approval"` // required | none
 	ApprovedBy    string      `json:"approved_by,omitempty"`
 	ApprovedAt    string      `json:"approved_at,omitempty"`
+	ApprovalID    string      `json:"approval_id,omitempty"` // the approval the user decided (ap_0001)
 	Method        string      `json:"method"`
 	Status        string      `json:"status"`
 	Error         string      `json:"error,omitempty"`

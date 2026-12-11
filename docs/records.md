@@ -5,9 +5,9 @@ a2h does not send messages. The agent sends by its own means (an API, a CLI, com
 ## The flow
 
 1. `a2h draft check ...` → keep the `check_id` (`ck_0001`). a2h stores the hash of the checked text, the verdict (`ok`, `revise`, `blocked` or `unjudged`), who judged the tone (`judged_by`), the approval gate and the policy version. An `unjudged` check becomes `ok`, `revise` or `blocked` with `a2h draft judge`.
-2. If the gate says approval is required, get it.
+2. When the gate requires approval: `a2h approval request --check-id ck_0001` puts it in the queue; the user approves (possibly editing the text, which is checked again) or rejects it with a reason, in the workbench or with `a2h approval approve|reject`; the agent waits with `a2h approval wait`. Then cite the approval's `send_check_id`.
 3. Send the text by your own means.
-4. Record it, also when sending failed:
+4. Record it, also when sending failed (the approval is linked from the check: `approval_id`, `approved_by`, `approved_at`; `--approved-by` is only for approval given outside a2h):
 
 ```sh
 a2h message log add --check-id ck_0001 --to c_jordan --platform wechat --account wechat.wechat_id=jordan_example \
