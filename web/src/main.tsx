@@ -14,6 +14,7 @@ import { ContactsView } from "./components/contacts"
 import { DraftWorkspace, emptyEditor, useDraftReview } from "./components/draft"
 import { Button, CommandDialog } from "./components/ui"
 import { ProtoApp } from "./proto/app"
+import { applyBrand, Logo, readBrand } from "./brand/logo"
 import "./style.css"
 
 // Pages people open less often load on demand, so the first screen (draft check,
@@ -204,7 +205,7 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
       document.getElementById("main-content")?.focus()
     }}>{t("skip")}</a>
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark">a2h</span><b>agent2human</b></div>
+      <div className="brand"><Logo className="brand-logo" /><b>agent2human</b></div>
       <nav aria-label={t("actions")}>
         {pages.map(({ id, icon: Icon, group }) => <div key={id}>
           {group && <div className="nav-group">{t(group)}</div>}
@@ -304,6 +305,7 @@ function App({ language, changeLanguage }: Pick<ReturnType<typeof useLanguage>, 
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 1000, retry: false, refetchOnWindowFocus: true } } })
 document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+applyBrand(readBrand())
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <LazyMotion features={motionFeatures} strict><MotionConfig reducedMotion="user" transition={{ duration: 0.26, ease: easing }}>

@@ -47,7 +47,6 @@ code, pre { overflow-wrap: anywhere; }
 .skip:focus { transform: none; }
 .sidebar { @apply flex flex-col; background: var(--sidebar); backdrop-filter: blur(20px); border-right: 1px solid var(--line); min-height: 0; overflow: auto; padding: 14px 10px; }
 .brand { @apply flex items-center; gap: 9px; padding: 6px 10px 16px; font-size: 14px; }
-.brand-mark { @apply grid place-items-center; width: 24px; height: 23px; border-radius: 6px; background: var(--text); color: var(--bg); font-weight: 600; font-size: 10px; }
 .nav-group { color: var(--muted); font-size: 11px; font-weight: 500; padding: 14px 10px 5px; }
 .navigation { @apply flex items-center; gap: 10px; min-height: 36px; margin-bottom: 2px; padding: 6px 10px; border-radius: var(--radius-control); color: var(--secondary); transition: background .2s var(--ease); }
 .navigation:hover { background: var(--line); }
@@ -576,3 +575,29 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .delete-effects { list-style: disc; margin: 4px 0 4px 18px; display: grid; gap: 4px; }
 .all-rules .kv { grid-template-columns: 140px minmax(0, 1fr) auto; }
 .layer-list { padding-top: 6px; }
+
+/* Brand mark and the three colour schemes (prototype: data-brand a | b | c) */
+:root { --brand: #f04a20; }
+[data-theme="dark"] { --brand: #ff6b45; }
+.brand-logo { height: 17px; width: auto; flex-shrink: 0; color: var(--brand); }
+.brand { gap: 8px; }
+/* b: a muted, deeper orange that is also the accent. "Don't send" moves to crimson and
+   "revise" to ochre, so the three warm colours stay apart. */
+[data-brand="b"] { --brand: hsl(22 74% 40%); --accent: hsl(22 72% 36%); --accent-soft: hsl(26 70% 95%);
+  --block: hsl(350 60% 44%); --block-soft: hsl(350 70% 96%); --revise: hsl(42 75% 29%); --revise-soft: hsl(46 75% 93%); }
+[data-theme="dark"][data-brand="b"] { --brand: hsl(22 80% 63%); --accent: hsl(24 82% 67%); --accent-soft: hsl(22 32% 18%);
+  --block: hsl(350 70% 72%); --block-soft: hsl(350 28% 18%); --revise: hsl(45 65% 63%); --revise-soft: hsl(45 25% 16%); }
+[data-brand="b"] .btn.primary { background: var(--accent); color: var(--bg); }
+[data-brand="b"] .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, var(--text)); }
+[data-brand="b"] .navigation[aria-current="page"] { color: var(--accent); }
+[data-brand="b"] .navigation[aria-current="page"] svg { color: var(--accent); }
+[data-brand="c"] { --brand: var(--text); }
+.brand-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 14px 14px; }
+.brand-option { display: grid; justify-items: center; gap: 8px; padding: 14px 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 12px; color: var(--secondary); }
+.brand-option[aria-pressed="true"] { border-color: var(--text); color: var(--text); }
+.brand-option-logo { height: 26px; width: auto; }
+.brand-option[data-option="a"] .brand-option-logo { color: #f04a20; }
+[data-theme="dark"] .brand-option[data-option="a"] .brand-option-logo { color: #ff6b45; }
+.brand-option[data-option="b"] .brand-option-logo { color: hsl(22 74% 40%); }
+[data-theme="dark"] .brand-option[data-option="b"] .brand-option-logo { color: hsl(22 80% 63%); }
+.brand-option[data-option="c"] .brand-option-logo { color: var(--text); }

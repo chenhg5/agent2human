@@ -5,6 +5,7 @@ import { AllRules, BatchBar, DeleteDialog, NewContactDialog, RulesByLayer, kindN
 import { LanguageMenu, type Language } from "../components/language"
 import { Avatar, Button, Panel, SearchField } from "../components/ui"
 import * as mock from "./data"
+import { applyBrand, Logo, readBrand, type Brand } from "../brand/logo"
 
 type Page = "inbox" | "people" | "rules" | "messages" | "settings"
 type Theme = "system" | "light" | "dark"
@@ -43,7 +44,7 @@ export function ProtoApp({ language, changeLanguage, theme, setTheme }: {
   const waiting = mock.inbox(lang).length
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="brand"><span className="brand-mark">a2h</span><b>agent2human</b></div>
+      <div className="brand"><Logo className="brand-logo" /><b>agent2human</b></div>
       <nav aria-label={t("actions")}>
         {nav.map(({ id, icon: Icon, label }) => <a key={id} className="navigation" href={`#${id}`} aria-current={page === id ? "page" : undefined}>
           <Icon size={16} />{phrasing(...label)}{id === "inbox" && <span className="nav-count">{waiting}</span>}
@@ -320,9 +321,22 @@ function SettingsPage({ model, setModel, language, changeLanguage, languageOpen,
           {model && <Button className="subtle" onClick={() => setModel("")}>{phrasing("Turn off", "关掉")}</Button>}</div>
       </div>
     </section>
+    <BrandChoice />
     <section className="panel" aria-labelledby="look"><h3 id="look">{phrasing("Language and appearance", "语言和外观")}</h3>
       <div className="kv"><span>{phrasing("Language", "语言")}</span><LanguageMenu value={language} open={languageOpen} onOpenChange={setLanguageOpen} onChange={changeLanguage} /></div>
       <div className="kv"><span>{phrasing("Appearance", "外观")}</span><ThemeSwitch theme={theme} setTheme={setTheme} /></div>
     </section>
   </div>
+}
+
+/** Prototype only: lets glenn compare the three colour schemes for the new mark. */
+function BrandChoice() {
+  const { phrasing } = useStrings()
+  const [brand, setBrand] = useState<Brand>(readBrand)
+  const choose = (next: Brand) => { localStorage.setItem("a2h-brand", next); applyBrand(next); setBrand(next) }
+  const options: [Brand, [string, string]][] = [["a", ["Original orange", "原色橙红"]], ["b", ["Muted orange, also the accent", "柔和的橙，也用作强调色"]], ["c", ["Ink, one colour", "单色墨黑"]]]
+  return <section className="panel" aria-labelledby="brand"><h3 id="brand">{phrasing("Brand colour (prototype)", "品牌配色（原型）")}</h3>
+    <div className="brand-options">{options.map(([id, label]) => <button type="button" key={id} className="brand-option" data-option={id} aria-pressed={brand === id} onClick={() => choose(id)}>
+      <Logo className="brand-option-logo" /><span>{id.toUpperCase()} · {phrasing(...label)}</span></button>)}</div>
+  </section>
 }
