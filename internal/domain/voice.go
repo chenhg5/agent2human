@@ -178,7 +178,10 @@ func VoicePatterns(cs []VoiceCorrection) []VoicePattern {
 			tf = tc[0]
 		}
 		if of != "" && shortPhrase(of, maxOpening) && of != tf && !strings.Contains(t, of) {
-			if tf != "" && shortPhrase(tf, maxAddress) && shortPhrase(of, maxAddress) && !strings.Contains(o, tf) {
+			// A new first clause that is mostly the sentence that followed
+			// the old opening ("预算表更新了" after "您好，预算表已经更新")
+			// means the opening was dropped, not the address renamed.
+			if tf != "" && shortPhrase(tf, maxAddress) && shortPhrase(of, maxAddress) && !strings.Contains(o, tf) && !mostlyIn(tf, oc[1]) {
 				add(key{"address", of, tf}, c.ID)
 			} else {
 				add(key{"drop_opening", of, ""}, c.ID)
@@ -221,3 +224,19 @@ type VoiceFilter struct {
 
 // VoiceCorrectionID formats a correction's id.
 func VoiceCorrectionID(seq int64) string { return fmt.Sprintf("vc_%04d", seq) }
+
+// mostlyIn: at least half of a's characters (letters, not spaces or
+// punctuation) occur in b.
+func mostlyIn(a, b string) bool {
+	n, in := 0, 0
+	for _, r := range a {
+		if !unicode.IsLetter(r) && !unicode.IsNumber(r) {
+			continue
+		}
+		n++
+		if strings.ContainsRune(b, r) {
+			in++
+		}
+	}
+	return n > 0 && in*2 >= n
+}

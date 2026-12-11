@@ -54,6 +54,23 @@ func TestVoicePatterns(t *testing.T) {
 	if _, ok := got["drop_opening:张总>"]; ok {
 		t.Errorf("the kept address counted as a dropped opening: %+v", got)
 	}
+	// The same opening removed while the rest is reworded, the closing
+	// changed, or only one clause left: all three count.
+	reworded := []VoiceCorrection{
+		vc("vc_g", "张总，您好，下周的评审改到周三了。", "张总，评审改周三了。"),
+		vc("vc_h", "张总，您好，预算表已经更新，请查收。", "张总，预算表更新了，你看下。"),
+		vc("vc_i", "张总，您好，客户那边确认了上线时间。", "张总，客户确认上线时间了。"),
+	}
+	got = map[string]VoicePattern{}
+	for _, p := range VoicePatterns(reworded) {
+		got[p.Kind+":"+p.From+">"+p.To] = p
+	}
+	if p := got["drop_opening:您好>"]; p.Count != 3 {
+		t.Errorf("reworded: %+v", got)
+	}
+	if _, ok := got["address:您好>预算表更新了"]; ok {
+		t.Errorf("a reworded sentence taken for an address: %+v", got)
+	}
 	en := []VoiceCorrection{
 		vc("vc_d", "Hi Dana, hope you're well. The deck is in your inbox.", "Hi Dana, the deck is in your inbox."),
 		vc("vc_e", "Hi Dana, hope you're well. Can we move the call to 4pm?", "Hi Dana, can we move the call to 4pm?"),

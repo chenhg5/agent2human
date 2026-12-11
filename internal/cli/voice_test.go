@@ -272,3 +272,35 @@ func TestVoiceOpeningAfterAddress(t *testing.T) {
 		t.Fatalf("suggestions: %s", texts)
 	}
 }
+
+// The coordinator's three corrections: reworded rest, a changed closing,
+// one clause left. The hint and the proposal count them the same way.
+func TestVoiceSuggestReworded(t *testing.T) {
+	home := ghostHome(t)
+	enableAsUser(t, home, "c_wang")
+	for _, c := range [][2]string{
+		{"张总，您好，下周的评审改到周三了。", "张总，评审改周三了。"},
+		{"张总，您好，预算表已经更新，请查收。", "张总，预算表更新了，你看下。"},
+		{"张总，您好，客户那边确认了上线时间。", "张总，客户确认上线时间了。"},
+	} {
+		correct(t, home, "c_wang", c[0], c[1], "--reason", "too_formal")
+	}
+	var sug []struct {
+		Text  string
+		Count int
+	}
+	ok(t, home, &sug, "voice", "suggest", "--contact", "c_wang")
+	found := false
+	for _, s := range sug {
+		if strings.Contains(s.Text, "不用「您好」开头") && s.Count == 3 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("suggestions: %+v", sug)
+	}
+	d := voiceDraftCheck(t, home, "张总，您好，报价单发您了。", "--to", "c_wang", "--scenario", "ask_info")
+	if !strings.Contains(d.raw, "你以前删掉过「您好」") {
+		t.Fatalf("hint: %s", d.raw)
+	}
+}
