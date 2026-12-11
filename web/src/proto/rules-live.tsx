@@ -176,10 +176,10 @@ function RemoveRule({ rule, onClose, onDone }: { rule: RuleView; onClose: () => 
 }
 
 /** The rules page: where rules hang, widest first, each with who it covers. */
-export function RulesLive({ extra }: { extra: ReactNode }) {
+export function RulesLive({ extra, initial = "global" }: { extra: ReactNode; initial?: string }) {
   const { phrasing } = useStrings()
   const roles = useRoles(), tags = useTags(), groups = useGroups(), contacts = useContacts(), rules = useAllRules()
-  const [current, setCurrent] = useState("global")
+  const [current, setCurrent] = useState(initial)
   const [managing, setManaging] = useState(false)
   const count = (scope: string) => (rules.data ?? []).filter((r) => r.scope === scope).length
   const rolePeople = (id: string) => (contacts.data ?? []).filter((c) => c.roles.some((r) => (roles.data ?? []).find((x) => x.id === r.role)?.chain.includes(id))).length

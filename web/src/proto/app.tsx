@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query"
 import { api, type Platform } from "../api"
 import { PeopleLive } from "./people-live"
 import { RulesLive } from "./rules-live"
+import { SearchDialog } from "./search"
 
 type Page = "inbox" | "people" | "rules" | "messages" | "settings"
 type Theme = "system" | "light" | "dark"
@@ -42,7 +43,15 @@ export function ProtoApp({ language, changeLanguage, theme, setTheme }: {
   const { chinese, phrasing, t } = useStrings()
   const lang: mock.Lang = chinese ? "zh" : "en"
   const [page, setPage] = useState(readPage)
-  const [person, setPerson] = useState(() => location.hash.split("/")[1] ?? "")
+  const [person, setPerson] = useState(() => decodeURIComponent(location.hash.split("/").slice(1).join("/")))
+  const [searching, setSearching] = useState(false)
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setSearching((open) => !open) }
+    }
+    addEventListener("keydown", onKey)
+    return () => removeEventListener("keydown", onKey)
+  }, [])
   const [judge, setJudgeState] = useState<mock.JudgeConfig | undefined>(() => {
     const saved = sessionStorage.getItem("proto-judge")
     return saved ? JSON.parse(saved) : undefined
@@ -50,7 +59,7 @@ export function ProtoApp({ language, changeLanguage, theme, setTheme }: {
   const setJudge = (next?: mock.JudgeConfig) => { if (next) sessionStorage.setItem("proto-judge", JSON.stringify(next)); else sessionStorage.removeItem("proto-judge"); setJudgeState(next) }
   const [languageOpen, setLanguageOpen] = useState(false)
   useEffect(() => {
-    const onHash = () => { setPage(readPage()); const id = location.hash.split("/")[1]; if (id) setPerson(id) }
+    const onHash = () => { setPage(readPage()); const id = decodeURIComponent(location.hash.split("/").slice(1).join("/")); if (id) setPerson(id) }
     addEventListener("hashchange", onHash)
     return () => removeEventListener("hashchange", onHash)
   }, [])
@@ -75,7 +84,7 @@ export function ProtoApp({ language, changeLanguage, theme, setTheme }: {
     <main id="main-content" tabIndex={-1}>
       <header className="toolbar">
         <h1>{title}</h1><span className="toolbar-description">{phrasing(...subtitles[page])}</span>
-        <Button className="quick-search"><Search size={15} /><span>{phrasing("Search people and rules", "搜索人和规矩")}</span><kbd>⌘K</kbd></Button>
+        <Button className="quick-search" onClick={() => setSearching(true)} aria-keyshortcuts="Meta+K Control+K"><Search size={15} /><span>{phrasing("Search people and rules", "搜索人和规矩")}</span><kbd>⌘K</kbd></Button>
         <ThemeSwitch theme={theme} setTheme={setTheme} />
       </header>
       <div className="page-content">
@@ -83,12 +92,13 @@ export function ProtoApp({ language, changeLanguage, theme, setTheme }: {
         {page === "people" && <PeopleLive lang={lang} current={person} onSelect={(id) => go("people", id)} platforms={platforms.data ?? []}
           keepInMind={(id, name) => <KeepInMind lang={lang} id={id} name={name} />}
           tryMessage={(name) => <TryMessage lang={lang} judge={judge} go={go} name={name} />} />}
-        {page === "rules" && <RulesPage lang={lang} />}
+        {page === "rules" && <RulesPage key={person} lang={lang} initial={person.includes(":") || person === "global" ? person : undefined} />}
         {page === "messages" && <MessagesPage lang={lang} />}
         {page === "settings" && <SettingsPage judge={judge} setJudge={setJudge}
           language={language} changeLanguage={changeLanguage} languageOpen={languageOpen} setLanguageOpen={setLanguageOpen} theme={theme} setTheme={setTheme} />}
       </div>
     </main>
+    <SearchDialog open={searching} onOpenChange={setSearching} go={(hash) => { location.hash = hash }} />
   </div>
 }
 
@@ -200,9 +210,9 @@ export function JudgedBy({ by, name }: { by: mock.JudgedBy; name?: string }) {
 }
 
 /* 规矩 */
-function RulesPage({ lang }: { lang: mock.Lang }) {
+function RulesPage({ lang, initial }: { lang: mock.Lang; initial?: string }) {
   const { phrasing } = useStrings()
-  return <RulesLive extra={<div className="rules-page">
+  return <RulesLive initial={initial} extra={<div className="rules-page">
     <section className="panel" aria-labelledby="rules-topics"><h3 id="rules-topics">{phrasing("Things not to share", "不能随便说的事")}</h3>
       <p className="plain-row muted">{phrasing("Each person may know up to a level. The agent leaves out anything above it.", "每个人能知道到某一级，超过的话题 agent 一律不提。")}</p>
       {mock.topics(lang).map((topic) => <div className="kv" key={topic.name}><b>{topic.name}</b>

@@ -615,3 +615,12 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .setup-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 8px 10px; border: 1px dashed color-mix(in srgb, var(--revise) 45%, transparent); border-radius: var(--radius-control); background: var(--revise-soft); font-size: 12.5px; }
 .setup-banner p { flex: 1; min-width: 12em; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .setup-banner.done { border-style: solid; border-color: transparent; background: var(--pass-soft); color: var(--pass); }
+.command-input-row { gap: 8px; padding: 0 12px; }
+.command-input-row input { flex: 1; min-width: 0; height: 46px; background: transparent; font-size: 14px; outline: none; }
+.search-hit { @apply flex items-center; gap: 8px; min-height: 34px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.search-hit[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.search-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-hit small.muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.search-kind { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.search-empty { padding: 12px; }
+.command-list:empty { display: none; }
