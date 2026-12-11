@@ -24,7 +24,7 @@ if command -v make >/dev/null 2>&1; then make --version; fi
 
 ```sh
 a2h_install() {
-  version=${A2H_VERSION:-v0.5.0}
+  version=${A2H_VERSION:-v0.6.0}
   base=${A2H_BASE_URL:-https://github.com/chenhg5/agent2human/releases/download/$version}
   os=$(uname -s | tr '[:upper:]' '[:lower:]')
   case "$os" in linux|darwin) ;; *) echo "unsupported OS $os: download the .zip from the release page" >&2; return 1 ;; esac
@@ -64,7 +64,7 @@ command -v a2h
 test -x "$GOBIN/a2h"
 ```
 
-`command -v` 应该指向 `$GOBIN` 里的可执行文件。用这种方式安装某个已发布的版本时，`a2h version` 会显示模块的版本号（例如 `v0.5.0`）。
+`command -v` 应该指向 `$GOBIN` 里的可执行文件。用这种方式安装某个已发布的版本时，`a2h version` 会显示模块的版本号（例如 `v0.6.0`）。
 
 ### 从源码构建
 
