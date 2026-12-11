@@ -100,6 +100,12 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		respond(w, r, v, err)
 	})
 
+	guide := func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.Guide(r.PathValue("id"), r.URL.Query().Get("about"))
+		respond(w, r, v, err)
+	}
+	mux.HandleFunc("GET /api/people/{id}/guide", guide)
+	mux.HandleFunc("GET /api/groups/{id}/guide", guide)
 	mux.HandleFunc("GET /api/judge", func(w http.ResponseWriter, r *http.Request) {
 		v, err := svc.JudgeShow()
 		respond(w, r, v, err)

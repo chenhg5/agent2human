@@ -1,0 +1,54 @@
+package resolve
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/chenhg5/agent2human/internal/domain"
+)
+
+func TestGuide(t *testing.T) {
+	p := base()
+	p.Contacts[0].Tags = []string{"vip"}
+	p.Contacts[0].Knobs.Honorific = sp("王总")
+	p.Contacts[0].Knobs.Timing.QuietHours = sp("22:00-08:00")
+	nt := rule("no_salary", "tag:vip", "must")
+	nt.Category, nt.Statement = "taboo", "薪酬"
+	appr := rule("boss_ok", "role:boss", "must", "approval")
+	mine := rule("weekend", "contact:c_boss", "should")
+	mine.Statement = "周末不发非紧急消息"
+	emoji := rule("no_emoji_rule", "role:boss", "should", "check")
+	emoji.Check = map[string]any{"type": "emoji_max", "value": 0}
+	p.Rules = []domain.Rule{nt, appr, mine, emoji, rule("g1", "global", "should"), rule("g2", "global", "avoid")}
+	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
+	lines := Guide(p, b)
+	if len(lines) < 5 || len(lines) > 8 {
+		t.Fatalf("%d lines", len(lines))
+	}
+	var texts []string
+	for _, l := range lines {
+		texts = append(texts, l.Text)
+		if len(l.Why) == 0 {
+			t.Errorf("no why: %q", l.Text)
+		}
+	}
+	all := strings.Join(texts, "\n")
+	for _, want := range []string{"称呼：「王总」", "先说结论", "最多 3 行", "不用表情", "先过目", "不能谈：「薪酬」", "22:00-08:00", "最好：周末不发非紧急消息"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("guide lacks %q:\n%s", want, all)
+		}
+	}
+	if strings.Contains(all, "no_emoji_rule") || strings.Count(all, "表情") != 1 {
+		t.Errorf("the emoji rule restates the emoji setting:\n%s", all)
+	}
+	// Deterministic.
+	again := Guide(p, mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"}))
+	for i := range lines {
+		if again[i].Text != lines[i].Text {
+			t.Fatal("guide is not deterministic")
+		}
+	}
+	if lines[0].Why[0].From != "contact:c_boss" {
+		t.Errorf("address from %+v", lines[0].Why)
+	}
+}

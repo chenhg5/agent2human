@@ -58,33 +58,8 @@ func TestDisablingMustRuleIsRejectedAtApply(t *testing.T) {
 	}
 }
 
-func TestBriefIfChangedSince(t *testing.T) {
-	home := initHome(t) // pv_0001
-	var full struct {
-		PolicyVersion string `json:"policy_version"`
-		Unchanged     bool
-		To            []any
-	}
-	ok(t, home, &full, "brief", "get", "--to", "c_x", "--scenario", "bad_news", "--if-changed-since", "pv_0001")
-	// c_x does not exist, but nothing changed, so the cached brief is still valid.
-	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工", "--role", "peer") // pv_0002
-	ok(t, home, &full, "brief", "get", "--to", "c_li", "--scenario", "ask_info")
-	if full.PolicyVersion != "pv_0002" || len(full.To) != 1 {
-		t.Fatalf("full brief: %+v", full)
-	}
-	r := run(t, home, "brief", "get", "--to", "c_li", "--scenario", "ask_info", "--if-changed-since", "pv_0002")
-	if r.code != ExitOK || strings.TrimSpace(r.stdout) != "{\n  \"unchanged\": true,\n  \"policy_version\": \"pv_0002\"\n}" {
-		t.Fatalf("unchanged: %d %s", r.code, r.stdout)
-	}
-	full = struct {
-		PolicyVersion string `json:"policy_version"`
-		Unchanged     bool
-		To            []any
-	}{}
-	ok(t, home, &full, "brief", "get", "--to", "c_li", "--scenario", "ask_info", "--if-changed-since", "pv_0001")
-	if full.Unchanged || full.PolicyVersion != "pv_0002" || len(full.To) != 1 {
-		t.Fatalf("changed since pv_0001 should return the full brief: %+v", full)
-	}
-	assertError(t, run(t, home, "brief", "get", "--to", "c_li", "--scenario", "ask_info", "--if-changed-since", "pv_0099"), ExitNotFound, "policy_version_not_found")
-	assertError(t, run(t, home, "brief", "get", "--to", "c_li", "--scenario", "ask_info", "--if-changed-since", "latest"), ExitNotFound, "policy_version_not_found")
+// --if-changed-since was removed in v0.5: it is an unknown flag now.
+func TestBriefIfChangedSinceRemoved(t *testing.T) {
+	home := initHome(t)
+	assertError(t, run(t, home, "brief", "get", "--to", "c_x", "--scenario", "bad_news", "--if-changed-since", "pv_0001"), ExitUsage, "unknown_flag")
 }

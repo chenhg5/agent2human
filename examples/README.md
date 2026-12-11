@@ -7,7 +7,7 @@ The English examples live in `en/` and go with the English default policy (`a2h 
 | File | What |
 | --- | --- |
 | `en/people.yaml` | a small address book: Dana Chen (CEO; phone and email, accounts on Slack, WhatsApp and WeChat, personal limits, quiet hours and a personal rule), Sam Patel (manager), Alex Kim (peer; Slack and Telegram; turns off `one_core_ask` with `disable_rules`), Riley Park (direct report), Morgan Diaz (ops), Jordan Lee (external customer on WeChat and Teams; tier A); everyone has a familiarity, a manager and responsibilities; the payments project `g_pay` (who does what in it) and its Slack channel `g_pay_chat`; a custom attribute `customer_tier`; channels Slack, WeChat and Email |
-| `en/drafts/pass.json` | to Alex, `ask_info`, exit 0 |
+| `en/drafts/pass.json` | to Alex, `ask_info`: exit 21 (rules pass; tone to judge), then 0 after `draft judge` |
 | `en/drafts/revise.json` | to Dana, `status_update`, exit 20 (too many lines) |
 | `en/drafts/blocked.json` | to Dana, `bad_news`, exit 22 (promises "definitely") |
 
@@ -34,9 +34,11 @@ a2h scenario list                                 # ask_info, status_update, bad
 a2h brief get --to c_dana --scenario bad_news     # formality 4, no emoji, at most 3 lines, approval required
 a2h brief get --to c_alex --scenario bad_news     # casual, emoji allowed, no approval
 a2h brief get --to c_dana,c_alex --scenario status_update   # several recipients: strictest wins
-a2h brief get --to c_dana --scenario bad_news --if-changed-since pv_0002   # {"unchanged": true, ...}
+a2h brief get --to c_dana --scenario bad_news --if-none-match be_...   # {"unchanged": true, ...}
+a2h brief get --to c_dana --plain                 # five to eight plain sentences, each with its source
 
-a2h draft check --to c_alex --scenario ask_info --file examples/en/drafts/pass.json          # exit 0
+a2h draft check --to c_alex --scenario ask_info --file examples/en/drafts/pass.json          # exit 21: a subagent judges judge_prompt
+a2h draft judge --check-id ck_0001 --file answers.json                                        # exit 0
 a2h draft check --to c_dana --scenario status_update --file examples/en/drafts/revise.json   # exit 20
 a2h draft check --to c_dana --scenario bad_news --file examples/en/drafts/blocked.json       # exit 22
 echo $?

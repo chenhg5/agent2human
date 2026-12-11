@@ -4,7 +4,7 @@ a2h does not send messages. The agent sends by its own means (an API, a CLI, com
 
 ## The flow
 
-1. `a2h draft check ...` → keep the `check_id` (`ck_0001`). a2h stores the hash of the checked text, the verdict, the approval gate and the policy version.
+1. `a2h draft check ...` → keep the `check_id` (`ck_0001`). a2h stores the hash of the checked text, the verdict (`ok`, `revise`, `blocked` or `unjudged`), who judged the tone (`judged_by`), the approval gate and the policy version. An `unjudged` check becomes `ok`, `revise` or `blocked` with `a2h draft judge`.
 2. If the gate says approval is required, get it.
 3. Send the text by your own means.
 4. Record it, also when sending failed:

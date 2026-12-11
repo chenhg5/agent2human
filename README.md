@@ -40,7 +40,7 @@ We are still confirming whether Thursday is realistic.
 I suggest moving the demo to next Monday. Does that work for you?
 ```
 
-**Exit 0, pass.** The brief still says `approval: required` for Dana, so the agent shows the draft to the person who can approve it before sending it by its own means, then records it with `a2h message log add`. a2h does not send messages.
+**Exit 0, ok** (after a subagent judged the tone: without a judge the first check is exit 21, `unjudged`). The brief still says `approval: required` for Dana, so the agent shows the draft to the person who can approve it before sending it by its own means, then records it with `a2h message log add`. a2h does not send messages.
 
 ## Why a2h
 
@@ -117,9 +117,10 @@ The resolver combines the relevant layers into a brief with source information, 
 
 | Exit | Verdict | What the agent should do |
 | --- | --- | --- |
-| `0` | `pass` | Get approval if the gate requires it, send by your own means, then `a2h message log add`. |
+| `0` | `ok` | Good to send: rules and tone were checked. Get approval if the gate requires it, send by your own means, then `a2h message log add`. |
 | `20` | `revise` | Apply the suggestions and check the draft again. |
-| `22` | `blocked` | Stop and address the mandatory rule violations before proceeding. |
+| `21` | `unjudged` | The rules pass; tone and judgment still need a look. Not a block: have a subagent answer `judge_prompt`, then `a2h draft judge`. With a judge set up (`a2h judge set`: a model, a decision model or a command), a2h asks it directly. |
+| `22` | `blocked` | Stop and address the mandatory rule violations before proceeding. Insulting or belittling anyone is always blocked. |
 
 ## Commands
 

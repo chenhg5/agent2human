@@ -27,13 +27,14 @@ The authoritative, always-current description is `a2h schema` (JSON) and `a2h <c
 
 | Code | Name | Meaning |
 |---|---|---|
-| 0 | ok | success; for `draft check`: passed |
+| 0 | ok | success; for `draft check`: good to send (rules and tone checked) |
 | 1 | error | general error; read the JSON error on stderr |
 | 2 | usage | invalid arguments or flags |
 | 3 | not_found | contact, scenario, rule or command not found |
 | 5 | conflict | conflicts with existing state (already initialized, identity owned by another contact) |
 | 10 | dry_run | dry run succeeded; nothing was written |
 | 20 | revise | `draft check`: a should-level rule failed |
+| 21 | unjudged | `draft check`: the rules pass, tone and judgment still to judge (not a block): have a subagent run `judge_prompt`, then `draft judge` |
 | 22 | blocked | `draft check`: a must-level rule failed |
 
 Codes 4, 6, 7 and 21 are reserved for later milestones (permission, wait timeout, service unavailable, approval required).
@@ -142,7 +143,9 @@ A chat id works as `--to` in `brief get`, `draft check`, `contact reach` and `me
 
 ### `a2h brief get --to <c>[,<c>...] --scenario <id> [--channel <id>]`
 
-`brief_etag` identifies what the brief says: equal for equal content, and unchanged by policy edits that do not touch these recipients, scenario and channel (unlike `policy_version`). `--if-none-match <brief_etag>` returns `{unchanged: true, brief_etag}` while it still matches, else the full brief; prefer it to `--if-changed-since <policy_version>`, which counts any policy change (it stays for compatibility and also accepts an etag). `--compact` returns the short form `{to[], locale, scenario, channel, knobs{path: value}, must[], avoid[], withheld[], format, approval, warnings[], brief_etag, policy_version}`, about half the size or less. Over HTTP: `GET /api/brief?...&if_none_match=<etag>&compact=1`.
+`brief_etag` identifies what the brief says: equal for equal content, and unchanged by policy edits that do not touch these recipients, scenario and channel (unlike `policy_version`). `--if-none-match <brief_etag>` returns `{unchanged: true, brief_etag}` while it still matches, else the full brief.
+
+`--plain` (one recipient; `--scenario` optional) returns what to keep in mind for people to read: `{person|group, about, abouts[], lines[{text, why[{source, rule_id, knob}]}]}`, five to eight sentences built from templates in the brief's language (how to address them, structure and length, tone and emoji, what needs the user's look first, what not to bring up, quiet hours, then their own rules), each with the rules or settings it comes from. It is deterministic and uses no model. Over HTTP: `GET /api/people/{id}/guide?about=<scenario>` and `GET /api/groups/{id}/guide`. `--compact` returns the short form `{to[], locale, scenario, channel, knobs{path: value}, must[], avoid[], withheld[], format, approval, warnings[], brief_etag, policy_version}`, about half the size or less. Over HTTP: `GET /api/brief?...&if_none_match=<etag>&compact=1`.
 
 The effective policy for writing to these people in this scenario. Every item says where it came from.
 
@@ -156,7 +159,7 @@ The effective policy for writing to these people in this scenario. Every item sa
 | `must[]`, `should[]`, `avoid[]` | the active rules grouped by strength: `{rule_id, rule_version, text, from, enforcement[]}` |
 | `template` | the scenario's sections, in order |
 | `checks[]` | `{rule_id, type, params, strength, from, covers[]}`: what `draft check` will run. Knob limits become checks too (`rule_id: "knob:length.max_lines"`, strength `should`; `emoji: none` → `emoji_max 0`) |
-| `judge_items[]` | rules for model review, `status: "not_evaluated"` in M0 |
+| `judge_items[]` | items of tone and judgment: `{rule_id, text, question, strength, from}`; `question` is what a judge answers (yes = the draft meets it). Every brief has `no_insults` |
 | `gate` | `{approval: required\|none, reasons[{rule_id, text, from}]}` from rules with `approval` enforcement (those rules are not repeated in must/should/avoid) |
 | `disabled[]` | `{rule_id, text, scope, from}`: rules a layer turned off with `disable_rules` |
 | `warnings[]` | e.g. a contact without a role, several recipients, knobs that differ between recipients |
@@ -171,11 +174,13 @@ How layers merge:
 
 Unknown contact, scenario or channel: exit 3 (`contact_not_found` suggests `a2h contact find`, `scenario_not_found` lists the scenario ids).
 
-**Caching:** `--if-changed-since <policy_version>` returns only `{"unchanged": true, "policy_version": "<id>"}` (exit 0) when the stored policy is still at that version, and the full brief otherwise. Every policy change (apply, contact writes) creates a new version, so a cached brief is valid exactly while its version is current. An unknown version id is exit 3 `policy_version_not_found`.
-
 ### `a2h draft check --to <c>[,<c>...] [--scenario <id>] [--channel <id>] --file <draft.json>`
 
-Resolves the same brief as `brief get` and runs exactly its `checks` (rule checks plus knob limits), so brief and check always agree. `--brief <brief_etag>` names the brief the draft was written from: the checks always run against the current policy, and when the brief has changed since, the output warns `brief_stale` and lists `brief_changes[{field, change, from, to, source, rule_id}]` (knob values, added and removed rules, withheld categories, clearance, gate, recipients); for an etag a2h does not know it returns the current brief in compact form as `brief` instead. `POST /api/draft/check` takes `brief` too. Without `--scenario` (a short reply) the scenario layer is left out: only global, locale, role, familiarity, attribute and contact (or chat) rules apply; the output has `scenario: null` and the warning `no_scenario: only general and personal rules were checked`, and the check is still recorded. `ack_only: true` hints that the text is a bare acknowledgement ("Thanks!", "Got it, Dana"): only acknowledgement words, honorifics and particles, no digits, dates or times, no promise word, at most 12 Chinese characters or 6 English words. It never changes the verdict. A locale layer's `acknowledgements` replaces the default word list. Exit code: **0** pass, **20** revise (a `should` or `avoid` check failed), **22** blocked (a `must` check failed).
+Resolves the same brief as `brief get` and runs exactly its `checks` (rule checks plus knob limits), so brief and check always agree. `--brief <brief_etag>` names the brief the draft was written from: the checks always run against the current policy, and when the brief has changed since, the output warns `brief_stale` and lists `brief_changes[{field, change, from, to, source, rule_id}]` (knob values, added and removed rules, withheld categories, clearance, gate, recipients); for an etag a2h does not know it returns the current brief in compact form as `brief` instead. `POST /api/draft/check` takes `brief` too. Without `--scenario` (a short reply) the scenario layer is left out: only global, locale, role, familiarity, attribute and contact (or chat) rules apply; the output has `scenario: null` and the warning `no_scenario: only general and personal rules were checked`, and the check is still recorded. `ack_only: true` hints that the text is a bare acknowledgement ("Thanks!", "Got it, Dana"): only acknowledgement words, honorifics and particles, no digits, dates or times, no promise word, at most 12 Chinese characters or 6 English words. It never changes the verdict. A locale layer's `acknowledgements` replaces the default word list.
+
+Two kinds of checks run. The **rules** are checked by program (`checks[]`). The **items of tone and judgment** (`judge[]`, from rules with `judge` enforcement and the built-in `no_insults`) are answered by a judge: the one set up with `a2h judge set` (docs/judge.md), asked once with an 8-second limit, or, without one or when it fails or times out, a subagent of the agent through `judge_prompt` and `a2h draft judge`. Only a draft whose rules pass and whose items are all judged is `ok`.
+
+Exit code: **0** ok (good to send), **20** revise (a `should` or `avoid` rule or item failed), **21** unjudged (the rules pass; the items are still to judge: not a block, judge them and run `draft judge`), **22** blocked (a `must` rule or item failed; a blocked draft is not judged).
 
 `draft.json` is either structured or plain text (unknown fields are an error, exit 2 `invalid_draft`):
 
@@ -196,14 +201,26 @@ Output:
 
 | Field | Content |
 |---|---|
-| `verdict` | `pass`, `revise` or `blocked` |
+| `verdict` | `ok`, `revise`, `blocked` or `unjudged` |
+| `summary` | `{rules, rules_failed, judgment, judged, judgment_failed, judged_by}`: what was checked, and by whom |
 | `checks[]` | `{rule_id, type, strength, from, pass, evidence[], suggestion}`; evidence is `{snippet, start, end, in, note}` with rune offsets into `text` (or into `facts[i]` when `in` says so) |
-| `judge[]` | the brief's judge items, `status: "not_evaluated"` in M0 |
-| `gate` | the brief's gate; a passing draft for a boss still needs approval |
-| `next` | one sentence on what to do, with the command to run again; after a pass, the `message log add` command to record the message once sent |
+| `judge[]` | `{rule_id, question, text, strength, from, status: pass\|fail\|not_judged, answer{ok, quote, reason}}` |
+| `judged_by` | `model:<id>`, `decision:<id>`, `command:<name>` or `none` (after `draft judge`: `subagent` or `agent_self`) |
+| `judge_error` | `{code, message}` when the items were not judged: `judge_not_configured`, `judge_key_missing`, `judge_timeout`, `judge_failed`, `judge_bad_answer`, `skipped_blocked` |
+| `judge_prompt` | when `unjudged`: a complete prompt (instructions, questions, recipients' address and relation, the draft) to give a subagent as is |
+| `gate` | the brief's gate; a good draft for a boss still needs approval |
+| `next` | one sentence on what to do, with the command to run; after `ok`, the `message log add` command to record the message once sent |
 | `text` | the rendered draft that was checked, credentials masked (same length, so offsets stay valid) |
 | `policy_version` | the policy the brief came from |
-| `check_id` | `ck_NNNN`: a2h keeps the text's hash, the verdict and the gate of this check; cite it in `message log add --check-id` |
+| `check_id` | `ck_NNNN`: a2h keeps the text's hash, the verdict, who judged, the answers and the gate of this check (and the text when the rules pass, for `draft judge` and `draft render`); cite it in `draft judge` and `message log add --check-id` |
+
+### `a2h draft judge --check-id <ck> --file <answers.json> [--by subagent|agent_self]`
+
+Records the answers to an `unjudged` check's items: `{"answers": [{"rule_id", "ok": true|false, "quote", "reason"}]}` (a bare array works too). Every item must be answered once with `ok` and a `reason`; a failing answer quotes the draft, and every quote must appear in the checked text (spaces and quote marks are ignored); otherwise exit 2 `invalid_answers` with `details.problems[{rule_id, message}]`. `--by` says who judged: a `subagent` (default), or `agent_self` when no subagent could be started. Output `{check_id, verdict, judged_by, judge[], next}`; exit 0 ok, 20 revise, 22 blocked. A check that is not `unjudged` is exit 5 `check_not_unjudged`. `draft render` needs an `ok` check (exit 5 `check_not_judged` while it is unjudged).
+
+### `a2h judge set|show|test|clear`
+
+Who answers the items of tone and judgment; see [judge.md](judge.md). `judge set --type llm --provider anthropic|openai --model <id> --key-env <VAR> [--base-url <url>]`, `--type decision --base-url <url> [--model <id>] [--key-env <VAR>]`, or `--type command --command "<program> [args]"`; `--timeout <seconds>` (default 8, 1 to 60). Only the environment variable's name is stored; `--key-env` refuses anything that is not a variable name. `judge show` → `{configured, type, provider, model, base_url, key_env, command[], timeout_seconds, key_present, judged_by, types[]}`. `judge test [--lang zh|en]` asks the judge about a synthetic draft once → `{ok, judged_by, latency_ms, answers[], error}` (exit 1 when it fails). `judge clear` removes it. Over HTTP: `GET/PUT/DELETE /api/judge`, `POST /api/judge/test`.
 
 Checkers (one file each in `internal/check`, registered by name):
 
@@ -233,7 +250,7 @@ Renders a saved passing check with its checked text, layout and agent footer. It
 - `slack` emits the parent message body and optional `thread_replies[]`. Set the destination on both. Post the parent first, then set `thread_ts` on each reply to the timestamp Slack returned.
 - `text` emits the conclusion, inline details and footer as `payload.text`.
 
-Revisions and blocked drafts return exit 22 with `check_not_passed`. Checks made before this version need to be run again to save a renderable copy. The authenticated, same-origin web API accepts `POST /api/draft/render` with `{check_id, channel}`. API clients can save a check with `record: true` on `POST /api/draft/check`.
+Revisions and blocked drafts return exit 22 with `check_not_passed`; a check still `unjudged` returns exit 5 `check_not_judged` (judge it with `draft judge` first). Checks made before this version need to be run again to save a renderable copy. The authenticated, same-origin web API accepts `POST /api/draft/render` with `{check_id, channel}`. API clients can save a check with `record: true` on `POST /api/draft/check`.
 
 Full and compact briefs contain `format`. Format changes update `brief_etag`. Layered length failures identify the conclusion or details. Message logs linked to a check inherit `layout` and `identity`. For an unlinked record, use `--layout` and `--identity` if known.
 

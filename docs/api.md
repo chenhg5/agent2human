@@ -163,7 +163,7 @@ CLI: `a2h brief get --to c_zhang --scenario bad_news --plain`.
 
 ## Checking a draft
 
-`POST /api/draft/check` with `{to, scenario?, channel?, draft, record?}` as before. The answer changes:
+`POST /api/draft/check` with `{to, scenario?, channel?, draft, record?, brief?}`. The answer is the CLI's `draft check` output (docs/cli.md):
 
 ```json
 {
@@ -171,26 +171,28 @@ CLI: `a2h brief get --to c_zhang --scenario bad_news --plain`.
   "summary": {"rules": 9, "rules_failed": 0, "judgment": 3, "judged": 0, "judgment_failed": 0, "judged_by": "none"},
   "checks": [CheckResult],
   "judge": [
-    {"rule_id": "no_blame", "question": "Does the message belittle or blame the recipient?", "strength": "must", "from": "global",
-     "status": "not_judged"}
+    {"rule_id": "no_insults", "question": "Does the draft avoid belittling, mocking or blaming the recipient or anyone else?",
+     "text": "No insults or belittling...", "strength": "must", "from": "a2h", "status": "not_judged"}
   ],
-  "judge_error": {"code": "judge_not_configured", "message": "No check model is set up."},
   "judged_by": "none",
+  "judge_error": {"code": "judge_not_configured", "message": "no judge is set up (a2h judge set); have a subagent judge instead"},
+  "judge_prompt": "You check a message ...",
   "gate": {...}, "text": "...", "check_id": "ck_0012", "next": "..."
 }
 ```
 
-- `verdict`: `ok` (good to send), `revise` (revise first), `blocked` (don't send), `unjudged` (no rule broken, but the tone and judgment items were not checked). Only `ok` means everything was checked and passed. CLI exit codes: 0, 20, 22, 21.
+- `verdict`: `ok` (good to send), `revise` (revise first), `blocked` (don't send), `unjudged` (no rule broken; tone and judgment not judged yet). Only `ok` means everything was checked and passed. The workbench shows `unjudged` as "the rules pass, tone not checked yet", never as "good to send".
 - `judge[].status`: `pass`, `fail` or `not_judged`; a judged item adds `answer: {ok, quote, reason}`.
-- `judged_by`: `model:<id>`, `agent` or `none`. `judge_error` explains `none` (not configured, timeout, bad answer).
+- `judged_by`: `model:<id>`, `decision:<id>`, `command:<name>` or `none`. `judge_error` explains `none`: `judge_not_configured`, `judge_key_missing`, `judge_timeout`, `judge_failed`, `judge_bad_answer`, `skipped_blocked`.
+- The check waits for the judge at most its timeout (8 seconds by default) and never retries.
 
-## Check model (settings)
+## Judge (settings)
 
 | Method and path | Body | Answer |
 |---|---|---|
-| `GET /api/judge` | | `{configured, provider, model, base_url, key_env, key_present}` |
-| `PUT /api/judge` | `{provider: "anthropic" or "openai", model, key_env, base_url?}` | same |
-| `DELETE /api/judge` | | `{configured: false}` |
-| `POST /api/judge/test` | | `{ok, verdict, judged_by, latency_ms, error?}` |
+| `GET /api/judge` | | `{configured, type, provider, model, base_url, key_env, command[], timeout_seconds, key_present, judged_by, types[]}` |
+| `PUT /api/judge` | `{type: "llm" or "decision" or "command", provider?, model?, base_url?, key_env?, command?: [...], timeout_seconds?}` | same |
+| `DELETE /api/judge` | | `{configured: false, types}` |
+| `POST /api/judge/test?lang=zh` | | `{ok, judged_by, latency_ms, answers[], error?: {code, message}}` |
 
-a2h stores only the name of the environment variable that holds the key (`key_env`), never the key; `key_present` says whether that variable is set for the running a2h. `openai` means any OpenAI-compatible API, reached with `base_url`. CLI: `a2h judge set|show|test|clear`.
+a2h stores only the name of the environment variable that holds the key (`key_env`), never the key; `key_present` says whether that variable is set for the running a2h. `llm` with `provider: openai` means any OpenAI-compatible API, reached with `base_url`. See docs/judge.md. CLI: `a2h judge set|show|test|clear`.

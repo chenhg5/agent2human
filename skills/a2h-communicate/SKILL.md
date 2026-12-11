@@ -42,7 +42,8 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    Write in the brief's language and for its `locale` (e.g. en-US: first names, direct; zh-CN: titles, more
    formal); `locale:` rules in the brief say how. a2h's check messages follow the locale too.
    Every item has `from`: the layer it comes from. Roles inherit, so a boss gets `from: role:manager` items
-   (`a2h role get --id boss` shows `chain`). `global` rules apply to everyone, even if they mention others.
+   (`a2h role get --id boss` shows `chain`), tags add `tag:<name>` layers, and `global` rules apply to everyone, even
+   if they mention others. `a2h contact rules --id c_dana` lists every rule and setting for a person with its source.
    A warning that someone `has no familiarity` means the brief could not account for how well your human knows
    them: ask your human and record it (see "Recording people"), or go on with the brief as it is.
 4. **Write a structured draft** following `template`, saved as `draft.json`:
@@ -53,13 +54,20 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    If the brief asks for something you do not have (options, a recommendation, a deadline), do not invent it:
    leave it out and list it for your human in step 6.
 5. **Check it:** `a2h draft check --to c_dana --scenario bad_news --file draft.json`, then act on the exit code:
-   - `0` pass → step 6.
-   - `20` revise → apply each failed check's `suggestion`, check again. At most 2 rounds, then ask your human.
+   - `0` ok → good to send: the rules and the tone were checked (`judged_by` says by whom) → step 6.
+   - `21` unjudged → the rules pass; the items of tone and judgment (`judge[]`) are still to judge. This is not a
+     block. Judge them in a **subagent**, not in the context that wrote the draft (Claude Code: the Task/Agent tool;
+     Codex: a sub-session): give it `judge_prompt` exactly as printed and nothing else, take the JSON it returns, and
+     run `a2h draft judge --check-id <check_id> --file answers.json`. Only if you cannot start a subagent, judge it
+     yourself and add `--by agent_self`. Answer truthfully: never answer so that the draft passes. Every item needs
+     `ok` and a `reason`, and a failing one a `quote` copied word for word from the draft; invented quotes are
+     refused. The result is `0` ok, `20` revise or `22` blocked, as below.
+   - `20` revise → apply each failed check's `suggestion` (and each failed judge item's `reason`), check again. At
+     most 2 rounds, then ask your human.
    - `22` blocked → a must rule failed. Stop. Tell your human which rule and why. Do not rephrase to sneak past it.
    - `2` / `3` → read the JSON error on stderr; its `suggestion` says what to fix.
-   `judge` items are not evaluated yet (`not_evaluated`): a pass covers the programmatic checks only. Re-read your
-   draft against every `must` and `should` yourself before sending. Keep the output's `check_id` for step 7.
-6. **Get approval, then render and send by your own means.** After a passing check, run
+   Keep the output's `check_id` for steps 6 and 7.
+6. **Get approval, then render and send by your own means.** After an `ok` check, run
    `a2h draft render --check-id <check_id> --channel <lark|slack|text>`. Use the platform interface with the returned
    `payload` and the destination from `contact reach`. If Slack returns a parent timestamp, send any
    `thread_replies` with that value as `thread_ts`. If you change anything, check and render again. If `gate.approval` is `required`, show your human the text and why
@@ -97,7 +105,7 @@ came from: `a2h contact find --account lark.open_id=ou_xxx` (or `wechat.wxid=...
 
 **Caching.** Keep the brief's `brief_etag`. Later, `a2h brief get --to c_dana --scenario bad_news --if-none-match
 be_...` returns `{"unchanged": true}` while that brief still says the same (changes to other people do not count);
-otherwise you get the new one. `--if-changed-since <policy_version>` asks about the whole policy instead.
+otherwise you get the new one.
 
 **Answering a question.** Before you answer someone's question (or pass on what they asked about), run
 `a2h disclosure check --to <id> --topic "<their question>"`. `allowed: false` → do not answer it, do not hint at
@@ -155,7 +163,10 @@ By default you write as your human's agent, with the footer from `brief.format.f
 
 ## Hard rules
 
-- Never send a message that has not passed `a2h draft check`, and never skip `a2h message log add` afterwards.
+- Never send a message whose check is not `ok` (exit 0, after `draft judge` when it was `21`), and never skip
+  `a2h message log add` afterwards.
+- Judge tone in a subagent with `judge_prompt`; never mark your own draft as fine without reading it as the prompt
+  asks. a2h records who judged.
 - Never change a contact's familiarity or define an attribute without your human's agreement: `--dry-run` first.
 - Never raise anyone's clearance (`--clearance`) unless your human explicitly confirmed that exact change; a
   `clearance_raised` warning in a dry run is the point to ask. Lowering it needs no confirmation.

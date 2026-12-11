@@ -4,7 +4,7 @@ a2h 不发送消息。Agent 用自己的方式发（接口、命令行、在聊�
 
 ## 流程
 
-1. `a2h draft check ...`，记下输出里的 `check_id`（`ck_0001`）。a2h 会存下这次检查的文本哈希、结论、审批要求和策略版本。
+1. `a2h draft check ...`，记下输出里的 `check_id`（`ck_0001`）。a2h 会存下这次检查的文本哈希、结论（`ok`、`revise`、`blocked` 或 `unjudged`）、语气由谁判断（`judged_by`）、审批要求和策略版本。`unjudged` 的检查在 `a2h draft judge` 之后变成 `ok`、`revise` 或 `blocked`。
 2. 简报要求审批时，先拿到审批。
 3. 用自己的方式发出去。
 4. 记一笔，发送失败也要记：

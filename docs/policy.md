@@ -236,7 +236,7 @@ The registry decides for known platforms. For any other field, and on unknown pl
 | `category` | `tone`, `structure`, `content`, `taboo`, `timing`, `approval`, `format` |
 | `statement` | one sentence a person can read |
 | `strength` | `must`, `should`, `avoid` |
-| `enforcement` | any of `guide` (shown in the brief), `check` (program check), `judge` (model review; not evaluated in M0), `approval` (needs human approval). Default `[guide]` |
+| `enforcement` | any of `guide` (shown in the brief), `check` (program check), `judge` (a yes/no question a judge answers in draft check; see judge.md), `approval` (needs human approval). Default `[guide]` |
 | `check` | required exactly when `enforcement` has `check`: `{type: ..., params}` (below) |
 | `rubric` | free-form mapping for model review (1/3/5 anchors); stored, not used in M0 |
 | `overridable` | whether lower layers may turn the rule off with `disable_rules`. Default `false` for `must` (and `must` rules can never be overridable), `true` otherwise |

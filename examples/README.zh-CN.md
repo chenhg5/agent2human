@@ -7,7 +7,7 @@
 | 文件 | 内容 |
 | --- | --- |
 | `people.yaml` | 一份小通讯录：张总（老板；有手机号，以及微信（首选）、飞书、Slack 三个平台账号，个人篇幅限制、免打扰时段和一条个人规则）、王经理（上级；飞书）、李工（平级；飞书、微信、Slack；用 `disable_rules` 关掉了 `one_core_ask`）、小陈（下属；飞书）、周工（运维）、刘总（外部客户；两个微信加企业微信；A 类客户）；每个人都有熟悉程度、汇报对象和职责；支付项目 `g_pay`（谁在里面负责什么）和它的飞书对接群 `g_pay_chat`；自定义属性 `customer_tier`；渠道有飞书、微信和邮件 |
-| `drafts/pass.json` | 发给李工，`ask_info`，退出码 0 |
+| `drafts/pass.json` | 发给李工，`ask_info`：退出码 21（硬规则都过了，语气还要判断），`draft judge` 之后为 0 |
 | `drafts/revise.json` | 发给张总，`status_update`，退出码 20（行数太多） |
 | `drafts/blocked.json` | 发给张总，`bad_news`，退出码 22（写了「一定」） |
 
@@ -36,9 +36,11 @@ a2h scenario list                                 # ask_info、status_update、b
 a2h brief get --to c_zhang --scenario bad_news    # 正式度 4、不用表情、最多 3 行、需要审批
 a2h brief get --to c_li --scenario bad_news       # 随意一些、可以用表情、不需要审批
 a2h brief get --to c_zhang,c_li --scenario status_update   # 多个收件人：取最严
-a2h brief get --to c_zhang --scenario bad_news --if-changed-since pv_0002   # {"unchanged": true, ...}
+a2h brief get --to c_zhang --scenario bad_news --if-none-match be_...   # {"unchanged": true, ...}
+a2h brief get --to c_zhang --plain                # 五到八句人话，每句写明来源
 
-a2h draft check --to c_li --scenario ask_info --file examples/drafts/pass.json          # 退出码 0
+a2h draft check --to c_li --scenario ask_info --file examples/drafts/pass.json          # 退出码 21：交给 subagent 按 judge_prompt 判断
+a2h draft judge --check-id ck_0001 --file answers.json                                   # 退出码 0
 a2h draft check --to c_zhang --scenario status_update --file examples/drafts/revise.json # 退出码 20
 a2h draft check --to c_zhang --scenario bad_news --file examples/drafts/blocked.json    # 退出码 22
 echo $?

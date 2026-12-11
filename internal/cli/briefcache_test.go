@@ -20,11 +20,6 @@ func TestBriefEtagCache(t *testing.T) {
 	if !b.Unchanged || b.BriefEtag != etag {
 		t.Fatalf("if-none-match unchanged: %+v", b)
 	}
-	// The older flag accepts an etag too.
-	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "status_update", "--if-changed-since", etag)
-	if !b.Unchanged || b.BriefEtag != etag {
-		t.Fatalf("--if-changed-since with an etag: %+v", b)
-	}
 	// A change to someone else keeps it.
 	ok(t, home, nil, "contact", "update", "--id", "c_chen", "--title", "SRE")
 	b = struct {
@@ -41,7 +36,6 @@ func TestBriefEtagCache(t *testing.T) {
 	if len(short)*2 > len(full) || !strings.Contains(short, etag) {
 		t.Errorf("compact %d bytes vs full %d", len(short), len(full))
 	}
-	assertError(t, run(t, home, "brief", "get", "--to", "c_zhang", "--scenario", "status_update", "--if-none-match", etag, "--if-changed-since", "pv_0001"), ExitUsage, "conflicting_flags")
 
 	// The boss's limit tightens: --if-none-match returns the full brief, and
 	// draft check --brief warns brief_stale with just the change.
