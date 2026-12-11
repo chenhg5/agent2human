@@ -8,6 +8,7 @@ import (
 
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/i18n"
+	"github.com/chenhg5/agent2human/internal/port"
 )
 
 // maxVoiceRunes caps each side of a correction.
@@ -33,7 +34,10 @@ type VoiceResult struct {
 	Changes    []Change                `json:"changes"`
 	Correction *domain.VoiceCorrection `json:"correction,omitempty"`
 	Removed    int                     `json:"removed,omitempty"`
-	DryRun     bool                    `json:"dry_run,omitempty"`
+	// Merged: the same original and text were already recorded for this
+	// person; that correction was updated instead of adding another.
+	Merged bool `json:"merged,omitempty"`
+	DryRun bool `json:"dry_run,omitempty"`
 }
 
 func voiceNotFound(id string) *Error {
@@ -120,13 +124,52 @@ func (s *Service) CorrectVoice(in VoiceCorrectInput, dryRun bool) (*VoiceResult,
 		}
 	}
 	res := &VoiceResult{Changed: true, DryRun: dryRun, Changes: []Change{{Op: "create", Kind: "voice_correction", Target: v.Target(), Detail: v.Kind + "; kept on this machine only"}}}
+	same, err := sameCorrection(ctx, st, v)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	if same != nil {
+		res.Merged = true
+		res.Changes[0] = Change{Op: "update", Kind: "voice_correction", Target: same.ID, Detail: "the same rewrite again", Fields: []string{"reason", "note", "via", "said", "created_at"}}
+	}
 	if dryRun {
 		return res, nil
 	}
-	if res.Correction, err = st.AddVoiceCorrection(ctx, v); err != nil {
+	if res.Correction, err = saveCorrection(ctx, st, v, same); err != nil {
 		return nil, Internal(err, "")
 	}
 	return res, nil
+}
+
+// sameCorrection finds a correction for the same contact or group with the
+// same original and text (spaces at the ends aside), or nil.
+func sameCorrection(ctx context.Context, st port.Store, v domain.VoiceCorrection) (*domain.VoiceCorrection, error) {
+	l, err := st.ListVoiceCorrections(ctx, domain.VoiceFilter{Contact: v.Contact, Group: v.Group})
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range l {
+		if c.Contact == v.Contact && c.Group == v.Group && strings.TrimSpace(c.Original) == strings.TrimSpace(v.Original) && strings.TrimSpace(c.Text) == strings.TrimSpace(v.Text) {
+			return &c, nil
+		}
+	}
+	return nil, nil
+}
+
+// saveCorrection adds v, or refreshes same with it: the newer reason,
+// note, where and what the user said, and the time (an empty reason or
+// note keeps the old one).
+func saveCorrection(ctx context.Context, st port.Store, v domain.VoiceCorrection, same *domain.VoiceCorrection) (*domain.VoiceCorrection, error) {
+	if same == nil {
+		return st.AddVoiceCorrection(ctx, v)
+	}
+	if v.Reason == "" {
+		v.Reason, v.Kind = same.Reason, same.Kind
+	}
+	if v.Note == "" {
+		v.Note = same.Note
+	}
+	return st.RefreshVoiceCorrection(ctx, same.ID, v)
 }
 
 // recordApprovalEdit keeps the user's edit of a ghostwritten draft as a
@@ -154,7 +197,12 @@ func (s *Service) recordApprovalEdit(a *domain.Approval, ck *domain.CheckRecord)
 		return
 	}
 	defer st.Close()
-	st.AddVoiceCorrection(context.Background(), v)
+	ctx := context.Background()
+	same, err := sameCorrection(ctx, st, v)
+	if err != nil {
+		return
+	}
+	saveCorrection(ctx, st, v, same)
 }
 
 // ListVoice lists corrections, newest first: of a contact or group (to),

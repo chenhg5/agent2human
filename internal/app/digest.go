@@ -210,7 +210,7 @@ func (d *Digest) render(link string) string {
 // digestChange names what a risky change did. Names come from the policy as
 // it is now; a rule's text is the one recorded with the change.
 func digestChange(p *domain.Policy, v domain.PolicyVersion, lang string) DigestChange {
-	c := DigestChange{PolicyVersion: v}
+	c := DigestChange{PolicyVersion: v.Readable()}
 	if v.Scope != "" {
 		c.ScopeName = sourceOf(p, v.Scope, lang).Name
 		if t, id, _ := strings.Cut(v.Scope, ":"); t == "audience" && i18n.Has(lang, "decision.audience."+id) {
@@ -229,15 +229,18 @@ func digestChange(p *domain.Policy, v domain.PolicyVersion, lang string) DigestC
 		c.Summary = i18n.T(lang, key, v.RuleText, c.ScopeName)
 	case v.PackID != "" && i18n.Has(lang, key):
 		c.Summary = i18n.T(lang, key, c.PackName, spaced(lang, c.ScopeName))
+	case strings.HasPrefix(v.Action, "identity_") && c.ScopeName != "" && i18n.Has(lang, key):
+		c.Summary = i18n.T(lang, key, spaced(lang, c.ScopeName))
 	default:
-		c.Summary = i18n.T(lang, "decision.agreed", firstLine(v.Consent))
+		c.Summary = i18n.T(lang, "decision.agreed", firstLine(c.Consent))
 	}
 	return c
 }
 
 func firstLine(s string) string {
 	s, _, _ = strings.Cut(s, "\n")
-	return strings.TrimPrefix(s, "still_approve: ")
+	text, _ := domain.SplitConsent(s)
+	return text
 }
 
 func viaName(lang, via string) string {

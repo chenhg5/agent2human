@@ -7,6 +7,7 @@ import (
 
 type versionOut struct {
 	ID, Source, Via, Said, Consent, Action, Scope string
+	ConsentCode                                   string `json:"consent_code"`
 	RuleID                                        string `json:"rule_id"`
 	RuleText                                      string `json:"rule_text"`
 	PackID                                        string `json:"pack_id"`
@@ -40,8 +41,14 @@ func TestDecisionsAreRecorded(t *testing.T) {
 	// Turning ghostwriting on (the as_user guard) records its warnings too.
 	ok(t, home, nil, "contact", "update", "--id", "c_li", "--identity-mode", "as_user", "--yes", "--via", "chat", "--said", "可以")
 	ok(t, home, &h, "policy", "history", "--limit", "1")
-	if h[0].Via != "chat" || h[0].Consent == "" {
+	if h[0].Via != "chat" || h[0].Consent == "" || strings.Contains(h[0].Consent, "identity_as_user:") || h[0].ConsentCode != "identity_as_user" ||
+		h[0].Action != "identity_as_user" || h[0].Scope != "contact:c_li" {
 		t.Fatalf("ghostwriting consent: %+v", h[0])
+	}
+	// The digest says it in words.
+	r0 := run(t, home, "digest", "--no-link", "--format", "text")
+	if !strings.Contains(r0.stdout, "把发给李工的消息改成用你的口吻代发，在对话里同意") || strings.Contains(r0.stdout, "identity_as_user") {
+		t.Fatalf("digest: %s", r0.stdout)
 	}
 	assertError(t, run(t, home, "rule", "off", "--id", "no_insults", "--for", "c_zhang", "--yes", "--via", "email"), ExitUsage, "invalid_flag_value")
 	// --said never shows in errors.

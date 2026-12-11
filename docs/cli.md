@@ -60,7 +60,7 @@ Commands that record a decision of the user take `--via cli|web|chat` (default `
 
 ### `a2h policy history [--since <date|7d>] [--limit 50]`
 
-Policy versions, newest first: `[{id, created_at, snapshot_hash, source, via, said, consent, action, rule_id, rule_text, scope, pack_id}]`. `action` comes from the command (`rule_off`, `rule_add`, `pack_detach`, `contact_add`, `apply`, ...); `rule_id` and `rule_text` (the text at the time) name the rule when the change touched one, `scope` says for whom or which layer, `pack_id` the pack; each is left out when the change has no such target. Over HTTP: `GET /api/policy/versions?since=&limit=`.
+Policy versions, newest first: `[{id, created_at, snapshot_hash, source, via, said, consent, consent_code, action, rule_id, rule_text, scope, pack_id}]`. `consent` is the warning in words; `consent_code` names it (`identity_as_user`, `still_approve`, ..., comma-separated). Turning on ghostwriting records `action: identity_as_user` (or `identity_as_user_direct`) with the layer as `scope`. `action` comes from the command (`rule_off`, `rule_add`, `pack_detach`, `contact_add`, `apply`, ...); `rule_id` and `rule_text` (the text at the time) name the rule when the change touched one, `scope` says for whom or which layer, `pack_id` the pack; each is left out when the change has no such target. Over HTTP: `GET /api/policy/versions?since=&limit=`.
 
 ### `a2h init [--lang zh|en]`
 
@@ -321,6 +321,7 @@ What the agent wrote and how the user would have said it, for writing in their v
 | `voice correct --message <ml> --text <t>` | after sending: the message's text is the original (`source: after_send`); a message with several recipients or logged without text is refused (exit 2, exit 5) |
 | `voice correct --to <c> --original <o> --text <t>` | from the conversation (`source: chat`). Both take `--reason too_formal\|too_long\|too_short\|not_me\|address\|wording\|content\|other`, `--note`, `--kind voice\|content` (default: content for reason content, voice otherwise), `--scenario`, `--channel`, `--via`, `--said`, `--dry-run`. `{changed, changes[], correction{id, contact\|group, message_id, approval_id, original, text, reason, note, kind, source, via, said, created_at}}` |
 | `voice list [--contact <c>] [--kind voice\|content] [--limit n]` | newest first |
+| (merging) | recording the same `original` and `text` again for the same contact or group (any source, including an edited approval) updates that correction's reason, note, via, said and time instead of adding one; the result says `merged: true` |
 | `voice update --id <vc> [--kind ...] [--reason ...]` | a new reason sets its kind unless `--kind` is given; unknown id: exit 3 `correction_not_found` |
 | `voice remove --id <vc>`, `--contact <c> --all --yes`, `--all --yes` | removing more than one without `--yes` is exit 2 `confirmation_required`; `{removed}` |
 | `voice suggest [--contact <c>]` | rules proposed from habits seen three times or more: `[{text, kind, scope, evidence[], count, pattern}]`. Nothing is written; add one with `rule add --via chat --said` after the user agrees |

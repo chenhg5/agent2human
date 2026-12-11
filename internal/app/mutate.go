@@ -124,6 +124,7 @@ func (s *Service) mutateWith(source string, dryRun, confirm bool, consent *strin
 	if confirm && len(g.warnings) > 0 {
 		rec.Consent = strings.Join(append([]string{rec.Consent}, g.warnings...), "\n")
 		rec.Consent = strings.TrimPrefix(rec.Consent, "\n")
+		rec.Decision = g.decision(rec.Decision)
 	}
 	res.PolicyVersion, err = st.SavePolicy(ctx, merged, rec)
 	if err != nil {
@@ -215,6 +216,9 @@ func (s *Service) PolicyHistory(since string, limit int) ([]domain.PolicyVersion
 	out, err := st.ListPolicyVersions(context.Background(), since, limit)
 	if err != nil {
 		return nil, Internal(err, "")
+	}
+	for i := range out {
+		out[i] = out[i].Readable()
 	}
 	return out, nil
 }

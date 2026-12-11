@@ -1,6 +1,10 @@
 package domain
 
-import "fmt"
+import (
+	"fmt"
+	"regexp"
+	"strings"
+)
 
 // PolicyVersion is one recorded change of the stored policy.
 type PolicyVersion struct {
@@ -16,6 +20,9 @@ type PolicyVersion struct {
 	// Consent is what the user confirmed when the change needed it (the
 	// warning they agreed to); empty for ordinary changes.
 	Consent string `json:"consent,omitempty"`
+	// ConsentCode names what Consent is about (identity_as_user,
+	// still_approve, ...), comma-separated; filled in when listed.
+	ConsentCode string `json:"consent_code,omitempty"`
 	Decision
 }
 
@@ -44,3 +51,28 @@ var DecisionVias = []string{ViaCLI, ViaWeb, ViaChat}
 
 // PolicyVersionID formats a policy version sequence number as pv_0001.
 func PolicyVersionID(seq int64) string { return fmt.Sprintf("pv_%04d", seq) }
+
+// consentLine is "<code>: <text>", the form warnings are recorded in.
+var consentLine = regexp.MustCompile(`^([a-z][a-z0-9_]*): (.*)$`)
+
+// SplitConsent separates the codes from the words of a recorded consent:
+// each line "<code>: <text>" gives its code and text; other lines stay.
+func SplitConsent(consent string) (text, codes string) {
+	var lines, cs []string
+	for _, l := range strings.Split(consent, "\n") {
+		if m := consentLine.FindStringSubmatch(l); m != nil {
+			cs = append(cs, m[1])
+			l = m[2]
+		}
+		lines = append(lines, l)
+	}
+	return strings.Join(lines, "\n"), strings.Join(cs, ",")
+}
+
+// Readable returns the version with its consent split into words and codes.
+func (v PolicyVersion) Readable() PolicyVersion {
+	if v.Consent != "" {
+		v.Consent, v.ConsentCode = SplitConsent(v.Consent)
+	}
+	return v
+}

@@ -129,6 +129,7 @@ func (s *Service) applyPack(ctx context.Context, st port.Store, pack *policy.Pac
 	rec.Decision = decisionOf(source, cur, merged, changes, nil)
 	if confirm && len(g.warnings) > 0 {
 		rec.Consent = strings.Join(g.warnings, "\n")
+		rec.Decision = g.decision(rec.Decision)
 	}
 	if res.PolicyVersion, err = st.SavePolicy(ctx, merged, rec); err != nil {
 		return nil, Internal(err, "nothing was changed; report this as a bug")

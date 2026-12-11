@@ -206,7 +206,7 @@ func TestVoiceManage(t *testing.T) {
 	// At most 5 in the brief, within about 1500 characters.
 	long := strings.Repeat("这件事我们再看看吧，", 40)
 	for i := 0; i < 6; i++ {
-		correct(t, home, "c_li", "李工，"+long, "老李，看下。")
+		correct(t, home, "c_li", "李工，"+long+string(rune('a'+i)), "老李，看下。")
 	}
 	var b voiceBrief
 	ok(t, home, &b, "brief", "get", "--to", "c_li", "--scenario", "ask_info")
@@ -302,5 +302,39 @@ func TestVoiceSuggestReworded(t *testing.T) {
 	d := voiceDraftCheck(t, home, "张总，您好，报价单发您了。", "--to", "c_wang", "--scenario", "ask_info")
 	if !strings.Contains(d.raw, "你以前删掉过「您好」") {
 		t.Fatalf("hint: %s", d.raw)
+	}
+}
+
+// The same rewrite recorded twice (after sending, then in the
+// conversation) is one correction, refreshed.
+func TestVoiceCorrectMerges(t *testing.T) {
+	home := ghostHome(t)
+	enableAsUser(t, home, "c_wang")
+	var m struct {
+		Message struct{ ID string }
+	}
+	ok(t, home, &m, "message", "log", "add", "--to", "c_wang", "--method", "human", "--status", "sent", "--text", "王总，您好，周报已发。")
+	var first, second struct {
+		Correction voiceOut
+		Merged     bool
+	}
+	ok(t, home, &first, "voice", "correct", "--message", m.Message.ID, "--text", "王总，周报发了。", "--reason", "too_formal", "--note", "客套")
+	ok(t, home, &second, "voice", "correct", "--to", "c_wang", "--original", "王总，您好，周报已发。", "--text", "王总，周报发了。", "--via", "chat", "--said", "还是太客气")
+	if first.Merged || !second.Merged || second.Correction.ID != first.Correction.ID || second.Correction.Via != "chat" || second.Correction.Said != "还是太客气" ||
+		second.Correction.Reason != "too_formal" || second.Correction.Note != "客套" || second.Correction.MessageID != m.Message.ID {
+		t.Fatalf("merge: %+v %+v", first, second)
+	}
+	if l := voiceList(t, home, "--contact", "c_wang"); len(l) != 1 {
+		t.Fatalf("duplicates kept: %+v", l)
+	}
+	// The same pair for another person is its own correction.
+	correct(t, home, "c_li", "王总，您好，周报已发。", "王总，周报发了。")
+	if l := voiceList(t, home); len(l) != 2 {
+		t.Fatalf("another person: %+v", l)
+	}
+	// A dry run says it would merge and writes nothing.
+	r := run(t, home, "voice", "correct", "--to", "c_wang", "--original", "王总，您好，周报已发。", "--text", "王总，周报发了。", "--reason", "wording", "--dry-run")
+	if r.code != ExitDryRun || !strings.Contains(r.stdout, `"merged": true`) || voiceList(t, home, "--contact", "c_wang")[0].Reason != "too_formal" {
+		t.Fatalf("dry run: %d %s", r.code, r.stdout)
 	}
 }

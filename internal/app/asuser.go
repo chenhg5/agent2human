@@ -14,6 +14,8 @@ import (
 type asUserGuard struct {
 	warnings     []string
 	stillApprove []ApproveRule
+	// raised are the layers whose ghostwriting goes up, with the new mode.
+	raised map[string]string
 }
 
 // guardAsUser lets a change turn ghostwriting on for a layer (agent →
@@ -33,6 +35,10 @@ func guardAsUser(cur, next *domain.Policy, dryRun, confirm bool) (asUserGuard, e
 		return g, nil
 	}
 	sort.Strings(raised)
+	g.raised = map[string]string{}
+	for _, l := range raised {
+		g.raised[l] = after[l]
+	}
 	lang := policyLang(next)
 	for _, layer := range raised {
 		src := sourceOf(next, layer, lang)
@@ -96,4 +102,19 @@ func approveRulesOn(p *domain.Policy, layer, lang string) []ApproveRule {
 		}
 	}
 	return out
+}
+
+// decision says what a confirmed change that raised ghostwriting did: the
+// action identity_as_user or identity_as_user_direct on the (first) layer.
+func (g asUserGuard) decision(d domain.Decision) domain.Decision {
+	if len(g.raised) == 0 {
+		return d
+	}
+	var layers []string
+	for l := range g.raised {
+		layers = append(layers, l)
+	}
+	sort.Strings(layers)
+	d.Action, d.Scope = "identity_"+g.raised[layers[0]], layers[0]
+	return d
 }

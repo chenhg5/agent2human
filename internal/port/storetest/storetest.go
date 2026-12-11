@@ -740,6 +740,13 @@ func voiceCorrections(t *testing.T, f port.StoreFactory) {
 	if u, err := s.UpdateVoiceCorrection(ctx, "vc_0099", "voice", ""); err != nil || u != nil {
 		t.Fatalf("update missing: %+v %v", u, err)
 	}
+	r, err := s.RefreshVoiceCorrection(ctx, "vc_0003", domain.VoiceCorrection{Reason: "wording", Note: "again", Kind: "voice", Via: "web", CreatedAt: "2026-12-12T00:00:00Z"})
+	if err != nil || r == nil || r.Note != "again" || r.Via != "web" || r.CreatedAt != "2026-12-12T00:00:00Z" || r.Original != "各位好" {
+		t.Fatalf("refresh: %+v %v", r, err)
+	}
+	if r, err := s.RefreshVoiceCorrection(ctx, "vc_0099", domain.VoiceCorrection{}); err != nil || r != nil {
+		t.Fatalf("refresh missing: %+v %v", r, err)
+	}
 	if n, _ := s.DeleteVoiceCorrections(ctx, domain.VoiceFilter{ID: "vc_0001"}); n != 1 {
 		t.Fatalf("delete one: %d", n)
 	}

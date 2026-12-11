@@ -109,6 +109,20 @@ func (s *Store) UpdateVoiceCorrection(ctx context.Context, id, kind, reason stri
 	return v, err
 }
 
+// RefreshVoiceCorrection updates a correction with a repeat of it.
+func (s *Store) RefreshVoiceCorrection(ctx context.Context, id string, v domain.VoiceCorrection) (*domain.VoiceCorrection, error) {
+	where, args := voiceWhere(domain.VoiceFilter{ID: id}, false)
+	if _, err := s.DB.ExecContext(ctx, `UPDATE voice_corrections SET reason = ?, note = ?, kind = ?, via = ?, said = ?, created_at = ?`+where,
+		append([]any{v.Reason, v.Note, v.Kind, v.Via, v.Said, v.CreatedAt}, args...)...); err != nil {
+		return nil, err
+	}
+	out, err := scanVoice(s.DB.QueryRowContext(ctx, `SELECT `+voiceColumns+` FROM voice_corrections`+where, args...))
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	return out, err
+}
+
 // DeleteVoiceCorrections deletes what the filter selects.
 func (s *Store) DeleteVoiceCorrections(ctx context.Context, f domain.VoiceFilter) (int, error) {
 	where, args := voiceWhere(f, false)

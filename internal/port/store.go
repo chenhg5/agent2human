@@ -132,6 +132,10 @@ type Store interface {
 	// UpdateVoiceCorrection sets a correction's kind and reason; nil when
 	// there is no such id.
 	UpdateVoiceCorrection(ctx context.Context, id, kind, reason string) (*domain.VoiceCorrection, error)
+	// RefreshVoiceCorrection updates an existing correction with a repeat of
+	// it: reason, note, kind, via, said and created_at from v; nil when
+	// there is no such id.
+	RefreshVoiceCorrection(ctx context.Context, id string, v domain.VoiceCorrection) (*domain.VoiceCorrection, error)
 	// DeleteVoiceCorrections deletes what a filter selects (Kind and Limit
 	// are ignored) and returns how many.
 	DeleteVoiceCorrections(ctx context.Context, f domain.VoiceFilter) (int, error)
