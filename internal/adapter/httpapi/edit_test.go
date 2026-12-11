@@ -153,6 +153,19 @@ func TestRulesTagsAndPersonRules(t *testing.T) {
 	}
 	post("PATCH", "/api/contacts/c_zhang?confirm=1", `{"identity_mode":"as_user_direct"}`, 200)
 	post("PATCH", "/api/contacts/c_zhang", `{"identity_mode":"agent"}`, 200)
+
+	// Restoring a removed default rule.
+	post("DELETE", "/api/rules/no_insults", "", 200)
+	if b := post("GET", "/api/rules/defaults?missing=1", "", 200); !strings.Contains(b, `"no_insults"`) {
+		t.Fatalf("missing defaults: %s", b)
+	}
+	if b := post("POST", "/api/rules/restore", `{"id":"no_insults"}`, 200); !strings.Contains(b, `"auto_check":true`) {
+		t.Fatalf("restore: %s", b)
+	}
+	if b := post("GET", "/api/rules/defaults?missing=1", "", 200); strings.TrimSpace(b) != "[]" {
+		t.Fatalf("missing after restore: %s", b)
+	}
+	post("POST", "/api/rules/restore", `{"id":"no_insults"}`, 409)
 	post("POST", "/api/people/c_wang/rules/"+tagRule+"/off", "", 400)
 
 	var pr struct {

@@ -105,6 +105,8 @@ Answer: `{scope, source: Source, knobs: {...the layer's knobs after the change},
 - `only_in` marks rules of a group the person is in: they apply when writing in that group, not one to one.
 - `knobs` lists each setting's effective value and source, and the wider layers' values it overrides.
 
+Default rules: `GET /api/rules/defaults` lists the default pack's rules as rule views, `?missing=1` only those the policy does not have (removed ones). `POST /api/rules/restore` with `{"id": "no_insults"}` writes one back exactly as the default pack has it, check params and why included; answer as `POST /api/rules`. An id already in the policy is `409 rule_exists`, one not in the default pack `404 default_rule_not_found`. CLI: `a2h rule restore --list`, `a2h rule restore --id no_insults`.
+
 Turn an inherited rule off or back on for one person: `POST /api/people/{id}/rules/{rule}/off` and `DELETE /api/people/{id}/rules/{rule}/off`. Answer: the same object as `GET .../rules`. Any rule can be turned off. For a must, no_topic or approve rule, call with `?dry_run=1` first: the answer carries `warning` ("This rule is one to always follow; once it is off, what the agent writes to this person is no longer checked for it") to show the user; the real call needs `?confirm=1`, else `400 confirmation_required`. CLI: `a2h rule off --id r_0007 --for c_zhang`, `a2h rule on --id r_0007 --for c_zhang` (`--yes` confirms).
 
 ## Who a scope covers

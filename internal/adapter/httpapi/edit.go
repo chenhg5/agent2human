@@ -63,6 +63,18 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		v, err := svc.AddRule(app.RuleInput{Scope: in.Scope, Text: in.Text, Kind: in.Kind, Why: in.Why}, dryRun(r))
 		respond(w, r, v, err)
 	})
+	mux.HandleFunc("GET /api/rules/defaults", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.DefaultRules(flag(r, "missing"))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/rules/restore", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ ID string }
+		if !readJSON(w, r, &in, "Send a JSON object with the id of the default rule to restore.") {
+			return
+		}
+		v, err := svc.RestoreRule(in.ID, dryRun(r))
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("PATCH /api/rules/{id}", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Scope, Text, Kind *string

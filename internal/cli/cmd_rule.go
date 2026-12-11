@@ -15,7 +15,7 @@ func ruleEditCommands() []*Command {
 	read := []int{ExitOK, ExitUsage, ExitNotFound}
 	scopeHelp := "Where it hangs: global, role:<id>, tag:<name>, group:<id> or contact:<id>"
 	kindHelp := "must, should (better to), avoid (try not to), no_topic (never bring up) or approve (the user checks it first)"
-	ruleOut := "{rule: {id, scope, source, text, kind, why, auto_check, can_turn_off, builtin, affects}, changes[], policy_version}"
+	ruleOut := "{rule: {id, scope, source, text, kind, why, when, auto_check, can_turn_off, affects}, changes[], policy_version}"
 	return []*Command{
 		{
 			Name: "rule add", Summary: "Add a rule in one sentence: where it hangs and what kind",
@@ -70,6 +70,28 @@ func ruleEditCommands() []*Command {
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) {
 					res, err := s.RemoveRule(ctx.String("id"), ctx.DryRun)
+					return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
+				})
+			},
+		},
+		{
+			Name: "rule restore", Summary: "Put back a default rule that was removed, exactly as the default pack has it",
+			Examples: []Example{
+				{"a2h rule restore --list", "default rules not in the policy"},
+				{"a2h rule restore --id no_insults --dry-run", ""},
+			},
+			Flags: []Flag{{Name: "id", Type: FlagString, Description: "Default rule id to restore"},
+				{Name: "list", Type: FlagBool, Default: false, Description: "List the default rules the policy does not have"}},
+			Mutates: true, ExitCodes: write, Output: ruleOut + "; with --list: [{rule view}]",
+			Run: func(ctx *Context) (any, error) {
+				return withService(ctx, func(s svc) (any, error) {
+					if ctx.Bool("list") {
+						return s.MissingDefaultRules()
+					}
+					if ctx.String("id") == "" {
+						return nil, usageError("missing_flag", "pass --id <rule> or --list", "rule restore needs --id or --list")
+					}
+					res, err := s.RestoreRule(ctx.String("id"), ctx.DryRun)
 					return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
 				})
 			},

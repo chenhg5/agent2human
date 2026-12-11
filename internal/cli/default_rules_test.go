@@ -142,3 +142,41 @@ func TestDefaultRulesUpgradeKeepsExistingIDs(t *testing.T) {
 		t.Fatalf("after the upgrade ran again: %+v", got)
 	}
 }
+
+// A removed default rule shows in restore --list and comes back exactly as
+// the default pack has it, check and why included.
+func TestRestoreDefaultRule(t *testing.T) {
+	home := judgeHome(t)
+	var missing []struct{ ID string }
+	ok(t, home, &missing, "rule", "restore", "--list")
+	if len(missing) != 0 {
+		t.Fatalf("nothing removed yet: %+v", missing)
+	}
+	ok(t, home, nil, "rule", "remove", "--id", "no_insults")
+	ok(t, home, &missing, "rule", "restore", "--list")
+	if len(missing) != 1 || missing[0].ID != "no_insults" {
+		t.Fatalf("restore --list: %+v", missing)
+	}
+	if r := run(t, home, "rule", "restore", "--id", "no_insults", "--dry-run"); r.code != ExitDryRun {
+		t.Fatalf("dry run: %d %s", r.code, r.stderr)
+	}
+	ok(t, home, nil, "rule", "restore", "--id", "no_insults")
+	var rules []struct {
+		ID, Why string
+		Check   map[string]any
+	}
+	ok(t, home, &rules, "rule", "list", "--scope", "global")
+	found := false
+	for _, r := range rules {
+		found = found || (r.ID == "no_insults" && r.Check["type"] == "no_insults" && r.Why != "")
+	}
+	if !found {
+		t.Fatalf("no_insults not restored with its check and why: %+v", rules)
+	}
+	if o, r := checkJSON(t, home, insultBoss); r.code != ExitBlocked || o.Verdict != "blocked" {
+		t.Fatalf("insult not blocked after restore: %d %s", r.code, r.stdout)
+	}
+	assertError(t, run(t, home, "rule", "restore", "--id", "no_insults"), ExitConflict, "rule_exists")
+	assertError(t, run(t, home, "rule", "restore", "--id", "nope"), ExitNotFound, "default_rule_not_found")
+	assertError(t, run(t, home, "rule", "restore"), ExitUsage, "missing_flag")
+}
