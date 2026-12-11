@@ -55,8 +55,8 @@ func TestUpgradeFromV010(t *testing.T) {
 		t.Fatalf("export after upgrade: %d %s", r.code, r.stderr)
 	}
 	exported := r.stdout
-	if !strings.HasPrefix(exported, "version: 3\n") {
-		t.Errorf("export should be format 3:\n%.80s", exported)
+	if !strings.HasPrefix(exported, "version: 4\n") {
+		t.Errorf("export should be format 4:\n%.80s", exported)
 	}
 	// Legacy platform identities became accounts; phone and email stayed.
 	// c_wang's second open_id got its own lark account.
@@ -143,7 +143,7 @@ func TestUpgradeFromV010(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 12 || v.PolicyFormat != 3 {
+	if v.SchemaVersion != 13 || v.PolicyFormat != 4 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 }
@@ -175,9 +175,9 @@ func TestUpgradeFromV020(t *testing.T) {
 	if r.code != ExitOK {
 		t.Fatalf("export after upgrade: %d %s", r.code, r.stderr)
 	}
-	// Line for line the v0.2.0 export, except the format number and the
+	// Line for line the v0.2.0 export, except the format number (now 4) and the
 	// clearance migration 0008 gives the default roles.
-	want := strings.Replace(string(before), "version: 2\n", "version: 3\n", 1)
+	want := strings.Replace(string(before), "version: 2\n", "version: 4\n", 1)
 	var kept, clearances []string
 	for _, l := range strings.Split(r.stdout, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(l), "clearance: ") {
@@ -208,7 +208,7 @@ func TestUpgradeFromV020(t *testing.T) {
 		Unchecked                           bool
 	}
 	ok(t, home, &logs, "message", "log", "list")
-	if len(logs) != 2 || logs[1].ID != "ml_0001" || logs[1].CheckID != "ck_0001" || logs[1].Verdict != "pass" || logs[1].ApprovedBy != "用户" ||
+	if len(logs) != 2 || logs[1].ID != "ml_0001" || logs[1].CheckID != "ck_0001" || logs[1].Verdict != "unjudged" /* 0013: a pass never judged the semantic items */ || logs[1].ApprovedBy != "用户" ||
 		!strings.HasPrefix(logs[1].Text, "张总，接口要延期到周四") || logs[0].ID != "ml_0002" || !logs[0].Unchecked || logs[0].To[0] != "c_li" {
 		t.Fatalf("message log after upgrade: %+v", logs)
 	}
@@ -243,7 +243,7 @@ func TestUpgradeFromV020(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 12 || v.PolicyFormat != 3 {
+	if v.SchemaVersion != 13 || v.PolicyFormat != 4 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 
@@ -278,14 +278,15 @@ func TestUpgradeFromV030(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := run(t, home, "policy", "export"); r.code != ExitOK || r.stdout != string(before) {
+	// The same export, in format 4.
+	if r := run(t, home, "policy", "export"); r.code != ExitOK || r.stdout != strings.Replace(string(before), "version: 3\n", "version: 4\n", 1) {
 		t.Fatalf("export after upgrade differs from the v0.3.0 export: %d %s", r.code, r.stderr)
 	}
 	var v struct {
 		SchemaVersion int `json:"schema_version"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 12 {
+	if v.SchemaVersion != 13 {
 		t.Fatalf("schema after upgrade: %d", v.SchemaVersion)
 	}
 	// Setup runs on the upgraded store: the existing contacts are matched

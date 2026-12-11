@@ -1,0 +1,329 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+// Every v0.5 write needs the session cookie and the UI's Origin.
+func TestEditRoutesNeedSessionAndOrigin(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	writes := []struct{ method, path, body string }{
+		{"POST", "/api/rules", `{"scope":"global","text":"x","kind":"should"}`},
+		{"PATCH", "/api/rules/no_blame", `{"text":"x"}`},
+		{"DELETE", "/api/rules/no_blame", ""},
+		{"PATCH", "/api/layers/global/knobs", `{"formality":3}`},
+		{"POST", "/api/people/c_li/rules/boss_no_emoji/off", ""},
+		{"DELETE", "/api/people/c_li/rules/boss_no_emoji/off", ""},
+		{"POST", "/api/tags", `{"name":"x"}`},
+		{"PATCH", "/api/tags/后端", `{"name":"y"}`},
+		{"DELETE", "/api/tags/后端", ""},
+		{"POST", "/api/contacts", `{"name":"赵六"}`},
+		{"DELETE", "/api/contacts/c_li", ""},
+		{"PUT", "/api/contacts/c_li/accounts/lark", `{"fields":{"name":"x"}}`},
+		{"DELETE", "/api/contacts/c_li/accounts/lark", ""},
+		{"POST", "/api/contacts/batch", `{"ids":["c_li"],"add_tags":["x"]}`},
+		{"POST", "/api/groups", `{"name":"x","kind":"team"}`},
+		{"PATCH", "/api/groups/g_pay", `{"name":"x"}`},
+		{"DELETE", "/api/groups/g_pay", ""},
+		{"PUT", "/api/groups/g_pay/members/c_li", `{}`},
+		{"DELETE", "/api/groups/g_pay/members/c_li", ""},
+		{"PUT", "/api/groups/g_pay_chat/accounts/lark", `{"fields":{"name":"x"}}`},
+		{"DELETE", "/api/groups/g_pay_chat/accounts/lark", ""},
+	}
+	anon := testClient(t)
+	for _, w := range writes {
+		do(t, anon, w.method, base+pathEscape(w.path), base, "", w.body, http.StatusUnauthorized)
+	}
+	client := testClient(t)
+	do(t, client, "GET", entry, "", "", "", http.StatusFound)
+	for _, w := range writes {
+		do(t, client, w.method, base+pathEscape(w.path), "", "", w.body, http.StatusForbidden)
+		do(t, client, w.method, base+pathEscape(w.path), "https://elsewhere.example", "", w.body, http.StatusForbidden)
+	}
+	for _, path := range []string{"/api/people/c_li/rules", "/api/scopes/role:boss/members", "/api/tags", "/api/rules"} {
+		do(t, anon, "GET", base+path, "", "", "", http.StatusUnauthorized)
+	}
+}
+
+func pathEscape(p string) string {
+	p, query, hasQuery := strings.Cut(p, "?")
+	parts := strings.Split(p, "/")
+	for i, s := range parts {
+		parts[i] = url.PathEscape(s)
+	}
+	if hasQuery {
+		return strings.Join(parts, "/") + "?" + query
+	}
+	return strings.Join(parts, "/")
+}
+
+type ruleOut struct {
+	Rule struct {
+		ID, Scope, Text, Kind, Why string
+		AutoCheck                  bool `json:"auto_check"`
+		CanTurnOff                 bool `json:"can_turn_off"`
+		Affects                    int
+		Source                     struct{ Layer, ID, Name string }
+	}
+	DryRun bool `json:"dry_run"`
+}
+
+func TestRulesTagsAndPersonRules(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	do(t, c, "GET", entry, "", "", "", http.StatusFound)
+	post := func(method, path, body string, status int) string {
+		t.Helper()
+		_, b := do(t, c, method, base+pathEscape(path), base, "", body, status)
+		return b
+	}
+
+	// A tag: create, then rules and settings hang on it.
+	post("POST", "/api/tags", `{"name":"大客户","description":"最大的五个客户"}`, 200)
+	post("POST", "/api/tags", `{"name":"大客户"}`, 409)
+	post("POST", "/api/tags", `{"name":"a:b"}`, 400)
+	post("POST", "/api/contacts/batch", `{"ids":["c_zhang","c_li"],"add_tags":["大客户"]}`, 200)
+
+	var r ruleOut
+	json.Unmarshal([]byte(post("POST", "/api/rules", `{"scope":"tag:大客户","text":"一个工作日内回复","kind":"should","why":"他们升级很快"}`, 200)), &r)
+	if r.Rule.ID == "" || r.Rule.Kind != "should" || r.Rule.Affects != 2 || r.Rule.Source.Layer != "tag" || !r.Rule.CanTurnOff || r.Rule.Why != "他们升级很快" {
+		t.Fatalf("rule add: %+v", r)
+	}
+	tagRule := r.Rule.ID
+	post("POST", "/api/rules", `{"scope":"tag:大客户","text":"一个工作日内回复。","kind":"must"}`, 409)
+	post("POST", "/api/rules", `{"scope":"tag:没有这个","text":"x","kind":"should"}`, 404)
+	post("POST", "/api/rules", `{"scope":"global","text":"x","kind":"sometimes"}`, 400)
+	post("POST", "/api/rules", `{"scope":"global","text":"","kind":"should"}`, 400)
+
+	json.Unmarshal([]byte(post("POST", "/api/rules", `{"scope":"tag:大客户","text":"不要说“保证”","kind":"avoid"}`, 200)), &r)
+	if !r.Rule.AutoCheck {
+		t.Fatalf("quoted words should become a check: %+v", r)
+	}
+	json.Unmarshal([]byte(post("POST", "/api/rules", `{"scope":"contact:c_zhang","text":"预算相关先给我看","kind":"approve"}`, 200)), &r)
+	if r.Rule.Kind != "approve" || r.Rule.CanTurnOff || r.Rule.Affects != 1 {
+		t.Fatalf("approve rule: %+v", r)
+	}
+	onlyZhang := r.Rule.ID
+
+	// Dry run changes nothing.
+	json.Unmarshal([]byte(post("PATCH", "/api/rules/"+tagRule+"?dry_run=1", `{"kind":"avoid"}`, 200)), &r)
+	if !r.DryRun || r.Rule.Kind != "avoid" {
+		t.Fatalf("dry run: %+v", r)
+	}
+	json.Unmarshal([]byte(post("PATCH", "/api/rules/"+tagRule, `{"text":"两个工作日内回复"}`, 200)), &r)
+	if r.Rule.Kind != "should" || r.Rule.Text != "两个工作日内回复" {
+		t.Fatalf("update: %+v", r)
+	}
+
+	// The tag turns a role rule off for its members (overridden); c_zhang
+	// turns the tag rule off for himself (off).
+	post("PATCH", "/api/layers/tag:大客户/knobs", `{"formality":5,"emoji":"none"}`, 200)
+	post("PATCH", "/api/layers/tag:大客户/knobs", `{"formality":"high"}`, 400)
+	post("PATCH", "/api/layers/role:nobody/knobs", `{"formality":2}`, 404)
+	post("POST", "/api/people/c_zhang/rules/"+tagRule+"/off", "", 200)
+	post("POST", "/api/people/c_zhang/rules/"+onlyZhang+"/off", "", 400)
+	post("POST", "/api/people/c_zhang/rules/boss_approval/off", "", 400)
+	post("POST", "/api/people/c_wang/rules/"+tagRule+"/off", "", 400)
+
+	var pr struct {
+		Person  struct{ ID string }
+		Sources []struct {
+			Source  struct{ Layer, ID string }
+			Affects int
+		}
+		Rules []struct {
+			Rule   struct{ ID, Kind string }
+			Status string
+			By     *struct{ Layer, ID string }
+			OnlyIn *struct{ Layer, ID string } `json:"only_in"`
+		}
+		Knobs []struct {
+			Path       string
+			Value      any
+			Source     struct{ Layer, ID string }
+			Overridden []struct {
+				Value  any
+				Source struct{ Layer string }
+			}
+		}
+	}
+	json.Unmarshal([]byte(post("GET", "/api/people/c_zhang/rules", "", 200)), &pr)
+	status := map[string]string{}
+	for _, x := range pr.Rules {
+		status[x.Rule.ID] = x.Status
+	}
+	if status[tagRule] != "off" || status[onlyZhang] != "active" || status["boss_no_emoji"] != "active" || status["no_denying_agent"] != "active" {
+		t.Fatalf("c_zhang rules: %v", status)
+	}
+	var layers []string
+	for _, s := range pr.Sources {
+		layers = append(layers, s.Source.Layer+":"+s.Source.ID)
+	}
+	if got := strings.Join(layers, ","); !strings.Contains(got, "role:boss,") || !strings.Contains(got, "tag:大客户,") || !strings.HasSuffix(got, "contact:c_zhang") {
+		t.Fatalf("sources: %s", got)
+	}
+	var formality string
+	for _, k := range pr.Knobs {
+		if k.Path == "formality" {
+			formality = k.Source.Layer
+			if len(k.Overridden) == 0 {
+				t.Fatalf("formality should override wider layers: %+v", k)
+			}
+		}
+	}
+	if formality != "tag" {
+		t.Fatalf("formality from %q", formality)
+	}
+
+	// A narrower shared layer turning a rule off reads as overridden.
+	post("PATCH", "/api/layers/tag:大客户/knobs", `{"formality":null}`, 200)
+
+	// Members and tags.
+	var m struct {
+		Count   int
+		Members []struct{ ID string }
+	}
+	json.Unmarshal([]byte(post("GET", "/api/scopes/tag:大客户/members", "", 200)), &m)
+	if m.Count != 2 {
+		t.Fatalf("members: %+v", m)
+	}
+	post("GET", "/api/scopes/role:nobody/members", "", 404)
+	post("PATCH", "/api/tags/大客户", `{"name":"后端"}`, 409)
+	post("PATCH", "/api/tags/大客户", `{"name":"重点客户"}`, 200)
+	var tags []struct {
+		Name           string
+		Members, Rules int
+		Knobs          bool
+	}
+	json.Unmarshal([]byte(post("GET", "/api/tags", "", 200)), &tags)
+	found := false
+	for _, tg := range tags {
+		if tg.Name == "重点客户" {
+			found = tg.Members == 2 && tg.Rules == 2 && tg.Knobs
+		}
+		if tg.Name == "大客户" {
+			t.Fatal("old tag name still listed")
+		}
+	}
+	if !found {
+		t.Fatalf("renamed tag: %+v", tags)
+	}
+	var rm struct {
+		Untagged     []struct{ ID string }
+		RulesRemoved []string `json:"rules_removed"`
+		DryRun       bool     `json:"dry_run"`
+	}
+	json.Unmarshal([]byte(post("DELETE", "/api/tags/重点客户?dry_run=1", "", 200)), &rm)
+	if !rm.DryRun || len(rm.Untagged) != 2 || len(rm.RulesRemoved) != 2 {
+		t.Fatalf("tag remove preview: %+v", rm)
+	}
+	post("DELETE", "/api/tags/重点客户", "", 200)
+	json.Unmarshal([]byte(post("GET", "/api/people/c_zhang/rules", "", 200)), &pr)
+	for _, x := range pr.Rules {
+		if x.Rule.ID == tagRule {
+			t.Fatal("tag rule survived the tag")
+		}
+	}
+	post("DELETE", "/api/rules/"+onlyZhang, "", 200)
+	post("DELETE", "/api/rules/"+onlyZhang, "", 404)
+}
+
+func TestContactAndGroupWrites(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	do(t, c, "GET", entry, "", "", "", http.StatusFound)
+	post := func(method, path, body string, status int) string {
+		t.Helper()
+		_, b := do(t, c, method, base+pathEscape(path), base, "", body, status)
+		return b
+	}
+	var cr struct {
+		Contact struct {
+			ID, Name string
+			Tags     []string
+			Accounts []struct {
+				Platform string
+				Fields   map[string]string
+			}
+			Knobs struct{ Honorific string }
+		}
+	}
+	body := post("POST", "/api/contacts", `{"name":"赵六","honorific":"赵总","roles":["peer"],"tags":["后端"],"accounts":[{"platform":"lark","fields":{"open_id":"ou_example_zhao6","name":"赵六"}}]}`, 200)
+	json.Unmarshal([]byte(body), &cr)
+	if cr.Contact.ID != "c_zhao" || cr.Contact.Knobs.Honorific != "赵总" || len(cr.Contact.Accounts) != 1 || cr.Contact.Accounts[0].Fields["open_id"] == "ou_example_zhao6" {
+		t.Fatalf("contact create: %s", body)
+	}
+	if strings.Contains(body, "ou_example_zhao6") {
+		t.Fatal("account id leaked")
+	}
+	post("POST", "/api/contacts", `{"name":" "}`, 400)
+	post("POST", "/api/contacts", `{"name":"x","roles":["ceo"]}`, 404)
+	post("POST", "/api/contacts", `{"name":"x","id":"c_li"}`, 409)
+	post("PUT", "/api/contacts/c_zhao/accounts/wechat", `{"fields":{"wxid":"wxid_example_zhao6"}}`, 200)
+	post("DELETE", "/api/contacts/c_zhao/accounts/wechat", "", 200)
+	post("DELETE", "/api/contacts/c_zhao/accounts/wechat", "", 404)
+	post("PATCH", "/api/contacts/c_zhao", `{"tags":["支付"],"roles":["peer","report"],"primary_role":"report","honorific":""}`, 200)
+
+	var batch struct{ Updated []struct{ ID string } }
+	json.Unmarshal([]byte(post("POST", "/api/contacts/batch", `{"ids":["c_zhao","c_li"],"add_tags":["新项目"],"remove_tags":["支付"]}`, 200)), &batch)
+	if len(batch.Updated) != 2 {
+		t.Fatalf("batch: %+v", batch)
+	}
+	post("POST", "/api/contacts/batch", `{"ids":["c_nobody"],"add_tags":["x"]}`, 404)
+
+	var gr struct {
+		Group struct {
+			ID      string
+			Members []struct{ Contact string }
+		}
+	}
+	json.Unmarshal([]byte(post("POST", "/api/groups", `{"name":"Weekly sync","kind":"team"}`, 200)), &gr)
+	if gr.Group.ID != "g_weekly_sync" {
+		t.Fatalf("group create: %+v", gr)
+	}
+	post("PUT", "/api/groups/g_weekly_sync/members/c_zhao", `{"role":"主持","key":true}`, 200)
+	json.Unmarshal([]byte(post("PATCH", "/api/groups/g_weekly_sync", `{"purpose":"每周同步"}`, 200)), &gr)
+	if len(gr.Group.Members) != 1 {
+		t.Fatalf("members: %+v", gr)
+	}
+	post("POST", "/api/rules", `{"scope":"group:g_weekly_sync","text":"先说结论","kind":"should"}`, 200)
+	var pr struct {
+		Rules []struct {
+			Rule   struct{ Scope string }
+			OnlyIn *struct{ ID string } `json:"only_in"`
+		}
+	}
+	json.Unmarshal([]byte(post("GET", "/api/people/c_zhao/rules", "", 200)), &pr)
+	inGroup := false
+	for _, x := range pr.Rules {
+		inGroup = inGroup || (x.Rule.Scope == "group:g_weekly_sync" && x.OnlyIn != nil && x.OnlyIn.ID == "g_weekly_sync")
+	}
+	if !inGroup {
+		t.Fatalf("group rule should show as only_in: %+v", pr)
+	}
+	post("DELETE", "/api/groups/g_weekly_sync/members/c_zhao", "", 200)
+	var gdel struct {
+		RulesRemoved []string `json:"rules_removed"`
+	}
+	json.Unmarshal([]byte(post("DELETE", "/api/groups/g_weekly_sync", "", 200)), &gdel)
+	if len(gdel.RulesRemoved) != 1 {
+		t.Fatalf("group delete: %+v", gdel)
+	}
+
+	post("POST", "/api/rules", `{"scope":"contact:c_zhao","text":"别催","kind":"avoid"}`, 200)
+	var del struct {
+		RulesRemoved []string `json:"rules_removed"`
+		DryRun       bool     `json:"dry_run"`
+	}
+	json.Unmarshal([]byte(post("DELETE", "/api/contacts/c_zhao?dry_run=1", "", 200)), &del)
+	if !del.DryRun || len(del.RulesRemoved) != 1 {
+		t.Fatalf("contact delete preview: %+v", del)
+	}
+	post("GET", "/api/contacts/c_zhao", "", 200)
+	post("DELETE", "/api/contacts/c_zhao", "", 200)
+	post("GET", "/api/contacts/c_zhao", "", 404)
+}

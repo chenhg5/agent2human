@@ -110,7 +110,7 @@ Turn an inherited rule off or back on for one person: `POST /api/people/{id}/rul
 
 ## Who a scope covers
 
-`GET /api/scopes/{scope}/members` → `{scope, source: Source, count, members: [PersonRef]}`. A role covers people with that role or a role extending it; a tag, people with the tag; a group, its members; `global`, everyone.
+`GET /api/scopes/{scope}/members` → `{scope, source: Source, count, members: [PersonRef]}` (escape the scope in the path: `tag:%E5%A4%A7%E5%AE%A2%E6%88%B7`). A role covers people with that role or a role extending it; a tag, people with the tag; a group, its members; `global`, everyone.
 
 ## Tags
 
@@ -127,21 +127,21 @@ A tag name is free text without `:`, `,` or line breaks, at most 40 characters. 
 
 | Method and path | Body | Answer |
 |---|---|---|
-| `POST /api/contacts` | `{name, id?, honorific?, title?, org?, roles?: [id], primary_role?, tags?, familiarity?, clearance?, locale?, notes?, aliases?, responsibilities?, accounts?: [Account]}` | `ContactView` |
-| `PATCH /api/contacts/{id}` | as before, plus `honorific`, `tags`, `roles` (replace the lists) | `ContactView` |
+| `POST /api/contacts` | `{name, id?, honorific?, title?, org?, roles?: [id], primary_role?, tags?, familiarity?, clearance?, locale?, notes?, aliases?, responsibilities?, accounts?: [{platform, label?, fields, primary?}]}` | `ContactResult` |
+| `PATCH /api/contacts/{id}` | as before, plus `honorific` (`""` clears), `tags`, `roles` (replace the lists) | `ContactResult` |
 | `DELETE /api/contacts/{id}` | | `{removed, rules_removed: ["r_0009"], messages_kept: 14, dry_run?}` |
-| `PUT /api/contacts/{id}/accounts/{platform}` | `{label?, fields: {...}, primary?}` | `ContactView` |
-| `DELETE /api/contacts/{id}/accounts/{platform}?label=` | | `ContactView` |
+| `PUT /api/contacts/{id}/accounts/{platform}` | `{label?, fields: {...}, primary?}` | `ContactResult` |
+| `DELETE /api/contacts/{id}/accounts/{platform}?label=` | | `ContactResult` |
 | `POST /api/contacts/batch` | `{ids: [...], add_tags?, remove_tags?, add_roles?, remove_roles?}` | `{updated: [PersonRef], policy_version, dry_run?}` |
-| `POST /api/groups` | `{name, id?, kind, purpose?, locale?, clearance?}` | `GroupView` |
-| `PATCH /api/groups/{id}` | any of `{name, kind, purpose, locale, clearance, aliases}` | `GroupView` |
+| `POST /api/groups` | `{name, id?, kind, purpose?, locale?, clearance?}` | `GroupResult` |
+| `PATCH /api/groups/{id}` | any of `{name, kind, purpose, locale, clearance, aliases}` | `GroupResult` |
 | `DELETE /api/groups/{id}` | | `{removed, rules_removed, dry_run?}` |
-| `PUT /api/groups/{id}/members/{contact}` | `{role?, key?}` | `GroupView` |
-| `DELETE /api/groups/{id}/members/{contact}` | | `GroupView` |
-| `PUT /api/groups/{id}/accounts/{platform}` | `{label?, fields}` | `GroupView` |
-| `DELETE /api/groups/{id}/accounts/{platform}?label=` | | `GroupView` |
+| `PUT /api/groups/{id}/members/{contact}` | `{role?, key?}` | `GroupResult` |
+| `DELETE /api/groups/{id}/members/{contact}` | | `GroupResult` |
+| `PUT /api/groups/{id}/accounts/{platform}` | `{label?, fields}` | `GroupResult` |
+| `DELETE /api/groups/{id}/accounts/{platform}?label=` | | `GroupResult` |
 
-Without `id`, a2h makes one from the name (`c_zhang`, `g_weekly`). Deleting a contact deletes the rules only for them and keeps the message log. Identifier fields in answers are masked as in `GET /api/contacts`.
+`ContactResult` is `{contact: ContactView, changed, changes, policy_version, dry_run?}` and `GroupResult` is `{group: GroupView, changed, changes, policy_version, dry_run?}`; `ContactView` and `GroupView` are what `GET /api/contacts/{id}` and `GET /api/groups` return. Without `id`, a2h makes one from the name (`c_zhang`, `g_weekly`). Deleting a contact deletes the rules only for them and keeps the message log. Identifier fields in answers are masked as in `GET /api/contacts`.
 
 ## What to keep in mind (plain guide)
 

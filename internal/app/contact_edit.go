@@ -22,6 +22,9 @@ type ContactEdit struct {
 	Clearance        *string  `json:"clearance,omitempty"`    // "" goes back to the role's
 	Aliases          []string `json:"aliases,omitempty"`
 	Responsibilities []string `json:"responsibilities,omitempty"`
+	Honorific        *string  `json:"honorific,omitempty"` // "" clears
+	Tags             []string `json:"tags,omitempty"`      // replaces the list
+	Roles            []string `json:"roles,omitempty"`     // replaces the list; primary_role (or the old primary) stays primary
 }
 
 // EditContact saves a form edit of contact id as one contact update (one
@@ -36,11 +39,16 @@ func (s *Service) EditContact(id string, e ContactEdit) (*ContactResult, error) 
 		return nil, contactNotFound(id)
 	}
 	in := ContactUpdate{ID: id, Name: e.Name, Title: e.Title, Org: e.Org, Locale: e.Locale, Notes: e.Notes,
-		Familiarity: e.Familiarity, ReportsTo: e.ReportsTo, Clearance: e.Clearance}
+		Familiarity: e.Familiarity, ReportsTo: e.ReportsTo, Clearance: e.Clearance, Honorific: e.Honorific}
+	if e.Tags != nil {
+		in.AddTags, in.RemoveTags = listChange(c.Tags, e.Tags)
+	}
 	if e.Name != nil && strings.TrimSpace(*e.Name) == "" {
 		return nil, Invalid("missing_name", "give the contact a name", "the name cannot be empty")
 	}
-	if e.PrimaryRole != nil {
+	if e.Roles != nil {
+		in.AddRoles, in.RemoveRoles = roleChange(c, e.Roles, e.PrimaryRole)
+	} else if e.PrimaryRole != nil {
 		role := strings.TrimSpace(*e.PrimaryRole)
 		old := c.PrimaryRole()
 		if role != old {
@@ -62,6 +70,36 @@ func (s *Service) EditContact(id string, e ContactEdit) (*ContactResult, error) 
 		return s.contactResult(&MutationResult{Changes: []Change{}}, p, id), nil
 	}
 	return s.UpdateContact(in, false)
+}
+
+// roleChange returns the role changes that give c exactly roles, with
+// primary (else the current primary, else the first role) as primary.
+func roleChange(c *domain.Contact, roles []string, primary *string) (add []domain.ContactRole, remove []string) {
+	var have []string
+	for _, r := range c.Roles {
+		have = append(have, r.Role)
+	}
+	plus, minus := listChange(have, roles)
+	want := c.PrimaryRole()
+	if primary != nil {
+		want = strings.TrimSpace(*primary)
+	}
+	if !slices.Contains(roles, want) {
+		want = ""
+		for _, r := range roles {
+			if r = strings.TrimSpace(r); r != "" {
+				want = r
+				break
+			}
+		}
+	}
+	for _, r := range plus {
+		add = append(add, domain.ContactRole{Role: r, Primary: r == want})
+	}
+	if want != "" && want != c.PrimaryRole() && !slices.Contains(plus, want) {
+		add = append(add, domain.ContactRole{Role: want, Primary: true})
+	}
+	return add, minus
 }
 
 // listChange returns what to add to and remove from before to get after.

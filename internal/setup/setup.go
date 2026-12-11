@@ -1039,9 +1039,16 @@ var (
 // newID makes a contact or group id from a name ("Dana Chen" → c_dana_chen)
 // or, for names without Latin letters, from the candidate number.
 func newID(p *domain.Policy, prefix, name, candID string) string {
+	return NewID(p, prefix, name, strings.Replace(candID, "cand_", "s", 1))
+}
+
+// NewID makes an unused contact (prefix c_) or group (g_) id from name: its
+// Latin letters, else the pinyin of a Chinese surname (contacts), else
+// fallback; a number is added when the id is taken.
+func NewID(p *domain.Policy, prefix, name, fallback string) string {
 	slug := strings.Trim(slugRE.ReplaceAllString(strings.ToLower(name), "_"), "_")
 	if len(slug) < 2 || !letterRE.MatchString(slug) {
-		slug = strings.Replace(candID, "cand_", "s", 1)
+		slug = fallback
 		if s := surnameSlug(name); s != "" && prefix == "c_" {
 			slug = s
 		}

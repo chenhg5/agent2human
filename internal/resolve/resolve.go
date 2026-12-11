@@ -5,8 +5,8 @@
 //  1. Knobs (except honorific, which stays on each recipient): layers apply
 //     global → locale (the recipient's BCP 47 locale) → role chain (parent
 //     → child; secondary roles first, the primary role last so it wins) →
-//     scenario → channel → contact; the most specific layer that sets a
-//     knob wins.
+//     familiarity → attributes → tags (by name) → scenario → channel →
+//     contact; the most specific layer that sets a knob wins.
 //  2. Rules: union of every layer's rules. A layer's disable_rules turns
 //     off an overridable rule from the same or a less specific layer; must
 //     rules cannot be turned off. Turned-off rules are listed in Disabled.
@@ -604,6 +604,7 @@ func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *dom
 		ls = append(ls, l)
 	}
 	ls = append(ls, attrLayers(p, c.Attrs)...)
+	ls = append(ls, tagLayers(p, c.Tags)...)
 	if sc != nil {
 		ls = append(ls, layer{name: "scenario:" + sc.ID, knobs: sc.Knobs, disable: sc.DisableRules})
 	}
@@ -611,6 +612,25 @@ func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *dom
 		ls = append(ls, layer{name: "channel:" + ch.ID, knobs: ch.Knobs, disable: ch.DisableRules})
 	}
 	ls = append(ls, layer{name: "contact:" + c.ID, knobs: c.Knobs, disable: c.DisableRules})
+	return ls
+}
+
+// tagLayers returns a contact's tag layers, by tag name: after roles and
+// before groups and the contact itself.
+func tagLayers(p *domain.Policy, tags []string) []layer {
+	sorted := append([]string{}, tags...)
+	sort.Strings(sorted)
+	var ls []layer
+	for i, t := range sorted {
+		if i > 0 && t == sorted[i-1] {
+			continue
+		}
+		l := layer{name: "tag:" + t}
+		if tl := p.Tag(t); tl != nil {
+			l.knobs, l.disable = tl.Knobs, tl.DisableRules
+		}
+		ls = append(ls, l)
+	}
 	return ls
 }
 
@@ -891,7 +911,7 @@ func tightenChecks(checks []Check) []Check {
 	return out
 }
 
-var layerRank = map[string]int{"global": 0, "locale": 1, "role": 2, "familiarity": 3, "attr": 4, "group_kind": 5, "scenario": 6, "channel": 7, "group": 8, "contact": 9}
+var layerRank = map[string]int{"global": 0, "locale": 1, "role": 2, "familiarity": 3, "attr": 4, "group_kind": 5, "tag": 6, "scenario": 7, "channel": 8, "group": 9, "contact": 10}
 
 // sortRules orders rules by layer type (global, role, scenario, channel,
 // contact), then by layer position (role chains parent → child, recipients

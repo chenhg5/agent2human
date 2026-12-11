@@ -82,6 +82,7 @@ Every object has an `id`: lowercase letters, digits and `_`, starting with a let
 | `familiarity` | map of level to `{description, adjust, disable_rules}` (see Familiarity) |
 | `attributes[]` | custom attribute definitions (see Attributes) |
 | `sensitivity[]` | categories of information and the clearance they need (see Clearance) |
+| `tags[]` | `name`, `description`, `knobs`, `disable_rules`: the layer of a tag (see Tags) |
 | `rules[]` | see below |
 
 ### Contact facts
@@ -231,7 +232,7 @@ The registry decides for known platforms. For any other field, and on unknown pl
 | Field | Values |
 |---|---|
 | `id` | unique rule id |
-| `scope` | `global`, or `locale:<tag>`, `role:<id>`, `familiarity:<level>`, `attr:<name>=<value>`, `group_kind:<kind>`, `scenario:<id>`, `channel:<id>`, `group:<id>`, `contact:<id>` |
+| `scope` | `global`, or `locale:<tag>`, `role:<id>`, `familiarity:<level>`, `attr:<name>=<value>`, `group_kind:<kind>`, `tag:<name>`, `scenario:<id>`, `channel:<id>`, `group:<id>`, `contact:<id>` |
 | `category` | `tone`, `structure`, `content`, `taboo`, `timing`, `approval`, `format` |
 | `statement` | one sentence a person can read |
 | `strength` | `must`, `should`, `avoid` |
@@ -241,6 +242,40 @@ The registry decides for known platforms. For any other field, and on unknown pl
 | `overridable` | whether lower layers may turn the rule off with `disable_rules`. Default `false` for `must` (and `must` rules can never be overridable), `true` otherwise |
 | `examples` | `{good: [...], bad: [...]}` |
 | `enabled` | default `true` |
+| `why` | the reason a person gave for the rule (optional; shown with it) |
+
+People write rules with `a2h rule add --scope <scope> --kind <kind> --text "..."` (or the workbench) instead of choosing strength, category and enforcement. The kind sets them:
+
+| Kind | Strength | Category | Enforcement |
+|---|---|---|---|
+| `must` | `must` | kept, else `content` | `guide`, `judge` |
+| `should` | `should` | kept, else `content` | `guide`, `judge` |
+| `avoid` | `avoid` | kept, else `content` | `guide`, `judge` |
+| `no_topic` | `must` | `taboo` | `guide`, `judge` |
+| `approve` | `must` | `approval` | `guide`, `approval` |
+
+When the text states something a program can check, a2h adds the check and replaces `judge` with `check` (a `no_topic` rule keeps both): a line or character limit ("at most 3 lines", and the Chinese equivalents) gives `max_lines` or `max_chars`, "no emoji" gives `emoji_max: 0`, and words in quotes (straight, curly or corner quotes) in an `avoid`, `no_topic` or negative `must` rule (`Never say "guarantee"`) give `forbid_terms`. Two rules with the same text in the same scope are a conflict (exit 5, `duplicate_rule`).
+
+### Tags
+
+Contacts carry free-form `tags`. A tag is also a layer: rules hang on it with `scope: tag:<name>`, and a `tags[]` entry gives it `knobs`, `disable_rules` and a `description`. A tag name has at most 40 characters and no `:`, `,` or control characters. A rule can hang on a tag that a contact has or that `tags[]` declares.
+
+```yaml
+tags:
+  - name: key_account
+    description: Our five largest customers
+    knobs: {formality: 4, emoji: none}
+    disable_rules: [concise]
+rules:
+  - id: key_account_reply
+    scope: tag:key_account
+    category: timing
+    statement: Reply within one working day
+    strength: should
+    enforcement: [guide, judge]
+```
+
+Layers apply from wide to narrow: global, locale, roles, familiarity, attributes, tags (by name), scenario, channel, then the contact (or, in a group brief, the group). Rules add up; a narrower layer's knob overrides a wider one's; a narrower layer's `disable_rules` turns off an overridable rule of a wider layer. `a2h contact rules --id <c>` lists every rule and knob that applies to a person with its source and status: `active`, `off` (their own `disable_rules`) or `overridden` (a narrower shared layer's, such as a tag). Rules of groups the person is in are listed with `only_in`. `a2h tag update --name <t> --to <new>` renames a tag on contacts, rule scopes and its layer; `a2h tag remove` takes it off everyone and deletes its rules.
 
 Rule versions are not part of the pack: a2h starts each rule at version 1 and bumps it whenever an apply changes it.
 
@@ -360,6 +395,8 @@ A ghostwriting brief has a `voice` section: average and 90th-percentile length, 
 Feishu supports cards, collapsible sections, Markdown and footers. Slack supports Markdown and footers and places layered details in a thread. Email is Markdown-capable. WeChat and SMS use plain text. Omit `capabilities` to use the built-in defaults for that channel. In an explicit mapping, omitted flags are false.
 
 ## Format versions
+
+`version: 4` (a2h v0.5) added `tags` and the rule scope `tag:<name>`, and the rule field `why`. a2h writes format 4 and reads 1 to 4. Migration 0013 makes stored `should` and `avoid` rules overridable, as a pack without `overridable` already had them.
 
 `version: 3` (a2h v0.3) added `groups`, `familiarity`, `attributes`, the contact fields `aliases`, `responsibilities`, `familiarity`, `reports_to` and `attrs`, and the rule scopes `familiarity`, `attr`, `group_kind` and `group`. a2h writes format 3 and reads 1, 2 and 3; format 1 and 2 packs need no change. The first `brief get --if-changed-since` after upgrading may return a full brief once, because the policy snapshot now carries the new format number.
 

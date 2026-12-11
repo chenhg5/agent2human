@@ -84,3 +84,13 @@ func (p *Policy) IdentityOwner(id Identity) string {
 	}
 	return ""
 }
+
+// Channel returns the channel with id, or nil.
+func (p *Policy) Channel(id string) *Channel {
+	for i := range p.Channels {
+		if p.Channels[i].ID == id {
+			return &p.Channels[i]
+		}
+	}
+	return nil
+}

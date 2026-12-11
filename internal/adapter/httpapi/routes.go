@@ -18,6 +18,7 @@ import (
 func routes(svc *app.Service, assets fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	registerDirectoryRoutes(mux, svc)
+	registerEditRoutes(mux, svc)
 	mux.HandleFunc("GET /api/contacts", func(w http.ResponseWriter, r *http.Request) {
 		contacts, err := svc.ListContacts("", false)
 		for i := range contacts {
@@ -72,10 +73,6 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 	})
 	mux.HandleFunc("GET /api/channels", func(w http.ResponseWriter, r *http.Request) {
 		v, err := svc.ListChannels()
-		respond(w, r, v, err)
-	})
-	mux.HandleFunc("GET /api/rules", func(w http.ResponseWriter, r *http.Request) {
-		v, err := svc.ListRules(app.RuleFilter{})
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("GET /api/policy/version", func(w http.ResponseWriter, r *http.Request) {
@@ -192,7 +189,7 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		checkDraft(w, r, svc)
 	})
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
-		for _, method := range []string{http.MethodGet, http.MethodPost} {
+		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPatch, http.MethodPut, http.MethodDelete} {
 			request := r.Clone(r.Context())
 			request.Method = method
 			if _, found := mux.Handler(request); found != "/api/" {

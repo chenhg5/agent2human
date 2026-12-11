@@ -15,7 +15,7 @@ type MutationResult struct {
 	Changed       bool                  `json:"changed"`
 	Changes       []Change              `json:"changes"`
 	PolicyVersion *domain.PolicyVersion `json:"policy_version"`
-	DryRun        bool                  `json:"-"`
+	DryRun        bool                  `json:"dry_run,omitempty"`
 }
 
 // edit is a change to the policy: it mutates p in place and may return an

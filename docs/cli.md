@@ -64,11 +64,20 @@ Declarative, idempotent load. Output `{changed, changes[], summary{create,update
 
 Prints the stored policy as a pack. This command's `--format` (yaml by default) replaces the global one.
 
-### Roles, scenarios, rules (read-only)
+### Roles, scenarios, rules
 
 - `a2h role list`, `a2h role get --id <role>`: each role with `chain` (ancestors, root first) and `rules` (ids scoped to it).
 - `a2h scenario list [--query <text>]`, `a2h scenario get --id <scenario>`: with `template` and `rules`. Quote a multi-word query, such as `a2h scenario list --query "decline request"`. Every term must appear as a case-insensitive substring in the id, name, or description. Terms can match different fields. No matches returns `[]` and exit 0.
-- `a2h rule list [--scope global|role:<id>|scenario:<id>|channel:<id>|contact:<id>] [--strength must|should|avoid] [--enforcement guide|check|judge|approval]`, `a2h rule get --id <rule>` (includes `version`).
+- `a2h rule list [--scope global|role:<id>|tag:<name>|scenario:<id>|channel:<id>|contact:<id>] [--strength must|should|avoid] [--enforcement guide|check|judge|approval]`, `a2h rule get --id <rule>` (includes `version`).
+- `a2h rule add --scope <scope> --kind must|should|avoid|no_topic|approve --text "..." [--why "..."] [--id <id>]`: one sentence, where it hangs and its kind (docs/policy.md, Rules). Output `{rule: {id, scope, source, text, kind, why, auto_check, can_turn_off, builtin, affects}, changes[], policy_version}`. Same text in the same scope exits 5 (`duplicate_rule`); an unknown tag exits 3.
+- `a2h rule update --id <rule> [--text] [--kind] [--scope] [--why]`, `a2h rule remove --id <rule>` (also takes it off every `disable_rules`; output lists them as `turned_off_for`).
+- `a2h rule off --id <rule> --for <contact>`, `a2h rule on ...`: turn an inherited `should` or `avoid` rule off for one person, or back on (exit 2 `not_overridable` for the others). Output as `contact rules`.
+- `a2h contact rules --id <contact>`: `{person, sources[{source, affects}], rules[{rule, status: active|off|overridden, by?, only_in?}], knobs[{path, value, source, overridden[]}]}`.
+- `a2h scope members --scope <scope>`: `{scope, source, count, members[{id, name, has_avatar}]}`; how many people a rule there reaches.
+- `a2h knob set --scope <scope> [--set path=value]... [--unset path]...`: change one layer's knobs (`formality=4`, `length.max_lines=3`, `emoji=none`); values that read as numbers or booleans keep that type.
+- `a2h tag list`, `a2h tag add --name <t> [--description]`, `a2h tag update --name <t> [--to <new>] [--description]`, `a2h tag remove --name <t>`: tags with `members`, `rules` and `knobs`; renaming follows contacts and rule scopes; removing untags everyone and deletes the tag's rules (`untagged[]`, `rules_removed[]`).
+
+Every write here supports `--dry-run` (exit 10).
 
 Unknown ids exit 3 (`role_not_found`, `scenario_not_found`, `rule_not_found`).
 

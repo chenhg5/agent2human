@@ -114,8 +114,8 @@ func TestSessionAndOrigin(t *testing.T) {
 	if json.Unmarshal([]byte(e), &parsed) != nil || parsed["error"] != "missing_selection" || parsed["input"] == nil || parsed["retryable"] != false {
 		t.Fatalf("bad structured error: %s", e)
 	}
-	do(t, client, "POST", base+"/api/contacts", base, "", "{}", 405)
-	do(t, client, "DELETE", base+"/api/contacts/c_zhang", base, "", "", 405)
+	do(t, client, "PUT", base+"/api/contacts", base, "", "{}", 405)
+	do(t, client, "POST", base+"/api/people/c_zhang/rules", base, "", "{}", 405)
 	do(t, client, "GET", base+"/api/unknown", "", "", "", 404)
 }
 

@@ -202,13 +202,27 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 	if err := loadAttributes(ctx, q, p, contacts); err != nil {
 		return nil, err
 	}
+	err = each(ctx, q, `SELECT name, description, disabled_rules_json FROM tags ORDER BY name`, func(rows *sql.Rows) error {
+		var t domain.TagLayer
+		var dis string
+		if err := rows.Scan(&t.Name, &t.Description, &dis); err != nil {
+			return err
+		}
+		t.DisableRules = strList(dis)
+		t.Knobs = knobs["tag:"+t.Name]
+		p.Tags = append(p.Tags, t)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
 	err = each(ctx, q, `SELECT id, scope_type, scope_id, category, statement, strength, enforcement_json,
-		COALESCE(check_spec_json, ''), COALESCE(rubric_json, ''), overridable, COALESCE(examples_json, ''), enabled, version
+		COALESCE(check_spec_json, ''), COALESCE(rubric_json, ''), overridable, COALESCE(examples_json, ''), enabled, version, why
 		FROM rules ORDER BY id`, func(rows *sql.Rows) error {
 		var r domain.Rule
 		var st, sid, enf, chk, rub, ex string
 		var over, enabled bool
-		if err := rows.Scan(&r.ID, &st, &sid, &r.Category, &r.Statement, &r.Strength, &enf, &chk, &rub, &over, &ex, &enabled, &r.Version); err != nil {
+		if err := rows.Scan(&r.ID, &st, &sid, &r.Category, &r.Statement, &r.Strength, &enf, &chk, &rub, &over, &ex, &enabled, &r.Version, &r.Why); err != nil {
 			return err
 		}
 		r.Scope = st
@@ -308,7 +322,7 @@ func nonNil(ids []domain.Identity) []domain.Identity {
 }
 
 func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
-	for _, t := range []string{"sensitivity", "attribute_values", "attribute_defs", "familiarity_layers", "group_account_fields", "group_accounts", "group_links", "group_members", "groups",
+	for _, t := range []string{"tags", "sensitivity", "attribute_values", "attribute_defs", "familiarity_layers", "group_account_fields", "group_accounts", "group_links", "group_members", "groups",
 		"account_fields", "accounts", "identities", "contact_roles", "knobs", "rules", "contacts", "channels", "scenarios", "roles", "locales", "policy_settings"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+t); err != nil {
 			return err
@@ -385,6 +399,14 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 	if err := writeAttributes(ctx, tx, p); err != nil {
 		return err
 	}
+	for _, t := range p.Tags {
+		if err := exec(`INSERT INTO tags(name, description, disabled_rules_json) VALUES (?, ?, ?)`, t.Name, t.Description, jsonList(t.DisableRules)); err != nil {
+			return fmt.Errorf("tag %s: %w", t.Name, err)
+		}
+		if err := putKnobs("tag", t.Name, t.Knobs); err != nil {
+			return err
+		}
+	}
 	for _, r := range p.Rules {
 		var chk, rub, ex any
 		if r.Check != nil {
@@ -401,9 +423,9 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 			version = 1
 		}
 		if err := exec(`INSERT INTO rules(id, scope_type, scope_id, category, statement, strength, enforcement_json,
-			check_spec_json, rubric_json, overridable, examples_json, enabled, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			check_spec_json, rubric_json, overridable, examples_json, enabled, version, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.ID, r.ScopeType(), r.ScopeID(), r.Category, r.Statement, r.Strength, jsonList(r.Enforcement),
-			chk, rub, r.IsOverridable(), ex, r.IsEnabled(), version); err != nil {
+			chk, rub, r.IsOverridable(), ex, r.IsEnabled(), version, r.Why); err != nil {
 			return fmt.Errorf("rule %s: %w", r.ID, err)
 		}
 	}

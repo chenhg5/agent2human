@@ -15,8 +15,9 @@ import (
 // lark_open_id, lark_union_id and slack_user_id identities become accounts.
 // Format 3 added groups, custom attributes, familiarity and the contact
 // fields aliases, responsibilities, familiarity and reports_to; formats 1
-// and 2 are read unchanged.
-const PolicyFormat = 3
+// and 2 are read unchanged. Format 4 added tag layers (tags, scope
+// tag:<name>) and a rule's why.
+const PolicyFormat = 4
 
 // Policy is a complete or partial policy: what a YAML pack declares and
 // what the database holds.
@@ -36,7 +37,10 @@ type Policy struct {
 	// Sensitivity lists categories of information and the clearance needed
 	// to be told about them.
 	Sensitivity []Sensitivity `yaml:"sensitivity,omitempty" json:"sensitivity,omitempty"`
-	Rules       []Rule        `yaml:"rules,omitempty" json:"rules"`
+	// Tags holds the layer of each tag that has settings, turned-off rules
+	// or a description; rules hang on a tag with scope tag:<name>.
+	Tags  []TagLayer `yaml:"tags,omitempty" json:"tags,omitempty"`
+	Rules []Rule     `yaml:"rules,omitempty" json:"rules"`
 }
 
 // Role is a relationship type ("boss", "peer"); Extends names its parent.
@@ -138,6 +142,8 @@ type Rule struct {
 	Examples    *Examples      `yaml:"examples,omitempty" json:"examples,omitempty"`
 	Enabled     *bool          `yaml:"enabled" json:"enabled"`
 	Version     int            `yaml:"-" json:"version,omitempty"` // bumped by apply on every change
+	// Why is the reason the user gave for the rule (optional).
+	Why string `yaml:"why,omitempty" json:"why,omitempty"`
 }
 
 // Examples are good and bad sample sentences (synthetic or anonymized).
@@ -148,7 +154,7 @@ type Examples struct {
 
 // Enum values for rules.
 var (
-	ScopeTypes       = []string{"global", "locale", "role", "familiarity", "attr", "group_kind", "scenario", "channel", "group", "contact"}
+	ScopeTypes       = []string{"global", "locale", "role", "familiarity", "attr", "group_kind", "tag", "scenario", "channel", "group", "contact"}
 	Categories       = []string{"tone", "structure", "content", "taboo", "timing", "approval", "format"}
 	Strengths        = []string{"must", "should", "avoid"}
 	EnforcementKinds = []string{"guide", "check", "judge", "approval"}
@@ -160,8 +166,14 @@ func (r *Rule) ScopeType() string { t, _, _ := strings.Cut(r.Scope, ":"); return
 // ScopeID returns the object id of the rule's scope ("" for global).
 func (r *Rule) ScopeID() string { _, id, _ := strings.Cut(r.Scope, ":"); return id }
 
-// IsOverridable reports whether lower layers may disable the rule.
-func (r *Rule) IsOverridable() bool { return r.Overridable != nil && *r.Overridable }
+// IsOverridable reports whether lower layers may disable the rule: as set,
+// else true for should and avoid rules and false for must rules.
+func (r *Rule) IsOverridable() bool {
+	if r.Overridable == nil {
+		return r.Strength != "must"
+	}
+	return *r.Overridable
+}
 
 // IsEnabled reports whether the rule is enabled.
 func (r *Rule) IsEnabled() bool { return r.Enabled == nil || *r.Enabled }
@@ -323,6 +335,7 @@ func (p *Policy) Sort() {
 	sort.SliceStable(p.Groups, func(i, j int) bool { return p.Groups[i].ID < p.Groups[j].ID })
 	sort.SliceStable(p.Attributes, func(i, j int) bool { return p.Attributes[i].Name < p.Attributes[j].Name })
 	sort.SliceStable(p.Sensitivity, func(i, j int) bool { return p.Sensitivity[i].ID < p.Sensitivity[j].ID })
+	sort.SliceStable(p.Tags, func(i, j int) bool { return p.Tags[i].Name < p.Tags[j].Name })
 	sort.SliceStable(p.Rules, func(i, j int) bool { return p.Rules[i].ID < p.Rules[j].ID })
 }
 
@@ -394,6 +407,9 @@ func (p *Policy) allKnobs() []knobsRef {
 	}
 	for i := range p.Groups {
 		refs = append(refs, knobsRef{fmt.Sprintf("groups[%d].knobs", i), &p.Groups[i].Knobs})
+	}
+	for i := range p.Tags {
+		refs = append(refs, knobsRef{fmt.Sprintf("tags[%d].knobs", i), &p.Tags[i].Knobs})
 	}
 	for i := range p.Attributes {
 		for _, v := range sortedKeys(p.Attributes[i].Layers) {
@@ -519,6 +535,11 @@ func (p *Policy) Validate() []Problem {
 				add(fmt.Sprintf("%s.aliases[%d]", path, j), "must not be empty")
 			}
 		}
+		for j, t := range c.Tags {
+			if err := CheckTag(t); err != nil {
+				add(fmt.Sprintf("%s.tags[%d]", path, j), "%s", err.Error())
+			}
+		}
 		for j, r := range c.Responsibilities {
 			if strings.TrimSpace(r) == "" {
 				add(fmt.Sprintf("%s.responsibilities[%d]", path, j), "must not be empty")
@@ -574,6 +595,16 @@ func (p *Policy) Validate() []Problem {
 		contactIDs[c.ID] = true
 	}
 	p.validateGroups(add, contactIDs)
+	tagSeen := map[string]bool{}
+	for i, t := range p.Tags {
+		path := fmt.Sprintf("tags[%d].name", i)
+		if err := CheckTag(t.Name); err != nil {
+			add(path, "%s", err.Error())
+		} else if tagSeen[t.Name] {
+			add(path, "duplicate tag %q", t.Name)
+		}
+		tagSeen[t.Name] = true
+	}
 	p.validateAttributeDefs(add)
 	p.validateFamiliarity(add)
 	p.validateSensitivity(add)
@@ -629,6 +660,11 @@ func (p *Policy) Validate() []Problem {
 			add(path+".enforcement", "has a check spec but enforcement does not include check")
 		case r.Check != nil:
 			ps = append(ps, ValidateCheckSpec(path+".check", r.Check)...)
+		}
+		if r.ScopeType() == "tag" && r.ScopeID() != "" {
+			if err := CheckTag(r.ScopeID()); err != nil {
+				add(path+".scope", "%s", err.Error())
+			}
 		}
 		if r.Strength == "must" && r.IsOverridable() {
 			add(path+".overridable", "must rules cannot be overridable")
@@ -692,6 +728,10 @@ func (p *Policy) ValidateRefs() []Problem {
 				add("contacts["+c.ID+"].roles", "unknown role %q", cr.Role)
 			}
 		}
+	}
+	ids["tag"] = map[string]bool{}
+	for _, t := range p.DeclaredTags() {
+		ids["tag"][t] = true
 	}
 	for _, r := range p.Rules {
 		if t := r.ScopeType(); t != "global" && ids[t] != nil && !ids[t][r.ScopeID()] {
@@ -761,6 +801,9 @@ func (p *Policy) ValidateRefs() []Problem {
 	}
 	for _, g := range p.Groups {
 		checkDisables("groups["+g.ID+"].disable_rules", g.DisableRules)
+	}
+	for _, t := range p.Tags {
+		checkDisables("tags["+t.Name+"].disable_rules", t.DisableRules)
 	}
 	for _, lvl := range sortedKeys(p.Familiarity) {
 		if l := p.Familiarity[lvl]; l != nil {

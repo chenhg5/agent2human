@@ -302,6 +302,9 @@ func (s *Service) DeleteGroup(id string, dryRun bool) (*MutationResult, error) {
 		for i := range p.Groups {
 			p.Groups[i].Links = removeAll(p.Groups[i].Links, []string{id})
 		}
+		for _, rid := range scopedRules(p, "group:"+id) {
+			removeDisables(p, rid)
+		}
 		p.Rules = filter(p.Rules, func(r domain.Rule) bool { return r.Scope != "group:"+id })
 		return nil, nil
 	})

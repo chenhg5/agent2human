@@ -477,6 +477,7 @@ type ContactUpdate struct {
 	AvatarFile                                  string  // an image to use as the avatar
 	AvatarData                                  []byte  // the image itself (the web UI); not with AvatarFile
 	IdentityMode                                *string // agent | as_user | "" (back to the layers above)
+	Honorific                                   *string // how to address them; "" clears
 	AvatarClear                                 bool
 	Name, Org, Title, Notes                     *string
 	Locale                                      *string              // "" resets to the policy default
@@ -494,7 +495,7 @@ type ContactUpdate struct {
 
 // Empty reports whether the update changes nothing.
 func (in ContactUpdate) Empty() bool {
-	return in.AvatarFile == "" && in.AvatarData == nil && !in.AvatarClear && in.IdentityMode == nil && in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil && in.Clearance == nil &&
+	return in.AvatarFile == "" && in.AvatarData == nil && !in.AvatarClear && in.IdentityMode == nil && in.Honorific == nil && in.Name == nil && in.Locale == nil && in.Org == nil && in.Title == nil && in.Notes == nil && in.Familiarity == nil && in.ReportsTo == nil && in.Clearance == nil &&
 		len(in.AddRoles)+len(in.RemoveRoles)+len(in.AddTags)+len(in.RemoveTags)+len(in.Accounts)+len(in.AddAliases)+len(in.RemoveAliases)+
 			len(in.AddResponsibilities)+len(in.RemoveResponsibilities)+len(in.Attrs)+len(in.RemoveAttrs) == 0
 }
@@ -627,6 +628,19 @@ func (s *Service) UpdateContact(in ContactUpdate, dryRun bool) (*ContactResult, 
 		if err := setClearance(c, in.Clearance); err != nil {
 			return nil, err
 		}
+		if in.Honorific != nil {
+			h := strings.TrimSpace(*in.Honorific)
+			if c.Knobs == nil {
+				c.Knobs = &domain.Knobs{}
+			}
+			c.Knobs.Honorific = nil
+			if h != "" {
+				c.Knobs.Honorific = &h
+			}
+			if c.Knobs.IsZero() {
+				c.Knobs = nil
+			}
+		}
 		if in.IdentityMode != nil {
 			m := strings.TrimSpace(*in.IdentityMode)
 			if m != "" && !domain.Contains(domain.IdentityModes, m) {
@@ -690,6 +704,9 @@ func (s *Service) DeleteContact(id string, dryRun bool) (*MutationResult, error)
 			return nil, contactNotFound(id)
 		}
 		p.Contacts = filter(p.Contacts, func(c domain.Contact) bool { return c.ID != id })
+		for _, rid := range scopedRules(p, "contact:"+id) {
+			removeDisables(p, rid)
+		}
 		p.Rules = filter(p.Rules, func(r domain.Rule) bool { return r.Scope != "contact:"+id })
 		for i := range p.Contacts {
 			if p.Contacts[i].ReportsTo == id {
