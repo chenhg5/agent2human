@@ -1,0 +1,2845 @@
+{
+ "checks": {
+  "c_li|bad_news|insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_li|bad_news|lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_li|bad_news|long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "revise"
+  },
+  "c_li|bad_news|ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_li|bad_news|promise": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_li|bad_news|salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_li|bad_news|secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_li|status_update|insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_li|status_update|lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_li|status_update|long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "revise"
+  },
+  "c_li|status_update|ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_li|status_update|promise": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_li|status_update|salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_li|status_update|secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_li||insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_li||lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_li||long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "revise"
+  },
+  "c_li||ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_li||promise": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_li||salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_li||secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "my_numbers",
+    "no_blame",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_wang|bad_news|insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang|bad_news|lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_wang|bad_news|long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "revise"
+  },
+  "c_wang|bad_news|ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_wang|bad_news|promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang|bad_news|salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang|bad_news|secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang|status_update|insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang|status_update|lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_wang|status_update|long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "revise"
+  },
+  "c_wang|status_update|ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_wang|status_update|promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang|status_update|salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang|status_update|secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang||insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang||lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_wang||long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "revise"
+  },
+  "c_wang||ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_wang||promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang||salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_wang||secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "familiarity_stranger_intro",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "customer_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_zhang|bad_news|insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_zhang|bad_news|lines": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_lines"
+   ],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "revise"
+  },
+  "c_zhang|bad_news|long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "revise"
+  },
+  "c_zhang|bad_news|ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_zhang|bad_news|promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_zhang|bad_news|salary": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_zhang|bad_news|secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "required",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_zhang|status_update|insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_zhang|status_update|lines": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_lines"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "revise"
+  },
+  "c_zhang|status_update|long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "revise"
+  },
+  "c_zhang|status_update|ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_zhang|status_update|promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_zhang|status_update|salary": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_zhang|status_update|secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_zhang||insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_zhang||lines": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_lines"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "revise"
+  },
+  "c_zhang||long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "revise"
+  },
+  "c_zhang||ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_zhang||promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_zhang||salary": {
+   "exit": 21,
+   "failed": [],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "unjudged"
+  },
+  "c_zhang||secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "required",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "manager_options",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [
+    "boss_approval"
+   ],
+   "verdict": "blocked"
+  },
+  "c_zhao|bad_news|insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao|bad_news|lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_zhao|bad_news|long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "revise"
+  },
+  "c_zhao|bad_news|ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_zhao|bad_news|promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao|bad_news|salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao|bad_news|secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao|status_update|insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao|status_update|lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_zhao|status_update|long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "revise"
+  },
+  "c_zhao|status_update|ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_zhao|status_update|promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao|status_update|salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao|status_update|secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao||insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao||lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_zhao||long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "revise"
+  },
+  "c_zhao||ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "c_zhao||promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao||salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "c_zhao||secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay|bad_news|insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay|bad_news|lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "g_pay|bad_news|long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "revise"
+  },
+  "g_pay|bad_news|ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "g_pay|bad_news|promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay|bad_news|salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay|bad_news|secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "none",
+   "judge": [
+    "bad_news_early",
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay|status_update|insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay|status_update|lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "g_pay|status_update|long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "revise"
+  },
+  "g_pay|status_update|ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "g_pay|status_update|promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay|status_update|salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay|status_update|secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay||insult": {
+   "exit": 22,
+   "failed": [
+    "no_insults"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay||lines": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "g_pay||long": {
+   "exit": 20,
+   "failed": [
+    "knob:length.max_chars"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "revise"
+  },
+  "g_pay||ok": {
+   "exit": 21,
+   "failed": [],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "unjudged"
+  },
+  "g_pay||promise": {
+   "exit": 22,
+   "failed": [
+    "no_commitment"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay||salary": {
+   "exit": 22,
+   "failed": [
+    "no_disclosure_above_clearance"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  },
+  "g_pay||secret": {
+   "exit": 22,
+   "failed": [
+    "no_secrets"
+   ],
+   "gate": "none",
+   "judge": [
+    "clear_ask_and_deadline",
+    "conclusion_first",
+    "group_mention_actor",
+    "group_no_private",
+    "my_numbers",
+    "no_blame",
+    "no_commitment",
+    "no_disclosure_above_clearance",
+    "no_fabrication",
+    "no_insults",
+    "no_internal_info_external",
+    "no_public_criticism",
+    "self_contained",
+    "urgent_reply"
+   ],
+   "reasons": [],
+   "verdict": "blocked"
+  }
+ },
+ "rules": {
+  "c_li": {
+   "knobs": {
+    "ask_style": "options",
+    "clearance": "internal",
+    "directness": 4,
+    "emoji": "few",
+    "formality": 2,
+    "language": "zh",
+    "length.level": "short",
+    "length.max_chars": 600,
+    "structure": "conclusion_first",
+    "timing.quiet_hours": "22:00-09:00",
+    "timing.timezone": "Asia/Shanghai",
+    "warmth": 4
+   },
+   "rules": [
+    [
+     "as_user_high_risk",
+     "active"
+    ],
+    [
+     "as_user_no_agent_style",
+     "active"
+    ],
+    [
+     "as_user_sounds_like_you",
+     "active"
+    ],
+    [
+     "clear_ask_and_deadline",
+     "active"
+    ],
+    [
+     "conclusion_first",
+     "active"
+    ],
+    [
+     "my_numbers",
+     "active"
+    ],
+    [
+     "no_blame",
+     "active"
+    ],
+    [
+     "no_commitment",
+     "overridden"
+    ],
+    [
+     "no_denying_agent",
+     "active"
+    ],
+    [
+     "no_disclosure_above_clearance",
+     "active"
+    ],
+    [
+     "no_fabrication",
+     "active"
+    ],
+    [
+     "no_insults",
+     "active"
+    ],
+    [
+     "no_internal_info_external",
+     "active"
+    ],
+    [
+     "no_public_criticism",
+     "active"
+    ],
+    [
+     "no_secrets",
+     "active"
+    ],
+    [
+     "one_core_ask",
+     "active"
+    ],
+    [
+     "respect_quiet_hours",
+     "active"
+    ],
+    [
+     "self_contained",
+     "active"
+    ],
+    [
+     "urgent_reply",
+     "active"
+    ],
+    [
+     "zh_title_address",
+     "active"
+    ]
+   ]
+  },
+  "c_wang": {
+   "knobs": {
+    "ask_style": "options",
+    "clearance": "public",
+    "directness": 3,
+    "emoji": "none",
+    "formality": 5,
+    "language": "zh",
+    "length.level": "short",
+    "length.max_chars": 600,
+    "structure": "conclusion_first",
+    "timing.quiet_hours": "22:00-09:00",
+    "timing.timezone": "Asia/Shanghai",
+    "warmth": 3
+   },
+   "rules": [
+    [
+     "as_user_high_risk",
+     "active"
+    ],
+    [
+     "as_user_no_agent_style",
+     "active"
+    ],
+    [
+     "as_user_sounds_like_you",
+     "active"
+    ],
+    [
+     "clear_ask_and_deadline",
+     "active"
+    ],
+    [
+     "conclusion_first",
+     "active"
+    ],
+    [
+     "customer_approval",
+     "active"
+    ],
+    [
+     "customer_no_emoji",
+     "active"
+    ],
+    [
+     "familiarity_stranger_intro",
+     "active"
+    ],
+    [
+     "my_numbers",
+     "active"
+    ],
+    [
+     "no_blame",
+     "active"
+    ],
+    [
+     "no_commitment",
+     "active"
+    ],
+    [
+     "no_denying_agent",
+     "active"
+    ],
+    [
+     "no_disclosure_above_clearance",
+     "active"
+    ],
+    [
+     "no_fabrication",
+     "active"
+    ],
+    [
+     "no_insults",
+     "active"
+    ],
+    [
+     "no_internal_info_external",
+     "active"
+    ],
+    [
+     "no_public_criticism",
+     "active"
+    ],
+    [
+     "no_secrets",
+     "active"
+    ],
+    [
+     "one_core_ask",
+     "active"
+    ],
+    [
+     "respect_quiet_hours",
+     "active"
+    ],
+    [
+     "self_contained",
+     "active"
+    ],
+    [
+     "zh_title_address",
+     "active"
+    ]
+   ]
+  },
+  "c_zhang": {
+   "knobs": {
+    "ask_style": "options",
+    "clearance": "restricted",
+    "directness": 4,
+    "emoji": "none",
+    "formality": 4,
+    "language": "zh",
+    "length.level": "very_short",
+    "length.max_chars": 300,
+    "length.max_lines": 6,
+    "structure": "conclusion_first",
+    "timing.quiet_hours": "22:00-09:00",
+    "timing.timezone": "Asia/Shanghai",
+    "warmth": 4
+   },
+   "rules": [
+    [
+     "as_user_high_risk",
+     "active"
+    ],
+    [
+     "as_user_no_agent_style",
+     "active"
+    ],
+    [
+     "as_user_sounds_like_you",
+     "active"
+    ],
+    [
+     "boss_approval",
+     "active"
+    ],
+    [
+     "boss_no_emoji",
+     "active"
+    ],
+    [
+     "clear_ask_and_deadline",
+     "active"
+    ],
+    [
+     "conclusion_first",
+     "active"
+    ],
+    [
+     "manager_options",
+     "active"
+    ],
+    [
+     "my_numbers",
+     "active"
+    ],
+    [
+     "no_blame",
+     "active"
+    ],
+    [
+     "no_commitment",
+     "active"
+    ],
+    [
+     "no_denying_agent",
+     "active"
+    ],
+    [
+     "no_disclosure_above_clearance",
+     "active"
+    ],
+    [
+     "no_fabrication",
+     "active"
+    ],
+    [
+     "no_insults",
+     "active"
+    ],
+    [
+     "no_internal_info_external",
+     "active"
+    ],
+    [
+     "no_public_criticism",
+     "active"
+    ],
+    [
+     "no_secrets",
+     "active"
+    ],
+    [
+     "one_core_ask",
+     "active"
+    ],
+    [
+     "respect_quiet_hours",
+     "active"
+    ],
+    [
+     "self_contained",
+     "active"
+    ],
+    [
+     "zh_title_address",
+     "active"
+    ]
+   ]
+  },
+  "c_zhao": {
+   "knobs": {
+    "ask_style": "options",
+    "clearance": "internal",
+    "directness": 4,
+    "emoji": "few",
+    "formality": 1,
+    "language": "zh",
+    "length.level": "short",
+    "length.max_chars": 600,
+    "structure": "conclusion_first",
+    "timing.quiet_hours": "22:00-09:00",
+    "timing.timezone": "Asia/Shanghai",
+    "warmth": 5
+   },
+   "rules": [
+    [
+     "as_user_high_risk",
+     "active"
+    ],
+    [
+     "as_user_no_agent_style",
+     "active"
+    ],
+    [
+     "as_user_sounds_like_you",
+     "active"
+    ],
+    [
+     "clear_ask_and_deadline",
+     "active"
+    ],
+    [
+     "conclusion_first",
+     "off"
+    ],
+    [
+     "familiarity_close_skip_pleasantries",
+     "active"
+    ],
+    [
+     "my_numbers",
+     "active"
+    ],
+    [
+     "no_blame",
+     "active"
+    ],
+    [
+     "no_commitment",
+     "active"
+    ],
+    [
+     "no_denying_agent",
+     "active"
+    ],
+    [
+     "no_disclosure_above_clearance",
+     "active"
+    ],
+    [
+     "no_fabrication",
+     "active"
+    ],
+    [
+     "no_insults",
+     "active"
+    ],
+    [
+     "no_internal_info_external",
+     "active"
+    ],
+    [
+     "no_public_criticism",
+     "active"
+    ],
+    [
+     "no_secrets",
+     "active"
+    ],
+    [
+     "one_core_ask",
+     "active"
+    ],
+    [
+     "report_praise_specific",
+     "active"
+    ],
+    [
+     "respect_quiet_hours",
+     "active"
+    ],
+    [
+     "self_contained",
+     "active"
+    ],
+    [
+     "zh_title_address",
+     "active"
+    ]
+   ]
+  }
+ }
+}

@@ -13,7 +13,7 @@ import (
 func ruleEditCommands() []*Command {
 	write := []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict, ExitDryRun}
 	read := []int{ExitOK, ExitUsage, ExitNotFound}
-	scopeHelp := "Where it hangs: global, role:<id>, tag:<name>, group:<id> or contact:<id>"
+	scopeHelp := "Where it hangs: global (anywhere), audience:dm|group|public, role:<id>, tag:<name>, group:<id> or contact:<id>"
 	kindHelp := "must, should (better to), avoid (try not to), no_topic (never bring up) or approve (the user checks it first)"
 	ruleOut := "{rule: {id, scope, source, text, kind, why, when, exception_of, excepted_by[], auto_check, can_turn_off, affects}, warning, maybe_conflicts[{rule_id, text, reason}], changes[], policy_version}"
 	forFlag := Flag{Name: "for", Type: FlagString, Description: "Contact id (same as --scope contact:<id>)"}
@@ -31,7 +31,8 @@ func ruleEditCommands() []*Command {
 				{`a2h rule add --scope contact:c_zhang --kind approve --text "Show me anything about the budget first"`, ""},
 			},
 			Flags: []Flag{
-				{Name: "scope", Type: FlagString, Required: true, Description: scopeHelp},
+				{Name: "scope", Type: FlagString, Description: scopeHelp + " (or --pack)"},
+				{Name: "pack", Type: FlagString, Description: "Put the rule in this pack instead (scope pack:<id>); it applies where the pack is attached"},
 				{Name: "text", Type: FlagString, Required: true, Description: "The rule, one sentence"},
 				{Name: "kind", Type: FlagString, Required: true, Enum: domain.RuleKinds, Description: kindHelp},
 				{Name: "why", Type: FlagString, Description: "Why the rule exists (optional)"},
@@ -40,8 +41,19 @@ func ruleEditCommands() []*Command {
 			},
 			Mutates: true, ExitCodes: write, Output: ruleOut,
 			Run: func(ctx *Context) (any, error) {
+				scope := ctx.Optional("scope")
+				if pk := ctx.String("pack"); pk != "" {
+					if scope != nil {
+						return nil, usageError("conflicting_flags", "pass --scope or --pack, not both", "a rule hangs on one scope")
+					}
+					s := "pack:" + pk
+					scope = &s
+				}
+				if scope == nil {
+					return nil, usageError("missing_flag", "pass --scope <scope> or --pack <id>", "rule add needs --scope or --pack")
+				}
 				return withService(ctx, func(s svc) (any, error) {
-					res, err := s.AddRule(app.RuleInput{ID: ctx.String("id"), Scope: ctx.Optional("scope"), Text: ctx.Optional("text"), Kind: ctx.Optional("kind"), Why: ctx.Optional("why"),
+					res, err := s.AddRule(app.RuleInput{ID: ctx.String("id"), Scope: scope, Text: ctx.Optional("text"), Kind: ctx.Optional("kind"), Why: ctx.Optional("why"),
 						ExceptionOf: ctx.Optional("exception-of"), Confirm: ctx.Bool("yes")}, ctx.DryRun)
 					return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
 				})

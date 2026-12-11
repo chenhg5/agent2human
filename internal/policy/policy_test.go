@@ -31,14 +31,24 @@ func TestDefaultPack(t *testing.T) {
 	if n := len(p.Policy.Scenarios); n != 8 {
 		t.Fatalf("%d scenarios, want 8", n)
 	}
-	global := 0
+	global, work, public := 0, 0, 0
 	for _, r := range p.Policy.Rules {
-		if r.Scope == "global" {
+		switch r.Scope {
+		case "global":
 			global++
+		case "pack:work":
+			work++
+		case "pack:public_post":
+			public++
 		}
 	}
-	if global < 12 {
-		t.Fatalf("%d global principles, want at least 12", global)
+	// Anywhere keeps the baseline; work habits are pack work; public posts
+	// pack public_post.
+	if global != 10 || work != 8 || public != 4 {
+		t.Fatalf("global %d (want 10), pack work %d (want 8), pack public_post %d (want 4)", global, work, public)
+	}
+	if pk := p.Policy.Pack("work"); pk == nil || strings.Join(pk.Scopes, ",") != "audience:dm,audience:group" {
+		t.Fatalf("pack work: %+v", pk)
 	}
 }
 

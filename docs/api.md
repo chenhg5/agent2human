@@ -16,7 +16,7 @@ This page lists the v0.5 endpoints. Read-only endpoints from earlier versions (`
 {"layer": "tag", "id": "key_account", "scope": "tag:key_account", "name": "key_account"}
 ```
 
-`layer` is one of `global`, `locale`, `role`, `familiarity`, `attr`, `tag`, `group`, `contact`, plus `scenario` and `channel` in briefs. `global` ("Everyone") is the widest layer. `name` is the display name: the role's, group's or contact's name, the tag itself, and for `global` the localized "Everyone".
+`layer` is one of `global`, `audience`, `locale`, `role`, `familiarity`, `attr`, `tag`, `group`, `contact`, `pack`, plus `scenario` and `channel` in briefs. `global` ("Anywhere", the baseline for every audience) is the widest layer; `audience` names are "Direct messages", "Group chats" and "Public posts", and a `pack` source carries the pack's name. `name` is the display name: the role's, group's or contact's name, the tag itself, and for `global` the localized "Everyone".
 
 Scopes, widest to narrowest: `global` → `role:<id>` → `tag:<name>` → `group:<id>` → `contact:<id>`. The other layers (`locale:<tag>`, `familiarity:<level>`, `attr:<name>=<value>`) still apply; the workbench shows them under "More".
 
@@ -83,7 +83,7 @@ Answer: `{scope, source: Source, knobs: {...the layer's knobs after the change},
 {
   "person": {"id": "c_zhang", "name": "Zhang Wei", "has_avatar": false},
   "sources": [
-    {"source": {"layer": "global", "id": "", "scope": "global", "name": "Everyone"}, "affects": 12},
+    {"source": {"layer": "global", "id": "", "scope": "global", "name": "Anywhere"}, "affects": 12},
     {"source": {"layer": "role", "id": "boss", "scope": "role:boss", "name": "Manager"}, "affects": 2},
     {"source": {"layer": "tag", "id": "key_account", "scope": "tag:key_account", "name": "key_account"}, "affects": 4},
     {"source": {"layer": "contact", "id": "c_zhang", "scope": "contact:c_zhang", "name": "Zhang Wei"}, "affects": 1}
@@ -106,6 +106,10 @@ Answer: `{scope, source: Source, knobs: {...the layer's knobs after the change},
 - `knobs` lists each setting's effective value and source, and the wider layers' values it overrides.
 
 Layers and exceptions: `POST /api/layers/{scope}/rules/{rule}/off` turns a wider rule off for a whole layer (`role:`, `tag:`, `group:` or `contact:`), `DELETE` turns it back on. Answer `{scope, source, rule_id, off, affects, people[], warning, changes, policy_version}`. Must, no_topic and approve rules need `?confirm=1` (dry run first for the `warning`); a rule of the same or a narrower layer is `400 invalid_scope`. `POST /api/rules` and `PATCH /api/rules/{id}` take `exception_of` (with `?confirm=1` for those kinds) and answer with `maybe_conflicts: [{rule_id, text, reason}]`; rule views carry `exception_of` and `excepted_by: [{rule_id, scope}]`. `DELETE /api/rules/{id}` of an exception answers `exception_of` and a `hint`; `?reopen=1` turns the wider rule back on in that layer (`reopened: true`). `GET /api/scopes/{scope}/members` also lists `turned_off`: the wider rules the layer turns off, as rule views.
+
+Packs: `GET /api/packs` (list), `GET /api/packs/{id}`, `POST /api/packs` (`{id, name, description?, scopes?}`), `PATCH /api/packs/{id}` (`{name?, description?, off?}`), `DELETE /api/packs/{id}`, `POST`/`DELETE /api/packs/{id}/scopes/{scope}` (attach, detach). Answers as `a2h pack` (`{pack, warning, affects, people[], changes, policy_version}`). Detaching, turning off or removing a pack with must, no_topic or approve rules needs `?confirm=1` (dry run first for the `warning` and `people`). A pack's rules are rules with scope `pack:<id>` (`POST /api/rules` with that scope). `GET /api/people/{id}/rules` gives each rule from a pack `pack` and `via` (the attaching scope as a source).
+
+Channels: `GET /api/channels`, `POST /api/channels` (`{id, name, description?, max_chars?, title_max_chars?, hashtags?, public?, markdown?}`), `PATCH /api/channels/{id}`. Public places: `POST /api/groups` with `kind: "public"`, `platform`, `audience_note` and optionally `handle`; `PATCH /api/groups/{id}` takes `platform` and `audience_note`. Group views carry `audience` (`group` or `public`), `platform` and `audience_note`. Briefs and draft checks carry `audience`.
 
 Default rules: `GET /api/rules/defaults` lists the default pack's rules as rule views, `?missing=1` only those the policy does not have (removed ones). `POST /api/rules/restore` with `{"id": "no_insults"}` writes one back exactly as the default pack has it, check params and why included; answer as `POST /api/rules`. An id already in the policy is `409 rule_exists`, one not in the default pack `404 default_rule_not_found`. CLI: `a2h rule restore --list`, `a2h rule restore --id no_insults`.
 

@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/policy"
 )
 
 // testdata/v0.1.0/a2h.db was written by the a2h v0.1.0 binary (schema 4,
@@ -73,6 +76,13 @@ func withoutTagRecords(pack string) (string, []string) {
 	return strings.Join(out, "\n"), names
 }
 
+// withoutTagRecordsOnly is withoutTagRecords without the names.
+func withoutTagRecordsOnly(t *testing.T, pack string) string {
+	t.Helper()
+	out, _ := withoutTagRecords(pack)
+	return out
+}
+
 func TestUpgradeFromV010(t *testing.T) {
 	home := upgradedHome(t)
 	r := run(t, home, "policy", "export")
@@ -80,8 +90,8 @@ func TestUpgradeFromV010(t *testing.T) {
 		t.Fatalf("export after upgrade: %d %s", r.code, r.stderr)
 	}
 	exported := r.stdout
-	if !strings.HasPrefix(exported, "version: 4\n") {
-		t.Errorf("export should be format 4:\n%.80s", exported)
+	if !strings.HasPrefix(exported, "version: 5\n") {
+		t.Errorf("export should be format 5:\n%.80s", exported)
 	}
 	// Legacy platform identities became accounts; phone and email stayed.
 	// c_wang's second open_id got its own lark account.
@@ -139,13 +149,14 @@ func TestUpgradeFromV010(t *testing.T) {
 	if r := run(t, fresh, "policy", "apply", "--file", filepath.Join("testdata", "v0.1.0", "export-v0.1.0.yaml"), "--prune"); r.code != ExitOK {
 		t.Fatalf("apply v0.1.0 export: %d %s", r.code, r.stderr)
 	}
-	if got := run(t, fresh, "policy", "export").stdout; got != withoutAddedRules(t, exported) {
-		t.Errorf("fresh apply of the v0.1.0 export differs from the upgraded store:\n%s\n---\n%s", got, exported)
+	if got := run(t, fresh, "policy", "export").stdout; canonV06(t, got) != canonV06(t, withoutAddedRules(t, exported)) {
+		t.Errorf("fresh apply of the v0.1.0 export differs from the upgraded store:\n%s\n---\n%s", canonV06(t, got), canonV06(t, withoutAddedRules(t, exported)))
 	}
 
 	// Re-applying the upgraded export changes nothing, and the history is
-	// kept: the added rules were the sixth and seventh policy versions
-	// (source "migration"), so the next change is the eighth.
+	// kept: the added rules were the sixth and seventh policy versions and
+	// the move to packs the eighth (source "migration"), so the next change
+	// is the ninth.
 	pack := writeFile(t, "export.yaml", exported)
 	var a applyOut
 	ok(t, home, &a, "policy", "apply", "--file", pack, "--prune")
@@ -154,8 +165,8 @@ func TestUpgradeFromV010(t *testing.T) {
 	}
 	var w writeOut
 	ok(t, home, &w, "contact", "update", "--id", "c_zhao", "--org", "示例科技")
-	if w.PolicyVersion.ID != "pv_0008" {
-		t.Errorf("policy history after upgrade: next version %s, want pv_0008", w.PolicyVersion.ID)
+	if w.PolicyVersion.ID != "pv_0009" {
+		t.Errorf("policy history after upgrade: next version %s, want pv_0009", w.PolicyVersion.ID)
 	}
 
 	// Lookups by the old identity kinds still find the contact.
@@ -169,7 +180,7 @@ func TestUpgradeFromV010(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 16 || v.PolicyFormat != 4 {
+	if v.SchemaVersion != 17 || v.PolicyFormat != 5 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 }
@@ -201,26 +212,24 @@ func TestUpgradeFromV020(t *testing.T) {
 	if r.code != ExitOK {
 		t.Fatalf("export after upgrade: %d %s", r.code, r.stderr)
 	}
-	// Line for line the v0.2.0 export, except the format number (now 4) and the
-	// clearance migration 0008 gives the default roles.
-	want := strings.Replace(string(before), "version: 2\n", "version: 4\n", 1)
+	// The v0.2.0 export, read as a2h reads it today (format 2 roles get the
+	// clearance migration 0008 gives them), apart from what later upgrades
+	// add: tag records, the default rules, packs.
 	exported, tags := withoutTagRecords(withoutAddedRules(t, r.stdout))
 	if len(tags) == 0 {
 		t.Errorf("migration 0013 should give the contacts' tags records:\n%s", r.stdout)
 	}
-	var kept, clearances []string
+	var clearances []string
 	for _, l := range strings.Split(exported, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(l), "clearance: ") {
+		if strings.HasPrefix(strings.TrimSpace(l), "clearance: ") && strings.HasPrefix(l, "    ") {
 			clearances = append(clearances, strings.TrimSpace(l))
-			continue
 		}
-		kept = append(kept, l)
 	}
 	if got := strings.Join(clearances, ","); got != "clearance: restricted,clearance: internal,clearance: public,clearance: confidential,clearance: public,clearance: internal,clearance: internal,clearance: public" {
 		t.Errorf("role clearances after upgrade (roles by id: boss, cross_team, customer, manager, partner, peer, report, user): %s", got)
 	}
-	if got := strings.Join(kept, "\n"); got != want {
-		gl, wl := kept, strings.Split(want, "\n")
+	if got, w := canonV06(t, withoutTagRecordsOnly(t, withoutAddedRules(t, r.stdout))), canonV06(t, string(before)); got != w {
+		gl, wl := strings.Split(got, "\n"), strings.Split(w, "\n")
 		for i := 0; i < len(gl) && i < len(wl); i++ {
 			if gl[i] != wl[i] {
 				t.Fatalf("export after upgrade differs at line %d:\n got: %s\nwant: %s", i+1, gl[i], wl[i])
@@ -258,8 +267,8 @@ func TestUpgradeFromV020(t *testing.T) {
 	// v0.3 features work on the upgraded store, and history continues.
 	var w writeOut
 	ok(t, home, &w, "contact", "update", "--id", "c_li", "--responsibility", "支付接口", "--familiarity", "familiar")
-	if w.PolicyVersion.ID != "pv_0008" { // pv_0006 and pv_0007 added the default rules
-		t.Errorf("next policy version %s, want pv_0008", w.PolicyVersion.ID)
+	if w.PolicyVersion.ID != "pv_0009" { // pv_0006 and pv_0007 added the default rules, pv_0008 moved work habits into packs
+		t.Errorf("next policy version %s, want pv_0009", w.PolicyVersion.ID)
 	}
 	ok(t, home, nil, "group", "add", "--id", "g_pay", "--name", "支付项目", "--kind", "project")
 	ok(t, home, nil, "group", "member", "add", "--id", "g_pay", "--contact", "c_li", "--role", "后端负责人")
@@ -273,7 +282,7 @@ func TestUpgradeFromV020(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 16 || v.PolicyFormat != 4 {
+	if v.SchemaVersion != 17 || v.PolicyFormat != 5 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 
@@ -283,7 +292,7 @@ func TestUpgradeFromV020(t *testing.T) {
 	if r := run(t, fresh, "policy", "apply", "--file", filepath.Join("testdata", "v0.2.0", "export-v0.2.0.yaml"), "--prune"); r.code != ExitOK {
 		t.Fatalf("apply v0.2.0 export: %d %s", r.code, r.stderr)
 	}
-	if got := run(t, fresh, "policy", "export").stdout; got != withoutAddedRules(t, r.stdout) {
+	if got := run(t, fresh, "policy", "export").stdout; canonV06(t, got) != canonV06(t, withoutAddedRules(t, r.stdout)) {
 		t.Errorf("fresh apply of the v0.2.0 export differs from the upgraded store")
 	}
 }
@@ -308,15 +317,16 @@ func TestUpgradeFromV030(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The same export, in format 4, plus the default rules opening added.
-	if r := run(t, home, "policy", "export"); r.code != ExitOK || withoutAddedRules(t, r.stdout) != strings.Replace(string(before), "version: 3\n", "version: 4\n", 1) {
+	// The same export, plus the default rules opening added and the move of
+	// work habits into packs.
+	if r := run(t, home, "policy", "export"); r.code != ExitOK || canonV06(t, withoutAddedRules(t, r.stdout)) != canonV06(t, string(before)) {
 		t.Fatalf("export after upgrade differs from the v0.3.0 export: %d %s", r.code, r.stderr)
 	}
 	var v struct {
 		SchemaVersion int `json:"schema_version"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 16 {
+	if v.SchemaVersion != 17 {
 		t.Fatalf("schema after upgrade: %d", v.SchemaVersion)
 	}
 	// Setup runs on the upgraded store: the existing contacts are matched
@@ -373,4 +383,62 @@ func withoutAddedRules(t *testing.T, export string) string {
 		t.Fatalf("the upgrade should add the default rules once; found %v", found)
 	}
 	return strings.Join(out, "\n")
+}
+
+// canonV06 turns an export into what it said before v0.7 moved work
+// habits into packs: pack work's rules and knobs back at global, and
+// without pack public_post, the audience layers and the public platforms
+// the upgrade adds. It compares old exports with upgraded stores.
+func canonV06(t *testing.T, export string) string {
+	t.Helper()
+	pk, err := policy.Parse([]byte(export))
+	if err != nil {
+		t.Fatalf("parse export: %v\n%s", err, export)
+	}
+	p := pk.Policy
+	if work := p.Pack("work"); work != nil && work.Knobs != nil {
+		if p.Knobs == nil {
+			p.Knobs = &domain.Knobs{}
+		}
+		k := work.Knobs
+		if k.Length != nil {
+			p.Knobs.Length = k.Length
+		}
+		if k.Structure != nil {
+			p.Knobs.Structure = k.Structure
+		}
+		if k.AskStyle != nil {
+			p.Knobs.AskStyle = k.AskStyle
+		}
+		if k.Timing != nil && k.Timing.QuietHours != nil {
+			if p.Knobs.Timing == nil {
+				p.Knobs.Timing = &domain.Timing{}
+			}
+			p.Knobs.Timing.QuietHours = k.Timing.QuietHours
+		}
+	}
+	var rules []domain.Rule
+	for _, r := range p.Rules {
+		switch r.Scope {
+		case "pack:work":
+			r.Scope = "global"
+		case "pack:public_post":
+			continue
+		}
+		rules = append(rules, r)
+	}
+	p.Rules, p.Packs, p.Audiences = rules, nil, nil
+	var chans []domain.Channel
+	for _, c := range p.Channels {
+		if c.Capabilities == nil || !c.Capabilities.Public {
+			chans = append(chans, c)
+		}
+	}
+	p.Channels = chans
+	p.Normalize()
+	out, err := policy.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }

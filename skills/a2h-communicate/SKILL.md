@@ -150,6 +150,26 @@ unknown name is exit 2 `unknown_attribute` with the closest defined names: use o
 `a2h attribute define --name ... --type ... --description "..." --dry-run` to your human; never define one without
 their agreement.
 
+## Public posts (Twitter/X, WeChat Moments, Xiaohongshu, ...)
+
+Pick the audience from what your human asked for: a message to one or a few people is a direct message (`--to
+<contact>[,<contact>...]`); a message to a chat goes to the chat (`--to <chat id>`); a post anywhere readers are not
+known in advance (their Twitter/X, Moments, Xiaohongshu, an official account) is a public post. Briefs and checks
+report `audience: dm|group|public`.
+
+- A public place is a group of kind public: find it with `a2h group list`; if there is none, ask your human, then
+  `a2h group add --id p_twitter --name "My Twitter" --kind public --platform twitter --audience-note "who reads it"
+  --dry-run`. Never post to a place your human did not set up.
+- `a2h brief get --to p_twitter` (no scenario needed), write, then `a2h draft check --to p_twitter --file draft.json`.
+  Add `"title"` to the draft for platforms with a title (Xiaohongshu, an official account).
+- Only public information, written as your human (no agent signature), within the platform's limits. Names of
+  anyone in the address book and internal links (intranet, IPs, Lark/Feishu documents) are blocked: remove them, do
+  not reword around them.
+- A public post waits for your human's review (`public_review`): request approval and wait, unless they turned the
+  review off for that place. Never post without it otherwise; a2h only checks, it never posts.
+- Work habits (conclusion first, one ask, quiet hours) are the pack `work`, attached to direct messages and group
+  chats, not to public posts.
+
 ## Ghostwriting (writing as your human)
 
 By default you write as your human's agent, with the footer from `brief.format.footer`. Some people ignore

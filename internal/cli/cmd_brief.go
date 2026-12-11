@@ -44,8 +44,8 @@ func briefCommands() []*Command {
 				}
 				return withService(ctx, func(s svc) (any, error) { return s.Guide(to[0], ctx.String("scenario")) })
 			}
-			if ctx.String("scenario") == "" {
-				return nil, usageError("missing_flag", "pass --scenario <id> (see a2h scenario list), or --plain", "--scenario is required")
+			if ctx.String("scenario") == "" && !publicTarget(ctx, to) {
+				return nil, usageError("missing_flag", "pass --scenario <id> (see a2h scenario list), or --plain; a public place needs none", "--scenario is required")
 			}
 			return withService(ctx, func(s svc) (any, error) {
 				var out any
@@ -63,4 +63,19 @@ func briefCommands() []*Command {
 			})
 		},
 	}}
+}
+
+// publicTarget reports whether the only recipient is a public place (a
+// public post needs no scenario).
+func publicTarget(ctx *Context, to []string) bool {
+	if len(to) != 1 {
+		return false
+	}
+	is := false
+	withService(ctx, func(s svc) (any, error) {
+		g, err := s.GetGroup(to[0], false)
+		is = err == nil && g != nil && g.Kind == "public"
+		return nil, nil
+	})
+	return is
 }

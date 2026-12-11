@@ -192,6 +192,11 @@ type GroupCreate struct {
 	Purpose   string `json:"purpose,omitempty"`
 	Locale    string `json:"locale,omitempty"`
 	Clearance string `json:"clearance,omitempty"`
+	// A public place (kind public): its platform (a channel id), who reads
+	// it, and optionally the user's handle there (an account).
+	Platform     string `json:"platform,omitempty"`
+	AudienceNote string `json:"audience_note,omitempty"`
+	Handle       string `json:"handle,omitempty"`
 }
 
 // CreateGroup adds a group, making its id from the name when left out.
@@ -218,6 +223,15 @@ func (s *Service) CreateGroup(in GroupCreate, dryRun bool) (*GroupResult, error)
 	if in.Clearance != "" {
 		gi.Clearance = &in.Clearance
 	}
+	if in.Platform != "" {
+		gi.Platform = &in.Platform
+	}
+	if in.AudienceNote != "" {
+		gi.AudienceNote = &in.AudienceNote
+	}
+	if h := strings.TrimSpace(in.Handle); h != "" {
+		gi.Handle = &h
+	}
 	return s.AddGroup(gi, dryRun)
 }
 
@@ -232,11 +246,13 @@ type GroupEdit struct {
 	// IdentityMode: agent, as_user, as_user_direct or "" (turning on
 	// ghostwriting needs confirm).
 	IdentityMode *string `json:"identity_mode,omitempty"`
+	Platform     *string `json:"platform,omitempty"`      // public places
+	AudienceNote *string `json:"audience_note,omitempty"` // public places
 }
 
 // EditGroup saves a web form edit of a group.
 func (s *Service) EditGroup(id string, e GroupEdit, dryRun, confirm bool) (*GroupResult, error) {
-	gi := GroupInput{ID: id, Name: e.Name, Kind: e.Kind, Purpose: e.Purpose, Locale: e.Locale, Clearance: e.Clearance, IdentityMode: e.IdentityMode, Confirm: confirm}
+	gi := GroupInput{ID: id, Name: e.Name, Kind: e.Kind, Purpose: e.Purpose, Locale: e.Locale, Clearance: e.Clearance, IdentityMode: e.IdentityMode, Confirm: confirm, Platform: e.Platform, AudienceNote: e.AudienceNote}
 	if e.Aliases != nil {
 		p, err := s.load()
 		if err != nil {

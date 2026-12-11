@@ -21,6 +21,8 @@ type RuleState struct {
 	Status string // active | off (the person's own disable_rules) | overridden (a narrower shared layer's)
 	By     string // the layer that turned it off
 	OnlyIn string // group:<id> for rules of a group the person is in
+	Pack   string // the pack the rule comes from, if any
+	Via    string // the layer it applies at: its scope, or where its pack is attached
 }
 
 // KnobState is a knob's effective value and source, and the values of
@@ -44,20 +46,27 @@ func Explain(p *domain.Policy, contactID string) (*Explanation, error) {
 	if c == nil {
 		return nil, &NotFoundError{"contact", contactID}
 	}
-	ls := layersFor(p, c, nil, nil)
+	ls := layersFor(p, c, nil, nil, domain.AudienceDM)
 	e := &Explanation{}
 	order := map[string]int{}
 	for i, l := range ls {
+		if _, seen := order[l.name]; seen {
+			continue // a pack's knobs share their layer's name
+		}
 		e.Layers = append(e.Layers, l.name)
 		order[l.name] = i
 	}
 	applies, disabled, _ := resolveRules(p, ls)
 	for i := range p.Rules {
 		r := &p.Rules[i]
-		if _, in := order[r.Scope]; !in || !r.IsEnabled() {
+		via, in := ruleScopeIn(p, r, order)
+		if !in || !r.IsEnabled() {
 			continue
 		}
-		st := RuleState{Rule: r, Status: "active"}
+		st := RuleState{Rule: r, Status: "active", Via: via}
+		if r.ScopeType() == "pack" {
+			st.Pack = r.ScopeID()
+		}
 		if _, ok := applies[r.ID]; !ok {
 			st.By = disabled[r.ID]
 			st.Status = "overridden"
@@ -68,16 +77,16 @@ func Explain(p *domain.Policy, contactID string) (*Explanation, error) {
 		e.Rules = append(e.Rules, st)
 	}
 	sort.SliceStable(e.Rules, func(i, j int) bool {
-		a, b := e.Rules[i].Rule, e.Rules[j].Rule
-		if order[a.Scope] != order[b.Scope] {
-			return order[a.Scope] < order[b.Scope]
+		a, b := e.Rules[i], e.Rules[j]
+		if order[a.Via] != order[b.Via] {
+			return order[a.Via] < order[b.Via]
 		}
-		return a.ID < b.ID
+		return a.Rule.ID < b.Rule.ID
 	})
 	for _, m := range p.MembershipsOf(c.ID) {
 		for i := range p.Rules {
 			if r := &p.Rules[i]; r.Scope == "group:"+m.Group && r.IsEnabled() {
-				e.Rules = append(e.Rules, RuleState{Rule: r, Status: "active", OnlyIn: r.Scope})
+				e.Rules = append(e.Rules, RuleState{Rule: r, Status: "active", OnlyIn: r.Scope, Via: r.Scope})
 			}
 		}
 	}

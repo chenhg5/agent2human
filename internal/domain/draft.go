@@ -10,6 +10,10 @@ import (
 // Draft is what an agent wants to send: either structured fields or plain
 // text. Facts are for checking only and are never sent.
 type Draft struct {
+	// Title is a post's title, for platforms that have one (Xiaohongshu,
+	// a WeChat official account); it is checked against the platform's
+	// title limit and is not part of the text.
+	Title   string   `json:"title,omitempty"`
 	Text    string   `json:"text,omitempty"`
 	Summary string   `json:"summary,omitempty"`
 	Points  []string `json:"points,omitempty"`

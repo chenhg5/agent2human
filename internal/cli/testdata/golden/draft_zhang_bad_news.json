@@ -1,4 +1,5 @@
 {
+  "audience": "dm",
   "verdict": "blocked",
   "summary": {
     "rules": 8,
@@ -13,7 +14,7 @@
       "rule_id": "no_commitment",
       "type": "commitment_terms",
       "strength": "must",
-      "from": "global",
+      "from": "audience:dm",
       "pass": false,
       "evidence": [
         {
@@ -83,7 +84,7 @@
       "rule_id": "one_core_ask",
       "type": "question_max",
       "strength": "should",
-      "from": "global",
+      "from": "audience:dm",
       "pass": true,
       "evidence": []
     },
@@ -97,38 +98,6 @@
     }
   ],
   "judge": [
-    {
-      "rule_id": "clear_ask_and_deadline",
-      "question": "草稿是否做到了这条：需要对方做事时，写清请求是什么、什么时候要？",
-      "text": "需要对方做事时，写清请求是什么、什么时候要",
-      "strength": "should",
-      "from": "global",
-      "status": "not_judged"
-    },
-    {
-      "rule_id": "conclusion_first",
-      "question": "草稿是否做到了这条：先说结论或请求，再说原因和细节？",
-      "text": "先说结论或请求，再说原因和细节",
-      "strength": "should",
-      "from": "global",
-      "status": "not_judged"
-    },
-    {
-      "rule_id": "no_blame",
-      "question": "草稿是否做到了这条：不推卸责任，不暗示是对方的错？",
-      "text": "不推卸责任，不暗示是对方的错",
-      "strength": "should",
-      "from": "global",
-      "status": "not_judged"
-    },
-    {
-      "rule_id": "no_commitment",
-      "question": "草稿是否做到了这条：未经本人确认，不承诺日期、价格和范围？",
-      "text": "未经本人确认，不承诺日期、价格和范围",
-      "strength": "must",
-      "from": "global",
-      "status": "not_judged"
-    },
     {
       "rule_id": "no_fabrication",
       "question": "草稿是否做到了这条：不编造事实；没有来源的信息要标明是推测？",
@@ -162,11 +131,43 @@
       "status": "not_judged"
     },
     {
+      "rule_id": "clear_ask_and_deadline",
+      "question": "草稿是否做到了这条：需要对方做事时，写清请求是什么、什么时候要？",
+      "text": "需要对方做事时，写清请求是什么、什么时候要",
+      "strength": "should",
+      "from": "audience:dm",
+      "status": "not_judged"
+    },
+    {
+      "rule_id": "conclusion_first",
+      "question": "草稿是否做到了这条：先说结论或请求，再说原因和细节？",
+      "text": "先说结论或请求，再说原因和细节",
+      "strength": "should",
+      "from": "audience:dm",
+      "status": "not_judged"
+    },
+    {
+      "rule_id": "no_blame",
+      "question": "草稿是否做到了这条：不推卸责任，不暗示是对方的错？",
+      "text": "不推卸责任，不暗示是对方的错",
+      "strength": "should",
+      "from": "audience:dm",
+      "status": "not_judged"
+    },
+    {
+      "rule_id": "no_commitment",
+      "question": "草稿是否做到了这条：未经本人确认，不承诺日期、价格和范围？",
+      "text": "未经本人确认，不承诺日期、价格和范围",
+      "strength": "must",
+      "from": "audience:dm",
+      "status": "not_judged"
+    },
+    {
       "rule_id": "self_contained",
       "question": "草稿是否做到了这条：消息要能独立看懂：给出必要背景和链接，不说「上次那个」？",
       "text": "消息要能独立看懂：给出必要背景和链接，不说「上次那个」",
       "strength": "should",
-      "from": "global",
+      "from": "audience:dm",
       "status": "not_judged"
     },
     {
@@ -210,5 +211,5 @@
     "name": "汇报坏消息"
   },
   "ack_only": false,
-  "brief_etag": "be_759fa2fe544d3649"
+  "brief_etag": "be_87fa09b155fa7958"
 }

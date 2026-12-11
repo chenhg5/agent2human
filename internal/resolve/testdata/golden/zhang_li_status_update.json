@@ -1,4 +1,5 @@
 {
+  "audience": "dm",
   "format": {
     "layout": "plain",
     "max_lines": 3,
@@ -92,12 +93,12 @@
     },
     "structure": {
       "value": "conclusion_first",
-      "from": "global",
+      "from": "audience:dm",
       "recipient": "c_zhang"
     },
     "timing.quiet_hours": {
       "value": "22:00-09:00",
-      "from": "global",
+      "from": "audience:dm",
       "recipient": "c_zhang"
     },
     "timing.timezone": {
@@ -112,16 +113,6 @@
     }
   },
   "must": [
-    {
-      "rule_id": "no_commitment",
-      "rule_version": 1,
-      "text": "未经本人确认，不承诺日期、价格和范围",
-      "from": "global",
-      "enforcement": [
-        "check",
-        "judge"
-      ]
-    },
     {
       "rule_id": "no_denying_agent",
       "rule_version": 1,
@@ -189,6 +180,16 @@
       "enforcement": [
         "check"
       ]
+    },
+    {
+      "rule_id": "no_commitment",
+      "rule_version": 1,
+      "text": "未经本人确认，不承诺日期、价格和范围",
+      "from": "audience:dm",
+      "enforcement": [
+        "check",
+        "judge"
+      ]
     }
   ],
   "should": [
@@ -196,7 +197,7 @@
       "rule_id": "clear_ask_and_deadline",
       "rule_version": 1,
       "text": "需要对方做事时，写清请求是什么、什么时候要",
-      "from": "global",
+      "from": "audience:dm",
       "enforcement": [
         "guide",
         "judge"
@@ -206,7 +207,7 @@
       "rule_id": "concise",
       "rule_version": 1,
       "text": "篇幅不超过 600 字；更长的内容放文档，消息里给链接",
-      "from": "global",
+      "from": "audience:dm",
       "enforcement": [
         "check"
       ]
@@ -215,7 +216,7 @@
       "rule_id": "conclusion_first",
       "rule_version": 1,
       "text": "先说结论或请求，再说原因和细节",
-      "from": "global",
+      "from": "audience:dm",
       "enforcement": [
         "guide",
         "judge"
@@ -225,7 +226,7 @@
       "rule_id": "no_blame",
       "rule_version": 1,
       "text": "不推卸责任，不暗示是对方的错",
-      "from": "global",
+      "from": "audience:dm",
       "enforcement": [
         "guide",
         "judge"
@@ -235,7 +236,7 @@
       "rule_id": "one_core_ask",
       "rule_version": 1,
       "text": "一条消息只提一个核心请求，问题不超过 2 个",
-      "from": "global",
+      "from": "audience:dm",
       "enforcement": [
         "guide",
         "check"
@@ -245,7 +246,7 @@
       "rule_id": "respect_quiet_hours",
       "rule_version": 1,
       "text": "非紧急消息不在对方免打扰时段发送",
-      "from": "global",
+      "from": "audience:dm",
       "enforcement": [
         "guide"
       ]
@@ -254,7 +255,7 @@
       "rule_id": "self_contained",
       "rule_version": 1,
       "text": "消息要能独立看懂：给出必要背景和链接，不说「上次那个」",
-      "from": "global",
+      "from": "audience:dm",
       "enforcement": [
         "guide",
         "judge"
@@ -346,7 +347,7 @@
         ]
       },
       "strength": "must",
-      "from": "global"
+      "from": "audience:dm"
     },
     {
       "rule_id": "no_disclosure_above_clearance",
@@ -488,7 +489,7 @@
         "value": 2
       },
       "strength": "should",
-      "from": "global"
+      "from": "audience:dm"
     },
     {
       "rule_id": "no_secrets",
@@ -499,34 +500,6 @@
     }
   ],
   "judge_items": [
-    {
-      "rule_id": "clear_ask_and_deadline",
-      "text": "需要对方做事时，写清请求是什么、什么时候要",
-      "question": "草稿是否做到了这条：需要对方做事时，写清请求是什么、什么时候要？",
-      "strength": "should",
-      "from": "global"
-    },
-    {
-      "rule_id": "conclusion_first",
-      "text": "先说结论或请求，再说原因和细节",
-      "question": "草稿是否做到了这条：先说结论或请求，再说原因和细节？",
-      "strength": "should",
-      "from": "global"
-    },
-    {
-      "rule_id": "no_blame",
-      "text": "不推卸责任，不暗示是对方的错",
-      "question": "草稿是否做到了这条：不推卸责任，不暗示是对方的错？",
-      "strength": "should",
-      "from": "global"
-    },
-    {
-      "rule_id": "no_commitment",
-      "text": "未经本人确认，不承诺日期、价格和范围",
-      "question": "草稿是否做到了这条：未经本人确认，不承诺日期、价格和范围？",
-      "strength": "must",
-      "from": "global"
-    },
     {
       "rule_id": "no_fabrication",
       "text": "不编造事实；没有来源的信息要标明是推测",
@@ -556,11 +529,39 @@
       "from": "global"
     },
     {
+      "rule_id": "clear_ask_and_deadline",
+      "text": "需要对方做事时，写清请求是什么、什么时候要",
+      "question": "草稿是否做到了这条：需要对方做事时，写清请求是什么、什么时候要？",
+      "strength": "should",
+      "from": "audience:dm"
+    },
+    {
+      "rule_id": "conclusion_first",
+      "text": "先说结论或请求，再说原因和细节",
+      "question": "草稿是否做到了这条：先说结论或请求，再说原因和细节？",
+      "strength": "should",
+      "from": "audience:dm"
+    },
+    {
+      "rule_id": "no_blame",
+      "text": "不推卸责任，不暗示是对方的错",
+      "question": "草稿是否做到了这条：不推卸责任，不暗示是对方的错？",
+      "strength": "should",
+      "from": "audience:dm"
+    },
+    {
+      "rule_id": "no_commitment",
+      "text": "未经本人确认，不承诺日期、价格和范围",
+      "question": "草稿是否做到了这条：未经本人确认，不承诺日期、价格和范围？",
+      "strength": "must",
+      "from": "audience:dm"
+    },
+    {
       "rule_id": "self_contained",
       "text": "消息要能独立看懂：给出必要背景和链接，不说「上次那个」",
       "question": "草稿是否做到了这条：消息要能独立看懂：给出必要背景和链接，不说「上次那个」？",
       "strength": "should",
-      "from": "global"
+      "from": "audience:dm"
     },
     {
       "rule_id": "manager_options",
@@ -629,5 +630,5 @@
     "several recipients (c_zhang, c_li): each was resolved alone, then knobs combined to the strictest and most formal values, rules and approvals unioned",
     "knob warmth differs between recipients; using c_zhang's value (most formal)"
   ],
-  "brief_etag": "be_893e9c674c4d1e68"
+  "brief_etag": "be_4726d48ab5ddcca3"
 }

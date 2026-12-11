@@ -45,12 +45,19 @@ type GroupView struct {
 	// setting and every member's; LimitedBy names who sets it.
 	Clearance string             `json:"clearance"`
 	LimitedBy *resolve.LimitedBy `json:"limited_by,omitempty"`
+	// Public places: the platform it is posted on, who reads it, and the
+	// fixed guardrails (only public information, posted as the user, the
+	// user reviews it unless they turned that off).
+	Audience     string `json:"audience"` // group | public
+	Platform     string `json:"platform,omitempty"`
+	AudienceNote string `json:"audience_note,omitempty"`
 }
 
 func viewGroup(p *domain.Policy, g *domain.Group, reveal bool) GroupView {
 	v := GroupView{ID: g.ID, Name: g.Name, Kind: g.Kind, Purpose: g.Purpose, Locale: g.Locale, Aliases: g.Aliases,
 		Members: []MemberView{}, Links: []GroupRef{}, LinkedFrom: []GroupRef{}, Accounts: []AccountView{},
-		Attrs: g.Attrs, Knobs: g.Knobs, DisableRules: g.DisableRules, Rules: scopedRules(p, "group:"+g.ID)}
+		Attrs: g.Attrs, Knobs: g.Knobs, DisableRules: g.DisableRules, Rules: scopedRules(p, "group:"+g.ID),
+		Audience: g.Audience(), Platform: g.Platform, AudienceNote: g.AudienceNote}
 	if v.Aliases == nil {
 		v.Aliases = []string{}
 	}
@@ -212,6 +219,9 @@ type GroupInput struct {
 	Clearance                 *string // the group's own; "" clears
 	IdentityMode              *string // agent | as_user | as_user_direct | "" clears
 	Confirm                   bool    // the user confirmed turning on ghostwriting
+	Platform                  *string // public places: the channel it is posted on
+	AudienceNote              *string // public places: who reads it
+	Handle                    *string // public places: the user's handle there (an account)
 }
 
 // AddGroup creates a group.
@@ -260,7 +270,7 @@ func applyGroupInput(p *domain.Policy, g *domain.Group, in GroupInput) error {
 	if !domain.Contains(domain.GroupKinds, g.Kind) {
 		return Invalid("invalid_kind", "use --kind chat, team or project", "unknown group kind %q", g.Kind)
 	}
-	if g.Kind != domain.GroupChat && len(g.Accounts) > 0 {
+	if g.Kind != domain.GroupChat && g.Kind != domain.GroupPublic && len(g.Accounts) > 0 {
 		return Invalid("invalid_kind", "only a chat has platform accounts; remove them first (a2h group account remove) or keep kind chat", "group %q has platform accounts", g.ID)
 	}
 	for _, l := range in.AddLinks {
@@ -289,6 +299,18 @@ func applyGroupInput(p *domain.Policy, g *domain.Group, in GroupInput) error {
 		}
 		if g.Knobs.IsZero() {
 			g.Knobs = nil
+		}
+	}
+	if in.Platform != nil {
+		g.Platform = strings.TrimSpace(*in.Platform)
+	}
+	if in.AudienceNote != nil {
+		g.AudienceNote = strings.TrimSpace(*in.AudienceNote)
+	}
+	if in.Handle != nil && g.Platform != "" {
+		g.Accounts = domain.Accounts{{Platform: g.Platform, Fields: map[string]string{"handle": *in.Handle}, Primary: true}}
+		if *in.Handle == "" {
+			g.Accounts = nil
 		}
 	}
 	if in.IdentityMode != nil {

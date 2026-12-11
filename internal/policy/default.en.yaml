@@ -5,7 +5,7 @@
 # English-speaking workplaces, not translated: less formal toward
 # executives, more direct, first names instead of titles, and its own list
 # of promise words.
-version: 3
+version: 5
 
 # Default locale: contacts without a locale follow US workplace habits.
 locale: en-US
@@ -35,15 +35,36 @@ locales:
 # scenario → channel → contact) override these; numeric limits only tighten.
 knobs:
   formality: 3
-  length: {level: short, max_chars: 900}
-  structure: conclusion_first
   directness: 3
   warmth: 3
   language: en
   emoji: few
-  ask_style: options
   clearance: public
-  timing: {timezone: America/New_York, quiet_hours: "22:00-08:00"}
+  timing: {timezone: America/New_York}
+
+# Who a text is for: direct messages (dm), group chats (group) and public
+# posts (public). Each has a layer right after "anywhere" (global).
+audiences:
+  dm: {description: To one or a few contacts}
+  group: {description: To a chat whose members are roughly known}
+  public: {description: "To a public place whose readers are not known in advance: Twitter/X, WeChat Moments, Xiaohongshu, an official account"}
+
+# Packs: sets of rules and settings attached where they belong. Work habits
+# are a pack, not part of "anywhere".
+packs:
+  - id: work
+    name: Work
+    description: Work habits such as leading with the conclusion, one ask at a time, no unconfirmed promises and quiet hours
+    scopes: [audience:dm, audience:group]
+    knobs:
+      length: {level: short, max_chars: 900}
+      structure: conclusion_first
+      ask_style: options
+      timing: {quiet_hours: "22:00-08:00"}
+  - id: public_post
+    name: Public posts
+    description: Posting in public, where only public information goes, nobody is named, there are no internal links, and you see it first
+    scopes: [audience:public]
 
 # Familiarity: independent of role, and only relative: it shifts what the
 # earlier layers produced, clamped to 1-5. A scenario, channel or contact
@@ -179,6 +200,11 @@ channels:
   - {id: wechat, name: WeChat, capabilities: {}}
   - {id: sms, name: SMS, capabilities: {}}
   - {id: email, name: Email, capabilities: {markdown: true}}
+  # Public platforms. The limits are defaults a2h ships; edit them, they are not authoritative platform rules.
+  - {id: twitter, name: Twitter/X, capabilities: {max_chars: 280, hashtags: true, public: true}}
+  - {id: wechat_moments, name: WeChat Moments, capabilities: {public: true}}
+  - {id: xiaohongshu, name: Xiaohongshu, capabilities: {max_chars: 1000, title_max_chars: 20, hashtags: true, public: true}}
+  - {id: wechat_official, name: WeChat official account, capabilities: {title_max_chars: 64, public: true}}
 
 rules:
   # --- 3 rules every message is checked against (global; change, turn off or remove them like any other) ---
@@ -236,9 +262,39 @@ rules:
     strength: should
     enforcement: [check]
     check: {type: agent_style}
-  # --- 12 general principles (global) ---
+  # --- Public posts (pack public_post, attached to audience:public) ---
+  - id: public_review
+    scope: pack:public_post
+    category: approval
+    statement: You see a public post before it goes out
+    why: Everyone can see it, and deleting it later may be too late; you can turn this off after confirming
+    strength: must
+    enforcement: [approval]
+  - id: public_no_names
+    scope: pack:public_post
+    category: content
+    statement: No names of colleagues, customers or anyone in your address book
+    why: Naming people in public can expose who they are or how you work together
+    strength: must
+    enforcement: [check]
+    check: {type: contact_names}
+  - id: public_no_internal_links
+    scope: pack:public_post
+    category: content
+    statement: No internal links such as intranet addresses, IP addresses or Lark/Feishu documents
+    why: Outsiders cannot open them, and they reveal internal systems
+    strength: must
+    enforcement: [check]
+    check: {type: internal_links}
+  - id: public_no_mention_strangers
+    scope: pack:public_post
+    category: tone
+    statement: Do not @mention people you do not know
+    strength: should
+    enforcement: [guide, judge]
+  # --- general principles (global; the work ones are in pack work) ---
   - id: conclusion_first
-    scope: global
+    scope: pack:work
     category: structure
     statement: Lead with the conclusion or the request, then the reasons and details
     strength: should
@@ -247,7 +303,7 @@ rules:
       good: ["Bottom line: Friday's launch moves to Tuesday. The payment callback still has one open bug."]
       bad: ["We've been looking into the payment callback lately and found that... so we might need to slip."]
   - id: no_commitment
-    scope: global
+    scope: pack:work
     category: content
     statement: Do not commit to dates, prices or scope your human has not confirmed
     strength: must
@@ -264,20 +320,20 @@ rules:
     strength: must
     enforcement: [guide, judge]
   - id: one_core_ask
-    scope: global
+    scope: pack:work
     category: structure
     statement: One core request per message, with at most two questions
     strength: should
     enforcement: [guide, check]
     check: {type: question_max, value: 2}
   - id: clear_ask_and_deadline
-    scope: global
+    scope: pack:work
     category: structure
     statement: When you need something, say exactly what and by when
     strength: should
     enforcement: [guide, judge]
   - id: self_contained
-    scope: global
+    scope: pack:work
     category: content
     statement: Make the message understandable on its own; give the needed context and links instead of "that thing from last time"
     strength: should
@@ -302,20 +358,20 @@ rules:
     strength: must
     enforcement: [guide, judge]
   - id: concise
-    scope: global
+    scope: pack:work
     category: format
     statement: Keep it under 900 characters; put longer content in a document and link to it
     strength: should
     enforcement: [check]
     check: {type: max_chars, value: 900}
   - id: no_blame
-    scope: global
+    scope: pack:work
     category: tone
     statement: Own the problem; do not shift blame or imply it is the reader's fault
     strength: should
     enforcement: [guide, judge]
   - id: respect_quiet_hours
-    scope: global
+    scope: pack:work
     category: timing
     statement: Do not send non-urgent messages during the reader's quiet hours
     strength: should

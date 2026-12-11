@@ -37,6 +37,10 @@ type PersonRule struct {
 	Status string   `json:"status"` // active | off | overridden
 	By     *Source  `json:"by,omitempty"`
 	OnlyIn *Source  `json:"only_in,omitempty"`
+	// Pack is the pack the rule comes from; Via is where that pack is
+	// attached (the layer the rule applies at).
+	Pack string  `json:"pack,omitempty"`
+	Via  *Source `json:"via,omitempty"`
 }
 
 // PersonKnob is a setting's effective value for a person.
@@ -74,7 +78,11 @@ func (s *Service) personRules(p *domain.Policy, id string) (*PersonRules, error)
 		out.Sources = append(out.Sources, SourceAffects{Source: sourceOf(p, l, lang), Affects: len(membersOf(p, l))})
 	}
 	for _, st := range e.Rules {
-		pr := PersonRule{Rule: ruleView(p, st.Rule, lang), Status: st.Status}
+		pr := PersonRule{Rule: ruleView(p, st.Rule, lang), Status: st.Status, Pack: st.Pack}
+		if st.Pack != "" {
+			src := sourceOf(p, st.Via, lang)
+			pr.Via = &src
+		}
 		if st.By != "" {
 			src := sourceOf(p, st.By, lang)
 			pr.By = &src
@@ -273,6 +281,22 @@ func layerKnobs(p *domain.Policy, scope string) (**domain.Knobs, error) {
 		if ch := p.Channel(id); ch != nil {
 			return &ch.Knobs, nil
 		}
+	case "audience":
+		if !domain.Contains(domain.AudienceKinds, id) {
+			break
+		}
+		if p.Audiences == nil {
+			p.Audiences = map[string]*domain.AudienceLayer{}
+		}
+		if p.Audiences[id] == nil {
+			p.Audiences[id] = &domain.AudienceLayer{}
+		}
+		return &p.Audiences[id].Knobs, nil
+	case "pack":
+		if pk := p.Pack(id); pk != nil {
+			return &pk.Knobs, nil
+		}
+		return nil, packNotFound(id)
 	case "locale":
 		tag := domain.CanonicalLocale(id)
 		if !domain.ValidLocale(tag) {

@@ -59,6 +59,12 @@ func sourceOf(p *domain.Policy, scope, lang string) Source {
 	switch layer {
 	case "global":
 		s.Name = i18n.T(lang, "scope.global")
+	case "audience":
+		s.Name = i18n.T(lang, "audience."+id)
+	case "pack":
+		if pk := p.Pack(id); pk != nil {
+			s.Name = pk.Name
+		}
 	case "role":
 		if r := p.Role(id); r != nil {
 			s.Name = r.Name
@@ -88,6 +94,21 @@ func sourceOf(p *domain.Policy, scope, lang string) Source {
 // membersOf lists the contacts a scope covers, by id.
 func membersOf(p *domain.Policy, scope string) []*domain.Contact {
 	layer, id, _ := strings.Cut(scope, ":")
+	if layer == "pack" {
+		// A pack reaches the people of every scope it is attached to.
+		seen := map[string]bool{}
+		var out []*domain.Contact
+		for _, s := range p.PackScopes(id) {
+			for _, c := range membersOf(p, s) {
+				if !seen[c.ID] {
+					seen[c.ID] = true
+					out = append(out, c)
+				}
+			}
+		}
+		sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+		return out
+	}
 	var out []*domain.Contact
 	for i := range p.Contacts {
 		c := &p.Contacts[i]
@@ -95,6 +116,13 @@ func membersOf(p *domain.Policy, scope string) []*domain.Contact {
 		switch layer {
 		case "global", "scenario", "channel":
 			in = true
+		case "audience":
+			switch id {
+			case domain.AudienceDM:
+				in = true
+			case domain.AudienceGroup:
+				in = len(p.MembershipsOf(c.ID)) > 0
+			}
 		case "role":
 			for _, r := range c.Roles {
 				in = in || domain.Contains(p.RoleChain(r.Role), id)
@@ -202,9 +230,13 @@ func checkRuleScope(p *domain.Policy, scope string) error {
 	t, id, _ := strings.Cut(scope, ":")
 	switch {
 	case !domain.Contains(domain.ScopeTypes, t) || (t == "global") != (id == ""):
-		return Invalid("invalid_scope", "use global, role:<id>, tag:<name>, group:<id> or contact:<id>", "%q is not a scope", scope)
+		return Invalid("invalid_scope", "use global, audience:<dm|group|public>, role:<id>, tag:<name>, group:<id>, contact:<id> or pack:<id>", "%q is not a scope", scope)
 	case t == "tag" && !domain.Contains(p.DeclaredTags(), id):
 		return NotFound("tag_not_found", "create it first with a2h tag add --name "+id+", or tag a contact with it", "no tag %q", id)
+	case t == "pack" && p.Pack(id) == nil:
+		return NotFound("pack_not_found", "list packs with a2h pack list, or create one with a2h pack add", "no pack %q", id)
+	case t == "audience" && !domain.Contains(domain.AudienceKinds, id):
+		return Invalid("invalid_scope", "use audience:dm, audience:group or audience:public", "unknown audience %q", id)
 	}
 	return nil
 }

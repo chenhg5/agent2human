@@ -46,7 +46,7 @@ func maybeConflicts(p *domain.Policy, r *domain.Rule) []MaybeConflict {
 	}
 	for i := range p.Rules {
 		w := &p.Rules[i]
-		if w.ID == r.ID || !w.IsEnabled() || w.ID == r.ExceptionOf || domain.Contains(off, w.ID) || !p.ScopeWider(w.Scope, r.Scope) {
+		if w.ID == r.ID || !w.IsEnabled() || w.ID == r.ExceptionOf || domain.Contains(off, w.ID) || !widerThanRule(p, w, r) {
 			continue
 		}
 		if reason := related(p, w, r); reason != "" {
@@ -178,4 +178,14 @@ func sharedWord(a, b string) string {
 		return ""
 	}
 	return shared[0]
+}
+
+// widerThanRule reports whether w hangs on a layer wider than one of r's.
+func widerThanRule(p *domain.Policy, w, r *domain.Rule) bool {
+	for _, s := range p.RuleScopes(r) {
+		if p.RuleWider(w, s) {
+			return true
+		}
+	}
+	return false
 }

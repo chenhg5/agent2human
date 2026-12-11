@@ -55,6 +55,8 @@ func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, 
 		switch nf.Kind {
 		case "chat":
 			return nil, notAChat(p, p.Group(nf.ID))
+		case "public_alone":
+			return nil, Invalid("public_alone", "write to the public place "+nf.ID+" on its own: --to "+nf.ID, "a public place cannot share a draft with other recipients")
 		case "contact":
 			return nil, NotFound("contact_not_found", "find the contact id with a2h contact find --query <name> or --role <role>, or a chat with a2h group list --kind chat", "%s", nf.Error())
 		case "scenario":

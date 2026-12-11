@@ -1,7 +1,7 @@
 # a2h default policy pack.
 # Loaded by `a2h init`. Edit a copy and load it with `a2h policy apply --file`.
 # Format: docs/policy.md. All names here are generic; add your own contacts.
-version: 3
+version: 5
 
 # 默认 locale：没有设置 locale 的联系人按中文职场习惯处理。
 locale: zh-CN
@@ -24,15 +24,34 @@ locales:
 # contact) override these; numeric limits only ever tighten.
 knobs:
   formality: 3
-  length: {level: short, max_chars: 600}
-  structure: conclusion_first
   directness: 3
   warmth: 3
   language: zh
   emoji: few
-  ask_style: options
   clearance: public
-  timing: {timezone: Asia/Shanghai, quiet_hours: "22:00-09:00"}
+  timing: {timezone: Asia/Shanghai}
+
+# 写给谁：私聊（dm）、群（group）、公开发布（public）。每种对象一层，紧跟在「任何场合」（global）后面。
+audiences:
+  dm: {description: 发给一个或几个联系人}
+  group: {description: 发到成员大致知道的群里}
+  public: {description: "发到读者事先不知道的公开场合：推特、朋友圈、小红书、公众号"}
+
+# 规矩包：一组规矩和设置，挂到某些对象上。工作习惯不再写死在「任何场合」里。
+packs:
+  - id: work
+    name: 工作沟通
+    description: 先说结论、一次只问一件事、不乱承诺、尊重休息时间这些工作习惯
+    scopes: [audience:dm, audience:group]
+    knobs:
+      length: {level: short, max_chars: 600}
+      structure: conclusion_first
+      ask_style: options
+      timing: {quiet_hours: "22:00-09:00"}
+  - id: public_post
+    name: 公开发布
+    description: 发到公开场合：只说公开信息、不点名、不放内部链接、发之前先给你看
+    scopes: [audience:public]
 
 # 熟悉程度：和角色无关，只做相对调整（在角色等前面各层的结果上加减，夹在 1-5）。
 # 场景、渠道或联系人自己直接设了语气，就以那一层为准。
@@ -165,6 +184,11 @@ channels:
   - {id: wechat, name: 微信, capabilities: {}}
   - {id: sms, name: 短信, capabilities: {}}
   - {id: email, name: 邮件, capabilities: {markdown: true}}
+  # 公开平台。字数限制是 a2h 带的默认值，可以改，不是平台的权威规定。
+  - {id: twitter, name: 推特, capabilities: {max_chars: 280, hashtags: true, public: true}}
+  - {id: wechat_moments, name: 朋友圈, capabilities: {public: true}}
+  - {id: xiaohongshu, name: 小红书, capabilities: {max_chars: 1000, title_max_chars: 20, hashtags: true, public: true}}
+  - {id: wechat_official, name: 公众号, capabilities: {title_max_chars: 64, public: true}}
 
 rules:
   # --- 3 rules every message is checked against (global; change, turn off or remove them like any other) ---
@@ -222,9 +246,39 @@ rules:
     strength: should
     enforcement: [check]
     check: {type: agent_style}
-  # --- 12 general principles (global) ---
+  # --- 公开发布（pack public_post，挂在 audience:public 上）---
+  - id: public_review
+    scope: pack:public_post
+    category: approval
+    statement: 公开发布的内容先给你过目再发
+    why: 发出去所有人都能看到，删了也可能已被截图；可以确认后关掉
+    strength: must
+    enforcement: [approval]
+  - id: public_no_names
+    scope: pack:public_post
+    category: content
+    statement: 不点名同事、客户或通讯录里的人
+    why: 公开场合点名可能泄露对方的身份或关系
+    strength: must
+    enforcement: [check]
+    check: {type: contact_names}
+  - id: public_no_internal_links
+    scope: pack:public_post
+    category: content
+    statement: 不放内部链接：内网地址、IP、飞书文档
+    why: 外面的人打不开，还会暴露内部系统
+    strength: must
+    enforcement: [check]
+    check: {type: internal_links}
+  - id: public_no_mention_strangers
+    scope: pack:public_post
+    category: tone
+    statement: 不随便 @ 不认识的人
+    strength: should
+    enforcement: [guide, judge]
+  # --- general principles (global; the work ones are in pack work) ---
   - id: conclusion_first
-    scope: global
+    scope: pack:work
     category: structure
     statement: 先说结论或请求，再说原因和细节
     strength: should
@@ -233,7 +287,7 @@ rules:
       good: ["结论：周五上线推迟到下周二。原因是支付回调还有一个问题没修完。"]
       bad: ["最近我们在排查支付回调的问题，过程中发现……所以可能要推迟。"]
   - id: no_commitment
-    scope: global
+    scope: pack:work
     category: content
     statement: 未经本人确认，不承诺日期、价格和范围
     strength: must
@@ -250,20 +304,20 @@ rules:
     strength: must
     enforcement: [guide, judge]
   - id: one_core_ask
-    scope: global
+    scope: pack:work
     category: structure
     statement: 一条消息只提一个核心请求，问题不超过 2 个
     strength: should
     enforcement: [guide, check]
     check: {type: question_max, value: 2}
   - id: clear_ask_and_deadline
-    scope: global
+    scope: pack:work
     category: structure
     statement: 需要对方做事时，写清请求是什么、什么时候要
     strength: should
     enforcement: [guide, judge]
   - id: self_contained
-    scope: global
+    scope: pack:work
     category: content
     statement: 消息要能独立看懂：给出必要背景和链接，不说「上次那个」
     strength: should
@@ -288,20 +342,20 @@ rules:
     strength: must
     enforcement: [guide, judge]
   - id: concise
-    scope: global
+    scope: pack:work
     category: format
     statement: 篇幅不超过 600 字；更长的内容放文档，消息里给链接
     strength: should
     enforcement: [check]
     check: {type: max_chars, value: 600}
   - id: no_blame
-    scope: global
+    scope: pack:work
     category: tone
     statement: 不推卸责任，不暗示是对方的错
     strength: should
     enforcement: [guide, judge]
   - id: respect_quiet_hours
-    scope: global
+    scope: pack:work
     category: timing
     statement: 非紧急消息不在对方免打扰时段发送
     strength: should

@@ -89,6 +89,8 @@ func TestCheckerMessagesRenderInBothLanguages(t *testing.T) {
 		"no_agent_denial":   {map[string]any{}, "I am not a bot"},
 		"no_insults":        {map[string]any{}, "you idiot"},
 		"agent_style":       {map[string]any{}, "- I hope this helps"},
+		"contact_names":     {map[string]any{"names": []any{"Dana"}}, "thanks Dana"},
+		"internal_links":    {map[string]any{}, "see http://10.0.0.1/x"},
 		"ghostwrite_risk":   {map[string]any{}, "I guarantee it"},
 		"voice_match":       {map[string]any{"avg_chars": 1, "emoji": "never", "address": "Dana"}, "hello there 😀"},
 		"disclosure":        {map[string]any{"clearance": "public", "recipient": "Sam", "categories": []any{map[string]any{"id": "pay", "name": "Pay", "level": "confidential", "terms": []any{"salary"}}}}, "salary"},

@@ -56,7 +56,7 @@ func ReachFor(p *domain.Policy, id, platform string) (*Reach, error) {
 			r.Platforms = append(r.Platforms, a.Platform)
 		}
 	}
-	knobs := resolveKnobs(layersFor(p, c, nil, nil))
+	knobs := resolveKnobs(layersFor(p, c, nil, nil, domain.AudienceDM))
 	str := func(path string) string { s, _ := knobs[path].Value.(string); return s }
 	r.Honorific, r.Timezone, r.QuietHours = str("honorific"), str("timing.timezone"), str("timing.quiet_hours")
 	if platform == "" {

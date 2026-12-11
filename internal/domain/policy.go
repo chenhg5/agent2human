@@ -16,15 +16,22 @@ import (
 // Format 3 added groups, custom attributes, familiarity and the contact
 // fields aliases, responsibilities, familiarity and reports_to; formats 1
 // and 2 are read unchanged. Format 4 added tag layers (tags, scope
-// tag:<name>) and a rule's why.
-const PolicyFormat = 4
+// tag:<name>) and a rule's why. Format 5 added audiences (scope
+// audience:dm|group|public), packs (scope pack:<id>), public groups and
+// platform limits on channels; formats 1 to 4 are read unchanged.
+const PolicyFormat = 5
 
 // Policy is a complete or partial policy: what a YAML pack declares and
 // what the database holds.
 type Policy struct {
-	Version   int                     `yaml:"version" json:"version"`
-	Locale    string                  `yaml:"locale,omitempty" json:"locale,omitempty"`   // default BCP 47 locale, e.g. zh-CN
-	Knobs     *Knobs                  `yaml:"knobs,omitempty" json:"knobs,omitempty"`     // global layer
+	Version int    `yaml:"version" json:"version"`
+	Locale  string `yaml:"locale,omitempty" json:"locale,omitempty"` // default BCP 47 locale, e.g. zh-CN
+	Knobs   *Knobs `yaml:"knobs,omitempty" json:"knobs,omitempty"`   // global layer ("anywhere")
+	// Audiences holds the layer of each audience kind (dm, group, public),
+	// right after global.
+	Audiences map[string]*AudienceLayer `yaml:"audiences,omitempty" json:"audiences,omitempty"`
+	// Packs are named sets of rules and settings attached to scopes.
+	Packs     []Pack                  `yaml:"packs,omitempty" json:"packs,omitempty"`
 	Locales   map[string]*LocaleLayer `yaml:"locales,omitempty" json:"locales,omitempty"` // per-locale layer, by BCP 47 tag
 	Roles     []Role                  `yaml:"roles,omitempty" json:"roles"`
 	Scenarios []Scenario              `yaml:"scenarios,omitempty" json:"scenarios"`
@@ -160,7 +167,7 @@ type Examples struct {
 
 // Enum values for rules.
 var (
-	ScopeTypes       = []string{"global", "locale", "role", "familiarity", "attr", "group_kind", "tag", "scenario", "channel", "group", "contact"}
+	ScopeTypes       = []string{"global", "audience", "locale", "role", "familiarity", "attr", "group_kind", "tag", "scenario", "channel", "group", "contact", "pack"}
 	Categories       = []string{"tone", "structure", "content", "taboo", "timing", "approval", "format"}
 	Strengths        = []string{"must", "should", "avoid"}
 	EnforcementKinds = []string{"guide", "check", "judge", "approval"}
@@ -301,6 +308,7 @@ func (p *Policy) Normalize() []Problem {
 		p.Sensitivity = nil
 	}
 	p.normalizeAttrValues()
+	normalizePacks(p)
 	for i := range p.Rules {
 		r := &p.Rules[i]
 		if name, value, ok := ParseAttrScope(r.ScopeID()); r.ScopeType() == "attr" && ok {
@@ -343,6 +351,7 @@ func (p *Policy) Sort() {
 	sort.SliceStable(p.Attributes, func(i, j int) bool { return p.Attributes[i].Name < p.Attributes[j].Name })
 	sort.SliceStable(p.Sensitivity, func(i, j int) bool { return p.Sensitivity[i].ID < p.Sensitivity[j].ID })
 	sort.SliceStable(p.Tags, func(i, j int) bool { return p.Tags[i].Name < p.Tags[j].Name })
+	sort.SliceStable(p.Packs, func(i, j int) bool { return p.Packs[i].ID < p.Packs[j].ID })
 	sort.SliceStable(p.Rules, func(i, j int) bool { return p.Rules[i].ID < p.Rules[j].ID })
 }
 
@@ -439,6 +448,14 @@ func (p *Policy) allKnobs() []knobsRef {
 	for i := range p.Groups {
 		refs = append(refs, knobsRef{fmt.Sprintf("groups[%d].knobs", i), &p.Groups[i].Knobs})
 	}
+	for _, k := range sortedKeys(p.Audiences) {
+		if p.Audiences[k] != nil {
+			refs = append(refs, knobsRef{"audiences." + k + ".knobs", &p.Audiences[k].Knobs})
+		}
+	}
+	for i := range p.Packs {
+		refs = append(refs, knobsRef{fmt.Sprintf("packs[%d].knobs", i), &p.Packs[i].Knobs})
+	}
 	for i := range p.Tags {
 		refs = append(refs, knobsRef{fmt.Sprintf("tags[%d].knobs", i), &p.Tags[i].Knobs})
 	}
@@ -487,6 +504,22 @@ func (p *Policy) Validate() []Problem {
 		}
 	}
 
+	for k := range p.Audiences {
+		if !Contains(AudienceKinds, k) {
+			add("audiences."+k, "must be one of %v", AudienceKinds)
+		}
+	}
+	packIDs := map[string]bool{}
+	for i, pk := range p.Packs {
+		path := fmt.Sprintf("packs[%d]", i)
+		checkID(path, pk.ID, packIDs)
+		need(path, "name", pk.Name)
+		for j, sc := range pk.Scopes {
+			if !AttachableScope(sc) {
+				add(fmt.Sprintf("%s.scopes[%d]", path, j), "%q: attach a pack to audience:<dm|group|public>, role:<id>, tag:<name>, group:<id>, contact:<id>, ... (not global or another pack)", sc)
+			}
+		}
+	}
 	if p.Locale != "" && !ValidLocale(CanonicalLocale(p.Locale)) {
 		add("locale", "%q is not a BCP 47 locale such as zh-CN or en-US", p.Locale)
 	}
@@ -717,7 +750,13 @@ func (p *Policy) ValidateRefs() []Problem {
 	for i := range p.Roles {
 		roles[p.Roles[i].ID] = &p.Roles[i]
 	}
-	ids := map[string]map[string]bool{"role": {}, "scenario": {}, "channel": {}, "contact": {}, "group": {}, "familiarity": {}, "group_kind": {}}
+	ids := map[string]map[string]bool{"role": {}, "scenario": {}, "channel": {}, "contact": {}, "group": {}, "familiarity": {}, "group_kind": {}, "audience": {}, "pack": {}}
+	for _, k := range AudienceKinds {
+		ids["audience"][k] = true
+	}
+	for _, pk := range p.Packs {
+		ids["pack"][pk.ID] = true
+	}
 	for _, g := range p.Groups {
 		ids["group"][g.ID] = true
 	}
@@ -822,7 +861,7 @@ func (p *Policy) ValidateRefs() []Problem {
 		switch w := rules[r.ExceptionOf]; {
 		case w == nil:
 			add("rules["+r.ID+"].exception_of", "unknown rule %q", r.ExceptionOf)
-		case !p.ScopeWider(w.Scope, r.Scope):
+		case !p.RuleWider(w, r.Scope):
 			add("rules["+r.ID+"].exception_of", "rule %q (%s) is not wider than %s", w.ID, w.Scope, r.Scope)
 		}
 	}
@@ -848,6 +887,24 @@ func (p *Policy) ValidateRefs() []Problem {
 	}
 	for _, t := range p.Tags {
 		checkDisables("tags["+t.Name+"].disable_rules", t.DisableRules)
+	}
+	for _, k := range sortedKeys(p.Audiences) {
+		if l := p.Audiences[k]; l != nil {
+			checkDisables("audiences."+k+".disable_rules", l.DisableRules)
+		}
+	}
+	for _, pk := range p.Packs {
+		for _, s := range pk.Scopes {
+			t, id, _ := strings.Cut(s, ":")
+			if ids[t] != nil && !ids[t][id] {
+				add("packs["+pk.ID+"].scopes", "unknown %s %q", t, id)
+			}
+		}
+	}
+	for _, g := range p.Groups {
+		if g.Kind == GroupPublic && g.Platform != "" && !ids["channel"][g.Platform] {
+			add("groups["+g.ID+"].platform", "unknown channel %q; add it with a2h channel add", g.Platform)
+		}
 	}
 	for _, lvl := range sortedKeys(p.Familiarity) {
 		if l := p.Familiarity[lvl]; l != nil {
@@ -904,8 +961,8 @@ func (p *Policy) IdentityConflicts() []IdentityConflict {
 func boolPtr(b bool) *bool { return &b }
 
 // scopeRank orders layer types from wide to narrow, as briefs apply them.
-var scopeRank = map[string]int{"global": 0, "locale": 1, "role": 2, "familiarity": 3, "attr": 4, "group_kind": 4,
-	"tag": 5, "scenario": 6, "channel": 7, "group": 8, "contact": 9}
+var scopeRank = map[string]int{"global": 0, "audience": 1, "locale": 2, "role": 3, "familiarity": 4, "attr": 5, "group_kind": 5,
+	"tag": 6, "scenario": 7, "channel": 8, "group": 9, "contact": 10}
 
 // ScopeWider reports whether scope a is a wider layer than scope b: a
 // wider layer type, or, between roles, a role b extends.

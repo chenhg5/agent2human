@@ -16,6 +16,14 @@ type Capabilities struct {
 	Collapsible bool `yaml:"collapsible" json:"collapsible"`
 	Footer      bool `yaml:"footer" json:"footer"`
 	Markdown    bool `yaml:"markdown" json:"markdown"`
+	// Platform limits (defaults a2h ships for public platforms; editable,
+	// not authoritative platform rules): the body's and the title's
+	// character limits (0: none), whether hashtags are used, and whether
+	// the channel is a public feed.
+	MaxChars      int  `yaml:"max_chars,omitempty" json:"max_chars,omitempty"`
+	TitleMaxChars int  `yaml:"title_max_chars,omitempty" json:"title_max_chars,omitempty"`
+	Hashtags      bool `yaml:"hashtags,omitempty" json:"hashtags,omitempty"`
+	Public        bool `yaml:"public,omitempty" json:"public,omitempty"`
 }
 
 func ChannelCapabilities(id string) Capabilities {

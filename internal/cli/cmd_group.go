@@ -14,6 +14,9 @@ func groupCommands() []*Command {
 		{Name: "purpose", Type: FlagString, Description: "What the group is for, in one line"},
 		{Name: "locale", Type: FlagString, Description: "BCP 47 locale of a chat, e.g. zh-CN (default: the policy's)"},
 		{Name: "clearance", Type: FlagString, Description: "The group's own clearance; the chat counts as the lowest of this and every member's. public when members are not all recorded"},
+		{Name: "platform", Type: FlagString, Description: "A public place's channel: twitter, wechat_moments, xiaohongshu, wechat_official, ... (a2h channel list)"},
+		{Name: "audience-note", Type: FlagString, Description: "Who reads a public place, e.g. \"followers, mostly developers\""},
+		{Name: "handle", Type: FlagString, Description: "Your handle on a public place's platform (optional)"},
 	}
 	groupWrite := func(ctx *Context, fn func(s svc) (*app.GroupResult, error)) (any, error) {
 		return withService(ctx, func(s svc) (any, error) {
@@ -44,14 +47,15 @@ func groupCommands() []*Command {
 			},
 		},
 		{
-			Name: "group add", Summary: "Add a chat, team or project",
+			Name: "group add", Summary: "Add a chat, team, project or public place (Twitter, Moments, ...)",
 			Examples: []Example{
 				{"a2h group add --id g_pay --name 支付项目 --kind project --purpose \"支付接口重构，12 月底上线\" --alias 支付 --dry-run", ""},
+				{"a2h group add --id p_twitter --name 我的推特 --kind public --platform twitter --audience-note \"关注者，多是开发者\"", "then draft check --to p_twitter"},
 				{"a2h group add --id g_pay_chat --name 支付项目对接群 --kind chat --link g_pay", "then a2h group account set and group member add"},
 			},
 			Flags: append([]Flag{groupID,
 				{Name: "name", Type: FlagString, Required: true, Description: "Display name"},
-				{Name: "kind", Type: FlagString, Required: true, Description: "chat (can receive messages), team or project"},
+				{Name: "kind", Type: FlagString, Required: true, Description: "chat (can receive messages), team, project, or public (a public place; needs --platform)"},
 				{Name: "alias", Type: FlagString, Repeatable: true, Description: "Another name people use for it"},
 				{Name: "link", Type: FlagString, Repeatable: true, Description: "Related group id, e.g. a project's chat"},
 				{Name: "attr", Type: FlagString, Repeatable: true, Description: "name=value of a defined attribute (a2h attribute list)"},
@@ -60,7 +64,8 @@ func groupCommands() []*Command {
 			Run: func(ctx *Context) (any, error) {
 				return groupWrite(ctx, func(s svc) (*app.GroupResult, error) {
 					return s.AddGroup(app.GroupInput{ID: ctx.String("id"), Name: ctx.Optional("name"), Kind: ctx.Optional("kind"), Purpose: ctx.Optional("purpose"),
-						Locale: ctx.Optional("locale"), AddAliases: ctx.Strings("alias"), AddLinks: ctx.Strings("link"), Attrs: ctx.Strings("attr"), Clearance: ctx.Optional("clearance")}, ctx.DryRun)
+						Locale: ctx.Optional("locale"), AddAliases: ctx.Strings("alias"), AddLinks: ctx.Strings("link"), Attrs: ctx.Strings("attr"), Clearance: ctx.Optional("clearance"),
+						Platform: ctx.Optional("platform"), AudienceNote: ctx.Optional("audience-note"), Handle: ctx.Optional("handle")}, ctx.DryRun)
 				})
 			},
 		},
@@ -86,8 +91,9 @@ func groupCommands() []*Command {
 			Run: func(ctx *Context) (any, error) {
 				in := app.GroupInput{ID: ctx.String("id"), Name: ctx.Optional("name"), Kind: ctx.Optional("kind"), Purpose: ctx.Optional("purpose"), Locale: ctx.Optional("locale"),
 					AddAliases: ctx.Strings("add-alias"), RemoveAliases: ctx.Strings("remove-alias"), AddLinks: ctx.Strings("add-link"), RemoveLinks: ctx.Strings("remove-link"),
-					Attrs: ctx.Strings("attr"), RemoveAttrs: ctx.Strings("remove-attr"), Clearance: ctx.Optional("clearance"), IdentityMode: ctx.Optional("identity-mode"), Confirm: ctx.Bool("yes")}
-				if in.Name == nil && in.Kind == nil && in.Purpose == nil && in.Locale == nil && in.Clearance == nil && in.IdentityMode == nil &&
+					Attrs: ctx.Strings("attr"), RemoveAttrs: ctx.Strings("remove-attr"), Clearance: ctx.Optional("clearance"), IdentityMode: ctx.Optional("identity-mode"), Confirm: ctx.Bool("yes"),
+					Platform: ctx.Optional("platform"), AudienceNote: ctx.Optional("audience-note"), Handle: ctx.Optional("handle")}
+				if in.Name == nil && in.Kind == nil && in.Purpose == nil && in.Locale == nil && in.Clearance == nil && in.IdentityMode == nil && in.Platform == nil && in.AudienceNote == nil && in.Handle == nil &&
 					len(in.AddAliases)+len(in.RemoveAliases)+len(in.AddLinks)+len(in.RemoveLinks)+len(in.Attrs)+len(in.RemoveAttrs) == 0 {
 					return nil, usageError("nothing_to_update", "pass at least one of --name, --kind, --purpose, --locale, --add-alias, --remove-alias, --add-link, --remove-link, --attr, --remove-attr", "no change requested")
 				}

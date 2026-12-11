@@ -92,6 +92,66 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		v, err := svc.RemoveRule(r.PathValue("id"), flag(r, "reopen"), dryRun(r))
 		respond(w, r, v, err)
 	})
+	mux.HandleFunc("GET /api/packs", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.ListPacks()
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("GET /api/packs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.GetPack(r.PathValue("id"))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/packs", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ID, Name    string
+			Description *string
+			Scopes      []string
+		}
+		if !readJSON(w, r, &in, "Send a JSON object with id, name and optionally description and scopes.") {
+			return
+		}
+		v, err := svc.AddPack(app.PackInput{ID: in.ID, Name: &in.Name, Description: in.Description, Scopes: in.Scopes}, dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("PATCH /api/packs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Name, Description *string
+			Off               *bool
+		}
+		if !readJSON(w, r, &in, "Send a JSON object with any of name, description and off.") {
+			return
+		}
+		v, err := svc.UpdatePack(app.PackInput{ID: r.PathValue("id"), Name: in.Name, Description: in.Description, Off: in.Off, Confirm: flag(r, "confirm")}, dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("DELETE /api/packs/{id}", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.RemovePack(r.PathValue("id"), flag(r, "confirm"), dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/packs/{id}/scopes/{scope}", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.AttachPack(r.PathValue("id"), r.PathValue("scope"), dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("DELETE /api/packs/{id}/scopes/{scope}", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.DetachPack(r.PathValue("id"), r.PathValue("scope"), flag(r, "confirm"), dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/channels", func(w http.ResponseWriter, r *http.Request) {
+		var in channelBody
+		if !readJSON(w, r, &in, "Send a JSON object with id, name and optionally description, max_chars, title_max_chars, hashtags, public and markdown.") {
+			return
+		}
+		v, err := svc.AddChannel(in.input(in.ID), dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("PATCH /api/channels/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var in channelBody
+		if !readJSON(w, r, &in, "Send a JSON object with any of name, description, max_chars, title_max_chars, hashtags, public and markdown.") {
+			return
+		}
+		id := r.PathValue("id")
+		v, err := svc.UpdateChannel(in.input(&id), dryRun(r))
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("POST /api/layers/{scope}/rules/{rule}/off", func(w http.ResponseWriter, r *http.Request) {
 		v, err := svc.TurnRuleIn(r.PathValue("scope"), r.PathValue("rule"), true, flag(r, "confirm"), dryRun(r))
 		respond(w, r, v, err)
@@ -302,4 +362,22 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		maskGroupResult(v)
 		respond(w, r, v, err)
 	})
+}
+
+// channelBody is a channel write over HTTP.
+type channelBody struct {
+	ID, Name, Description *string
+	MaxChars              *int  `json:"max_chars"`
+	TitleMaxChars         *int  `json:"title_max_chars"`
+	Hashtags              *bool `json:"hashtags"`
+	Public                *bool `json:"public"`
+	Markdown              *bool `json:"markdown"`
+}
+
+func (b channelBody) input(id *string) app.ChannelInput {
+	in := app.ChannelInput{Name: b.Name, Description: b.Description, MaxChars: b.MaxChars, TitleMaxChars: b.TitleMaxChars, Hashtags: b.Hashtags, Public: b.Public, Markdown: b.Markdown}
+	if id != nil {
+		in.ID = *id
+	}
+	return in
 }

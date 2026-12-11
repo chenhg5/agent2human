@@ -10,7 +10,7 @@ import (
 // Change is one entry of an apply diff.
 type Change struct {
 	Op     string   `json:"op"`   // create | update | delete
-	Kind   string   `json:"kind"` // knobs | settings | locale | role | scenario | channel | contact | group | familiarity | attribute | sensitivity | tag | rule
+	Kind   string   `json:"kind"` // knobs | settings | locale | audience | pack | role | scenario | channel | contact | group | familiarity | attribute | sensitivity | tag | rule
 	Target string   `json:"target"`
 	Fields []string `json:"fields,omitempty"` // for update: top-level fields that changed
 }
@@ -49,6 +49,22 @@ func Merge(current, pack *domain.Policy, prune bool) *domain.Policy {
 	out.Attributes = mergeList(cur.Attributes, next.Attributes, prune, func(a domain.AttributeDef) string { return a.Name })
 	out.Sensitivity = mergeList(cur.Sensitivity, next.Sensitivity, prune, func(c domain.Sensitivity) string { return c.ID })
 	out.Tags = mergeList(cur.Tags, next.Tags, prune, func(t domain.TagLayer) string { return t.Name })
+	out.Packs = mergeList(cur.Packs, next.Packs, prune, func(pk domain.Pack) string { return pk.ID })
+	out.Audiences = map[string]*domain.AudienceLayer{}
+	if !prune {
+		for k, l := range cur.Audiences {
+			out.Audiences[k] = l
+		}
+	}
+	for k, l := range next.Audiences {
+		out.Audiences[k] = l
+	}
+	if len(out.Audiences) == 0 {
+		out.Audiences = nil
+	}
+	if len(out.Packs) == 0 {
+		out.Packs = nil
+	}
 	out.Familiarity = map[string]*domain.FamiliarityLayer{}
 	if !prune {
 		for lvl, l := range cur.Familiarity {
@@ -136,6 +152,8 @@ func Diff(current, next *domain.Policy) []Change {
 	changes = append(changes, diffList("attribute", current.Attributes, next.Attributes, func(a domain.AttributeDef) string { return a.Name })...)
 	changes = append(changes, diffList("sensitivity", current.Sensitivity, next.Sensitivity, func(c domain.Sensitivity) string { return c.ID })...)
 	changes = append(changes, diffList("tag", current.Tags, next.Tags, func(t domain.TagLayer) string { return t.Name })...)
+	changes = append(changes, diffList("audience", audienceList(current), audienceList(next), func(l taggedAudience) string { return l.Kind })...)
+	changes = append(changes, diffList("pack", current.Packs, next.Packs, func(pk domain.Pack) string { return pk.ID })...)
 	strip := func(rs []domain.Rule) []domain.Rule {
 		out := make([]domain.Rule, len(rs))
 		for i, r := range rs {
@@ -235,5 +253,22 @@ func familiarityList(p *domain.Policy) []taggedFamiliarity {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Level < out[j].Level })
+	return out
+}
+
+// taggedAudience is an audience layer with its kind, for diffing.
+type taggedAudience struct {
+	Kind string `json:"kind"`
+	domain.AudienceLayer
+}
+
+func audienceList(p *domain.Policy) []taggedAudience {
+	var out []taggedAudience
+	for k, l := range p.Audiences {
+		if l != nil {
+			out = append(out, taggedAudience{k, *l})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Kind < out[j].Kind })
 	return out
 }

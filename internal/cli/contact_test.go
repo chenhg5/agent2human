@@ -441,12 +441,12 @@ func TestCatalogCommands(t *testing.T) {
 		args []string
 		n    int
 	}{
-		{nil, 33},
+		{nil, 37},
 		{[]string{"--scope", "group_kind:chat"}, 2},
 		{[]string{"--scope", "locale:zh-CN"}, 1},
-		{[]string{"--scope", "global"}, 18},
+		{[]string{"--scope", "global"}, 10},
 		{[]string{"--scope", "role:boss"}, 2},
-		{[]string{"--strength", "must", "--enforcement", "check"}, 6},
+		{[]string{"--strength", "must", "--enforcement", "check"}, 8},
 		{[]string{"--scope", "contact:c_nobody"}, 0},
 	}
 	for _, tc := range ruleCases {

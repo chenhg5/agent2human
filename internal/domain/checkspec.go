@@ -34,6 +34,14 @@ var CheckTypes = map[string]map[string]string{
 	// agent_style: markdown, numbered lists or stock agent phrases (the
 	// default packs' as_user_no_agent_style rule, for ghostwriting).
 	"agent_style": {},
+	// contact_names: the draft names a contact from the address book (names
+	// filled in by the brief: names and aliases). The default public_post
+	// pack's public_no_names rule.
+	"contact_names": {"names": "strings?"},
+	// internal_links: a link that is not a public web page (other schemes,
+	// IPs, one-word or intranet hosts, Lark/Feishu documents). The default
+	// public_post pack's public_no_internal_links rule.
+	"internal_links": {},
 	// ghostwrite_risk: a rule with it asks for approval (never blocks) when
 	// a ghostwritten draft is in one of scenarios, or makes a commitment or
 	// touches money, personnel or a sensitivity category (the default packs'

@@ -11,24 +11,46 @@ const (
 	GroupChat    = "chat"
 	GroupTeam    = "team"
 	GroupProject = "project"
+	// GroupPublic is a public place (a Twitter account's followers, WeChat
+	// Moments, a Xiaohongshu account): readers are not known in advance,
+	// so it has no members and only public information goes there.
+	GroupPublic = "public"
 )
 
 // GroupKinds lists the group kinds.
-var GroupKinds = []string{GroupChat, GroupTeam, GroupProject}
+var GroupKinds = []string{GroupChat, GroupTeam, GroupProject, GroupPublic}
+
+// Sendable reports whether a draft can be addressed to the group: a chat
+// or a public place.
+func (g *Group) Sendable() bool { return g.Kind == GroupChat || g.Kind == GroupPublic }
+
+// Audience is the audience kind a group is written to: public for a
+// public place, group otherwise.
+func (g *Group) Audience() string {
+	if g.Kind == GroupPublic {
+		return AudiencePublic
+	}
+	return AudienceGroup
+}
 
 // Group is a set of contacts: a chat (a group conversation on a platform),
 // a team or a project. Members carry their role within the group; key
 // members take part in a chat's brief.
 type Group struct {
-	ID           string            `yaml:"id" json:"id"`
-	Name         string            `yaml:"name" json:"name"`
-	Kind         string            `yaml:"kind" json:"kind"`
-	Purpose      string            `yaml:"purpose,omitempty" json:"purpose,omitempty"`
-	Locale       string            `yaml:"locale,omitempty" json:"locale,omitempty"`
-	Aliases      []string          `yaml:"aliases,omitempty" json:"aliases,omitempty"`
-	Members      []GroupMember     `yaml:"members,omitempty" json:"members,omitempty"`
-	Links        []string          `yaml:"links,omitempty" json:"links,omitempty"`       // related groups, e.g. a project's chats
-	Accounts     Accounts          `yaml:"accounts,omitempty" json:"accounts,omitempty"` // chats only: where the chat lives
+	ID       string        `yaml:"id" json:"id"`
+	Name     string        `yaml:"name" json:"name"`
+	Kind     string        `yaml:"kind" json:"kind"`
+	Purpose  string        `yaml:"purpose,omitempty" json:"purpose,omitempty"`
+	Locale   string        `yaml:"locale,omitempty" json:"locale,omitempty"`
+	Aliases  []string      `yaml:"aliases,omitempty" json:"aliases,omitempty"`
+	Members  []GroupMember `yaml:"members,omitempty" json:"members,omitempty"`
+	Links    []string      `yaml:"links,omitempty" json:"links,omitempty"`       // related groups, e.g. a project's chats
+	Accounts Accounts      `yaml:"accounts,omitempty" json:"accounts,omitempty"` // chats: where the chat lives; public: the user's handle
+	// Platform is a public place's channel id (twitter, wechat_moments,
+	// xiaohongshu, ...): its limits and format apply to every draft.
+	Platform string `yaml:"platform,omitempty" json:"platform,omitempty"`
+	// AudienceNote says who reads a public place ("推特关注者，多是开发者").
+	AudienceNote string            `yaml:"audience_note,omitempty" json:"audience_note,omitempty"`
 	Attrs        map[string]string `yaml:"attrs,omitempty" json:"attrs,omitempty"`
 	Knobs        *Knobs            `yaml:"knobs,omitempty" json:"knobs,omitempty"`
 	DisableRules []string          `yaml:"disable_rules,omitempty" json:"disable_rules,omitempty"`
@@ -153,7 +175,20 @@ func (p *Policy) validateGroups(add func(path, format string, args ...any), cont
 				add(fmt.Sprintf("%s.links[%d]", path, j), "a group cannot link to itself")
 			}
 		}
-		if len(g.Accounts) > 0 && g.Kind != GroupChat {
+		if g.Kind == GroupPublic {
+			if len(g.Members) > 0 {
+				add(path+".members", "a public place has no members: its readers are not known in advance")
+			}
+			if strings.TrimSpace(g.Platform) == "" {
+				add(path+".platform", "is required for a public place: the channel it is posted on (twitter, wechat_moments, xiaohongshu, ...)")
+			}
+			if g.Knobs != nil && g.Knobs.Clearance != nil && *g.Knobs.Clearance != DefaultClearance {
+				add(path+".knobs.clearance", "a public place is always %s", DefaultClearance)
+			}
+		} else if g.Platform != "" || g.AudienceNote != "" {
+			add(path+".platform", "platform and audience_note are for public places (kind public)")
+		}
+		if len(g.Accounts) > 0 && g.Kind != GroupChat && g.Kind != GroupPublic {
 			add(path+".accounts", "only a chat has platform accounts; put them on the %s's chat and link it", g.Kind)
 		}
 		keys, primaries := map[string]bool{}, 0

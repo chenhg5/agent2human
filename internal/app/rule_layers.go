@@ -13,6 +13,17 @@ import (
 func layerDisables(p *domain.Policy, scope string) (*[]string, error) {
 	t, id, _ := strings.Cut(scope, ":")
 	switch t {
+	case "audience":
+		if !domain.Contains(domain.AudienceKinds, id) {
+			break
+		}
+		if p.Audiences == nil {
+			p.Audiences = map[string]*domain.AudienceLayer{}
+		}
+		if p.Audiences[id] == nil {
+			p.Audiences[id] = &domain.AudienceLayer{}
+		}
+		return &p.Audiences[id].DisableRules, nil
 	case "role":
 		if r := p.Role(id); r != nil {
 			return &r.DisableRules, nil
@@ -37,14 +48,14 @@ func layerDisables(p *domain.Policy, scope string) (*[]string, error) {
 		}
 		return nil, contactNotFound(id)
 	}
-	return nil, Invalid("invalid_scope", "turn a rule off in role:<id>, tag:<name>, group:<id> or contact:<id>", "rules cannot be turned off in %q", scope)
+	return nil, Invalid("invalid_scope", "turn a rule off in audience:<dm|group|public>, role:<id>, tag:<name>, group:<id> or contact:<id>", "rules cannot be turned off in %q", scope)
 }
 
 // turnOffIn turns wider rule w off in layer scope. confirm is the user's
 // consent, which must, no_topic and approve rules need unless dryRun; the
 // returned warning says what turning it off means.
 func turnOffIn(p *domain.Policy, scope string, w *domain.Rule, confirm, dryRun bool) (string, error) {
-	if !p.ScopeWider(w.Scope, scope) {
+	if !p.RuleWider(w, scope) {
 		return "", Invalid("invalid_scope", "a layer can only turn off rules from wider layers (everyone, a role it extends, ...); change or remove the rule itself instead",
 			"rule %s hangs on %s, which is not wider than %s", w.ID, w.Scope, scope)
 	}

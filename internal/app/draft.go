@@ -15,6 +15,8 @@ import (
 // DraftReport is the outcome of DraftCheck.
 type DraftReport struct {
 	Preview *DraftPreview `json:"preview,omitempty"`
+	// Audience is who the draft is for: dm, group or public.
+	Audience string `json:"audience"`
 
 	// Verdict: ok (good to send), revise, blocked, or unjudged (the rules
 	// pass but the semantic items are still to judge).
@@ -214,8 +216,15 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 			results[i].Evidence[j].Snippet = mask(results[i].Evidence[j].Snippet)
 		}
 	}
+	if max := b.Format.Capabilities.TitleMaxChars; max > 0 && utf8.RuneCountInString(strings.TrimSpace(d.Title)) > max {
+		// The platform's title limit (the title is not part of the text).
+		n := utf8.RuneCountInString(strings.TrimSpace(d.Title))
+		results = append(results, check.Result{RuleID: resolve.PlatformLimitRuleID, Type: "title_max_chars", Strength: "must", From: "channel:" + b.Channel.ID,
+			Evidence:   []check.Evidence{{Snippet: d.Title, Start: 0, End: n}},
+			Suggestion: i18n.T(lang, "platform.title_too_long", n, max)})
+	}
 	hard := check.Verdict(results)
-	r := &DraftReport{Verdict: hard, Checks: results, Gate: b.Gate, Text: mask(text), PolicyVersion: b.PolicyVersion, JudgedBy: "none"}
+	r := &DraftReport{Audience: b.Audience, Verdict: hard, Checks: results, Gate: b.Gate, Text: mask(text), PolicyVersion: b.PolicyVersion, JudgedBy: "none"}
 	r.Gate.Reasons = append([]resolve.GateReason{}, b.Gate.Reasons...)
 	pol, err := s.load()
 	if err != nil {

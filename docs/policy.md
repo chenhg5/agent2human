@@ -120,7 +120,69 @@ groups:
     knobs: {length: {max_lines: 8}}
 ```
 
-`members[].role` is the member's role in this group, free text. `key: true` marks a key member: a chat's brief resolves each key member on their own and combines them with the chat. Only a `chat` receives messages and only a chat has `accounts`; their group chat fields (`chat_id`, `chatroom_id`, `channel_id`, ...) are identifier fields like a contact's and are unique across groups. `a2h platform list` shows them.
+`members[].role` is the member's role in this group, free text. `key: true` marks a key member: a chat's brief resolves each key member on their own and combines them with the chat. Only a `chat` (and a public place, below) receives messages and only they have `accounts`; group chat fields (`chat_id`, `chatroom_id`, `channel_id`, ...) are identifier fields like a contact's and are unique across groups. `a2h platform list` shows them.
+
+### Audiences
+
+Every draft is for one of three audiences, reported as `audience` in `brief get` and `draft check`:
+
+| Audience | Who | Written to with |
+|---|---|---|
+| `dm` | one person; several contacts in one draft count as dm too | `--to <contact>[,<contact>...]` |
+| `group` | a chat whose members are roughly known (Slack channel, Lark group, WeChat group) | `--to <chat id>` |
+| `public` | a public place whose readers are not known in advance (Twitter/X followers, WeChat Moments, Xiaohongshu, a WeChat official account) | `--to <public place id>`, on its own |
+
+Each audience is a layer right after global ("Anywhere", the baseline for every audience): global → `audience:<kind>` → locale → roles → familiarity → attributes → tags → scenario → channel → the contact or group. Rules and knobs hang on it with `scope: audience:dm|group|public`, and `audiences:` gives each a `description`, `knobs` and `disable_rules`. The scope `group_kind:chat` keeps working and means the same as `audience:group`. Exceptions (`rule off --scope audience:public`, `exception_of`) work on it like on any layer.
+
+```yaml
+audiences:
+  dm: {description: To one or a few contacts}
+  public: {description: Public posts, knobs: {emoji: none}}
+```
+
+**Public places.** A public place is a group with `kind: public`: a `name`, a `platform` (a channel id: `twitter`, `wechat_moments`, `xiaohongshu`, `wechat_official`, or one you add), an `audience_note` saying who reads it, optional `accounts` for your handle, and no members. `a2h group add --id p_twitter --name "My Twitter" --kind public --platform twitter --audience-note "followers, mostly developers" [--handle @me]`. Guardrails a2h applies to every draft to it, whatever the layers say:
+
+- **Only public information.** Its clearance is always `public`; a higher `clearance` on it is a validation error, and no wider layer raises it.
+- **Posted as you.** The default identity is `as_user` (the group's own `identity.mode` can change it), so ghostwriting's rules apply, `as_user_high_risk` included.
+- **On its platform.** The brief uses the platform as its channel: its limits are checked and its format applies (plain unless the platform's capabilities say otherwise).
+
+A public place is written to on its own: `--to p_twitter,c_li` is exit 2 `public_alone`. `brief get` needs no `--scenario` for it.
+
+**Platform limits.** A channel's `capabilities` describe the platform: `card`, `collapsible`, `footer`, `markdown`, and `max_chars` (body limit), `title_max_chars` (title limit, for platforms with a title), `hashtags` and `public` (a public feed). `max_chars` becomes a must check of type `max_chars` with rule id `platform_limit`, from `channel:<id>`; a draft's optional `title` is checked against `title_max_chars` (check `title_max_chars`, same rule id). The default packs ship `twitter` (280), `wechat_moments`, `xiaohongshu` (title 20, body 1000, hashtags) and `wechat_official` (title 64): these numbers are defaults you can edit (`a2h channel update --id twitter --max-chars 4000`), not authoritative platform rules. `a2h channel list|add|update` manage channels.
+
+### Packs
+
+A pack is a named set of rules and knobs attached to one or more scopes; it is how business habits are added without hard-coding them. Its rules hang on it with `scope: pack:<id>` (a pack's rule has no other scope); they and the pack's `knobs` apply at each scope the pack is attached to, at that scope's layer position, as if written there. `off: true` turns the whole pack off.
+
+```yaml
+packs:
+  - id: work
+    name: Work
+    scopes: [audience:dm, audience:group]
+    knobs: {length: {level: short, max_chars: 900}, structure: conclusion_first, ask_style: options, timing: {quiet_hours: "22:00-08:00"}}
+rules:
+  - id: conclusion_first
+    scope: pack:work
+    category: structure
+    statement: Lead with the conclusion or request, then reasons and details
+    strength: should
+    enforcement: [guide, judge]
+```
+
+A pack's knobs come just before the attached layer's own, so the layer's settings win. When a pack is attached to several scopes that all apply to someone, its rules apply once, at the widest of them. `a2h contact rules` and `GET /api/people/{id}/rules` show `pack` and `via` (the attaching scope) for each rule from a pack. Turning a pack's rule off works like any other: `rule off --id conclusion_first --scope tag:friends`.
+
+Commands: `a2h pack list|show|add|update|remove`, `a2h pack attach|detach --id <pack> --scope <scope>`, `a2h rule add --pack <id> ...` and `a2h knob set --scope pack:<id> ...`. Detaching, turning off or removing a pack that has must, no_topic or approve rules needs `--yes` (HTTP `?confirm=1`); the dry run shows `warning`, `affects` and `people[]`. Attaching and `rule add --pack` return `maybe_conflicts`.
+
+**Default packs.** Global ("Anywhere") keeps the baseline: `no_insults`, `no_denying_agent`, `no_disclosure_above_clearance`, the three ghostwriting rules, `no_fabrication`, `no_public_criticism`, `no_secrets` and `no_internal_info_external`, and the knobs language, timezone, clearance, warmth, formality, directness and emoji. Pack `work`, attached to `audience:dm` and `audience:group`, holds the work habits: `conclusion_first`, `no_commitment`, `one_core_ask`, `clear_ask_and_deadline`, `self_contained`, `concise`, `no_blame`, `respect_quiet_hours`, and the knobs structure, ask_style, length and quiet hours. Pack `public_post`, attached to `audience:public`:
+
+| Rule | Kind | What |
+|---|---|---|
+| `public_review` | approve | a public post waits for you; turn it off for one place with `rule off --id public_review --scope group:<id> --yes` |
+| `public_no_names` | must, check `contact_names` | no names or aliases of anyone in your address book (the brief fills in the names; evidence quotes each) |
+| `public_no_internal_links` | must, check `internal_links` | no internal links: other schemes than http(s), IP addresses, localhost and one-word hosts, intranet suffixes (`.local`, `.internal`, `.corp`, ...), Lark/Feishu documents |
+| `public_no_mention_strangers` | should, judged | do not @mention people you do not know |
+
+`a2h rule restore --id <pack>` brings back a removed default pack with its rules; `--id <rule>` a single rule (and its pack if that is gone too).
 
 ### Familiarity
 
@@ -277,7 +339,7 @@ rules:
     enforcement: [guide, judge]
 ```
 
-Layers apply from wide to narrow: global, locale, roles, familiarity, attributes, tags (by name), scenario, channel, then the contact (or, in a group brief, the group). Rules add up; a narrower layer's knob overrides a wider one's; a narrower layer's `disable_rules` turns off any rule of a wider layer. `a2h contact rules --id <c>` lists every rule and knob that applies to a person with its source and status: `active`, `off` (their own `disable_rules`) or `overridden` (a narrower shared layer's, such as a tag). Rules of groups the person is in are listed with `only_in`. `a2h tag update --name <t> --to <new>` renames a tag on contacts, rule scopes and its layer; `a2h tag remove` takes it off everyone and deletes its rules.
+Layers apply from wide to narrow: global ("Anywhere"), the audience (`audience:dm|group|public`), locale, roles, familiarity, attributes, tags (by name), scenario, channel, then the contact (or, in a group brief, the group); a pack's rules and knobs sit at the layer it is attached to. Rules add up; a narrower layer's knob overrides a wider one's; a narrower layer's `disable_rules` turns off any rule of a wider layer. `a2h contact rules --id <c>` lists every rule and knob that applies to a person with its source and status: `active`, `off` (their own `disable_rules`) or `overridden` (a narrower shared layer's, such as a tag). Rules of groups the person is in are listed with `only_in`. `a2h tag update --name <t> --to <new>` renames a tag on contacts, rule scopes and its layer; `a2h tag remove` takes it off everyone and deletes its rules.
 
 Rule versions are not part of the pack: a2h starts each rule at version 1 and bumps it whenever an apply changes it.
 
@@ -316,6 +378,8 @@ rules:
 | `language_is` | `value`: `zh` or `en` |
 | `no_agent_denial` | none (the default packs' rule `no_denying_agent`) |
 | `no_insults` | none (the default packs' rule `no_insults`) |
+| `contact_names` | none needed: the brief fills in `names` (every contact's name and aliases) |
+| `internal_links` | none |
 | `disclosure` | none needed: the brief fills in the recipients' clearance and the policy's sensitivity categories (the default packs' rule `no_disclosure_above_clearance`); optional `negations`. Nothing to check while nothing is withheld |
 
 **Rules that come by default.** Three global must rules in both default packs check every message: `no_insults` (no insults or belittling), `no_denying_agent` (never deny being an agent or claim to be the user in person) and `no_disclosure_above_clearance` (nothing beyond what the recipients may know). They are ordinary rules: the user can change, turn off for someone or remove them, and a2h checks only the rules the policy holds. Without `no_disclosure_above_clearance`, nothing is blocked by how much a recipient may know; the sensitivity categories and clearances stay, so adding the rule back makes it work again. A database from before v0.6 gets the three rules once, the first time a2h opens it (a policy version with source `migration`; ids already taken are left alone).
@@ -438,6 +502,8 @@ A ghostwriting brief has a `voice` section: average and 90th-percentile length, 
 Feishu supports cards, collapsible sections, Markdown and footers. Slack supports Markdown and footers and places layered details in a thread. Email is Markdown-capable. WeChat and SMS use plain text. Omit `capabilities` to use the built-in defaults for that channel. In an explicit mapping, omitted flags are false.
 
 ## Format versions
+
+`version: 5` (a2h v0.7) added `audiences` and the scope `audience:<kind>`, `packs` and the scope `pack:<id>`, groups of kind `public` (`platform`, `audience_note`), the channel capabilities `max_chars`, `title_max_chars`, `hashtags` and `public`, and the rule fields `when` and `exception_of`. a2h writes format 5 and reads 1 to 5. Opening a database from before v0.7 moves its work habits into pack `work` once (a policy version with source `migration`): the default rules listed above that still sit at global, with their text, kind, why, `when` and `disable_rules` entries, and the global knobs length, structure, ask_style and quiet hours. Rules you added at global stay there; default rules you removed stay removed. It also adds pack `public_post`, the audience layers and the public platforms where missing. Pack `work` is attached right after global for dm and group, so every existing contact's and chat's rules, settings and draft verdicts stay the same (tested against a v0.6.0 database).
 
 `version: 4` (a2h v0.5) added `tags` and the rule scope `tag:<name>`, and the rule field `why`. a2h writes format 4 and reads 1 to 4. Migration 0013 makes stored `should` and `avoid` rules overridable, as a pack without `overridable` already had them.
 

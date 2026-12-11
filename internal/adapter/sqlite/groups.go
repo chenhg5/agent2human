@@ -12,11 +12,15 @@ import (
 // loadGroups reads groups, members, links, chat accounts and familiarity
 // layers into p.
 func loadGroups(ctx context.Context, q querier, p *domain.Policy, knobs map[string]*domain.Knobs) error {
-	err := each(ctx, q, `SELECT id, name, kind, purpose, locale, aliases_json, disabled_rules_json FROM groups ORDER BY id`, func(rows *sql.Rows) error {
+	err := each(ctx, q, `SELECT id, name, kind, purpose, locale, aliases_json, disabled_rules_json, is_public, platform, audience_note FROM groups ORDER BY id`, func(rows *sql.Rows) error {
 		var g domain.Group
 		var aliases, dis string
-		if err := rows.Scan(&g.ID, &g.Name, &g.Kind, &g.Purpose, &g.Locale, &aliases, &dis); err != nil {
+		var public bool
+		if err := rows.Scan(&g.ID, &g.Name, &g.Kind, &g.Purpose, &g.Locale, &aliases, &dis, &public, &g.Platform, &g.AudienceNote); err != nil {
 			return err
+		}
+		if public {
+			g.Kind = domain.GroupPublic // stored as chat; see migration 0017
 		}
 		g.Aliases = strList(aliases)
 		g.DisableRules = strList(dis)
@@ -181,8 +185,12 @@ func writeGroups(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 		return err
 	}
 	for _, g := range p.Groups {
-		if err := exec(`INSERT INTO groups(id, name, kind, purpose, locale, aliases_json, disabled_rules_json) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			g.ID, g.Name, g.Kind, g.Purpose, g.Locale, jsonList(g.Aliases), jsonList(g.DisableRules)); err != nil {
+		kind, public := g.Kind, g.Kind == domain.GroupPublic
+		if public {
+			kind = domain.GroupChat // the kind's CHECK predates public; see migration 0017
+		}
+		if err := exec(`INSERT INTO groups(id, name, kind, purpose, locale, aliases_json, disabled_rules_json, is_public, platform, audience_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			g.ID, g.Name, kind, g.Purpose, g.Locale, jsonList(g.Aliases), jsonList(g.DisableRules), public, g.Platform, g.AudienceNote); err != nil {
 			return fmt.Errorf("group %s: %w", g.ID, err)
 		}
 		for i, m := range g.Members {

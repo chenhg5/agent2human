@@ -216,6 +216,37 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 	if err != nil {
 		return nil, err
 	}
+	err = each(ctx, q, `SELECT kind, description, disabled_rules_json FROM audiences ORDER BY kind`, func(rows *sql.Rows) error {
+		var kind, dis string
+		l := &domain.AudienceLayer{}
+		if err := rows.Scan(&kind, &l.Description, &dis); err != nil {
+			return err
+		}
+		l.DisableRules = strList(dis)
+		l.Knobs = knobs["audience:"+kind]
+		if p.Audiences == nil {
+			p.Audiences = map[string]*domain.AudienceLayer{}
+		}
+		p.Audiences[kind] = l
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = each(ctx, q, `SELECT id, name, description, scopes_json, off FROM packs ORDER BY id`, func(rows *sql.Rows) error {
+		var pk domain.Pack
+		var scopes string
+		if err := rows.Scan(&pk.ID, &pk.Name, &pk.Description, &scopes, &pk.Off); err != nil {
+			return err
+		}
+		pk.Scopes = strList(scopes)
+		pk.Knobs = knobs["pack:"+pk.ID]
+		p.Packs = append(p.Packs, pk)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
 	err = each(ctx, q, `SELECT id, scope_type, scope_id, category, statement, strength, enforcement_json,
 		COALESCE(check_spec_json, ''), COALESCE(rubric_json, ''), overridable, COALESCE(examples_json, ''), enabled, version, why, when_identity, exception_of
 		FROM rules ORDER BY id`, func(rows *sql.Rows) error {
@@ -322,7 +353,7 @@ func nonNil(ids []domain.Identity) []domain.Identity {
 }
 
 func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
-	for _, t := range []string{"tags", "sensitivity", "attribute_values", "attribute_defs", "familiarity_layers", "group_account_fields", "group_accounts", "group_links", "group_members", "groups",
+	for _, t := range []string{"audiences", "packs", "tags", "sensitivity", "attribute_values", "attribute_defs", "familiarity_layers", "group_account_fields", "group_accounts", "group_links", "group_members", "groups",
 		"account_fields", "accounts", "identities", "contact_roles", "knobs", "rules", "contacts", "channels", "scenarios", "roles", "locales", "policy_settings"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+t); err != nil {
 			return err
@@ -404,6 +435,26 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 			return fmt.Errorf("tag %s: %w", t.Name, err)
 		}
 		if err := putKnobs("tag", t.Name, t.Knobs); err != nil {
+			return err
+		}
+	}
+	for _, k := range []string{"dm", "group", "public"} {
+		l := p.Audiences[k]
+		if l == nil {
+			continue
+		}
+		if err := exec(`INSERT INTO audiences(kind, description, disabled_rules_json) VALUES (?, ?, ?)`, k, l.Description, jsonList(l.DisableRules)); err != nil {
+			return fmt.Errorf("audience %s: %w", k, err)
+		}
+		if err := putKnobs("audience", k, l.Knobs); err != nil {
+			return err
+		}
+	}
+	for _, pk := range p.Packs {
+		if err := exec(`INSERT INTO packs(id, name, description, scopes_json, off) VALUES (?, ?, ?, ?, ?)`, pk.ID, pk.Name, pk.Description, jsonList(pk.Scopes), pk.Off); err != nil {
+			return fmt.Errorf("pack %s: %w", pk.ID, err)
+		}
+		if err := putKnobs("pack", pk.ID, pk.Knobs); err != nil {
 			return err
 		}
 	}

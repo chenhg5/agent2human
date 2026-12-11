@@ -56,6 +56,9 @@ func (e *NotFoundError) Error() string { return fmt.Sprintf("no %s %q", e.Kind, 
 
 // Brief is the effective policy for writing to To in Scenario.
 type Brief struct {
+	// Audience is who the text is for: dm (contacts), group (a chat) or
+	// public (a public place).
+	Audience      string          `json:"audience"`
 	Format        MessageFormat   `json:"format"`
 	Voice         *Voice          `json:"voice,omitempty"` // only when ghostwriting (format.identity as_user)
 	To            []Recipient     `json:"to"`
@@ -202,6 +205,50 @@ type layer struct {
 	knobs   *domain.Knobs
 	disable []string
 	adjust  *domain.Adjust // familiarity layers: relative change to earlier values
+	pack    string         // a pack's knobs at the layer it is attached to
+}
+
+// audienceLayer is the layer of an audience kind, right after global.
+func audienceLayer(p *domain.Policy, kind string) layer {
+	l := layer{name: "audience:" + kind}
+	if a := p.Audiences[kind]; a != nil {
+		l.knobs, l.disable = a.Knobs, a.DisableRules
+	}
+	return l
+}
+
+// withPacks puts each pack's knobs just before the layer it is attached
+// to, under that layer's name, so the layer's own settings win.
+func withPacks(p *domain.Policy, ls []layer) []layer {
+	if len(p.Packs) == 0 {
+		return ls
+	}
+	out := make([]layer, 0, len(ls))
+	for _, l := range ls {
+		if l.pack == "" {
+			for _, pk := range p.PacksAt(l.name) {
+				out = append(out, layer{name: l.name, knobs: pk.Knobs, pack: pk.ID})
+			}
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// ruleScopeIn is where rule r hangs among the layers in idx: its scope,
+// or for a pack's rule the widest attached scope present.
+func ruleScopeIn(p *domain.Policy, r *domain.Rule, idx map[string]int) (string, bool) {
+	if r.ScopeType() != "pack" {
+		_, ok := idx[r.Scope]
+		return r.Scope, ok
+	}
+	best, found := "", false
+	for _, s := range p.PackScopes(r.ScopeID()) {
+		if i, ok := idx[s]; ok && (!found || i < idx[best]) {
+			best, found = s, true
+		}
+	}
+	return best, found
 }
 
 // Numeric knobs that only tighten.
@@ -302,19 +349,33 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 			return nil, &NotFoundError{"scenario", in.Scenario}
 		}
 	}
+	if len(in.To) == 0 {
+		return nil, &NotFoundError{"contact", ""}
+	}
+	// A public place is written to on its own, on its platform.
+	var public *domain.Group
+	for _, id := range in.To {
+		if g := p.Group(id); g != nil && g.Kind == domain.GroupPublic {
+			public = g
+		}
+	}
+	if public != nil && len(in.To) > 1 {
+		return nil, &NotFoundError{"public_alone", public.ID}
+	}
+	channelID := in.Channel
+	if public != nil && channelID == "" {
+		channelID = public.Platform
+	}
 	var ch *domain.Channel
-	if in.Channel != "" {
+	if channelID != "" {
 		for i := range p.Channels {
-			if p.Channels[i].ID == in.Channel {
+			if p.Channels[i].ID == channelID {
 				ch = &p.Channels[i]
 			}
 		}
 		if ch == nil {
-			return nil, &NotFoundError{"channel", in.Channel}
+			return nil, &NotFoundError{"channel", channelID}
 		}
-	}
-	if len(in.To) == 0 {
-		return nil, &NotFoundError{"contact", ""}
 	}
 	b := &Brief{PolicyVersion: in.PolicyVersion,
 		Must: []Item{}, Should: []Item{}, Avoid: []Item{}, Checks: []Check{}, JudgeItems: []JudgeItem{}, Disabled: []Disabled{}, Warnings: []string{},
@@ -344,11 +405,13 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	}
 	var targets []target
 	var chats []string
+	b.Audience = domain.AudienceDM
 	for _, id := range in.To {
 		if g := p.Group(id); g != nil {
-			if g.Kind != domain.GroupChat {
+			if !g.Sendable() {
 				return nil, &NotFoundError{"chat", id}
 			}
+			b.Audience = g.Audience()
 			targets = append(targets, target{id: id, chatFor: true})
 			chats = append(chats, id)
 			for _, m := range g.KeyMembers() {
@@ -407,7 +470,11 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 			if f := in.Guessed[c.ID]; len(f) > 0 {
 				guessedFor = append(guessedFor, guessedContact{c.Name, f})
 			}
-			layers = layersFor(p, c, sc, ch)
+			audience := domain.AudienceDM
+			if t.via != nil {
+				audience = domain.AudienceGroup
+			}
+			layers = layersFor(p, c, sc, ch, audience)
 		}
 		for _, l := range layers {
 			if _, ok := order[l.name]; !ok {
@@ -425,6 +492,16 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		}
 		if t.chatFor {
 			knobs["clearance"], cur.limit = ChatClearance(p, p.Group(id))
+			if g := p.Group(id); g.Kind == domain.GroupPublic {
+				// Only public information goes to a public place, and the
+				// user is the one posting: as_user unless the place itself
+				// says otherwise.
+				knobs["clearance"] = Knob{Value: domain.DefaultClearance, From: "audience:public"}
+				cur.limit = &LimitedBy{ID: g.ID, Name: g.Name, From: "audience:public"}
+				if k, ok := knobs["identity.mode"]; !ok || k.From != "group:"+g.ID {
+					knobs["identity.mode"] = Knob{Value: "as_user", From: "audience:public"}
+				}
+			}
 		} else {
 			if _, ok := knobs["clearance"]; !ok {
 				knobs["clearance"] = Knob{Value: domain.DefaultClearance, From: "default"}
@@ -520,6 +597,10 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		}
 		if r.Has("check") && r.Check != nil && r.Check["type"] != "disclosure" {
 			params := map[string]any{}
+			if r.Check["type"] == "contact_names" {
+				// The address book, as the brief knows it.
+				params["names"] = contactNames(p)
+			}
 			typ, _ := r.Check["type"].(string)
 			for k, v := range r.Check {
 				if k != "type" {
@@ -557,6 +638,16 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	}
 	if len(p.Sensitivity) == 0 {
 		b.Warnings = append(b.Warnings, "no_sensitivity_categories: the policy has no sensitivity categories, so nothing is withheld and the disclosure check finds nothing; add the defaults with a2h sensitivity add --defaults --dry-run")
+	}
+	if ch != nil {
+		caps := domain.ChannelCapabilities(ch.ID)
+		if ch.Capabilities != nil {
+			caps = *ch.Capabilities
+		}
+		if caps.MaxChars > 0 {
+			// The platform's own limit: a longer post cannot go out.
+			b.Checks = append(b.Checks, Check{RuleID: PlatformLimitRuleID, Type: "max_chars", Params: map[string]any{"value": caps.MaxChars}, Strength: "must", From: "channel:" + ch.ID})
+		}
 	}
 	// A rule with a ghostwrite_risk check asks for the user's approval of a
 	// ghostwritten message in one of its scenarios, and of one whose text is
@@ -615,8 +706,8 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 }
 
 // layersFor lists a recipient's layers from least to most specific.
-func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *domain.Channel) []layer {
-	ls := []layer{{name: "global", knobs: p.Knobs}}
+func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *domain.Channel, audience string) []layer {
+	ls := []layer{{name: "global", knobs: p.Knobs}, audienceLayer(p, audience)}
 	tag := p.EffectiveLocale(c)
 	loc := layer{name: "locale:" + tag}
 	if l := p.Locales[tag]; l != nil {
@@ -660,7 +751,7 @@ func layersFor(p *domain.Policy, c *domain.Contact, sc *domain.Scenario, ch *dom
 		ls = append(ls, layer{name: "channel:" + ch.ID, knobs: ch.Knobs, disable: ch.DisableRules})
 	}
 	ls = append(ls, layer{name: "contact:" + c.ID, knobs: c.Knobs, disable: c.DisableRules})
-	return ls
+	return withPacks(p, ls)
 }
 
 // tagLayers returns a contact's tag layers, by tag name: after roles and
@@ -761,9 +852,17 @@ func resolveRules(p *domain.Policy, ls []layer) (map[string]*domain.Rule, map[st
 	applies := map[string]*domain.Rule{}
 	for i := range p.Rules {
 		r := &p.Rules[i]
-		if _, ok := idx[r.Scope]; ok && r.IsEnabled() {
-			applies[r.ID] = r
+		scope, ok := ruleScopeIn(p, r, idx)
+		if !ok || !r.IsEnabled() {
+			continue
 		}
+		if scope != r.Scope {
+			// A pack's rule applies at the layer the pack is attached to.
+			at := *r
+			at.Scope = scope
+			r = &at
+		}
+		applies[r.ID] = r
 	}
 	disabled := map[string]string{}
 	var warns []string
@@ -957,7 +1056,7 @@ func tightenChecks(checks []Check) []Check {
 	return out
 }
 
-var layerRank = map[string]int{"global": 0, "locale": 1, "role": 2, "familiarity": 3, "attr": 4, "group_kind": 5, "tag": 6, "scenario": 7, "channel": 8, "group": 9, "contact": 10}
+var layerRank = map[string]int{"global": 0, "audience": 1, "locale": 2, "role": 3, "familiarity": 4, "attr": 5, "group_kind": 6, "tag": 7, "scenario": 8, "channel": 9, "group": 10, "contact": 11}
 
 // sortRules orders rules by layer type (global, role, scenario, channel,
 // contact), then by layer position (role chains parent → child, recipients
@@ -997,10 +1096,11 @@ func attrLayers(p *domain.Policy, attrs map[string]string) []layer {
 	return out
 }
 
-// chatLayers lists a chat's own layers: global → locale → group_kind:chat
-// → attributes → scenario → channel → group:<id>.
+// chatLayers lists a chat's (or public place's) own layers: global →
+// audience:group|public → locale → group_kind:<kind> → attributes →
+// scenario → channel → group:<id>.
 func chatLayers(p *domain.Policy, g *domain.Group, sc *domain.Scenario, ch *domain.Channel) []layer {
-	ls := []layer{{name: "global", knobs: p.Knobs}}
+	ls := []layer{{name: "global", knobs: p.Knobs}, audienceLayer(p, g.Audience())}
 	tag := chatLocale(p, g)
 	loc := layer{name: "locale:" + tag}
 	if l := p.Locales[tag]; l != nil {
@@ -1014,7 +1114,7 @@ func chatLayers(p *domain.Policy, g *domain.Group, sc *domain.Scenario, ch *doma
 	if ch != nil {
 		ls = append(ls, layer{name: "channel:" + ch.ID, knobs: ch.Knobs, disable: ch.DisableRules})
 	}
-	return append(ls, layer{name: "group:" + g.ID, knobs: g.Knobs, disable: g.DisableRules})
+	return withPacks(p, append(ls, layer{name: "group:" + g.ID, knobs: g.Knobs, disable: g.DisableRules}))
 }
 
 func chatLocale(p *domain.Policy, g *domain.Group) string {
@@ -1050,7 +1150,7 @@ const DisclosureRuleID = "no_disclosure_above_clearance"
 // ContactClearance resolves one contact's clearance and the layer that
 // sets it ("default" when none does).
 func ContactClearance(p *domain.Policy, c *domain.Contact) (string, string) {
-	k, ok := resolveKnobs(layersFor(p, c, nil, nil))["clearance"]
+	k, ok := resolveKnobs(layersFor(p, c, nil, nil, domain.AudienceDM))["clearance"]
 	if !ok {
 		return domain.DefaultClearance, "default"
 	}
@@ -1201,4 +1301,35 @@ func stringList(v any) []string {
 		return out
 	}
 	return nil
+}
+
+// PlatformLimitRuleID marks the checks a channel's capabilities add (its
+// character limit): they come from the platform, not from a rule.
+const PlatformLimitRuleID = "platform_limit"
+
+// contactNames lists every contact's name and aliases, longest first, for
+// the contact_names check.
+func contactNames(p *domain.Policy) []any {
+	seen := map[string]bool{}
+	var names []string
+	for _, c := range p.Contacts {
+		for _, n := range append([]string{c.Name}, c.Aliases...) {
+			n = strings.TrimSpace(n)
+			if len([]rune(n)) >= 2 && !seen[n] {
+				seen[n] = true
+				names = append(names, n)
+			}
+		}
+	}
+	sort.SliceStable(names, func(i, j int) bool {
+		if len([]rune(names[i])) != len([]rune(names[j])) {
+			return len([]rune(names[i])) > len([]rune(names[j]))
+		}
+		return names[i] < names[j]
+	})
+	out := make([]any, len(names))
+	for i, n := range names {
+		out[i] = n
+	}
+	return out
 }

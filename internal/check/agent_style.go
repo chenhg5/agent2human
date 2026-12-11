@@ -62,13 +62,17 @@ func (agentStyle) Check(in port.CheckInput) port.CheckResult {
 }
 
 // dedupeEvidence drops evidence overlapping an earlier one (sorted by
-// start).
+// start; at the same start the longer one is kept).
 func dedupeEvidence(ev []port.Evidence) []port.Evidence {
 	out := ev[:0]
 	end := -1
 	for _, e := range ev {
-		if e.Start >= end {
+		switch {
+		case e.Start >= end:
 			out = append(out, e)
+			end = e.End
+		case len(out) > 0 && e.Start == out[len(out)-1].Start && e.End > out[len(out)-1].End:
+			out[len(out)-1] = e
 			end = e.End
 		}
 	}

@@ -23,8 +23,6 @@ func (a *App) rootHelp() string {
 	b.WriteString("Examples:\n")
 	writeExamples(&b, []Example{
 		{"a2h init", "create ~/.a2h/a2h.db (or $A2H_HOME)"},
-		{"a2h schema", "every command, flag and exit code as JSON"},
-		{"a2h help init", "help for one command (or --help, -h)"},
 	})
 	b.WriteString("\nCommands:\n")
 	// Groups with two or more verbs (contact, role, judge, ...) take one line; a2h <group>

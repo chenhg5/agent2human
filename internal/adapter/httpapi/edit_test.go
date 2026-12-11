@@ -588,3 +588,36 @@ func TestLayerExceptions(t *testing.T) {
 		t.Fatalf("reopen: %s", b)
 	}
 }
+
+// Packs, channels and public places over HTTP.
+func TestPacksAndPublicHTTP(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	post := func(method, path, body string, status int) string {
+		t.Helper()
+		_, b := do(t, c, method, base+pathEscape(path), base, "", body, status)
+		return b
+	}
+	if b := post("GET", "/api/packs", "", 200); !strings.Contains(b, `"id":"work"`) || !strings.Contains(b, `"id":"public_post"`) {
+		t.Fatalf("packs: %s", b)
+	}
+	post("POST", "/api/packs", `{"id":"sales","name":"销售"}`, 200)
+	post("POST", "/api/packs", `{"id":"sales","name":"销售"}`, 409)
+	post("POST", "/api/rules", `{"scope":"pack:sales","text":"报价先给我看","kind":"approve"}`, 200)
+	post("POST", "/api/packs/sales/scopes/audience:dm", "", 200)
+	post("DELETE", "/api/packs/sales/scopes/audience:dm", "", 400)
+	if b := post("DELETE", "/api/packs/sales/scopes/audience:dm?dry_run=1", "", 200); !strings.Contains(b, `"warning"`) || !strings.Contains(b, `"people"`) {
+		t.Fatalf("detach dry run: %s", b)
+	}
+	post("DELETE", "/api/packs/sales/scopes/audience:dm?confirm=1", "", 200)
+	post("PATCH", "/api/packs/sales", `{"name":"销售守则"}`, 200)
+	post("DELETE", "/api/packs/sales", "", 200)
+
+	post("PATCH", "/api/channels/twitter", `{"max_chars":4000}`, 200)
+	post("POST", "/api/channels", `{"id":"mastodon","name":"Mastodon","max_chars":500,"public":true}`, 200)
+	b := post("POST", "/api/groups", `{"id":"p_m","name":"我的长毛象","kind":"public","platform":"mastodon","audience_note":"开发者","handle":"@me"}`, 200)
+	if !strings.Contains(b, `"audience":"public"`) || !strings.Contains(b, `"platform":"mastodon"`) {
+		t.Fatalf("public group: %s", b)
+	}
+}

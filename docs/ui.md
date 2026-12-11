@@ -27,7 +27,7 @@ The sidebar has four pages, and Settings at the bottom. Every page has its own a
 
 - **To do.** What needs you now. First, messages an agent asked you to look at before sending (below). Then people from setup still to confirm, and messages sent without your check, sent without a check, or changed after the check. The number next to To do counts them all. Open goes to the person or the message.
 - **People.** Everyone you write to, and your group chats; switch between People and Group chats at the top of the list. Search, or filter by role, tag, channel, or people still to confirm. Hover over someone's picture to tick them; tick several to add or remove a tag, or add a role, for all of them at once. New contact, under the list, adds a contact with its accounts.
-- **Rules.** Every rule by where it comes from: everyone, a role, a tag or a chat. The rules that come by default (no insults, never deny being an agent, nothing beyond what someone may know) sit under Everyone and can be changed like any other. Add, edit or delete a rule there, and manage tags. Deleting a rule that must hold (must, don't bring up, you check it first) first says what changes and for how many people. When default rules have been deleted, Everyone shows Restore default rules with their number: put each back exactly as it came, automatic checks included.
+- **Rules.** Every rule by where it comes from: Anywhere (the baseline for everything you write), direct messages, group chats or public posts, a platform, a role or tag, and one person or chat. The rules that come by default (no insults, never deny being an agent, nothing beyond what someone may know) sit under Anywhere and can be changed like any other. Add, edit or delete a rule there, and manage tags. Deleting a rule that must hold (must, don't bring up, you check it first) first says what changes and for how many people. When default rules have been deleted, Anywhere shows Restore default rules with their number: put each back exactly as it came, automatic checks included.
 - **Messages.** What agents logged as sent, newest first. Filter by what went wrong (sent without your check, without a check, changed after the check) and by signature (as the agent, or sent as you). Messages sent as you carry a mark in the list. Pick one to see its text, how it was signed, the check's result, and who judged its tone.
 - **Settings** opens as a dialog over the page you are on: the checking model, the interface language and the appearance, and the a2h version.
 
@@ -59,6 +59,12 @@ Some people skip anything that reads like an agent wrote it. For them, choose Si
 - **Sent as you, without review**: the same, but sent without coming to you first.
 
 Both ways of sending as you are confirmed first, with what changes. For "without review", the dialog also lists the rules that would still send their messages to you first (for example one on their role), each with a box to turn it off for them too. Rules marked "only when sending as you" on the Rules page apply only then.
+
+## Who you write to, and rule packs
+
+a2h checks drafts for three kinds of readers: one person (direct messages), a group chat, or a public place such as your Twitter/X, WeChat Moments, Xiaohongshu or a WeChat official account. A public place has a platform and a note on who reads it, and fixed guardrails: only public information, posted as you, and it waits for your review unless you turn that off. Its platform's limits (Twitter's 280 characters, a Xiaohongshu title's 20) are checked; they are editable defaults. A public draft is also checked for names from your address book and for internal links.
+
+Work habits (lead with the conclusion, one ask at a time, no unconfirmed promises, quiet hours) are a rule pack, Work, attached to direct messages and group chats. Public posting is the Public posts pack. A pack is a set of rules and settings you attach where it belongs (to an audience or a tag), turn off, or make yourself. Detaching or turning off a pack with rules that must hold asks first and says how many people it affects.
 
 ## Conflicts and exceptions
 

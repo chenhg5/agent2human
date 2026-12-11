@@ -448,7 +448,16 @@ func groupsAndAttributes(t *testing.T, f port.StoreFactory) {
 				Members:  []domain.GroupMember{{Contact: "c_li", Key: true}},
 				Accounts: domain.Accounts{{Platform: "lark", Fields: map[string]string{"chat_id": "oc_example_pay", "name": "支付对接"}}},
 				Knobs:    &domain.Knobs{Length: &domain.Length{MaxLines: ptr(8)}}, DisableRules: []string{"concise"}},
+			{ID: "p_twitter", Name: "我的推特", Kind: "public", Platform: "twitter", AudienceNote: "关注者",
+				Accounts: domain.Accounts{{Platform: "twitter", Fields: map[string]string{"handle": "@example"}}}},
 		},
+		Channels: []domain.Channel{{ID: "twitter", Name: "推特", Capabilities: &domain.Capabilities{MaxChars: 280, Hashtags: true, Public: true}}},
+		Audiences: map[string]*domain.AudienceLayer{
+			"dm":     {Description: "私聊", Knobs: &domain.Knobs{Emoji: ptr("few")}, DisableRules: []string{"intro"}},
+			"public": {Description: "公开发布"},
+		},
+		Packs: []domain.Pack{{ID: "work", Name: "工作沟通", Description: "工作习惯", Scopes: []string{"audience:dm", "audience:group"},
+			Knobs: &domain.Knobs{Structure: ptr("conclusion_first")}}, {ID: "spare", Name: "备用", Off: true}},
 		Familiarity: map[string]*domain.FamiliarityLayer{
 			"close":    {Description: "老朋友", Adjust: &domain.Adjust{Formality: ptr(-1), Warmth: ptr(1)}},
 			"stranger": {DisableRules: []string{"concise"}},
@@ -463,6 +472,8 @@ func groupsAndAttributes(t *testing.T, f port.StoreFactory) {
 			{ID: "no_private", Scope: "group_kind:chat", Category: "content", Statement: "不谈隐私", Strength: "must", Enforcement: []string{"guide"}, Overridable: ptr(false), Enabled: ptr(true), Version: 1},
 			{ID: "intro", Scope: "familiarity:stranger", Category: "content", Statement: "先介绍自己", Strength: "should", Enforcement: []string{"guide"}, Overridable: ptr(true), Enabled: ptr(true), Version: 1},
 			{ID: "tier_a", Scope: "attr:customer_tier=A", Category: "approval", Statement: "本人过目", Strength: "must", Enforcement: []string{"approval"}, Overridable: ptr(false), Enabled: ptr(true), Version: 1},
+			{ID: "work_ask", Scope: "pack:work", Category: "structure", Statement: "一次只问一件事", Strength: "should", Enforcement: []string{"guide"}, Overridable: ptr(true), Enabled: ptr(true), Version: 1},
+			{ID: "dm_hello", Scope: "audience:dm", Category: "tone", Statement: "先打招呼", Strength: "should", Enforcement: []string{"guide"}, Overridable: ptr(true), Enabled: ptr(true), Version: 1},
 			{ID: "pay_chat", Scope: "group:g_pay_chat", Category: "format", Statement: "带上工单号", Strength: "should", Enforcement: []string{"guide"}, Overridable: ptr(true), Enabled: ptr(true), Version: 1},
 		},
 	}
