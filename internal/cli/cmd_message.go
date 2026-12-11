@@ -88,7 +88,7 @@ func messageCommands() []*Command {
 				{Name: "platform", Type: FlagString, Description: "Only this platform"},
 				{Name: "status", Type: FlagString, Description: strings.Join(domain.MessageStatuses, "|")},
 				{Name: "flag", Type: FlagString, Description: "text_changed|unchecked|approval_missing"},
-				{Name: "identity", Type: FlagString, Description: "agent|as_user: only messages sent as the agent, or ghostwritten"},
+				{Name: "identity", Type: FlagString, Description: "agent|as_user|as_user_direct|ghostwritten: who the message was sent as; ghostwritten is either ghostwriting mode"},
 				{Name: "since", Type: FlagString, Description: "Date (2026-05-01) or RFC 3339 time"},
 				{Name: "limit", Type: FlagInt, Default: 50, Description: "At most this many (0: all)"},
 			},

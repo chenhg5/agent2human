@@ -137,12 +137,15 @@ func (m *MessageRecord) SetFlags(ck *CheckRecord) {
 }
 
 // MessageFilter selects message log entries; zero fields match everything.
+// Ghostwritten filters messages for either ghostwriting mode.
+const Ghostwritten = "ghostwritten"
+
 type MessageFilter struct {
 	To       string // contact id
 	Platform string
 	Status   string
 	Flag     string // one of MessageFlags
-	Identity string // agent (also records without one) | as_user
+	Identity string // agent (also records without one) | as_user | as_user_direct | ghostwritten (either)
 	Since    string // RFC 3339; created_at >= Since
 	Before   string // RFC 3339; created_at < Before
 	Limit    int

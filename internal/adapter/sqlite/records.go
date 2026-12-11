@@ -238,6 +238,8 @@ func (s *Store) ListMessages(ctx context.Context, f domain.MessageFilter) ([]dom
 	switch f.Identity {
 	case "agent": // records from before identity was kept count as agent
 		where = append(where, "(m.identity = 'agent' OR m.identity = '')")
+	case domain.Ghostwritten: // either ghostwriting mode
+		where = append(where, "(m.identity = 'as_user' OR m.identity = 'as_user_direct')")
 	case "":
 	default:
 		where = append(where, "m.identity = ?")

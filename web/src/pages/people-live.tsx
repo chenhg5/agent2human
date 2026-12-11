@@ -15,6 +15,7 @@ import { Modal } from "./manage"
 import { AllRulesLive, ScopeRules } from "./rules-live"
 import { useContacts, useGroups, useRoles, useTags, useRefresh, useSetup, write } from "./live"
 import { TryMessageLive, useJudge } from "./check-live"
+import { identityMode, modeNames, SigningDialog, VoiceExamples } from "./signing"
 
 
 export function PeopleLive({ current, onSelect, platforms }: { current: string; onSelect: (id: string) => void; platforms: Platform[] }) {
@@ -133,9 +134,10 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
   const judge = useJudge()
   const roleName = (id?: string) => catalog.roles.find((r) => r.id === id)?.name ?? id ?? ""
   const guessed = contact.guessed ?? {}
-  const signed = (contact.knobs?.identity as { mode?: string } | undefined)?.mode === "as_user"
+  const mode = identityMode(contact.knobs)
+  const [signing, setSigning] = useState(false)
   const confirm = async () => { await api(`contacts/${encodeURIComponent(contact.id)}/confirm`, undefined, undefined, "POST"); await client.invalidateQueries() }
-  const fact = (label: string, value: string, field?: string) => <button type="button" className="person-fact" onClick={() => setEditing(true)}
+  const fact = (label: string, value: string, field?: string, open = () => setEditing(true)) => <button type="button" className="person-fact" onClick={open}
     aria-label={phrasing(`${label}: ${value || "—"}. Edit`, `${label}：${value || "—"}，点击修改`)}><span>{label}</span><b>{value || "—"}</b>
     {field && guessed[field] && <GuessMark evidence={contact.evidence} />}<Pencil size={11} className="fact-edit" aria-hidden="true" /></button>
   return <article className="contact-detail person-page">
@@ -151,12 +153,13 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
         {fact(phrasing("Relationship", "关系"), roleName(contact.primary_role), "role")}
         {fact(phrasing("How well you know them", "熟悉程度"), contact.familiarity ? t(familiarityName(contact.familiarity)) : "", "familiarity")}
         {fact(phrasing("How much they may know", "能知道到哪一级"), t(contact.clearance), "clearance")}
-        {fact(phrasing("Signed", "署名"), signed ? phrasing("In your name", "以你的名义（代笔）") : phrasing("As the agent", "agent"))}
+        {fact(phrasing("Signed", "署名"), phrasing(...modeNames[mode]), undefined, () => setSigning(true))}
       </div>
       {Object.keys(guessed).length > 0 && <div className="guess-banner"><div><b>{phrasing("Some of this was guessed by setup", "部分信息是 setup 推测的")}</b>
         <ul>{contact.evidence?.map((e) => <li key={e}>{e}</li>)}</ul></div><Button onClick={() => void confirm()}><Check size={14} />{phrasing("Looks right", "没问题")}</Button></div>}
       <AllRulesLive id={contact.id} name={contact.name} />
-      <TryMessageLive to={contact.id} name={contact.name} judge={judge.data} />
+      <VoiceExamples id={contact.id} name={contact.name} ghost={mode !== "agent"} />
+      <TryMessageLive to={contact.id} name={contact.name} judge={judge.data} ghost={mode} />
       <div className="person-more">
         <AccountsLive owner={contact} platforms={platforms} />
         <Panel title={phrasing("Chats", "所在的群")}>{contact.groups.map((g) => <p className="plain-row" key={g.group}>{g.name}{g.key && <small className="chip ml-2">{t("keyMember")}</small>}</p>)}
@@ -164,6 +167,7 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
       </div>
     </>}
     {deleting && <DeleteLive contact={contact} onClose={(gone) => { setDeleting(false); if (gone) onGone() }} />}
+    {signing && <SigningDialog kind="contacts" id={contact.id} name={contact.name} mode={mode} onClose={() => setSigning(false)} />}
   </article>
 }
 
@@ -279,13 +283,18 @@ function GroupLive({ group, catalog, onPerson }: { group: Group; catalog: Catalo
   const run = async (fn: () => Promise<unknown>) => { setError(undefined); try { await fn(); await refresh() } catch (e) { setError(e) } }
   const outside = catalog.contacts.filter((c) => !group.members.some((m) => m.contact === c.id))
   const judge = useJudge()
+  const groupMode = identityMode(group.knobs)
+  const [signing, setSigning] = useState(false)
   return <article className="contact-detail person-page">
+    {signing && <SigningDialog kind="groups" id={group.id} name={group.name} mode={groupMode} onClose={() => setSigning(false)} />}
     <header className="contact-header"><span className="avatar big" aria-hidden="true">#</span>
       <div><h2>{group.name}</h2><p>{[t(group.kind), group.purpose].filter(Boolean).join(" · ")}</p></div></header>
     <div className="person-facts"><div className="person-fact"><span>{phrasing("How much it may know", "能知道到哪一级")}</span><b>{t(group.clearance)}</b></div>
-      <div className="person-fact"><span>{phrasing("Members", "成员")}</span><b>{group.members.length}</b></div></div>
+      <div className="person-fact"><span>{phrasing("Members", "成员")}</span><b>{group.members.length}</b></div>
+      <button type="button" className="person-fact" onClick={() => setSigning(true)} aria-label={phrasing(`Signed: ${phrasing(...modeNames[groupMode])}. Change`, `署名：${phrasing(...modeNames[groupMode])}，点击修改`)}>
+        <span>{phrasing("Signed", "署名")}</span><b>{phrasing(...modeNames[groupMode])}</b><Pencil size={11} className="fact-edit" aria-hidden="true" /></button></div>
     <ScopeRules scope={`group:${group.id}`} title={phrasing("Rules in this chat", "在这个群里的规矩")} />
-    <TryMessageLive to={group.id} name={group.name} judge={judge.data} />
+    <TryMessageLive to={group.id} name={group.name} judge={judge.data} ghost={groupMode} />
     <Panel title={phrasing("Members", "成员")}>
       {group.members.map((m) => <div className="kv" key={m.contact}>
         <a href={`#people/${m.contact}`} className="directory-link" onClick={(e) => { e.preventDefault(); onPerson(m.contact) }}>{m.name}</a>

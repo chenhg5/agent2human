@@ -137,7 +137,7 @@ const checkNames: Record<string, [string, string]> = {
   question_max: ["Question limit", "问题数上限"], mention_max: ["Mention limit", "提及上限"], commitment_terms: ["Commitment language", "承诺用语"],
   secret_patterns: ["Credentials", "凭证"], link_domain_allow: ["Allowed links", "链接域名"], language_is: ["Language", "语言"],
   forbid_terms: ["Forbidden terms", "禁用词"], require_any: ["Required terms", "必备词"], regex_forbid: ["Forbidden pattern", "禁用模式"],
-  no_insults: ["No insults", "不骂人"], voice_match: ["Sounds like you", "像不像你"], no_agent_denial: ["Never deny being an agent", "不否认是 agent"], ack: ["Acknowledgement", "确认收到"],
+  no_insults: ["No insults", "不骂人"], agent_style: ["Sounds like an agent", "agent 腔"], ghostwrite_risk: ["Risky to send as you", "代发有风险"], voice_match: ["Sounds like you", "像不像你"], no_agent_denial: ["Never deny being an agent", "不否认是 agent"], ack: ["Acknowledgement", "确认收到"],
 }
 export function stringsFor(locale: string) {
   const chinese = /^zh\b/i.test(locale)

@@ -27,8 +27,8 @@ The sidebar has four pages, and Settings at the bottom. Every page has its own a
 
 - **To do.** What needs you now. First, messages an agent asked you to look at before sending (below). Then people from setup still to confirm, and messages sent without your check, sent without a check, or changed after the check. The number next to To do counts them all. Open goes to the person or the message.
 - **People.** Everyone you write to, and your group chats. Search, or filter by role, tag, channel, or people still to confirm. Tick several people to add or remove a tag, or add a role, for all of them at once. The plus button adds a contact with its accounts.
-- **Rules.** Every rule by where it comes from: everyone, a role, a tag or a chat. The rules that come by default (no insults, never deny being an agent, nothing beyond what someone may know) sit under Everyone and can be changed like any other. Add, edit or delete a rule there, and manage tags. Deleting a rule that must hold (must, don't bring up, you check it first) first says what changes and for how many people.
-- **Messages.** What agents logged as sent, newest first. Filter by what went wrong (sent without your check, without a check, changed after the check) and by signature (as the agent, or in your name). Pick one to see its text, how it was signed, the check's result, and who judged its tone.
+- **Rules.** Every rule by where it comes from: everyone, a role, a tag or a chat. The rules that come by default (no insults, never deny being an agent, nothing beyond what someone may know) sit under Everyone and can be changed like any other. Add, edit or delete a rule there, and manage tags. Deleting a rule that must hold (must, don't bring up, you check it first) first says what changes and for how many people. When default rules have been deleted, Everyone shows Restore default rules with their number: put each back exactly as it came, automatic checks included.
+- **Messages.** What agents logged as sent, newest first. Filter by what went wrong (sent without your check, without a check, changed after the check) and by signature (as the agent, or sent as you). Messages sent as you carry a mark in the list. Pick one to see its text, how it was signed, the check's result, and who judged its tone.
 - **Settings** opens as a dialog over the page you are on: the checking model, the interface language and the appearance, and the a2h version.
 
 Command+K or Ctrl+K searches people, chats, tags and rules from anywhere; arrow keys move, Enter jumps, Escape closes.
@@ -39,15 +39,26 @@ The button next to the logo folds the sidebar down to its icons. On People and R
 
 From top to bottom:
 
-1. **Facts.** Relationship, how well you know them, how much they may know, and how messages to them are signed. Click any of them to edit.
+1. **Facts.** Relationship, how well you know them, how much they may know, and how messages to them are signed. Click any of them to edit. Signing has three choices: signed as the agent; sent as you, with the important ones shown to you first; and sent as you without review (below).
 2. **Rules.** Every rule that applies to them, grouped by where it comes from: everyone, their language and familiarity, their role, tags and chats, and rules for them alone. Click a rule to change it where it is kept: the Rules page opens at that layer with the rule marked; a rule for them alone opens right here. Turn any rule off for this person alone, and turn it back on; for a rule to always follow, the page first says what turning it off means. Add a rule at any of their sources; the form shows how many people it will affect before you save.
 3. **How to write to them.** The settings in effect (formality, length, emoji, quiet hours, ...), each with where it comes from; a setting that overrides wider ones says how many layers it overrides. Click a setting to change it, for this person alone or on the layer it comes from (the dialog says how many people that affects); a setting you set for them alone can be dropped again.
-4. **Try a message.** Type or paste a message to see whether it can go out (below). Choose what it is about to check it against that kind of message's rules too.
-5. **Accounts and chats.** Their accounts per platform, with the main one marked; identifiers are masked. The chats they are in, and whether they are a key member.
+4. **How you usually talk to them.** A few things you have actually written to them. Messages sent as you follow these; add or remove them here.
+5. **Try a message.** Type or paste a message to see whether it can go out (below). Choose what it is about to check it against that kind of message's rules too. When messages to them are sent as you, it also says whether the message reads like you and flags agent-style writing (lists, bold, stock phrases).
+6. **Accounts and chats.** Their accounts per platform, with the main one marked; identifiers are masked. The chats they are in, and whether they are a key member.
 
-Edit changes their name, title, role, familiarity, what they may know, notes and photo, and whether agents write to them in your name. Delete shows what goes with the contact before anything is removed; logged messages are kept.
+Edit changes their name, title, role, familiarity, what they may know, notes and photo. Delete shows what goes with the contact before anything is removed; logged messages are kept.
 
 A chat's page has the chat's own rules, trying a message to it, and its members.
+
+## Sending as you
+
+Some people skip anything that reads like an agent wrote it. For them, choose Signed on their page (or a chat's page):
+
+- **Signed as the agent**: messages say they come from your agent where the channel allows a footer.
+- **Sent as you; important ones come to you first**: written the way you write to them, with no footer. Bad news, push-back, apologies, decisions, and anything about promises, money, people or sensitive topics come to you first.
+- **Sent as you, without review**: the same, but sent without coming to you first.
+
+Both ways of sending as you are confirmed first, with what changes. For "without review", the dialog also lists the rules that would still send their messages to you first (for example one on their role), each with a box to turn it off for them too. Rules marked "only when sending as you" on the Rules page apply only then.
 
 ## Trying a message
 

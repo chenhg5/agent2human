@@ -83,7 +83,7 @@ export function Findings({ text, checks, judge }: { text: string; checks: CheckI
 }
 
 /** Try a message: hard rules answer at once; the judge's answer replaces it when it comes back. */
-export function TryMessageLive({ to, name, judge }: { to: string; name: string; judge?: JudgeSettings }) {
+export function TryMessageLive({ to, name, judge, ghost = "agent" }: { to: string; name: string; judge?: JudgeSettings; ghost?: "agent" | "as_user" | "as_user_direct" }) {
   const { phrasing } = useStrings()
   const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: ({ signal }) => api<Named[]>("scenarios", signal) })
   const [about, setAbout] = useState("")
@@ -128,6 +128,9 @@ export function TryMessageLive({ to, name, judge }: { to: string; name: string; 
     <h3 id="try-message">{phrasing("Try a message", "试写一条")}<span className="muted">{phrasing(`to ${name}`, `给${name}`)}</span>
       <span className="ml-auto"><ContextSelect compact label={phrasing("What it's about", "要说的事")} empty={phrasing("Anything", "随便说说")} value={about}
         choices={(scenarios.data ?? []).map(({ id, name }) => ({ id, name }))} onChange={setAbout} /></span></h3>
+    {ghost !== "agent" && <p className="plain-row ghost-note">{ghost === "as_user_direct"
+      ? phrasing("Sent as you, without your review: it is also checked for whether it reads like you and for agent-style writing.", "代你发，不经你过目：还会检查读起来像不像你本人，以及有没有 agent 腔。")
+      : phrasing("Sent as you: it is also checked for whether it reads like you and for agent-style writing.", "代你发：还会检查读起来像不像你本人，以及有没有 agent 腔。")}</p>}
     <div className="plain-row"><textarea aria-label={phrasing("Your message", "要发的话")} rows={3} value={text}
       placeholder={phrasing("Paste or write a message to see whether it can go out.", "贴一段话，看能不能发。")} onChange={(e) => setText(e.target.value)} /></div>
     {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
@@ -135,6 +138,17 @@ export function TryMessageLive({ to, name, judge }: { to: string; name: string; 
       <div className={`try-verdict ${report.verdict}`} role="status"><span className="verdict-icon">{icons[report.verdict]}</span><b>{phrasing(...titles[report.verdict])}</b></div>
       <Findings text={report.text} checks={report.checks} judge={report.judge} />
       {report.gate.approval === "required" && <p className="notice approval-note"><Eye size={15} /><span><b>{phrasing("You check it first", "要你先过目")}</b> · {report.gate.reasons.map((r) => r.text).join(phrasing("; ", "；"))}</span></p>}
+      {s && ghost !== "agent" && <dl className="checked-what voice-checks">
+        <div><dt>{phrasing("Reads like you", "像不像你本人")}</dt><dd>{(() => {
+          const j = report.judge.find((x) => x.rule_id === "as_user_sounds_like_you")
+          return !j ? phrasing("Not asked", "这条没在检查") : j.status === "pass" ? phrasing("Yes", "像") : j.status === "fail" ? phrasing("Not quite", "不太像") + (j.answer?.reason ? ` · ${j.answer.reason}` : "")
+            : judging ? phrasing("Being judged", "正在判断") : judge?.configured ? phrasing("Not judged yet", "还没判断") : phrasing("Not checked: no checking model yet", "没检查：还没配检查模型")
+        })()}</dd></div>
+        <div><dt>{phrasing("Agent-style writing", "agent 腔")}</dt><dd>{(() => {
+          const c = report.checks.find((x) => x.type === "agent_style")
+          return !c ? phrasing("Not checked", "没检查") : c.pass ? phrasing("None", "没有") : phrasing(`Found: ${(c.evidence ?? []).map((e) => e.snippet).join(", ")}`, `有：${(c.evidence ?? []).map((e) => `「${e.snippet}」`).join("")}`)
+        })()}</dd></div>
+      </dl>}
       {s && <dl className="checked-what">
         <div><dt>{phrasing("Hard rules", "硬规则")}</dt><dd>{s.rules_failed
           ? phrasing(`${s.rules} checked automatically · ${s.rules_failed} failed`, `自动检查了 ${s.rules} 条 · ${s.rules_failed} 条没过`)
@@ -281,7 +295,7 @@ export function MessagesLive({ current, onSelect, platforms }: { current: string
       {[["", phrasing("All", "全部")], ...(Object.keys(flagNames) as MessageFlag[]).map((f) => [f, phrasing(...flagNames[f])])].map(([id, label]) =>
         <Button key={id} className="filter-button" aria-pressed={filter.flag === id} onClick={() => setFilter({ ...filter, flag: id })}>{label}</Button>)}
       <span className="filter-gap" />
-      {[["", phrasing("Any signature", "任何署名")], ["agent", phrasing("Signed as the agent", "署名 agent")], ["as_user", phrasing("In your name", "以你的名义")]].map(([id, label]) =>
+      {[["", phrasing("Any signature", "任何署名")], ["agent", phrasing("Signed as the agent", "署名 agent")], ["ghostwritten", phrasing("Sent as you", "代你发")]].map(([id, label]) =>
         <Button key={id} className="filter-button" aria-pressed={filter.identity === id} onClick={() => setFilter({ ...filter, identity: id })}>{label}</Button>)}
     </div>
     {list.error != null && <ErrorNotice error={list.error} />}
@@ -290,7 +304,8 @@ export function MessagesLive({ current, onSelect, platforms }: { current: string
     {!!list.data?.length && <div className="records-layout">
       <ol className="message-list" aria-label={phrasing("Messages", "消息")}>{list.data.map((m) => <li key={m.id}><button type="button" className="record-row" aria-current={m.id === active?.id} onClick={() => onSelect(m.id)}>
         <span className="record-summary"><b>{m.to.map(name).join(phrasing(", ", "、"))}</b>
-          <span className="record-meta"><time dateTime={m.created_at}>{when.format(new Date(m.created_at))}</time>{[m.platform && platformName(m.platform), m.identity === "as_user" ? phrasing("in your name", "以你的名义") : ""].filter(Boolean).map((x) => " · " + x).join("")}</span>
+          <span className="record-meta"><time dateTime={m.created_at}>{when.format(new Date(m.created_at))}</time>{[m.platform && platformName(m.platform)].filter(Boolean).map((x) => " · " + x).join("")}</span>
+          {(m.identity === "as_user" || m.identity === "as_user_direct") && <span className="record-flags"><span className="status-chip ghost-chip">{m.identity === "as_user_direct" ? phrasing("Sent as you, no review", "代你发 · 不审核") : phrasing("Sent as you", "代你发")}</span></span>}
           {m.flags.length > 0 && <span className="record-flags">{m.flags.map((f) => <span className="status-chip blocked" key={f}>{phrasing(...flagNames[f])}</span>)}</span>}</span>
         <span className={`status-chip ${m.status === "sent" ? "sent" : m.status === "failed" ? "blocked" : ""}`}>{phrasing(...(statuses[m.status] ?? [m.status, m.status]))}</span>
       </button></li>)}</ol>
@@ -298,7 +313,7 @@ export function MessagesLive({ current, onSelect, platforms }: { current: string
         <div className="record-detail-heading"><h2>{d.to.map(name).join(phrasing(", ", "、"))}</h2><span className="muted">{when.format(new Date(d.created_at))}</span></div>
         <pre className="panel record-text">{d.text ?? phrasing("Only a fingerprint of the text was kept.", "只留了文本的指纹，没有保存原文。")}</pre>
         <dl className="panel record-check">
-          <div><dt>{phrasing("Signed", "署名")}</dt><dd>{d.identity === "as_user" ? phrasing("In your name", "以你的名义") : phrasing("As the agent", "agent")}</dd></div>
+          <div><dt>{phrasing("Signed", "署名")}</dt><dd>{d.identity === "as_user" ? phrasing("As you; important ones came to you first", "代你发，重要的先给你看") : d.identity === "as_user_direct" ? phrasing("As you, without review", "代你发，不用审核") : phrasing("As the agent", "署名 agent")}</dd></div>
           <div><dt>{phrasing("Checked", "检查结果")}</dt><dd>{d.verdict ? phrasing(...(verdicts[d.verdict] ?? [d.verdict, d.verdict])) : phrasing("Not checked", "没检查")}</dd></div>
           {d.check_id && <div><dt>{phrasing("Tone checked by", "语气由谁检查")}</dt><dd><JudgedBy value={d.judged_by || "none"} /></dd></div>}
           {d.approved_by && <div><dt>{phrasing("Approved", "审批")}</dt><dd>{[d.approved_by === "user" ? phrasing("By you", "你通过的") : phrasing(`By ${d.approved_by}`, `${d.approved_by} 通过的`),

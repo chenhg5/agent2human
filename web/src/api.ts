@@ -27,6 +27,7 @@ export type Disclosure = { clearance: Clearance; limited_by?: LimitedBy; withhel
 export type Group = GroupRef & {
   clearance: Clearance; limited_by?: LimitedBy
   aliases: string[]; purpose?: string; members: GroupMember[]; links: GroupRef[]; linked_from: GroupRef[]; accounts: Account[]
+  knobs?: Record<string, unknown>
 }
 export type Attribute = { name: string; description: string }
 export type AboutResult = {

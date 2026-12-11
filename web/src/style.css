@@ -732,3 +732,25 @@ a.rule-open:hover .rule-text, button.rule-open:hover .rule-text { text-decoratio
 .settings-dialog .kv { grid-template-columns: 105px minmax(0, 1fr); }
 .settings-dialog .kv > :nth-child(2), .proto-dialog .edit-field > .segments { justify-self: start; }
 .warning-note { display: block; background: var(--revise-soft); color: var(--revise); border-radius: var(--radius-control); padding: 9px 12px; font-size: 13px; }
+
+/* Signing and ghostwriting */
+.signing-choices { display: grid; gap: 8px; }
+.signing-choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.signing-choice.chosen { border-color: var(--accent); background: var(--accent-soft); }
+.signing-choice input { margin-top: 3px; accent-color: var(--accent); }
+.signing-choice span { display: grid; gap: 2px; }
+.signing-choice small { color: var(--secondary); font-size: 12.5px; }
+.warning-note p + p { margin-top: 4px; }
+.still-approve { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.still-approve legend { padding: 0 4px; font-size: 12.5px; color: var(--secondary); }
+.check-row { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.check-row input { margin-top: 3px; accent-color: var(--accent); }
+.voice-examples, .how-to-write + .voice-examples { margin-top: 16px; }
+.example-row { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.example-row q { flex: 1; min-width: 0; }
+.example-add { display: flex; gap: 8px; }
+.example-add input { flex: 1; min-width: 0; height: var(--control); padding: 0 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface); color: var(--text); }
+.ghost-note { color: var(--accent); font-size: 12.5px; }
+.voice-checks { margin-bottom: 8px; }
+.ghost-chip { background: var(--accent-soft); color: var(--accent); }
+.when-tag { margin-left: 6px; vertical-align: 1px; background: var(--accent-soft); color: var(--accent); border-color: transparent; }

@@ -493,3 +493,26 @@ func TestApprovalEndpoints(t *testing.T) {
 	}
 	do(t, c, "GET", base+"/api/approvals/ap_0099", "", "", "", 404)
 }
+
+// identity=ghostwritten lists messages sent in either ghostwriting mode.
+func TestMessagesFilterGhostwritten(t *testing.T) {
+	entry, base, svc := startTestServer(t)
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	for _, identity := range []string{"agent", "as_user", "as_user_direct"} {
+		if _, err := svc.LogMessage(app.MessageInput{To: []string{"c_zhang"}, Text: "张总，" + identity, Identity: identity, Method: "api", Status: "sent"}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(q string) int {
+		_, body := do(t, c, "GET", base+"/api/messages?identity="+q, "", "", "", 200)
+		return strings.Count(body, `"id":"ml_`)
+	}
+	if n := count("ghostwritten"); n != 2 {
+		t.Errorf("ghostwritten: %d messages, want 2", n)
+	}
+	if n := count("as_user_direct"); n != 1 {
+		t.Errorf("as_user_direct: %d messages, want 1", n)
+	}
+	do(t, c, "GET", base+"/api/messages?identity=nobody", "", "", "", 400)
+}

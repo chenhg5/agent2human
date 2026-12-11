@@ -241,8 +241,8 @@ func (s *Service) ListMessages(f domain.MessageFilter) ([]domain.MessageRecord, 
 	default:
 		return nil, Invalid("invalid_flag", "use --flag text_changed|unchecked|approval_missing", "unknown flag %q", f.Flag)
 	}
-	if f.Identity != "" && !domain.Contains(domain.IdentityModes, f.Identity) {
-		return nil, Invalid("invalid_identity", "use --identity agent or as_user", "unknown identity %q", f.Identity)
+	if f.Identity != "" && f.Identity != domain.Ghostwritten && !domain.Contains(domain.IdentityModes, f.Identity) {
+		return nil, Invalid("invalid_identity", "use --identity agent, as_user, as_user_direct or ghostwritten (either of the last two)", "unknown identity %q", f.Identity)
 	}
 	if f.Status != "" && !domain.Contains(domain.MessageStatuses, f.Status) {
 		return nil, Invalid("invalid_status", "use --status "+strings.Join(domain.MessageStatuses, "|"), "unknown status %q", f.Status)

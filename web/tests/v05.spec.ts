@@ -224,7 +224,7 @@ test.describe("rules en dark", () => {
     await noAxeViolations(page)
   })
 
-  test("deletes the no-insults rule after saying what that means, and adds it back", async ({ page }) => {
+  test("deletes the no-insults rule after saying what that means, and restores it as it came", async ({ page }) => {
     await open(page, "rules/global")
     const rules = page.locator(".scope-rules")
     const text = "No insults or belittling; address the issue, not the person"
@@ -236,12 +236,17 @@ test.describe("rules en dark", () => {
     await expect(rules.getByText(text)).toHaveCount(0)
     expect((a2h("rule", "list") as { id: string }[]).map((r) => r.id)).not.toContain("no_insults")
 
-    await rules.getByRole("button", { name: "Add a rule" }).click()
-    const form = page.getByRole("dialog", { name: "Add a rule" })
-    await form.getByRole("textbox", { name: "In one sentence" }).fill(text)
-    await form.getByRole("button", { name: "Must", exact: true }).click()
-    await form.getByRole("button", { name: "Add", exact: true }).click()
+    expect(draftCheck("c_dana", "Dana, Alex is an idiot.").verdict).not.toBe("blocked")
+
+    await rules.getByRole("button", { name: "Restore default rules (1)" }).click()
+    const restore = page.getByRole("dialog", { name: "Restore default rules" })
+    await expect(restore).toContainText(text)
+    await restore.getByRole("button", { name: "Restore" }).click()
+    await expect(restore).toContainText("All default rules are back.")
+    await restore.getByRole("button", { name: "Done" }).click()
     await expect(rules.locator(".rule-row").filter({ hasText: text })).toContainText("Must")
+    await expect(rules.getByRole("button", { name: /^Restore default rules/ })).toHaveCount(0)
+    expect(draftCheck("c_dana", "Dana, Alex is an idiot.").verdict).toBe("blocked")
   })
 
   test("creates, renames and deletes a tag, showing what deleting takes with it", async ({ page }) => {
@@ -348,11 +353,10 @@ test.describe("workbench zh light", () => {
   })
 
   test("edits a contact and its photo, and marks writing in their name", async ({ page }) => {
-    try { execFileSync(binary, ["contact", "update", "--id", "c_wang", "--identity-mode", "as_user", "--dry-run"], { env: { ...process.env, A2H_HOME: home } }) } catch { /* a dry run exits 10 */ }
-    a2h("contact", "update", "--id", "c_wang", "--identity-mode", "as_user")
+    a2h("contact", "update", "--id", "c_wang", "--identity-mode", "as_user", "--yes")
     await open(page, "people/c_wang")
     const detail = page.locator(".person-page")
-    await expect(detail.locator(".person-fact").filter({ hasText: "署名" })).toContainText("以你的名义")
+    await expect(detail.locator(".person-fact").filter({ hasText: "署名" })).toContainText("代你发，重要的先给你看")
     await detail.getByRole("button", { name: "编辑" }).click()
     const form = page.getByRole("form", { name: "编辑王经理" })
     await form.getByRole("textbox", { name: "职位" }).fill("研发总监")
@@ -566,7 +570,7 @@ test.describe("checking en dark", () => {
     await log.getByRole("button", { name: /Dana Chen/ }).click()
     await expect(details).toContainText("Hard rules fine, tone not checked")
     await expect(details.locator(".judged-by")).toHaveText("Not checked")
-    await page.getByRole("button", { name: "In your name", exact: true }).click()
+    await page.getByRole("button", { name: "Sent as you", exact: true }).click()
     await expect(page.getByText("No messages match.")).toBeVisible()
     await noAxeViolations(page)
   })
@@ -661,3 +665,83 @@ for (const [locale, colorScheme] of [["zh-CN", "light"], ["en-US", "dark"], ["zh
     })
   })
 }
+
+test.describe("ghostwriting zh light", () => {
+  test.use({ locale: "zh-CN", colorScheme: "light", viewport: { width: 1360, height: 900 } })
+
+  test("sends as you without review only after a warning, and can turn off the rules that still wait for you", async ({ page }) => {
+    await open(page, "people/c_zhang")
+    const signed = page.locator(".person-fact").filter({ hasText: "署名" })
+    await expect(signed).toContainText("署名 agent")
+    await signed.click()
+    const dialog = page.getByRole("dialog", { name: "给张总的消息怎么署名" })
+    await dialog.getByRole("radio", { name: /代你发，不用审核/ }).check()
+    await expect(dialog.getByRole("note")).toContainText("不经你过目")
+    const still = dialog.getByRole("group", { name: /要你先过目」的规矩还在生效/ })
+    const boss = still.getByRole("checkbox", { name: /发给老板的消息需要本人先过目/ })
+    await expect(boss).not.toBeChecked()
+    await noAxeViolations(page)
+    await boss.check()
+    await dialog.getByRole("button", { name: "确定，代我发" }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(signed).toContainText("代你发，不用审核")
+    const zhang = a2h("contact", "get", "--id", "c_zhang")
+    expect(zhang.knobs.identity.mode).toBe("as_user_direct")
+    expect(zhang.disable_rules).toContain("boss_approval")
+
+    await signed.click()
+    await dialog.getByRole("radio", { name: /署名 agent/ }).check()
+    await expect(dialog.getByRole("note")).toHaveCount(0)
+    await dialog.getByRole("button", { name: "保存" }).click()
+    await expect(signed).toContainText("署名 agent")
+
+    await page.goto(page.url().replace(/#.*$/, "") + "#people/g_pay_chat")
+    const chat = page.locator(".person-fact").filter({ hasText: "署名" })
+    await chat.click()
+    const chatDialog = page.getByRole("dialog", { name: "给支付项目对接群的消息怎么署名" })
+    await chatDialog.getByRole("radio", { name: /代你发，重要的先给你看/ }).check()
+    await expect(chatDialog.getByRole("note")).toBeVisible()
+    await chatDialog.getByRole("button", { name: "确定，代我发" }).click()
+    await expect(chat).toContainText("代你发，重要的先给你看")
+  })
+})
+
+test.describe("ghostwriting en dark", () => {
+  test.use({ locale: "en-US", colorScheme: "dark", viewport: { width: 1360, height: 900 } })
+
+  test("keeps examples of how you talk to someone, and checks messages sent as you for agent-style writing", async ({ page }) => {
+    a2h("contact", "update", "--id", "c_alex", "--identity-mode", "as_user", "--yes")
+    await open(page, "people/c_alex")
+    const voice = page.getByRole("region", { name: "How you usually talk to Alex Kim" })
+    await voice.getByRole("textbox", { name: "Something you wrote to them" }).fill("got it, will look later")
+    await voice.getByRole("button", { name: "Add" }).click()
+    await expect(voice).toContainText("got it, will look later")
+    expect(a2h("style", "show", "--contact", "c_alex").examples.map((e: { text: string }) => e.text)).toContain("got it, will look later")
+    await noAxeViolations(page)
+
+    const panel = page.getByRole("region", { name: "Try a message" })
+    await expect(panel).toContainText("Sent as you: it is also checked for whether it reads like you")
+    await panel.getByRole("textbox", { name: "Your message" }).fill("**Got it!** I hope this helps.")
+    await expect(panel.locator(".try-issues")).toContainText("Sounds like an agent")
+    await expect(panel.locator(".try-text mark").first()).toHaveText("**Got it!**")
+    await expect(panel.locator(".voice-checks")).toContainText("Found")
+    await expect(panel.locator(".voice-checks")).toContainText("Not checked: no checking model yet")
+
+    await voice.getByRole("button", { name: "Remove: got it, will look later" }).click()
+    await expect(voice).toContainText("No examples for them yet.")
+  })
+
+  test("marks messages sent as you and filters them", async ({ page }) => {
+    a2h("message", "log", "add", "--to", "c_alex", "--method", "api", "--status", "sent", "--identity", "as_user_direct", "--text", "ok, will finish tonight")
+    a2h("message", "log", "add", "--to", "c_dana", "--method", "api", "--status", "sent", "--identity", "agent", "--text", "Dana, the report is attached.")
+    await open(page, "messages")
+    const log = page.getByRole("list", { name: "Messages" })
+    await expect(log.getByRole("listitem")).toHaveCount(2)
+    await expect(log.getByRole("listitem").filter({ hasText: "Alex Kim" })).toContainText("Sent as you, no review")
+    await page.getByRole("button", { name: "Sent as you", exact: true }).click()
+    await expect(log.getByRole("listitem")).toHaveCount(1)
+    await log.getByRole("button", { name: /Alex Kim/ }).click()
+    await expect(page.getByRole("region", { name: "Message", exact: true })).toContainText("As you, without review")
+    await noAxeViolations(page)
+  })
+})

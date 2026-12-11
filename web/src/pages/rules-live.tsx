@@ -1,6 +1,8 @@
 // "Rules" on the real API (docs/api.md): a person's rules by source, rules by layer,
 // the rule form with its impact preview, and tags.
 import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { api } from "../api"
 import { ArrowUpRight, Pencil, Plus, RotateCcw, Tag as TagIcon, Trash2 } from "lucide-react"
 import { familiarityName, useStrings } from "../strings"
 import { SplitView } from "../components/split"
@@ -19,6 +21,12 @@ const layerNames: Record<string, [string, string]> = {
   scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
 }
 const mainLayers = ["global", "role", "tag", "group", "contact"]
+
+/** A rule that applies only when messages are sent as the user. */
+function WhenTag({ when }: { when?: string }) {
+  const { phrasing } = useStrings()
+  return when === "as_user" ? <span className="chip when-tag">{phrasing("only when sending as you", "只在代你发时")}</span> : null
+}
 
 export function KindTag({ kind }: { kind: Kind }) {
   const { phrasing } = useStrings()
@@ -82,7 +90,7 @@ export function AllRulesLive({ id, name }: { id: string; name: string }) {
         {derived.includes(source.layer) && <small className="muted">{phrasing("follows from their facts; change those with Edit", "跟着 TA 的资料带出来；改资料点「编辑」")}</small>}
         <Button className="subtle ml-auto" onClick={() => setAdding(source.scope)}><Plus size={13} />{phrasing("Add", "加一条")}</Button></div>
       {list.map(({ rule, status, by }) => {
-        const text = <><KindTag kind={rule.kind} /><span className="rule-text">{rule.text}{rule.why && <small className="rule-why"> · {rule.why}</small>}</span></>
+        const text = <><KindTag kind={rule.kind} /><span className="rule-text">{rule.text}{rule.why && <small className="rule-why"> · {rule.why}</small>}<WhenTag when={rule.when} /></span></>
         return <div className={`rule-row ${status}`} key={rule.id}>
           {own ? <button type="button" className="rule-open" onClick={() => setEditing(rule)} aria-label={phrasing(`Edit: ${rule.text}`, `改：${rule.text}`)}>{text}<Pencil size={12} className="rule-open-icon" /></button>
             : <a className="rule-open" href={`#rules/${encodeURIComponent(source.scope)}/${encodeURIComponent(rule.id)}`} title={phrasing("Open where this rule is kept", "去改这条规矩")}>{text}<ArrowUpRight size={12} className="rule-open-icon" /></a>}
@@ -270,8 +278,8 @@ export function ScopeRules({ scope, title, action, focus }: { scope: string; tit
   const focused = useRef<HTMLDivElement>(null)
   useEffect(() => { focused.current?.scrollIntoView({ block: "center" }) }, [focus, list.length])
   return <section className="panel scope-rules">
-    <h3>{title}{action}<Button className="subtle ml-auto" onClick={() => setEditing("new")}><Plus size={13} />{phrasing("Add a rule", "加一条")}</Button></h3>
-    {list.map((r) => <div className={`rule-row ${r.id === focus ? "focused" : ""}`} key={r.id} ref={r.id === focus ? focused : undefined} aria-current={r.id === focus ? "true" : undefined}><KindTag kind={r.kind} /><span>{r.text}{r.why && <small className="rule-why"> · {r.why}</small>}</span>
+    <h3>{title}{action}{scope === "global" && <RestoreDefaults />}<Button className={`subtle ${scope === "global" ? "" : "ml-auto"}`} onClick={() => setEditing("new")}><Plus size={13} />{phrasing("Add a rule", "加一条")}</Button></h3>
+    {list.map((r) => <div className={`rule-row ${r.id === focus ? "focused" : ""}`} key={r.id} ref={r.id === focus ? focused : undefined} aria-current={r.id === focus ? "true" : undefined}><KindTag kind={r.kind} /><span>{r.text}{r.why && <small className="rule-why"> · {r.why}</small>}<WhenTag when={r.when} /></span>
       {<span className="flex gap-1">
         <Button className="icon-button" aria-label={phrasing(`Edit: ${r.text}`, `改：${r.text}`)} onClick={() => setEditing(r)}><Pencil size={13} /></Button>
         <Button className="icon-button" aria-label={phrasing(`Delete: ${r.text}`, `删除：${r.text}`)} onClick={() => setRemoving(r)}><Trash2 size={13} /></Button></span>}
@@ -280,6 +288,31 @@ export function ScopeRules({ scope, title, action, focus }: { scope: string; tit
     {editing && <RuleDialog scope={scope} rule={editing === "new" ? undefined : editing} onClose={() => setEditing(undefined)} />}
     {removing && <RemoveRule rule={removing} onClose={() => setRemoving(undefined)} onDone={refresh} />}
   </section>
+}
+
+/** Default rules that were deleted, to put back one by one exactly as the default pack has them. */
+function RestoreDefaults() {
+  const { phrasing } = useStrings()
+  const missing = useQuery({ queryKey: ["rules/defaults?missing=1"], queryFn: ({ signal }) => api<RuleView[]>("rules/defaults?missing=1", signal) })
+  const refresh = useRefresh()
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const list = missing.data ?? []
+  if (!list.length && !open) return null
+  const restore = async (id: string) => {
+    setError(undefined)
+    try { await write("rules/restore", "POST", { id }); await refresh() } catch (e) { setError(e) }
+  }
+  return <>
+    <Button className="subtle ml-auto" onClick={() => setOpen(true)}><RotateCcw size={13} />{phrasing(`Restore default rules (${list.length})`, `恢复默认规则（${list.length}）`)}</Button>
+    {open && <Modal open onOpenChange={(o) => !o && setOpen(false)} title={phrasing("Restore default rules", "恢复默认规则")} footer={<Button className="primary" onClick={() => setOpen(false)}>{phrasing("Done", "完成")}</Button>}>
+      <p className="muted">{phrasing("These came with a2h and were deleted. Restoring one puts it back exactly as it came, automatic checks included.", "这些是 a2h 默认带的、后来被删掉的规矩。恢复后和原来完全一样，包括自动检查。")}</p>
+      {list.map((r) => <div className="rule-row" key={r.id}><KindTag kind={r.kind} /><span>{r.text}</span>
+        <Button className="subtle" onClick={() => void restore(r.id)}><RotateCcw size={12} />{phrasing("Restore", "恢复")}</Button></div>)}
+      {!list.length && <p className="muted">{phrasing("All default rules are back.", "默认规则都恢复了。")}</p>}
+      {error != null && <ErrorNotice error={error} />}
+    </Modal>}
+  </>
 }
 
 function RemoveRule({ rule, onClose, onDone }: { rule: RuleView; onClose: () => void; onDone: () => Promise<unknown> }) {

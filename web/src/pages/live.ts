@@ -8,6 +8,8 @@ export type Kind = "must" | "should" | "avoid" | "no_topic" | "approve"
 export type RuleView = {
   id: string; scope: string; source: Source; text: string; kind: Kind; why?: string
   auto_check: boolean; can_turn_off: boolean; affects: number
+  /** as_user: applies only to messages sent as the user */
+  when?: string
 }
 export type PersonRef = { id: string; name: string; has_avatar: boolean }
 export type PersonRules = {
