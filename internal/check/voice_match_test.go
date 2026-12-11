@@ -14,4 +14,14 @@ func TestVoiceMatch(t *testing.T) {
 	runCases(t, "voice_match", map[string]any{"address": "Dana"}, []tcase{
 		{"address, any case", "dana, sure", true, nil},
 	})
+	// Habits from the user's corrections.
+	habits := map[string]any{"replaced": []any{"李工=>老李", "您=>你"}, "dropped": []any{"您好", "辛苦了"}, "user_avg_chars": 10}
+	runCases(t, "voice_match", habits, []tcase{
+		{"the user's way", "老李，文档下午发你", true, nil},
+		{"an address they changed", "李工，文档下午发你", false, []string{"李工"}},
+		{"an opening they removed", "您好老李文档下午发", false, []string{"您", "您好"}},
+		{"a closing they removed", "老李，文档发你了，辛苦了！", false, []string{"辛苦了"}},
+		{"a word they removed, mid-sentence, is fine", "老李，辛苦了这周的事我来", true, nil},
+		{"longer than their own versions", "老李，文档我今天下午整理好以后再发你", false, []string{"老李，文档我今天下午整理好以后再发你"}},
+	})
 }

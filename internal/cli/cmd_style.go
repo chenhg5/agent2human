@@ -23,13 +23,32 @@ func styleCommands() []*Command {
 			Examples: []Example{
 				{`a2h style example add --text "收到，我看下哈" --dry-run`, "overall (at most 10)"},
 				{`a2h style example add --text "王总，好的，我今天下班前给您" --contact c_wang`, "to one person (at most 5)"},
+				{"a2h style example add --file sent.txt --contact c_wang", "the user's own sent messages, one per line; only with their consent"},
 			},
-			Flags: []Flag{{Name: "text", Type: FlagString, Required: true, Description: "At most 50 characters; only what the user chose"},
+			Flags: []Flag{{Name: "text", Type: FlagString, Description: "At most 50 characters; only what the user chose"},
+				{Name: "file", Type: FlagString, Description: `Several: one sentence per line, or JSON [{"contact", "text"}]; what does not fit the limits is skipped`},
 				{Name: "contact", Type: FlagString, Description: "Contact id; omit for the overall style"}},
 			Mutates: true, ExitCodes: write,
-			Output: "{changed, changes[], example{id, contact, text, created_at}}",
+			Output: "{changed, changes[], example{id, contact, text, created_at}}; with --file {added[], skipped[{line, reason}]}",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) {
+					if f := ctx.String("file"); f != "" {
+						if ctx.String("text") != "" {
+							return nil, usageError("conflicting_flags", "pass --text or --file, not both", "--text and --file both given")
+						}
+						data, err := readInput(f)
+						if err != nil {
+							return nil, err
+						}
+						res, err := s.StyleExampleImport(data, ctx.String("contact"), ctx.DryRun)
+						if err != nil || !ctx.DryRun {
+							return res, err
+						}
+						return &DryRun{DryRun: true, Command: ctx.Command.Name, Changes: []app.Change{}, Details: res}, nil
+					}
+					if ctx.String("text") == "" {
+						return nil, usageError("missing_flag", `pass --text "a sentence" or --file <path>`, "--text or --file is required")
+					}
 					res, err := s.StyleExampleAdd(ctx.String("text"), ctx.String("contact"), ctx.DryRun)
 					return styleResult(ctx, res, err)
 				})

@@ -35,6 +35,9 @@ func (a *App) rootHelp() string {
 	}
 	done := map[string]bool{}
 	for _, c := range a.Commands() {
+		if c.Name == "help" {
+			continue // the --help line below says a2h help <command>
+		}
 		noun, _, _ := strings.Cut(c.Name, " ")
 		if verbs := groups[noun]; len(verbs) > 1 {
 			if !done[noun] {

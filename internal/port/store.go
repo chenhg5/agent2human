@@ -121,6 +121,20 @@ type Store interface {
 	RemoveStyleExample(ctx context.Context, id string) (bool, error)
 	// StyleExamples lists every example, oldest first.
 	StyleExamples(ctx context.Context) ([]domain.StyleExample, error)
+
+	// AddVoiceCorrection stores a correction and returns it with its id
+	// (vc_0001). It keeps at most domain.MaxVoicePerTarget per contact or
+	// group, deleting the oldest.
+	AddVoiceCorrection(ctx context.Context, v domain.VoiceCorrection) (*domain.VoiceCorrection, error)
+	// ListVoiceCorrections lists the corrections a filter selects, newest
+	// first.
+	ListVoiceCorrections(ctx context.Context, f domain.VoiceFilter) ([]domain.VoiceCorrection, error)
+	// UpdateVoiceCorrection sets a correction's kind and reason; nil when
+	// there is no such id.
+	UpdateVoiceCorrection(ctx context.Context, id, kind, reason string) (*domain.VoiceCorrection, error)
+	// DeleteVoiceCorrections deletes what a filter selects (Kind and Limit
+	// are ignored) and returns how many.
+	DeleteVoiceCorrections(ctx context.Context, f domain.VoiceFilter) (int, error)
 }
 
 // PolicyRecord describes a policy change for SavePolicy.

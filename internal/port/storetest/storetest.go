@@ -31,6 +31,7 @@ func Run(t *testing.T, f port.StoreFactory) {
 	t.Run("GuessMarks", func(t *testing.T) { guessMarks(t, f) })
 	t.Run("StyleObserved", func(t *testing.T) { styleObserved(t, f) })
 	t.Run("StyleExamples", func(t *testing.T) { styleExamples(t, f) })
+	t.Run("VoiceCorrections", func(t *testing.T) { voiceCorrections(t, f) })
 	t.Run("PolicyHistory", func(t *testing.T) { policyHistory(t, f) })
 }
 
@@ -690,5 +691,70 @@ func policyHistory(t *testing.T, f port.StoreFactory) {
 	}
 	if got, _ := s.GetPolicyVersion(ctx, pv.ID); got == nil || got.Consent != pv.Consent {
 		t.Fatalf("get %+v", got)
+	}
+}
+
+// voiceCorrections: ids, newest first, filters, update, delete, and at most
+// domain.MaxVoicePerTarget kept per contact or group.
+func voiceCorrections(t *testing.T, f port.StoreFactory) {
+	ctx := context.Background()
+	s := migrated(t, f)
+	add := func(v domain.VoiceCorrection) *domain.VoiceCorrection {
+		t.Helper()
+		v.CreatedAt = "2026-12-11T00:00:00Z"
+		if v.Kind == "" {
+			v.Kind = "voice"
+		}
+		if v.Source == "" {
+			v.Source = "chat"
+		}
+		out, err := s.AddVoiceCorrection(ctx, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	a := add(domain.VoiceCorrection{Contact: "c_li", Original: "您好，李工", Text: "老李", Reason: "too_formal", Via: "chat", Said: "别这么客气"})
+	if a.ID != "vc_0001" {
+		t.Fatalf("id %s", a.ID)
+	}
+	add(domain.VoiceCorrection{Contact: "c_li", Original: "100 元", Text: "120 元", Kind: "content", Reason: "content"})
+	add(domain.VoiceCorrection{Group: "g_pay", Original: "各位好", Text: "大家好"})
+	l, _ := s.ListVoiceCorrections(ctx, domain.VoiceFilter{Contact: "c_li"})
+	if len(l) != 2 || l[0].ID != "vc_0002" || l[1].Said != "别这么客气" {
+		t.Fatalf("list: %+v", l)
+	}
+	if l, _ := s.ListVoiceCorrections(ctx, domain.VoiceFilter{Contact: "c_li", Kind: "voice"}); len(l) != 1 {
+		t.Fatalf("kind: %+v", l)
+	}
+	if l, _ := s.ListVoiceCorrections(ctx, domain.VoiceFilter{Group: "g_pay"}); len(l) != 1 || l[0].Group != "g_pay" {
+		t.Fatalf("group: %+v", l)
+	}
+	if l, _ := s.ListVoiceCorrections(ctx, domain.VoiceFilter{Limit: 2}); len(l) != 2 {
+		t.Fatalf("limit: %+v", l)
+	}
+	u, err := s.UpdateVoiceCorrection(ctx, "vc_0001", "content", "content")
+	if err != nil || u == nil || u.Kind != "content" || u.Reason != "content" {
+		t.Fatalf("update: %+v %v", u, err)
+	}
+	if u, err := s.UpdateVoiceCorrection(ctx, "vc_0099", "voice", ""); err != nil || u != nil {
+		t.Fatalf("update missing: %+v %v", u, err)
+	}
+	if n, _ := s.DeleteVoiceCorrections(ctx, domain.VoiceFilter{ID: "vc_0001"}); n != 1 {
+		t.Fatalf("delete one: %d", n)
+	}
+	if n, _ := s.DeleteVoiceCorrections(ctx, domain.VoiceFilter{Contact: "c_li"}); n != 1 {
+		t.Fatalf("delete contact: %d", n)
+	}
+	// Oldest go first past the cap.
+	for i := 0; i < domain.MaxVoicePerTarget+3; i++ {
+		add(domain.VoiceCorrection{Contact: "c_wang", Original: "a", Text: "b"})
+	}
+	l, _ = s.ListVoiceCorrections(ctx, domain.VoiceFilter{Contact: "c_wang"})
+	if len(l) != domain.MaxVoicePerTarget || l[len(l)-1].ID != "vc_0007" {
+		t.Fatalf("cap: %d, oldest %s", len(l), l[len(l)-1].ID)
+	}
+	if n, _ := s.DeleteVoiceCorrections(ctx, domain.VoiceFilter{}); n != domain.MaxVoicePerTarget+1 {
+		t.Fatalf("delete all: %d", n)
 	}
 }

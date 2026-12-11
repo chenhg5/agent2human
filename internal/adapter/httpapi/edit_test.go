@@ -26,6 +26,10 @@ func TestEditRoutesNeedSessionAndOrigin(t *testing.T) {
 		{"PATCH", "/api/layers/global/knobs", `{"formality":3}`},
 		{"POST", "/api/people/c_li/rules/boss_no_emoji/off", ""},
 		{"DELETE", "/api/people/c_li/rules/boss_no_emoji/off", ""},
+		{"POST", "/api/voice", `{"to":"c_li","original":"a","text":"b"}`},
+		{"PATCH", "/api/voice/vc_0001", `{"kind":"content"}`},
+		{"DELETE", "/api/voice/vc_0001", ""},
+		{"DELETE", "/api/voice?contact=c_li&confirm=1", ""},
 		{"POST", "/api/tags", `{"name":"x"}`},
 		{"PATCH", "/api/tags/后端", `{"name":"y"}`},
 		{"DELETE", "/api/tags/后端", ""},
@@ -745,5 +749,41 @@ func TestMetaRoute(t *testing.T) {
 	_, body = do(t, c, "GET", base+"/api/meta", "", "", "", 200)
 	if !strings.Contains(body, `"latest":"v0.8.0"`) || !strings.Contains(body, `"update_available":true`) || !strings.Contains(body, `"highlights":"Self-update."`) {
 		t.Fatalf("meta: %s", body)
+	}
+}
+
+// Voice corrections over HTTP: recorded as made on the web, changed,
+// removed one by one or all of a person's with confirm.
+func TestVoiceRoutes(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	_, body := do(t, c, "POST", base+"/api/voice", base, "", `{"to":"c_li","original":"李工，您好，文档发您了","text":"老李，文档发你了","reason":"too_formal"}`, 200)
+	var res struct {
+		Correction struct{ ID, Via, Source, Kind string }
+	}
+	if err := json.Unmarshal([]byte(body), &res); err != nil || res.Correction.Via != "web" || res.Correction.Source != "chat" || res.Correction.Kind != "voice" {
+		t.Fatalf("post: %s", body)
+	}
+	id := res.Correction.ID
+	do(t, c, "POST", base+"/api/voice", base, "", `{"to":"c_li","original":"价格 100","text":"价格 120","reason":"content"}`, 200)
+	_, body = do(t, c, "GET", base+"/api/voice?contact=c_li", "", "", "", 200)
+	if strings.Count(body, `"id":"vc_`) != 2 {
+		t.Fatalf("list: %s", body)
+	}
+	_, body = do(t, c, "PATCH", base+"/api/voice/"+id, base, "", `{"kind":"content"}`, 200)
+	if !strings.Contains(body, `"kind":"content"`) {
+		t.Fatalf("patch: %s", body)
+	}
+	do(t, c, "DELETE", base+"/api/voice/"+id, base, "", "", 200)
+	do(t, c, "DELETE", base+"/api/voice/"+id, base, "", "", 404)
+	do(t, c, "DELETE", base+"/api/voice?contact=c_li", base, "", "", 400)
+	_, body = do(t, c, "DELETE", base+"/api/voice?contact=c_li&confirm=1", base, "", "", 200)
+	if !strings.Contains(body, `"removed":1`) {
+		t.Fatalf("delete all: %s", body)
+	}
+	_, body = do(t, c, "GET", base+"/api/voice", "", "", "", 200)
+	if strings.TrimSpace(body) != "[]" {
+		t.Fatalf("after delete: %s", body)
 	}
 }

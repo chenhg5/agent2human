@@ -211,6 +211,7 @@ func (s *Service) Approve(id string, text *string, by string) (*ApproveResult, e
 	a.Status, a.DecidedBy, a.DecidedAt = "approved", decider(by), time.Now().UTC().Format(time.RFC3339)
 	a.DecidedVia, a.Said = s.via(), s.said()
 	out := &ApproveResult{}
+	var edited *domain.CheckRecord
 	if text != nil && domain.NormalizeText(*text) != domain.NormalizeText(a.Text) {
 		if strings.TrimSpace(*text) == "" {
 			return nil, Invalid("empty_text", "send the edited text, or approve without text to keep the draft", "the edited text is empty")
@@ -248,11 +249,14 @@ func (s *Service) Approve(id string, text *string, by string) (*ApproveResult, e
 			st.Close()
 		}
 		a.FinalText, a.FinalCheckID = domain.NormalizeText(*text), r.CheckID
+		edited = ck
 	}
 	v, err := s.decide(a)
 	if err != nil {
 		return nil, err
 	}
+	// The user's edit of a ghostwritten draft teaches how they write.
+	s.recordApprovalEdit(a, edited)
 	out.ApprovalView = v
 	return out, nil
 }

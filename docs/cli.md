@@ -266,7 +266,7 @@ Checkers (one file each in `internal/check`, registered by name):
 | `link_domain_allow` | `domains` | links must be https to a listed domain or its subdomain; `http`, `javascript:`, `file:`, `data:` and URLs with a user name or password fail |
 | `commitment_terms` | `terms` (optional) | promise words. The default policies list their own terms (English: definitely, guarantee, I promise, 100%, for sure, no later than, without fail); without terms a built-in Chinese and English list is used. Optional `negations` (locale or language tag → list) exempt a promise word that closely follows a negation in the same clause ("can't guarantee"); see docs/policy.md |
 | `disclosure` | `clearance`, `categories` (`[{id, name, level, terms}]`), optional `recipient`, `via`, `negations`; a rule writes it bare and the brief fills these in | from a rule with this check (the default packs' `no_disclosure_above_clearance`, must), in briefs with withheld sensitivity categories: a term of a category above the clearance blocks the draft; the evidence names the category, its level and whose clearance limits it. A negation close by in the same clause, before or after the term, exempts it ("can't share the salary", "salary details I can't share"); built-in Chinese and English lists unless `negations` is given |
-| `voice_match` | `avg_chars`, `emoji`, `address` (all optional) | added by a2h to ghostwriting briefs as a hint (strength `hint`, never changes the verdict): more than twice the user's average length, emoji from someone who never uses them, a missing form of address |
+| `voice_match` | `avg_chars`, `emoji`, `address`, `replaced` (`A=>B`), `dropped`, `user_avg_chars` (all optional) | added by a2h to ghostwriting briefs as a hint (strength `hint`, never changes the verdict): more than twice the user's average length, emoji from someone who never uses them, a missing form of address; from the user's voice corrections, a form of address they changed, an opening or closing they removed, and more than 1.5 times the length of their own versions |
 | `agent_style` | none | from a rule with this check (the default packs' `as_user_no_agent_style`, should, only when ghostwriting): list markers, headings, numbered items, bold, or stock agent phrases from a Chinese and an English list ("I hope this helps", "Feel free to reach out", and their Chinese counterparts) |
 | `ghostwrite_risk` | optional `scenarios`; `categories` filled in by the brief | from a rule with this check (the default packs' `as_user_high_risk`): never blocks (strength `hint` in briefs); a ghostwritten draft in one of `scenarios`, or one that makes a commitment or touches money, personnel or a sensitivity category, needs approval (gate reasons). Off for `as_user_direct` |
 | `no_agent_denial` | none | from a rule with this check (the default packs' `no_denying_agent`, must), in every identity mode: blocks a draft that denies being an agent or claims to be the user in person ("I'm not a bot", "I'm a real person", "a bot? No", and the Chinese equivalents, also with the denial after the question). Talking about bots, or saying you are the user's agent, passes |
@@ -309,7 +309,23 @@ How the user writes, for ghostwriting. Kept on this machine only; never in polic
 |---|---|
 | `style show [--contact <c>]` | `{contact, name, observed{messages, avg_chars, p90_chars, punctuation, emoji, emoji_common[], openings[], closings[], phrases[], address}, sources{field: contact\|overall}, examples[{id, contact, text, created_at}]}`; observed statistics come from setup |
 | `style example add --text <t> [--contact <c>]` | a sentence the user picked as typical: at most 50 characters (exit 2 `example_too_long`), 10 overall and 5 per contact (exit 5 `too_many_examples`). Supports `--dry-run` |
+| `style example add --file <path> [--contact <c>]` | the user's own sent messages, one per line or JSON `[{contact, text}]`, only with their consent: `{added[], skipped[{line, reason}]}` (reasons `too_long`, `contact_not_found`, `limit`, `empty`); the limits above still hold. Supports `--dry-run` |
 | `style example remove --id <se>` | unknown id: exit 3 `example_not_found`. Supports `--dry-run` |
+
+### Voice corrections
+
+What the agent wrote and how the user would have said it, for writing in their voice. Kept on this machine only: never in policy packs, exports or any outside request. At most 200 per contact or group (the oldest go). See docs/policy.md.
+
+| Command | Notes |
+|---|---|
+| `voice correct --message <ml> --text <t>` | after sending: the message's text is the original (`source: after_send`); a message with several recipients or logged without text is refused (exit 2, exit 5) |
+| `voice correct --to <c> --original <o> --text <t>` | from the conversation (`source: chat`). Both take `--reason too_formal\|too_long\|too_short\|not_me\|address\|wording\|content\|other`, `--note`, `--kind voice\|content` (default: content for reason content, voice otherwise), `--scenario`, `--channel`, `--via`, `--said`, `--dry-run`. `{changed, changes[], correction{id, contact\|group, message_id, approval_id, original, text, reason, note, kind, source, via, said, created_at}}` |
+| `voice list [--contact <c>] [--kind voice\|content] [--limit n]` | newest first |
+| `voice update --id <vc> [--kind ...] [--reason ...]` | a new reason sets its kind unless `--kind` is given; unknown id: exit 3 `correction_not_found` |
+| `voice remove --id <vc>`, `--contact <c> --all --yes`, `--all --yes` | removing more than one without `--yes` is exit 2 `confirmation_required`; `{removed}` |
+| `voice suggest [--contact <c>]` | rules proposed from habits seen three times or more: `[{text, kind, scope, evidence[], count, pattern}]`. Nothing is written; add one with `rule add --via chat --said` after the user agrees |
+
+Edits the user makes while approving a ghostwritten draft (`approval approve --text-file`) are recorded on their own (`source: approval_edit`). A ghostwriting brief for one recipient carries `voice.corrections`: that recipient's latest five voice corrections within about 1500 characters.
 
 ### Message log
 

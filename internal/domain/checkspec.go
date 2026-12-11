@@ -52,7 +52,10 @@ var CheckTypes = map[string]map[string]string{
 	"ghostwrite_risk": {"scenarios": "strings?", "categories": "categories?"},
 	// voice_match is added by a2h to ghostwriting (as_user) briefs as a
 	// hint that never changes the verdict.
-	"voice_match": {"avg_chars": "int?", "emoji": "text?", "address": "text?"},
+	// The user's corrections add replaced ("A=>B": they changed A into B),
+	// dropped (openings or closings they removed) and user_avg_chars (the
+	// average length of their own, much shorter versions).
+	"voice_match": {"avg_chars": "int?", "emoji": "text?", "address": "text?", "replaced": "strings?", "dropped": "strings?", "user_avg_chars": "int?"},
 }
 
 // CheckTypeNames returns the checker names, sorted.

@@ -495,6 +495,16 @@ Some people skip messages that look written by an agent. For them the agent can 
 
 A ghostwriting brief has a `voice` section: average and 90th-percentile length, punctuation, emoji, openings, closings, phrases, how the user addresses this person, and the user's example sentences, the ones for this person first, then the overall ones, each with its source (`contact:<id>` or `overall`). The statistics come from setup (`style_observed`), the examples from `a2h style example add [--contact <c>]`; neither is in policy packs. The draft check adds a `voice_match` hint (strength `hint`): more than twice the user's average length, emoji from someone who never uses them, or another form of address. A hint never changes the verdict.
 
+**Voice corrections.** a2h also keeps pairs of "what the agent wrote" and "what the user would say" (`vc_0001`, local database only: never in policy packs or exports, never in a request to a judge or anywhere else; at most 200 per contact or group, oldest dropped). Each has the contact or group, an optional message (`ml_`) and approval (`ap_`), scenario and channel, `original`, `text`, a `reason` (`too_formal`, `too_long`, `too_short`, `not_me`, `address`, `wording`, `content`, `other`), a `note`, a `kind` (`content` when the reason is content: the facts were wrong; `voice` otherwise), a `source` and where the user said it (`via`, `said`). They come from:
+
+- `approval_edit`: the user edits a draft before approving it and the recipient is set to `as_user` or `as_user_direct` (recorded on its own; a draft signed by the agent is not);
+- `after_send`: `a2h voice correct --message ml_... --text "..."` (the message's text is the original);
+- `chat`: `a2h voice correct --to <c> --original "..." --text "..."`, from the conversation.
+
+The user's actually sent messages can also become example sentences: `a2h style example add --file` (one per line, or JSON `[{contact, text}]`), only with their consent.
+
+A ghostwriting brief for one person (or one chat) adds `voice.corrections`: that recipient's latest five `voice` corrections (`{original, text, reason, note, when}`), fewer when they would pass about 1500 characters; never other people's, never `content` ones. Habits that show in two corrections or more become `voice_match` hints (`replaced`, `dropped`, `user_avg_chars`): a form of address the user changed ("you changed A to B before"), an opening or closing they removed, and a draft more than 1.5 times the length of the user's own versions when those average 30% shorter than the agent's. `a2h voice suggest` proposes rules from habits seen three times or more (`{text, kind: should, scope, evidence, count}`); a2h only proposes, and the agent adds one with `rule add --via chat --said` after the user agrees.
+
 What a platform can render is a2h's own default, not a setting: Feishu (lark) supports cards, collapsible sections, Markdown and footers; Slack supports Markdown and footers and places layered details in a thread; email is Markdown-capable; every other platform gets plain text.
 
 ## Format versions

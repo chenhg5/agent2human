@@ -29,7 +29,7 @@ func (s *Service) Brief(to []string, scenario, channel string) (*resolve.Brief, 
 		return nil, Internal(err, "")
 	}
 	in := resolve.Input{To: to, Scenario: scenario, Channel: channel, Guessed: map[string]map[string]string{}}
-	in.Voice = loadVoice(ctx, st, to)
+	in.Voice = loadVoice(ctx, st, p, to)
 	if marks, err := st.GuessMarks(ctx); err == nil {
 		for _, m := range marks {
 			if m.Kind == "contact" {
@@ -121,7 +121,7 @@ func CompactBrief(b *resolve.Brief) *resolve.CompactBrief { return resolve.Compa
 
 // loadVoice reads how the user writes, for ghostwriting briefs. Errors
 // leave it out: the brief then has an empty voice section.
-func loadVoice(ctx context.Context, st port.Store, to []string) *resolve.VoiceInput {
+func loadVoice(ctx context.Context, st port.Store, p *domain.Policy, to []string) *resolve.VoiceInput {
 	v := &resolve.VoiceInput{PerContact: map[string]*domain.UserStyle{}}
 	v.Overall, _ = st.StyleObserved(ctx, "")
 	for _, id := range to {
@@ -130,5 +130,19 @@ func loadVoice(ctx context.Context, st port.Store, to []string) *resolve.VoiceIn
 		}
 	}
 	v.Examples, _ = st.StyleExamples(ctx)
+	// The user's rewrites for the one recipient (a person or a chat);
+	// never other people's.
+	if len(to) == 1 {
+		f := domain.VoiceFilter{Kind: "voice"}
+		switch {
+		case p.Contact(to[0]) != nil:
+			f.Contact = to[0]
+		case p.Group(to[0]) != nil:
+			f.Group = to[0]
+		}
+		if f.Contact != "" || f.Group != "" {
+			v.Corrections, _ = st.ListVoiceCorrections(ctx, f)
+		}
+	}
 	return v
 }

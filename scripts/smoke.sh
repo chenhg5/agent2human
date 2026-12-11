@@ -1,7 +1,7 @@
 #!/bin/sh
 # Smoke test of a built a2h: init, the background workbench (started
-# detached, reused, signed into, stopped), a decision trail, the digest
-# and installing skills.
+# detached, reused, signed into, stopped), a decision trail, the digest,
+# a voice correction from an edited approval, and installing skills.
 # Usage: scripts/smoke.sh [path/to/a2h]   (make smoke builds it first)
 set -eu
 A2H=${1:-bin/a2h}
@@ -47,6 +47,30 @@ fi
 "$A2H" rule off --id no_insults --for c_li --yes --via chat --said "ok" >/dev/null || fail "rule off"
 "$A2H" policy history --limit 1 --format json | grep -q '"via": "chat"' || fail "policy history"
 "$A2H" digest --no-link --format text | grep -q . || fail "digest"
+
+# Writing in the user's voice: the user edits a ghostwritten draft before
+# approving it; the edit is kept as a voice correction and the next brief
+# for that person shows it. The judge is a tiny script that says yes.
+judge=$A2H_HOME/judge.sh
+cat > "$judge" <<'JUDGE'
+#!/bin/sh
+ids=$(tr -d '\n' | grep -o '"id": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')
+printf '{"answers":['; sep=
+for i in $ids; do printf '%s{"rule_id":"%s","ok":true,"quote":"","reason":"fine"}' "$sep" "$i"; sep=,; done
+printf ']}\n'
+JUDGE
+"$A2H" judge set --type command --command "sh $judge" >/dev/null || fail "judge set"
+"$A2H" contact update --id c_li --identity-mode as_user --yes >/dev/null || fail "as_user"
+printf '{"text": "李工，您好，项目要延期两天，测试环境出了故障，辛苦了。"}' > "$A2H_HOME/d.json"
+check=$("$A2H" draft check --to c_li --scenario bad_news --file "$A2H_HOME/d.json" --format json) || true
+ck=$(echo "$check" | sed -n 's/^  "check_id": "\(ck_[0-9]*\)".*/\1/p')
+[ -n "$ck" ] || fail "draft check: $check"
+ap=$("$A2H" approval request --check-id "$ck" --format json | sed -n 's/^  "id": "\(ap_[0-9]*\)".*/\1/p')
+[ -n "$ap" ] || fail "approval request"
+printf '李工，项目延期两天，测试环境出故障了。' > "$A2H_HOME/e.txt"
+"$A2H" approval approve --id "$ap" --text-file "$A2H_HOME/e.txt" --via chat --said "这样写" >/dev/null || fail "approve with an edit"
+"$A2H" voice list --contact c_li --format json | grep -q '"source": "approval_edit"' || fail "voice list"
+"$A2H" brief get --to c_li --scenario ask_info --format json | grep -q '测试环境出故障了' || fail "brief corrections"
 
 # Skills install from the binary and are recorded for updates; with the
 # check off, version reports no update.

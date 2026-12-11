@@ -16,6 +16,9 @@ func init() { Checkers.Register("voice_match", voiceMatch{}) }
 // briefs as a hint: it never changes the verdict.
 type voiceMatch struct{}
 
+// clauseEnd is trimmed before looking for a closing the user dropped.
+const clauseEnd = "，,。.!！?？～~ \n"
+
 func (voiceMatch) Name() string { return "voice_match" }
 
 func (voiceMatch) Check(in port.CheckInput) port.CheckResult {
@@ -66,6 +69,41 @@ func (voiceMatch) Check(in port.CheckInput) port.CheckResult {
 		e.Note = domain.Msg("voice.address_note", addr)
 		ev = append(ev, e)
 		notes = append(notes, "address")
+	}
+	// Habits from the user's corrections.
+	for _, pair := range stringsParam(in.Params, "replaced") {
+		from, to, ok := strings.Cut(pair, "=>")
+		if !ok || from == "" {
+			continue
+		}
+		if i := strings.Index(in.Text, from); i >= 0 && (to == "" || !strings.Contains(in.Text, to)) {
+			e := evidenceAt(in.Text, i, i+len(from))
+			e.Note = domain.Msg("voice.replaced_note", from, to)
+			ev = append(ev, e)
+		}
+	}
+	for _, d := range stringsParam(in.Params, "dropped") {
+		if d == "" {
+			continue
+		}
+		i := strings.Index(in.Text, d)
+		if i < 0 || !(strings.HasPrefix(text, d) || strings.HasSuffix(strings.TrimRight(text, clauseEnd), d)) {
+			continue
+		}
+		e := evidenceAt(in.Text, i, i+len(d))
+		e.Note = domain.Msg("voice.dropped_note", d)
+		ev = append(ev, e)
+	}
+	if ua := intParam(in.Params, "user_avg_chars"); ua > 0 {
+		n := utf8.RuneCountInString(strings.ReplaceAll(strings.ReplaceAll(text, "\n", ""), "\r", ""))
+		if n*2 > ua*3 {
+			e := evidenceAt(in.Text, 0, len(in.Text))
+			if r := []rune(e.Snippet); len(r) > 20 {
+				e.Snippet = string(r[:20]) + "…"
+			}
+			e.Note = domain.Msg("voice.shorter_note", n, ua)
+			ev = append(ev, e)
+		}
 	}
 	if len(ev) == 0 {
 		return port.CheckResult{Pass: true}

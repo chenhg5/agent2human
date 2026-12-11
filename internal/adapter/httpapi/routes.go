@@ -178,6 +178,55 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		v, err := svc.StyleExampleRemove(r.PathValue("id"), false)
 		respond(w, r, v, err)
 	})
+	mux.HandleFunc("GET /api/voice", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		limit, _ := strconv.Atoi(q.Get("limit"))
+		v, err := svc.ListVoice(q.Get("contact"), q.Get("kind"), limit)
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/voice", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Message  string `json:"message"`
+			To       string `json:"to"`
+			Original string `json:"original"`
+			Text     string `json:"text"`
+			Reason   string `json:"reason"`
+			Note     string `json:"note"`
+			Kind     string `json:"kind"`
+			Scenario string `json:"scenario"`
+			Channel  string `json:"channel"`
+		}
+		if !readJSON(w, r, &in, "Send a JSON object with text and either message, or to and original.") {
+			return
+		}
+		v, err := svc.CorrectVoice(app.VoiceCorrectInput{Message: in.Message, To: in.To, Original: in.Original, Text: in.Text,
+			Reason: in.Reason, Note: in.Note, Kind: in.Kind, Scenario: in.Scenario, Channel: in.Channel}, dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("PATCH /api/voice/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Kind   *string `json:"kind"`
+			Reason *string `json:"reason"`
+		}
+		if !readJSON(w, r, &in, "Send a JSON object with kind and/or reason.") {
+			return
+		}
+		v, err := svc.UpdateVoice(r.PathValue("id"), in.Kind, in.Reason, dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("DELETE /api/voice/{id}", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.RemoveVoice(r.PathValue("id"), "", false, false, dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("DELETE /api/voice", func(w http.ResponseWriter, r *http.Request) {
+		to := r.URL.Query().Get("contact")
+		if to == "" {
+			respond(w, r, nil, app.Invalid("missing_contact", "pass ?contact=<id>&confirm=1", "say whose corrections to remove"))
+			return
+		}
+		v, err := svc.RemoveVoice("", to, true, flag(r, "confirm"), dryRun(r))
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("POST /api/draft/render", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			CheckID string `json:"check_id"`

@@ -226,6 +226,21 @@ Writing as your human (`brief.format.identity` is `as_user` or `as_user_direct`)
 - Record ghostwritten messages with `message log add` as usual; a check made while ghostwriting carries its
   identity into the record.
 
+Learning how your human says things:
+
+- Before writing in their voice, read `brief.voice.corrections`: their latest rewrites of what an agent wrote to
+  this person (`original` → `text`, with `reason` and `note`). Write the way they went.
+- When they say "that's not how I'd say it", or give their own wording, record it:
+  `a2h voice correct --message ml_... --text "<their version>" --reason <too_formal|too_long|...> --via chat --said "<their words>"`
+  (or `--to <c> --original "<what you wrote>"` when nothing was logged). Tell apart a voice problem (how it is
+  said) from a content problem (the facts were wrong: `--reason content`, and fix the fact or add a rule).
+  Edits they make while approving a ghostwritten draft are recorded on their own.
+- Now and then (for example with the weekly digest) run `a2h voice suggest`. For each proposal, ask your human in
+  one sentence; only after a yes add it with `a2h rule add --scope <scope> --kind should --text "<text>" --via chat
+  --said "<their words>"`. Ask before writing any habit into their style, too.
+- Never import their chat history on your own. `a2h style example add --file` takes messages they actually sent,
+  only after they agree to it.
+
 ## Decisions in the conversation, links and the weekly look back
 
 Your human does not need to open the workbench to get things done: they can decide in the conversation with you.
