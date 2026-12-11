@@ -100,7 +100,7 @@ Jev answers yes/no with a probability `p` that the draft meets the rule:
 
 Errors leave the check `unjudged` with every item for the subagent, after one attempt: 401 (the key was rejected), 429 (rate limited) and 529 (overloaded) are not retried; 400 and 422 report TypeSafe's detail, shortened and with the key removed. The key is read from the environment when a check runs and never appears in output, records, errors or logs.
 
-Cost: input tokens at USD 0.042 per million, output free; a check of ten items sends a few thousand tokens, a small fraction of a cent. Calls took 0.13 seconds on average and 0.3 at most in our tests.
+Cost and speed, measured in December 2026 with `jev-1.14.0` on the 15 drafts of `examples/judge-eval`: about 49,000 input and 9,000 output tokens in all, about 3,300 input tokens per check (around ten items). At USD 0.042 per million input tokens, with output free, that is about USD 0.00014 a check, or about USD 1.40 for ten thousand checks. Calls took 94 ms on average and 258 ms at most.
 
 ## Measuring a judge: `a2h judge eval`
 

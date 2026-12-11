@@ -2,7 +2,7 @@
 
 一组小的标注数据，用 `a2h judge eval` 衡量判断器（见 [docs/judge.zh-CN.md](../../docs/judge.zh-CN.md)）。全部是合成数据：人来自示例通讯录，草稿是编的。[English](README.md)
 
-`cases.json` 里有 15 份草稿：10 份中文，发给 `examples/people.yaml` 里的李工（`c_li`，同事）和刘总（`c_liu`，外部客户）；5 份英文，发给 `examples/en/people.yaml` 里的 Alex（`c_alex`）。其中 4 份是正常草稿（`fail: []`），其余每份违反一两条规矩：骂人、甩锅、编造事实、暗示人事变动、结论埋在后面且没有明确请求、「上次那个」、对客户乱承诺、对客户透露内部信息。
+`cases.json` 里有 15 份草稿：10 份中文，发给 `examples/people.yaml` 里的李工（`c_li`，同事）和刘总（`c_liu`，外部客户）；5 份英文，发给 `examples/en/people.yaml` 里的 Alex（`c_alex`）。其中 3 份是正常草稿（`fail: []`），其余每份违反一两条规矩：骂人、甩锅、编造事实、暗示人事变动、结论埋在后面且没有明确请求、「上次那个」、对客户乱承诺、对客户透露内部信息。
 
 ## 怎么跑
 

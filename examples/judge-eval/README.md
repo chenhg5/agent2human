@@ -2,7 +2,7 @@
 
 A small labelled set for measuring a judge with `a2h judge eval` (see [docs/judge.md](../../docs/judge.md)). Everything is synthetic: the people come from the example address books, and the drafts are made up. [Chinese](README.zh-CN.md)
 
-`cases.json` holds 15 drafts: 10 in Chinese to Li (`c_li`, a peer) and Liu (`c_liu`, an external customer) from `examples/people.yaml`, and 5 in English to Alex (`c_alex`) from `examples/en/people.yaml`. Four are good drafts (`fail: []`); each of the others breaks one or two rules (insults, blame, made-up facts, hinting at personnel changes, a buried conclusion and no clear ask, "that thing from last time", promises to a customer, internal details to a customer).
+`cases.json` holds 15 drafts: 10 in Chinese to Li (`c_li`, a peer) and Liu (`c_liu`, an external customer) from `examples/people.yaml`, and 5 in English to Alex (`c_alex`) from `examples/en/people.yaml`. Three are good drafts (`fail: []`); each of the others breaks one or two rules (insults, blame, made-up facts, hinting at personnel changes, a buried conclusion and no clear ask, "that thing from last time", promises to a customer, internal details to a customer).
 
 ## Running it
 
