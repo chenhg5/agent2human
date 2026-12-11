@@ -1,6 +1,6 @@
 // v0.5 endpoints (docs/api.md): rules, a person's rules, scopes, tags, contact and group writes.
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { api, type Contact, type Group, type Role } from "../api"
+import { api, RequestError, type Contact, type Group, type Role, type SetupView } from "../api"
 
 export type Layer = "global" | "locale" | "role" | "familiarity" | "attr" | "tag" | "group" | "contact" | "a2h" | "scenario" | "channel"
 export type Source = { layer: Layer; id: string; scope: string; name: string }
@@ -37,4 +37,12 @@ export function useRefresh() {
 /** Sends a write; with dryRun the server answers without saving. */
 export function write<T>(path: string, method: "POST" | "PATCH" | "PUT" | "DELETE", body?: unknown, dryRun = false) {
   return api<T>(dryRun ? `${path}${path.includes("?") ? "&" : "?"}dry_run=1` : path, undefined, body, method)
+}
+
+/** The guided-setup session, or null when there is none (the API answers 404 then). Fetched once per page load. */
+export function useSetup() {
+  return useQuery({
+    queryKey: ["setup"], retry: false, staleTime: 60_000, refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => api<SetupView>("setup", signal).catch((e) => { if (e instanceof RequestError && e.code === "not_found") return null; throw e }),
+  })
 }

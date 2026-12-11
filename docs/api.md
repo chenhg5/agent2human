@@ -163,7 +163,7 @@ CLI: `a2h brief get --to c_zhang --scenario bad_news --plain`.
 
 ## Checking a draft
 
-`POST /api/draft/check` with `{to, scenario?, channel?, draft, record?, brief?}`. The answer is the CLI's `draft check` output (docs/cli.md):
+`POST /api/draft/check` with `{to, scenario?, channel?, draft, record?, brief?, judge?}`. `"judge": false` answers at once with the hard rules only (`judge_error.code` `judge_deferred`); the workbench sends it first, shows that answer, and asks again with the judge. The answer is the CLI's `draft check` output (docs/cli.md):
 
 ```json
 {
@@ -183,8 +183,12 @@ CLI: `a2h brief get --to c_zhang --scenario bad_news --plain`.
 
 - `verdict`: `ok` (good to send), `revise` (revise first), `blocked` (don't send), `unjudged` (no rule broken; tone and judgment not judged yet). Only `ok` means everything was checked and passed. The workbench shows `unjudged` as "the rules pass, tone not checked yet", never as "good to send".
 - `judge[].status`: `pass`, `fail` or `not_judged`; a judged item adds `answer: {ok, quote, reason}`.
-- `judged_by`: `model:<id>`, `decision:<id>`, `command:<name>` or `none`. `judge_error` explains `none`: `judge_not_configured`, `judge_key_missing`, `judge_timeout`, `judge_failed`, `judge_bad_answer`, `skipped_blocked`.
+- `judged_by`: `model:<id>`, `decision:<id>`, `command:<name>` or `none`. `judge_error` explains `none`: `judge_not_configured`, `judge_key_missing`, `judge_timeout`, `judge_failed`, `judge_bad_answer`, `skipped_blocked`, `judge_deferred`.
 - The check waits for the judge at most its timeout (8 seconds by default) and never retries.
+
+## Message log
+
+`GET /api/messages` and `GET /api/messages/{id}` are unchanged, except that the detail adds `judged_by` (who judged tone for the linked check: `model:<id>`, `decision:<id>`, `command:<name>`, `subagent`, `agent_self` or `none`; absent without a check).
 
 ## Judge (settings)
 

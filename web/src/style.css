@@ -312,7 +312,7 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .timeline li::before { content: ""; position: absolute; left: -15px; bottom: 17px; width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
 .timeline h2 { margin: 12px 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .timeline li:first-child h2 { margin-top: 0; }
-.record-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: start; gap: 8px; width: 100%; padding: 9px 10px; text-align: left; border: 1px solid transparent; border-radius: var(--radius-control); }
+.record-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; width: 100%; padding: 9px 10px; text-align: left; border: 1px solid transparent; border-radius: var(--radius-control); }
 .record-row:hover { background: var(--surface-2); }
 .record-row[aria-current="true"] { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow); }
 .record-row time, .record-row > svg, .record-meta { color: var(--secondary); font-size: 12px; }
@@ -598,9 +598,10 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .judged-by { display: inline-flex; align-items: center; padding: 0 6px; border-radius: 5px; font-size: 11.5px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
 .judged-by.subagent { background: var(--surface-2); color: var(--text); border: 1px solid var(--line-strong); }
 .judged-by.agent_self { background: transparent; color: var(--muted); border: 1px dashed var(--line-strong); }
-.judged-by.none { background: transparent; color: var(--muted); }
+.judged-by.none { background: transparent; color: var(--muted); padding: 0; font-size: inherit; }
 .status-chip .judged-by { background: transparent; padding: 0; color: inherit; }
-.judge-kinds { display: flex; flex-wrap: wrap; margin: 2px 14px 0; }
+.field-stack { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.field-stack > input:not(.short-input) { justify-self: stretch; }
 .edit-field input.short-input { width: 6em; }
 .edit-field input.mono { font-family: "SF Mono", ui-monospace, monospace; font-size: 12.5px; }
 .settings-page .theme-switch, .settings-page .language-trigger { justify-self: start; }

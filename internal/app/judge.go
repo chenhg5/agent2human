@@ -221,7 +221,7 @@ func (s *Service) setMeta(key, value string) error {
 
 // JudgeError says why the semantic items were not judged.
 type JudgeError struct {
-	Code    string `json:"code"` // judge_not_configured | judge_key_missing | judge_timeout | judge_failed | judge_bad_answer | skipped_blocked
+	Code    string `json:"code"` // judge_not_configured | judge_key_missing | judge_timeout | judge_failed | judge_bad_answer | skipped_blocked | judge_deferred
 	Message string `json:"message"`
 	Detail  string `json:"detail,omitempty"` // the variable name, the timeout, or what went wrong (not translated)
 }

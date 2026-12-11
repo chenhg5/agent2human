@@ -162,6 +162,9 @@ type DraftCheckInput struct {
 	File     string // for messages and the next command
 	Record   bool   // keep a check record (text hash, verdict, gate) and return its check_id
 	Brief    string // etag of the brief the agent wrote from (optional)
+	// SkipJudge answers at once with the hard rules only (judge_deferred):
+	// the workbench asks again with the judge and shows the first answer meanwhile.
+	SkipJudge bool
 }
 
 // DraftCheck resolves the brief for the recipients and scenario, renders
@@ -283,6 +286,8 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	if len(req.Questions) > 0 {
 		if hard == check.Blocked {
 			r.JudgeError = &JudgeError{Code: "skipped_blocked"}
+		} else if in.SkipJudge {
+			r.JudgeError = &JudgeError{Code: "judge_deferred"}
 		} else {
 			j, err := s.judgeSettings()
 			if err != nil {

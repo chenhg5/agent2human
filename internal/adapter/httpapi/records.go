@@ -67,9 +67,11 @@ func getMessage(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 		CheckID       string  `json:"check_id,omitempty"`
 		Verdict       string  `json:"verdict,omitempty"`
 		PolicyVersion string  `json:"policy_version,omitempty"`
+		JudgedBy      string  `json:"judged_by,omitempty"` // who judged tone for the linked check
 	}{
 		messageSummary: summarizeMessage(*record),
 		Text:           record.Text, CheckID: record.CheckID, Verdict: record.Verdict, PolicyVersion: record.PolicyVersion,
+		JudgedBy: svc.MessageJudgedBy(record),
 	}
 	respond(w, r, out, nil)
 }

@@ -244,6 +244,7 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 		Draft    json.RawMessage `json:"draft"`
 		Record   bool            `json:"record"` // opt in to saving a check for draft render
 		Brief    string          `json:"brief"`  // brief_etag the draft was written from
+		Judge    *bool           `json:"judge"`  // false: hard rules only, at once (judge_deferred)
 	}
 	if !readDraftJSON(w, r, &in) {
 		return
@@ -254,7 +255,8 @@ func checkDraft(w http.ResponseWriter, r *http.Request, svc *app.Service) {
 		respond(w, r, nil, err)
 		return
 	}
-	report, err := svc.DraftCheck(app.DraftCheckInput{To: in.To, Scenario: in.Scenario, Channel: in.Channel, Draft: in.Draft, File: "draft.json", Brief: in.Brief, Record: in.Record})
+	report, err := svc.DraftCheck(app.DraftCheckInput{To: in.To, Scenario: in.Scenario, Channel: in.Channel, Draft: in.Draft, File: "draft.json", Brief: in.Brief, Record: in.Record,
+		SkipJudge: in.Judge != nil && !*in.Judge})
 	respond(w, r, report, err)
 }
 

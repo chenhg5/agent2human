@@ -11,17 +11,12 @@ import { ErrorNotice, type Catalog } from "../components/common"
 import { ContactEditor } from "../components/contact-edit"
 import { fieldLabel } from "../components/accounts"
 import { Modal } from "./manage"
-import { AllRulesLive, RuleDialog, ScopeRules } from "./rules-live"
-import { useContacts, useGroups, useRoles, useTags, useRefresh, write, type PersonRef } from "./live"
-import * as mock from "./data"
+import { AllRulesLive, ScopeRules } from "./rules-live"
+import { useContacts, useGroups, useRoles, useTags, useRefresh, useSetup, write } from "./live"
+import { KeepInMindLive, TryMessageLive, useJudge } from "./check-live"
 
-type Say = ReturnType<typeof useStrings>["phrasing"]
-const levels = ["public", "internal", "confidential", "restricted"] as const
 
-export function PeopleLive({ lang, current, onSelect, platforms, keepInMind, tryMessage }: {
-  lang: mock.Lang; current: string; onSelect: (id: string) => void; platforms: Platform[]
-  keepInMind: (id: string, name: string) => React.ReactNode; tryMessage: (name: string) => React.ReactNode
-}) {
+export function PeopleLive({ current, onSelect, platforms }: { current: string; onSelect: (id: string) => void; platforms: Platform[] }) {
   const { phrasing } = useStrings()
   const contacts = useContacts(), groups = useGroups(), roles = useRoles(), tags = useTags()
   const [query, setQuery] = useState("")
@@ -78,7 +73,7 @@ export function PeopleLive({ lang, current, onSelect, platforms, keepInMind, try
         {!people.length && !chats.length && <p className="muted px-3 py-4">{phrasing("Nobody matches.", "没有符合的人。")}</p>}
       </div>
     </div>
-    {active ? <PersonLive key={active.id} lang={lang} contact={active} catalog={catalog} platforms={platforms} keepInMind={keepInMind} tryMessage={tryMessage} onGone={() => onSelect("")} />
+    {active ? <PersonLive key={active.id} contact={active} catalog={catalog} platforms={platforms} onGone={() => onSelect("")} />
       : activeGroup ? <GroupLive key={activeGroup.id} group={activeGroup} catalog={catalog} onPerson={onSelect} />
       : <p className="content-state muted">{phrasing("No contacts yet. Add one, or ask the agent to run setup.", "还没有联系人。新建一个，或者让 agent 做一次 setup。")}</p>}
     {creating && <NewContactLive roles={catalog.roles} platforms={platforms} onClose={(id) => { setCreating(false); if (id) onSelect(id) }} />}
@@ -89,7 +84,7 @@ export function PeopleLive({ lang, current, onSelect, platforms, keepInMind, try
 function SetupBanner() {
   const { phrasing } = useStrings()
   const refresh = useRefresh()
-  const setup = useQuery({ queryKey: ["setup"], queryFn: ({ signal }) => api<SetupView>("setup", signal), retry: false })
+  const setup = useSetup()
   const [error, setError] = useState<unknown>()
   const [justConfirmed, setJustConfirmed] = useState(false)
   const view = setup.data
@@ -127,14 +122,13 @@ function BatchLive({ ids, roles, tags, onDone }: { ids: string[]; roles: Catalog
   </div>
 }
 
-function PersonLive({ lang, contact, catalog, platforms, keepInMind, tryMessage, onGone }: {
-  lang: mock.Lang; contact: Contact; catalog: Catalog; platforms: Platform[]
-  keepInMind: (id: string, name: string) => React.ReactNode; tryMessage: (name: string) => React.ReactNode; onGone: () => void
-}) {
+function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact; catalog: Catalog; platforms: Platform[]; onGone: () => void }) {
   const { phrasing, t } = useStrings()
   const client = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [about, setAbout] = useState("")
+  const judge = useJudge()
   const roleName = (id?: string) => catalog.roles.find((r) => r.id === id)?.name ?? id ?? ""
   const guessed = contact.guessed ?? {}
   const signed = (contact.knobs?.identity as { mode?: string } | undefined)?.mode === "as_user"
@@ -158,16 +152,16 @@ function PersonLive({ lang, contact, catalog, platforms, keepInMind, tryMessage,
       </div>
       {Object.keys(guessed).length > 0 && <div className="guess-banner"><div><b>{phrasing("Some of this was guessed by setup", "部分信息是 setup 推测的")}</b>
         <ul>{contact.evidence?.map((e) => <li key={e}>{e}</li>)}</ul></div><Button onClick={() => void confirm()}><Check size={14} />{phrasing("Looks right", "没问题")}</Button></div>}
-      {keepInMind(contact.id, contact.name)}
+      <KeepInMindLive kind="people" id={contact.id} name={contact.name} about={about} onAbout={setAbout} />
       <AllRulesLive id={contact.id} name={contact.name} />
-      {tryMessage(contact.name)}
+      <TryMessageLive to={contact.id} name={contact.name} about={about} judge={judge.data} />
       <div className="person-more">
         <AccountsLive owner={contact} platforms={platforms} />
         <Panel title={phrasing("Chats", "所在的群")}>{contact.groups.map((g) => <p className="plain-row" key={g.group}>{g.name}{g.key && <small className="chip ml-2">{t("keyMember")}</small>}</p>)}
           {!contact.groups.length && <p className="plain-row muted">{phrasing("None", "没有")}</p>}</Panel>
       </div>
     </>}
-    {deleting && <DeleteLive contact={contact} lang={lang} onClose={(gone) => { setDeleting(false); if (gone) onGone() }} />}
+    {deleting && <DeleteLive contact={contact} onClose={(gone) => { setDeleting(false); if (gone) onGone() }} />}
   </article>
 }
 
@@ -215,7 +209,7 @@ function AccountsLive({ owner, platforms }: { owner: Contact; platforms: Platfor
   </Panel>
 }
 
-function DeleteLive({ contact, onClose }: { contact: Contact; lang: mock.Lang; onClose: (gone: boolean) => void }) {
+function DeleteLive({ contact, onClose }: { contact: Contact; onClose: (gone: boolean) => void }) {
   const { phrasing } = useStrings()
   const refresh = useRefresh()
   const path = `contacts/${encodeURIComponent(contact.id)}`
@@ -282,12 +276,16 @@ function GroupLive({ group, catalog, onPerson }: { group: Group; catalog: Catalo
   const base = `groups/${encodeURIComponent(group.id)}/members`
   const run = async (fn: () => Promise<unknown>) => { setError(undefined); try { await fn(); await refresh() } catch (e) { setError(e) } }
   const outside = catalog.contacts.filter((c) => !group.members.some((m) => m.contact === c.id))
+  const [about, setAbout] = useState("")
+  const judge = useJudge()
   return <article className="contact-detail person-page">
     <header className="contact-header"><span className="avatar big" aria-hidden="true">#</span>
       <div><h2>{group.name}</h2><p>{[t(group.kind), group.purpose].filter(Boolean).join(" · ")}</p></div></header>
     <div className="person-facts"><div className="person-fact"><span>{phrasing("How much it may know", "能知道到哪一级")}</span><b>{t(group.clearance)}</b></div>
       <div className="person-fact"><span>{phrasing("Members", "成员")}</span><b>{group.members.length}</b></div></div>
+    <KeepInMindLive kind="groups" id={group.id} name={group.name} about={about} onAbout={setAbout} />
     <ScopeRules scope={`group:${group.id}`} title={phrasing("Rules in this chat", "在这个群里的规矩")} />
+    <TryMessageLive to={group.id} name={group.name} about={about} judge={judge.data} />
     <Panel title={phrasing("Members", "成员")}>
       {group.members.map((m) => <div className="kv" key={m.contact}>
         <a href={`#people/${m.contact}`} className="directory-link" onClick={(e) => { e.preventDefault(); onPerson(m.contact) }}>{m.name}</a>
@@ -303,5 +301,3 @@ function GroupLive({ group, catalog, onPerson }: { group: Group; catalog: Catalo
   </article>
 }
 
-export type { PersonRef, Say }
-export { levels, RuleDialog }

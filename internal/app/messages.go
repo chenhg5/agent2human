@@ -296,3 +296,22 @@ func (s *Service) PruneMessages(before string, dryRun bool) (*PruneResult, error
 	}
 	return &PruneResult{Before: t, Deleted: n}, nil
 }
+
+// MessageJudgedBy says who judged tone for the check a logged message links
+// to: model:<id>, decision:<id>, command:<name>, subagent, agent_self or
+// none; "" when the message has no check or the check is gone.
+func (s *Service) MessageJudgedBy(m *domain.MessageRecord) string {
+	if m == nil || m.CheckID == "" {
+		return ""
+	}
+	st, err := s.open()
+	if err != nil {
+		return ""
+	}
+	defer st.Close()
+	c, err := st.GetCheck(context.Background(), m.CheckID)
+	if err != nil || c == nil {
+		return ""
+	}
+	return c.JudgedBy
+}
