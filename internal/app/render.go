@@ -20,6 +20,7 @@ type RenderedDraft struct {
 	VisibleText   string           `json:"visible_text"`
 	DetailsText   string           `json:"details_text"`
 	Footer        string           `json:"footer"`
+	Format        string           `json:"format,omitempty"` // the message format, when written in one
 	ThreadReplies []map[string]any `json:"thread_replies,omitempty"`
 }
 
@@ -87,6 +88,12 @@ func renderText(p domain.RenderPlan) string {
 }
 
 func renderDraft(p domain.RenderPlan, channel string, caps domain.Capabilities) (*RenderedDraft, error) {
+	switch {
+	case p.Card != nil:
+		return renderCard(p, channel), nil
+	case p.Format != nil:
+		return renderFormat(p, channel, caps)
+	}
 	text := renderText(p)
 	r := &RenderedDraft{Channel: channel, Layout: p.Layout, Identity: p.Identity, Text: text,
 		VisibleText: p.Visible, DetailsText: p.Details, Footer: p.Footer, Payload: map[string]any{"text": text}}

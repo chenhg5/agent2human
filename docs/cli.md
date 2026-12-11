@@ -267,11 +267,27 @@ Checkers (one file each in `internal/check`, registered by name):
 | `commitment_terms` | `terms` (optional) | promise words. The default policies list their own terms (English: definitely, guarantee, I promise, 100%, for sure, no later than, without fail); without terms a built-in Chinese and English list is used. Optional `negations` (locale or language tag → list) exempt a promise word that closely follows a negation in the same clause ("can't guarantee"); see docs/policy.md |
 | `disclosure` | `clearance`, `categories` (`[{id, name, level, terms}]`), optional `recipient`, `via`, `negations`; a rule writes it bare and the brief fills these in | from a rule with this check (the default packs' `no_disclosure_above_clearance`, must), in briefs with withheld sensitivity categories: a term of a category above the clearance blocks the draft; the evidence names the category, its level and whose clearance limits it. A negation close by in the same clause, before or after the term, exempts it ("can't share the salary", "salary details I can't share"); built-in Chinese and English lists unless `negations` is given |
 | `voice_match` | `avg_chars`, `emoji`, `address`, `replaced` (`A=>B`), `dropped`, `user_avg_chars` (all optional) | added by a2h to ghostwriting briefs as a hint (strength `hint`, never changes the verdict): more than twice the user's average length, emoji from someone who never uses them, a missing form of address; from the user's voice corrections, a form of address they changed, an opening or closing they removed, and more than 1.5 times the length of their own versions |
+| `format_slots` | `format`, `slots`, `mode` (filled in by a2h) | added by a2h when a layer picks a message format (`format.template`), strength must: required slots, `max_chars`, `max_items`, kinds, unknown slots; a draft in plain text where a format is picked fails as a should (revise) |
+| `card_valid` | `card`, `format`, `ghostwrite` (filled in by a2h) | added by a2h for a card the agent wrote (draft `card`), strength must: Lark card JSON 2.0 or 1.0 with `header.title`, known elements, at most 30 KB; Slack at most 50 known blocks, header 150 and section 3000 characters, 10 fields; with a format, each required slot in the card (the title as the header, the others by label); in the user's voice it fails as a should |
 | `agent_style` | none | from a rule with this check (the default packs' `as_user_no_agent_style`, should, only when ghostwriting): list markers, headings, numbered items, bold, or stock agent phrases from a Chinese and an English list ("I hope this helps", "Feel free to reach out", and their Chinese counterparts) |
 | `ghostwrite_risk` | optional `scenarios`; `categories` filled in by the brief | from a rule with this check (the default packs' `as_user_high_risk`): never blocks (strength `hint` in briefs); a ghostwritten draft in one of `scenarios`, or one that makes a commitment or touches money, personnel or a sensitivity category, needs approval (gate reasons). Off for `as_user_direct` |
 | `no_agent_denial` | none | from a rule with this check (the default packs' `no_denying_agent`, must), in every identity mode: blocks a draft that denies being an agent or claims to be the user in person ("I'm not a bot", "I'm a real person", "a bot? No", and the Chinese equivalents, also with the denial after the question). Talking about bots, or saying you are the user's agent, passes |
 | `secret_patterns` | `patterns` (optional, added to the built-ins) | private key headers, AWS keys, GitHub/Slack tokens, `sk-…` keys, `Bearer …`, `password=`/`token:`/`api_key=` assignments; scans the text and the facts. Matches are masked (`ghp_****`, `password=****`) everywhere in the output |
 | `language_is` | `value` (`zh`/`en`) | heuristic: share of CJK characters among CJK characters plus Latin words; ≥70% zh, ≤30% en, otherwise mixed (which passes neither) |
+
+### Message formats
+
+| Command | Notes |
+|---|---|
+| `format list` | `[{id, name, description, slots[], look, example, used_by[]}]`; `used_by`: the layers whose `format.template` picks it |
+| `format show --id <f>` | one format; unknown id: exit 3 `format_not_found` |
+| `format add --file <yaml\|json>` | `{id, name, description, slots: [{id, label, kind, required, max_chars, max_items}], look, example}`; kinds `line`, `text`, `list`, `ask`, `links`, `fields`; an id in use: exit 5 `format_exists`; problems: exit 2 `invalid_input`. Supports `--dry-run` |
+| `format update --id <f> [--name] [--description] [--file]` | `--file` replaces slots, look and example (the id stays). Supports `--dry-run` |
+| `format copy --id <f> --to <new> [--name]` | copy (a built-in one, say) to change it. Supports `--dry-run` |
+| `format remove --id <f> [--yes]` | while layers still pick it: exit 2 `confirmation_required` with `details.used_by`; with `--yes` those layers stop using a format. Supports `--dry-run` |
+| `format preview --id <f> --platform lark\|slack\|text [--file draft.json]` | renders the draft's `slots` (or the format's `example`): `{channel, layout: format, format, payload, text, footer}` |
+
+Pick a format with `knob set --scope <layer> --set format.template=<id>`. Briefs, checks (`format_slots`, `card_valid`) and rendering: docs/policy.md, "Message formats".
 
 ### `a2h draft render --check-id <id> [--channel lark|slack|text]`
 
@@ -280,6 +296,7 @@ Renders a saved passing check with its checked text, layout and agent footer. It
 - `lark` emits a Card JSON 2.0 object with the collapsible details closed initially when supported by the channel. Serialize the object as the content of an interactive message.
 - `slack` emits the parent message body and optional `thread_replies[]`. Set the destination on both. Post the parent first, then set `thread_ts` on each reply to the timestamp Slack returned.
 - `text` emits the conclusion, inline details and footer as `payload.text`.
+- A draft written in a message format's slots renders as a Lark card JSON 2.0 (header, one labelled block per slot, folded slots, links as buttons), Slack `{text, blocks}`, or plain text, with `layout: format` and `format: <id>`; a card the agent wrote is sent as is (`layout: card`). The footer is added either way.
 
 Revisions and blocked drafts return exit 22 with `check_not_passed`; a check still `unjudged` returns exit 5 `check_not_judged` (judge it with `draft judge` first). Checks made before this version need to be run again to save a renderable copy. The authenticated, same-origin web API accepts `POST /api/draft/render` with `{check_id, channel}`. API clients can save a check with `record: true` on `POST /api/draft/check`.
 

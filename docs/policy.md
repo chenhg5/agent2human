@@ -507,9 +507,47 @@ A ghostwriting brief for one person (or one chat) adds `voice.corrections`: that
 
 What a platform can render is a2h's own default, not a setting: Feishu (lark) supports cards, collapsible sections, Markdown and footers; Slack supports Markdown and footers and places layered details in a thread; email is Markdown-capable; every other platform gets plain text.
 
+## Message formats
+
+A message format names the parts of a kind of message (a weekly report, an incident update) so the agent fills them in and a2h renders them: a Lark (Feishu) card, Slack blocks, or plain text on every other platform.
+
+```yaml
+formats:
+  - id: weekly_report
+    name: Weekly report
+    description: Progress, risks and next week's plan
+    slots:
+      - {id: title, label: Title, kind: line, required: true, max_chars: 60}
+      - {id: progress, label: This week, kind: list, required: true, max_items: 5, max_chars: 120}
+      - {id: risks, label: Risks, kind: list, max_items: 3}
+      - {id: ask, label: What I need from you, kind: ask}   # question, options, deadline
+      - {id: links, label: Links, kind: links}
+    look:
+      lark: {header_color: blue, fold: [risks]}             # header color, folded slots
+      slack: {}
+    example: {title: ..., progress: [...]}                  # for a2h format preview
+```
+
+- **Slot kinds:** `line` (one line), `text`, `list` (items), `ask` (`{question, options, deadline}`, like a draft's ask), `links` (`[{title, url}]`), `fields` (name → value pairs). `required`, `max_chars` (per line or item) and `max_items` are checked. A first slot of kind `line` is the card's title.
+- **Looks:** only `lark` (`header_color`: blue, wathet, turquoise, green, yellow, orange, red, carmine, violet, purple, indigo, grey or default; `fold`: slots shown in a collapsed panel) and `slack`. Platform names stay open; any other platform gets plain text, slot by slot with its label.
+- **Built in:** `a2h init` installs, in the policy's language, `weekly_report`, `announcement`, `decision` (two options and a deadline), `incident` (impact, status, next steps, next update), `meeting_notes` (decisions and action items: who, what, by when) and `plain`. Copy one to change it (`a2h format copy`).
+- **Picking one:** the setting `format.template: <format id>` on any layer (global, audience, platform, role, tag, familiarity, attribute, group, contact, scenario), the most specific layer winning as for every setting: `a2h knob set --scope tag:ops --set format.template=weekly_report`. An id that is not a format is refused. Messages written in the user's voice (`as_user`, `as_user_direct`) never use one.
+
+**In the brief:** `format.template` is `{id, name, from, slots: [{id, label, kind, required, max_chars, max_items}], how, looks}`, or `null`; when a format was picked but the message is written in the user's voice it is `null` and `format.template_note` says why. The brief adds the check `format_slots` (must).
+
+**In the draft:** `{"slots": {"<slot id>": ...}}` (a string for line and text, a list for list, `{question, options, deadline}` for ask, `[{title, url}]` for links, an object for fields), or, only when the format cannot say it, a card the agent wrote: `{"card": {"platform": "lark"|"slack", "payload": ...}}`. A draft gives one of text, the structured fields, slots or card.
+
+- `format_slots` (must): required slots filled, within `max_chars` and `max_items`, values of the slot's kind, no unknown slots. A draft given as text where a format is picked fails it as a should: revise, "this message uses the Weekly report format". Slots without a picked format are refused (exit 2 `no_format`).
+- `card_valid` (must), for a card the agent wrote: Lark cards are JSON 2.0 (`schema: "2.0"`, `body.elements`) or 1.0 (`elements`) with `header.title`, only known element tags, at most 30 KB; Slack payloads have at most 50 blocks of known types, header text at most 150 characters, section text at most 3000, at most 10 fields. With a picked format, each required slot must be in the card: the title slot as the card's header title, every other one by its label appearing in the card's text. A card written in the user's voice fails it as a should (revise).
+- The slots' text (label by label) or the card's text is what every other rule checks: sensitivity, secrets, length, the judge.
+
+**Rendering:** `a2h draft render` of a check written in slots gives, for `lark`, a card JSON 2.0 (header with the title and color; one labelled markdown block per slot; folded slots in collapsible panels; links as buttons; the ask as text with its options and deadline, no callback buttons), usable as is as the content of an interactive message (for lark-cli or the Open API, send it as an `interactive` message whose content is this JSON); for `slack`, `{text, blocks}` for chat.postMessage; for any other platform, plain text. A card the agent wrote is sent as is. The agent footer is added as for any draft.
+
 ## Format versions
 
-`version: 6` (a2h v0.8) replaced `channels` with `platforms`: the layer of any platform name, holding only `description`, `knobs` and `disable_rules`. Rules hang on `platform:<name>`; `channel:<id>` is read as the same scope. a2h writes format 6 and reads 1 to 6. A `channels` list in an older pack is read as platform layers (entries without settings are dropped), and a channel's `max_chars` and `title_max_chars` capabilities become must rules on `platform:<id>` with a `max_chars` or `title_max_chars` check ("The body is at most 280 characters"); its other capabilities are ignored, since what a platform renders is a2h's own default. Opening a v0.7 database does the same once (a policy version with source `migration`): a preset public platform (`twitter`, `wechat_moments`, `xiaohongshu`, `wechat_official`) that nobody changed and no public place, rule or pack uses is removed; every other channel's limits become rules, so each public place's verdicts stay the same (tested against a v0.7.0 database). The rules are named `<platform>_max_chars` and `<platform>_title_max_chars`.
+`version: 7` (a2h v0.10) added `formats` and the setting `format.template`. a2h writes format 7 and reads 1 to 7. Opening an older database adds the built-in formats once (a policy version with source `migration`); nothing uses them until a layer picks one, so briefs and verdicts stay the same.
+
+`version: 6` (a2h v0.8) replaced `channels` with `platforms`: the layer of any platform name, holding only `description`, `knobs` and `disable_rules`. Rules hang on `platform:<name>`; `channel:<id>` is read as the same scope. A `channels` list in an older pack is read as platform layers (entries without settings are dropped), and a channel's `max_chars` and `title_max_chars` capabilities become must rules on `platform:<id>` with a `max_chars` or `title_max_chars` check ("The body is at most 280 characters"); its other capabilities are ignored, since what a platform renders is a2h's own default. Opening a v0.7 database does the same once (a policy version with source `migration`): a preset public platform (`twitter`, `wechat_moments`, `xiaohongshu`, `wechat_official`) that nobody changed and no public place, rule or pack uses is removed; every other channel's limits become rules, so each public place's verdicts stay the same (tested against a v0.7.0 database). The rules are named `<platform>_max_chars` and `<platform>_title_max_chars`.
 
 `version: 5` (a2h v0.7) added `audiences` and the scope `audience:<kind>`, `packs` and the scope `pack:<id>`, groups of kind `public` (`platform`, `audience_note`), the channel capabilities `max_chars`, `title_max_chars`, `hashtags` and `public` (replaced by rules in format 6), and the rule fields `when` and `exception_of`. Opening a database from before v0.7 moves its work habits into pack `work` once (a policy version with source `migration`): the default rules listed above that still sit at global, with their text, kind, why, `when` and `disable_rules` entries, and the global knobs length, structure, ask_style and quiet hours. Rules you added at global stay there; default rules you removed stay removed. It also adds pack `public_post`, the audience layers and the public platforms where missing. Pack `work` is attached right after global for dm and group, so every existing contact's and chat's rules, settings and draft verdicts stay the same (tested against a v0.6.0 database).
 

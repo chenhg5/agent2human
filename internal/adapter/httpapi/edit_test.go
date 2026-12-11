@@ -27,6 +27,10 @@ func TestEditRoutesNeedSessionAndOrigin(t *testing.T) {
 		{"POST", "/api/people/c_li/rules/boss_no_emoji/off", ""},
 		{"DELETE", "/api/people/c_li/rules/boss_no_emoji/off", ""},
 		{"POST", "/api/voice", `{"to":"c_li","original":"a","text":"b"}`},
+		{"POST", "/api/formats", `{"id":"x","name":"X","slots":[]}`},
+		{"PATCH", "/api/formats/plain", `{"name":"y"}`},
+		{"DELETE", "/api/formats/plain", ""},
+		{"POST", "/api/formats/plain/copy", `{"to":"z"}`},
 		{"PATCH", "/api/voice/vc_0001", `{"kind":"content"}`},
 		{"DELETE", "/api/voice/vc_0001", ""},
 		{"DELETE", "/api/voice?contact=c_li&confirm=1", ""},
@@ -786,4 +790,39 @@ func TestVoiceRoutes(t *testing.T) {
 	if strings.TrimSpace(body) != "[]" {
 		t.Fatalf("after delete: %s", body)
 	}
+}
+
+// Formats over HTTP: list, add, change, copy, remove (confirm when in use)
+// and preview, also of a format not saved yet.
+func TestFormatRoutes(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	_, body := do(t, c, "GET", base+"/api/formats", "", "", "", 200)
+	if !strings.Contains(body, `"id":"weekly_report"`) {
+		t.Fatalf("list: %.200s", body)
+	}
+	unsaved := `{"platform":"lark","format":{"id":"draft_fmt","name":"草稿","slots":[{"id":"title","label":"标题","kind":"line","required":true},{"id":"body","label":"正文","kind":"text"}]},"slots":{"title":"你好","body":"内容"}}`
+	_, body = do(t, c, "POST", base+"/api/formats/new/preview", base, "", unsaved, 200)
+	if !strings.Contains(body, `"schema":"2.0"`) || !strings.Contains(body, "内容") {
+		t.Fatalf("preview unsaved: %s", body)
+	}
+	_, body = do(t, c, "POST", base+"/api/formats/weekly_report/preview", base, "", `{"platform":"slack"}`, 200)
+	if !strings.Contains(body, `"blocks"`) {
+		t.Fatalf("preview saved: %s", body)
+	}
+	do(t, c, "POST", base+"/api/formats", base, "", `{"id":"note","name":"便条","slots":[{"id":"text","label":"内容","kind":"text","required":true}]}`, 200)
+	do(t, c, "POST", base+"/api/formats", base, "", `{"id":"note","name":"便条","slots":[]}`, 409)
+	_, body = do(t, c, "PATCH", base+"/api/formats/note", base, "", `{"name":"小便条"}`, 200)
+	if !strings.Contains(body, "小便条") {
+		t.Fatalf("patch: %s", body)
+	}
+	do(t, c, "POST", base+"/api/formats/note/copy", base, "", `{"to":"note2"}`, 200)
+	do(t, c, "PATCH", base+"/api/layers/"+url.PathEscape("contact:c_li")+"/knobs", base, "", `{"format":{"template":"note2"}}`, 200)
+	_, body = do(t, c, "DELETE", base+"/api/formats/note2", base, "", "", 400)
+	if !strings.Contains(body, "contact:c_li") {
+		t.Fatalf("delete in use: %s", body)
+	}
+	do(t, c, "DELETE", base+"/api/formats/note2?confirm=1", base, "", "", 200)
+	do(t, c, "GET", base+"/api/formats/note2", "", "", "", 404)
 }

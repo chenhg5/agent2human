@@ -241,6 +241,21 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 	if err != nil {
 		return nil, err
 	}
+	err = each(ctx, q, `SELECT def_json FROM formats ORDER BY id`, func(rows *sql.Rows) error {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return err
+		}
+		var f domain.FormatDef
+		if err := json.Unmarshal([]byte(raw), &f); err != nil {
+			return err
+		}
+		p.Formats = append(p.Formats, f)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
 	err = each(ctx, q, `SELECT id, name, description, scopes_json, off FROM packs ORDER BY id`, func(rows *sql.Rows) error {
 		var pk domain.Pack
 		var scopes string
@@ -364,7 +379,7 @@ func nonNil(ids []domain.Identity) []domain.Identity {
 }
 
 func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
-	for _, t := range []string{"audiences", "packs", "tags", "sensitivity", "attribute_values", "attribute_defs", "familiarity_layers", "group_account_fields", "group_accounts", "group_links", "group_members", "groups",
+	for _, t := range []string{"formats", "audiences", "packs", "tags", "sensitivity", "attribute_values", "attribute_defs", "familiarity_layers", "group_account_fields", "group_accounts", "group_links", "group_members", "groups",
 		"account_fields", "accounts", "identities", "contact_roles", "knobs", "rules", "contacts", "channels", "scenarios", "roles", "locales", "policy_settings"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+t); err != nil {
 			return err
@@ -459,6 +474,15 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 		}
 		if err := putKnobs("audience", k, l.Knobs); err != nil {
 			return err
+		}
+	}
+	for _, f := range p.Formats {
+		raw, err := json.Marshal(f)
+		if err != nil {
+			return err
+		}
+		if err := exec(`INSERT INTO formats(id, def_json) VALUES (?, ?)`, f.ID, string(raw)); err != nil {
+			return fmt.Errorf("format %s: %w", f.ID, err)
 		}
 	}
 	for _, pk := range p.Packs {

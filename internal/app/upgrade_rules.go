@@ -35,7 +35,48 @@ func addDefaultRules(ctx context.Context, st port.Store) error {
 	if err := upgradeToPacks(ctx, st); err != nil {
 		return err
 	}
-	return openPlatforms(ctx, st)
+	if err := openPlatforms(ctx, st); err != nil {
+		return err
+	}
+	return addBuiltinFormats(ctx, st)
+}
+
+// formatsMeta marks a database as given the built-in message formats.
+const formatsMeta = "formats_added"
+
+// addBuiltinFormats runs once per database: a policy made before message
+// formats existed gets the default pack's formats it lacks, in the
+// policy's language. Nothing uses them until a layer sets
+// format.template, so messages stay as they were.
+func addBuiltinFormats(ctx context.Context, st port.Store) error {
+	if _, done, err := st.Meta(ctx, formatsMeta); err != nil || done {
+		return err
+	}
+	cur, err := st.LoadPolicy(ctx)
+	if err != nil {
+		return err
+	}
+	if len(cur.Rules) > 0 {
+		pack, err := policy.Parse(policy.DefaultPackFor(policyLang(cur)))
+		if err != nil {
+			return err
+		}
+		next := policy.Clone(cur)
+		for _, f := range pack.Policy.Formats {
+			if next.Format(f.ID) == nil {
+				next.Formats = append(next.Formats, f)
+			}
+		}
+		next.Normalize()
+		merged := policy.Merge(cur, next, true)
+		if changes := policy.Diff(cur, merged); len(changes) > 0 {
+			_, hash := policy.Snapshot(merged)
+			if _, err := st.SavePolicy(ctx, merged, port.PolicyRecord{Hash: hash, Source: "migration", Changes: changes}); err != nil {
+				return err
+			}
+		}
+	}
+	return st.SetMeta(ctx, formatsMeta, "1")
 }
 
 func addRuleSet(ctx context.Context, st port.Store, meta string, ids []string) error {

@@ -48,8 +48,7 @@ func (a *App) rootHelp() string {
 		}
 		fmt.Fprintf(&b, "  %-22s %s\n", c.Name, c.Summary)
 	}
-	b.WriteString("\n")
-	writeFlags(&b, "Global flags", GlobalFlags)
+	b.WriteString("\nGlobal flags: --format auto|json|text (default auto: text on a terminal, JSON otherwise; env A2H_FORMAT), --help (also -h, a2h help <command>)\n")
 	b.WriteString("\nExit codes (output: JSON on stdout when not a terminal; errors are JSON on stderr):\n")
 	for _, e := range ExitCodes {
 		fmt.Fprintf(&b, "  %-3d %s\n", e.Code, e.Meaning)

@@ -1,6 +1,8 @@
 package resolve
 
 import (
+	"encoding/json"
+
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/i18n"
 )
@@ -16,6 +18,74 @@ type MessageFormat struct {
 	Footer          string              `json:"footer"`
 	Capabilities    domain.Capabilities `json:"capabilities"`
 	Advice          string              `json:"advice"`
+	// Template is the message format the layers picked (format.template):
+	// write the draft in its slots. Null when none applies; TemplateNote
+	// says why when one was picked but does not apply (writing in the
+	// user's voice).
+	Template     *TemplateView `json:"template"`
+	TemplateNote string        `json:"template_note,omitempty"`
+}
+
+// TemplateView is a message format as the brief shows it.
+type TemplateView struct {
+	ID    string     `json:"id"`
+	Name  string     `json:"name"`
+	From  string     `json:"from"` // the layer that picked it
+	Slots []SlotView `json:"slots"`
+	How   string     `json:"how"`
+	Look  []string   `json:"looks,omitempty"` // platforms with a card look
+}
+
+// SlotView is one slot of a format.
+type SlotView struct {
+	ID       string `json:"id"`
+	Label    string `json:"label"`
+	Kind     string `json:"kind"`
+	Required bool   `json:"required"`
+	MaxChars int    `json:"max_chars,omitempty"`
+	MaxItems int    `json:"max_items,omitempty"`
+}
+
+// FormatRuleID is the check a2h adds for a picked message format.
+const FormatRuleID = "format_slots"
+
+// messageTemplate fills in the picked message format and its check. Messages
+// written in the user's voice never use one: a person types plain text.
+func messageTemplate(b *Brief, p *domain.Policy) {
+	k := b.Knobs["format.template"]
+	id, _ := k.Value.(string)
+	if id == "" {
+		return
+	}
+	lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
+	f := p.Format(id)
+	if f == nil {
+		return
+	}
+	if domain.IsGhostwrite(b.Format.Identity) {
+		b.Format.TemplateNote = i18n.T(lang, "format.template_as_user", f.Name)
+		return
+	}
+	v := &TemplateView{ID: f.ID, Name: f.Name, From: k.From, Slots: []SlotView{}, How: i18n.T(lang, "format.how", f.Name)}
+	for _, s := range f.Slots {
+		v.Slots = append(v.Slots, SlotView{ID: s.ID, Label: s.Label, Kind: s.Kind, Required: s.Required, MaxChars: s.MaxChars, MaxItems: s.MaxItems})
+	}
+	for _, pl := range domain.LookPlatforms {
+		if f.Look[pl] != nil {
+			v.Look = append(v.Look, pl)
+		}
+	}
+	b.Format.Template = v
+	b.Checks = append(b.Checks, Check{RuleID: FormatRuleID, Type: "format_slots", Strength: "must", From: k.From,
+		Params: map[string]any{"format": formatMap(f)}})
+}
+
+// formatMap is a format definition as plain JSON values, for check params.
+func formatMap(f *domain.FormatDef) map[string]any {
+	raw, _ := json.Marshal(f)
+	var m map[string]any
+	json.Unmarshal(raw, &m)
+	return m
 }
 
 func messageFormat(b *Brief, channel *domain.PlatformLayer) MessageFormat {

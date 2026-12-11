@@ -5,7 +5,7 @@
 # English-speaking workplaces, not translated: less formal toward
 # executives, more direct, first names instead of titles, and its own list
 # of promise words.
-version: 6
+version: 7
 
 # Default locale: contacts without a locale follow US workplace habits.
 locale: en-US
@@ -459,3 +459,91 @@ rules:
     statement: When someone needs to act, @-mention that person and say what they should do and by when
     strength: should
     enforcement: [guide, judge]
+
+# Message formats: write in slots; a2h renders a Lark card, a Slack card or
+# plain text. Pick one for a layer with format.template.
+formats:
+  - id: weekly_report
+    name: Weekly report
+    description: Progress, risks and next week's plan
+    slots:
+      - {id: title, label: Title, kind: line, required: true, max_chars: 60}
+      - {id: progress, label: This week, kind: list, required: true, max_items: 5, max_chars: 120}
+      - {id: risks, label: Risks, kind: list, max_items: 3, max_chars: 120}
+      - {id: next, label: Next week, kind: list, max_items: 5, max_chars: 120}
+      - {id: ask, label: What I need from you, kind: ask}
+      - {id: links, label: Links, kind: links, max_items: 5}
+    look:
+      lark: {header_color: blue, fold: [risks]}
+    example:
+      title: Payments weekly (week 50)
+      progress: [Payment callback retries shipped, Reconciliation report now daily]
+      risks: [Staging is down half a day next Tuesday]
+      next: [Refund flow integration]
+      links: [{title: Weekly doc, url: "https://docs.example.com/weekly"}]
+  - id: announcement
+    name: Announcement
+    description: One thing everyone should know
+    slots:
+      - {id: title, label: Title, kind: line, required: true, max_chars: 60}
+      - {id: body, label: Details, kind: text, required: true, max_chars: 1000}
+      - {id: when, label: When, kind: line, max_chars: 60}
+      - {id: links, label: Links, kind: links, max_items: 3}
+    look:
+      lark: {header_color: turquoise}
+    example:
+      title: Release on Friday evening
+      body: We release on Friday at 8 pm; payments pause for about 15 minutes.
+      when: Friday 8:00-8:30 pm
+  - id: decision
+    name: Your call
+    description: Two options; pick one by the deadline
+    slots:
+      - {id: title, label: Title, kind: line, required: true, max_chars: 60}
+      - {id: context, label: Context, kind: text, required: true, max_chars: 600}
+      - {id: ask, label: Please choose, kind: ask, required: true}
+      - {id: links, label: Links, kind: links, max_items: 3}
+    look:
+      lark: {header_color: orange}
+    example:
+      title: Release date
+      context: Payment callback testing needs one more day, so Thursday is risky.
+      ask: {question: "When do we release?", options: ["Thursday as planned", "Next Monday"], deadline: "Wednesday 6 pm"}
+  - id: incident
+    name: Incident update
+    description: Impact, status, next steps and the next update
+    slots:
+      - {id: title, label: Title, kind: line, required: true, max_chars: 60}
+      - {id: impact, label: Impact, kind: text, required: true, max_chars: 400}
+      - {id: status, label: Status, kind: text, required: true, max_chars: 400}
+      - {id: next, label: Next steps, kind: list, required: true, max_items: 5, max_chars: 160}
+      - {id: next_update, label: Next update, kind: line, required: true, max_chars: 60}
+    look:
+      lark: {header_color: red}
+    example:
+      title: Delayed payment callbacks
+      impact: About 5% of orders show as paid 10 minutes late.
+      status: The message queue is backed up; we are adding consumers.
+      next: [Scale up queue consumers, Resend delayed callbacks]
+      next_update: Today 4 pm
+  - id: meeting_notes
+    name: Meeting notes
+    description: Decisions and action items (who, what, by when)
+    slots:
+      - {id: title, label: Title, kind: line, required: true, max_chars: 60}
+      - {id: conclusions, label: Decisions, kind: list, required: true, max_items: 8, max_chars: 160}
+      - {id: todos, label: Action items, kind: fields, max_items: 10}
+      - {id: links, label: Links, kind: links, max_items: 3}
+    look:
+      lark: {header_color: indigo}
+    example:
+      title: Payments weekly sync
+      conclusions: [Refund flow integration next week, Reconciliation report becomes daily]
+      todos: {"Dana · by Wed": "Refund API doc", "Sam · by Fri": "Confirm reconciliation rules"}
+  - id: plain
+    name: Plain text
+    description: One paragraph, no card
+    slots:
+      - {id: text, label: Text, kind: text, required: true}
+    example:
+      text: Sure, I'll send the doc this afternoon.

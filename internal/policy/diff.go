@@ -50,6 +50,10 @@ func Merge(current, pack *domain.Policy, prune bool) *domain.Policy {
 	out.Sensitivity = mergeList(cur.Sensitivity, next.Sensitivity, prune, func(c domain.Sensitivity) string { return c.ID })
 	out.Tags = mergeList(cur.Tags, next.Tags, prune, func(t domain.TagLayer) string { return t.Name })
 	out.Packs = mergeList(cur.Packs, next.Packs, prune, func(pk domain.Pack) string { return pk.ID })
+	out.Formats = mergeList(cur.Formats, next.Formats, prune, func(f domain.FormatDef) string { return f.ID })
+	if len(out.Formats) == 0 {
+		out.Formats = nil
+	}
 	out.Audiences = map[string]*domain.AudienceLayer{}
 	if !prune {
 		for k, l := range cur.Audiences {
@@ -154,6 +158,7 @@ func Diff(current, next *domain.Policy) []Change {
 	changes = append(changes, diffList("tag", current.Tags, next.Tags, func(t domain.TagLayer) string { return t.Name })...)
 	changes = append(changes, diffList("audience", audienceList(current), audienceList(next), func(l taggedAudience) string { return l.Kind })...)
 	changes = append(changes, diffList("pack", current.Packs, next.Packs, func(pk domain.Pack) string { return pk.ID })...)
+	changes = append(changes, diffList("format", current.Formats, next.Formats, func(f domain.FormatDef) string { return f.ID })...)
 	strip := func(rs []domain.Rule) []domain.Rule {
 		out := make([]domain.Rule, len(rs))
 		for i, r := range rs {

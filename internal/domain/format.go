@@ -4,6 +4,9 @@ package domain
 type Format struct {
 	Layout          *string `yaml:"layout,omitempty" json:"layout,omitempty"`
 	DetailsMaxLines *int    `yaml:"details_max_lines,omitempty" json:"details_max_lines,omitempty"`
+	// Template is the id of the message format (policy formats) drafts on
+	// this layer are written in.
+	Template *string `yaml:"template,omitempty" json:"template,omitempty"`
 }
 
 type IdentityFormat struct {
@@ -47,4 +50,9 @@ type RenderPlan struct {
 	Footer       string       `json:"footer"`
 	Lang         string       `json:"lang"`
 	Capabilities Capabilities `json:"capabilities"`
+	// Format and Slots render a draft written in a message format; Card
+	// is a card the agent wrote itself, sent as is.
+	Format *FormatDef     `json:"format,omitempty"`
+	Slots  map[string]any `json:"slots,omitempty"`
+	Card   *DraftCard     `json:"card,omitempty"`
 }

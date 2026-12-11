@@ -12,7 +12,8 @@
       "footer": false,
       "markdown": false
     },
-    "advice": "用一段正文表达整条消息。"
+    "advice": "用一段正文表达整条消息。",
+    "template": null
   },
   "to": [
     {
@@ -501,5 +502,5 @@
   "warnings": [
     "c_zhang has no familiarity: the familiarity layer is skipped; ask the user how well they know 张总 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_zhang --familiarity ... --dry-run"
   ],
-  "brief_etag": "be_87fa09b155fa7958"
+  "brief_etag": "be_b59792ac6ba84383"
 }

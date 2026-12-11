@@ -197,10 +197,40 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	if err != nil {
 		return nil, err
 	}
-	specs := make([]check.Spec, 0, len(b.Checks))
+	pol, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
+	// What the draft gave: slots of the brief's format, a card the agent
+	// wrote, or text (plain or structured).
+	var fdef *domain.FormatDef
+	if t := b.Format.Template; t != nil {
+		fdef = pol.Format(t.ID)
+	}
+	mode := "text"
+	switch {
+	case len(d.Slots) > 0:
+		mode = "slots"
+	case d.Card != nil:
+		mode = "card"
+	}
+	if mode == "slots" && fdef == nil {
+		return nil, Invalid("no_format", "write the draft as text (or summary, points, ask, links); brief.format.template is null for these recipients",
+			"%s: %s", in.File, i18n.T(lang, "format.no_template"))
+	}
+	ghost := domain.IsGhostwrite(b.Format.Identity)
+	specs := make([]check.Spec, 0, len(b.Checks)+1)
 	var extraSecrets []string
 	for _, c := range b.Checks {
-		specs = append(specs, check.Spec{RuleID: c.RuleID, Type: c.Type, Params: c.Params, Strength: c.Strength, From: c.From})
+		params, strength := c.Params, c.Strength
+		if c.Type == "format_slots" {
+			params = map[string]any{"format": c.Params["format"], "slots": d.Slots, "mode": mode}
+			if mode == "text" {
+				strength = "should" // a draft in plain text where a format is asked for: revise
+			}
+		}
+		specs = append(specs, check.Spec{RuleID: c.RuleID, Type: c.Type, Params: params, Strength: strength, From: c.From})
 		if c.Type == "secret_patterns" {
 			if list, ok := c.Params["patterns"].([]any); ok {
 				for _, p := range list {
@@ -211,11 +241,31 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 			}
 		}
 	}
-	lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
+	if d.Card != nil {
+		// A card the agent wrote: its structure, and with a format, the
+		// required slots in it. In the user's voice there are no cards.
+		cs := check.Spec{RuleID: "card_valid", Type: "card_valid", Strength: "must", From: "a2h",
+			Params: map[string]any{"card": map[string]any{"platform": d.Card.Platform, "payload": d.Card.Payload}}}
+		if fdef != nil {
+			cs.Params["format"] = fdef
+		}
+		if ghost {
+			cs.Params["ghostwrite"], cs.Strength = true, "should"
+		}
+		specs = append(specs, cs)
+	}
 	plan := domain.RenderPlan{Layout: b.Format.Layout, Identity: b.Format.Identity, Lang: lang,
 		Visible: d.Render(lang), Footer: b.Format.Footer, Capabilities: b.Format.Capabilities}
-	if plan.Layout == "layered" {
-		plan.Visible, plan.Details = d.RenderLayered(lang)
+	switch mode {
+	case "slots":
+		// The slots as text, label by label: what the other rules check.
+		plan.Layout, plan.Visible, plan.Format, plan.Slots = "plain", fdef.SlotsText(d.Slots, lang), fdef, d.Slots
+	case "card":
+		plan.Layout, plan.Visible, plan.Card = "plain", check.CardText(d.Card.Payload), d.Card
+	default:
+		if plan.Layout == "layered" {
+			plan.Visible, plan.Details = d.RenderLayered(lang)
+		}
 	}
 	text := joinMessage(plan.Visible, plan.Details)
 	results, err := checkDraftSections(specs, plan, d.Title, d.FactTexts(), lang, b.Locale)
@@ -232,10 +282,6 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	hard := check.Verdict(results)
 	r := &DraftReport{Audience: b.Audience, Verdict: hard, Checks: results, Gate: b.Gate, Text: mask(text), PolicyVersion: b.PolicyVersion, JudgedBy: "none"}
 	r.Gate.Reasons = append([]resolve.GateReason{}, b.Gate.Reasons...)
-	pol, err := s.load()
-	if err != nil {
-		return nil, err
-	}
 	for _, res := range results {
 		if res.Type != "ghostwrite_risk" || res.Pass {
 			continue

@@ -178,6 +178,76 @@ func routes(svc *app.Service, assets fs.FS) http.Handler {
 		v, err := svc.StyleExampleRemove(r.PathValue("id"), false)
 		respond(w, r, v, err)
 	})
+	mux.HandleFunc("GET /api/formats", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.ListFormats()
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("GET /api/formats/{id}", func(w http.ResponseWriter, r *http.Request) {
+		v, err := svc.GetFormat(r.PathValue("id"))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/formats", func(w http.ResponseWriter, r *http.Request) {
+		var f domain.FormatDef
+		if !readJSON(w, r, &f, "Send a format: {id, name, description, slots: [{id, label, kind, required, max_chars, max_items}], look, example}.") {
+			return
+		}
+		v, err := svc.AddFormat(f, dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("PATCH /api/formats/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Name        *string           `json:"name"`
+			Description *string           `json:"description"`
+			Format      *domain.FormatDef `json:"format"`
+		}
+		if !readJSON(w, r, &in, "Send {name, description} and/or {format: the whole definition}.") {
+			return
+		}
+		v, err := svc.UpdateFormat(r.PathValue("id"), app.FormatPatch{Name: in.Name, Description: in.Description, Def: in.Format}, dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("POST /api/formats/{id}/copy", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			To   string `json:"to"`
+			Name string `json:"name"`
+		}
+		if !readJSON(w, r, &in, "Send {to, name}.") {
+			return
+		}
+		v, err := svc.CopyFormat(r.PathValue("id"), in.To, in.Name, dryRun(r))
+		respond(w, r, v, err)
+	})
+	mux.HandleFunc("DELETE /api/formats/{id}", func(w http.ResponseWriter, r *http.Request) {
+		res, used, err := svc.RemoveFormat(r.PathValue("id"), flag(r, "confirm"), dryRun(r))
+		if err != nil {
+			respond(w, r, nil, err)
+			return
+		}
+		respond(w, r, map[string]any{"changed": res.Changed, "changes": res.Changes, "used_by": used, "policy_version": res.PolicyVersion, "dry_run": dryRun(r)}, nil)
+	})
+	// Preview a saved format ({platform, slots}), or one not saved yet
+	// ({format, platform, slots}); without slots, its example.
+	mux.HandleFunc("POST /api/formats/{id}/preview", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Platform string            `json:"platform"`
+			Slots    map[string]any    `json:"slots"`
+			Format   *domain.FormatDef `json:"format"`
+		}
+		if !readJSON(w, r, &in, "Send {platform: lark|slack|text, slots} and, for a format not saved yet, format.") {
+			return
+		}
+		f := in.Format
+		if f == nil {
+			v, err := svc.GetFormat(r.PathValue("id"))
+			if err != nil {
+				respond(w, r, nil, err)
+				return
+			}
+			f = &v.FormatDef
+		}
+		v, err := svc.PreviewFormat(*f, in.Platform, in.Slots)
+		respond(w, r, v, err)
+	})
 	mux.HandleFunc("GET /api/voice", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		limit, _ := strconv.Atoi(q.Get("limit"))

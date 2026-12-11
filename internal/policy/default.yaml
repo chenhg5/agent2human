@@ -1,7 +1,7 @@
 # a2h default policy pack.
 # Loaded by `a2h init`. Edit a copy and load it with `a2h policy apply --file`.
 # Format: docs/policy.md. All names here are generic; add your own contacts.
-version: 6
+version: 7
 
 # 默认 locale：没有设置 locale 的联系人按中文职场习惯处理。
 locale: zh-CN
@@ -443,3 +443,90 @@ rules:
     statement: 需要某人处理的事，@ 到具体的人，并写清要他做什么、什么时候
     strength: should
     enforcement: [guide, judge]
+
+# 消息格式：按格子写，a2h 渲染成飞书卡片、Slack 卡片或纯文本。用 format.template 挂到某一层上。
+formats:
+  - id: weekly_report
+    name: 周报
+    description: 每周进展、风险和下周计划
+    slots:
+      - {id: title, label: 标题, kind: line, required: true, max_chars: 30}
+      - {id: progress, label: 本周进展, kind: list, required: true, max_items: 5, max_chars: 60}
+      - {id: risks, label: 风险, kind: list, max_items: 3, max_chars: 60}
+      - {id: next, label: 下周计划, kind: list, max_items: 5, max_chars: 60}
+      - {id: ask, label: 需要你做的, kind: ask}
+      - {id: links, label: 链接, kind: links, max_items: 5}
+    look:
+      lark: {header_color: blue, fold: [risks]}
+    example:
+      title: 支付组周报（第 50 周）
+      progress: [支付回调重试上线, 对账报表改成每日生成]
+      risks: [测试环境下周二停机半天]
+      next: [退款流程联调]
+      links: [{title: 周报文档, url: "https://docs.example.com/weekly"}]
+  - id: announcement
+    name: 通知
+    description: 一件事通知大家
+    slots:
+      - {id: title, label: 标题, kind: line, required: true, max_chars: 30}
+      - {id: body, label: 内容, kind: text, required: true, max_chars: 500}
+      - {id: when, label: 时间, kind: line, max_chars: 40}
+      - {id: links, label: 链接, kind: links, max_items: 3}
+    look:
+      lark: {header_color: turquoise}
+    example:
+      title: 周五晚上发版
+      body: 本周五 20:00 发版，期间支付功能暂停约 15 分钟。
+      when: 周五 20:00-20:30
+  - id: decision
+    name: 请你拍板
+    description: 两个选项，请对方在截止前选一个
+    slots:
+      - {id: title, label: 标题, kind: line, required: true, max_chars: 30}
+      - {id: context, label: 背景, kind: text, required: true, max_chars: 300}
+      - {id: ask, label: 请你选, kind: ask, required: true}
+      - {id: links, label: 链接, kind: links, max_items: 3}
+    look:
+      lark: {header_color: orange}
+    example:
+      title: 发版时间
+      context: 支付回调测试还差一天，周四发版风险较高。
+      ask: {question: "发版放在哪天？", options: ["周四照常发", "推迟到下周一"], deadline: "周三 18:00"}
+  - id: incident
+    name: 故障通报
+    description: 影响、现状、下一步和下次更新时间
+    slots:
+      - {id: title, label: 标题, kind: line, required: true, max_chars: 30}
+      - {id: impact, label: 影响, kind: text, required: true, max_chars: 200}
+      - {id: status, label: 现状, kind: text, required: true, max_chars: 200}
+      - {id: next, label: 下一步, kind: list, required: true, max_items: 5, max_chars: 80}
+      - {id: next_update, label: 下次更新, kind: line, required: true, max_chars: 40}
+    look:
+      lark: {header_color: red}
+    example:
+      title: 支付回调延迟
+      impact: 约 5% 的订单支付后状态更新延迟 10 分钟。
+      status: 已定位到消息队列积压，正在扩容。
+      next: [扩容队列消费者, 补发延迟的回调]
+      next_update: 今天 16:00
+  - id: meeting_notes
+    name: 会议纪要
+    description: 结论和待办（谁、什么、何时）
+    slots:
+      - {id: title, label: 标题, kind: line, required: true, max_chars: 30}
+      - {id: conclusions, label: 结论, kind: list, required: true, max_items: 8, max_chars: 80}
+      - {id: todos, label: 待办, kind: fields, max_items: 10}
+      - {id: links, label: 链接, kind: links, max_items: 3}
+    look:
+      lark: {header_color: indigo}
+    example:
+      title: 支付组周会
+      conclusions: [退款流程下周联调, 对账报表改为每日生成]
+      todos: {"李工 · 周三前": "退款接口文档", "王经理 · 周五前": "确认对账口径"}
+  - id: plain
+    name: 纯文本
+    description: 一段话，不用卡片
+    slots:
+      - {id: text, label: 正文, kind: text, required: true}
+    example:
+      text: 好的，文档我下午发你。

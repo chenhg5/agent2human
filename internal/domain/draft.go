@@ -20,6 +20,18 @@ type Draft struct {
 	Ask     *Ask     `json:"ask,omitempty"`
 	Links   []Link   `json:"links,omitempty"`
 	Facts   []Fact   `json:"facts,omitempty"`
+	// Slots fill in the message format the brief names (brief.format.
+	// template): slot id → text, list, ask, links or fields.
+	Slots map[string]any `json:"slots,omitempty"`
+	// Card is a card the agent wrote itself, only when the format cannot
+	// say it: {platform: lark | slack, payload}.
+	Card *DraftCard `json:"card,omitempty"`
+}
+
+// DraftCard is a card written by the agent.
+type DraftCard struct {
+	Platform string `json:"platform"`
+	Payload  any    `json:"payload"`
 }
 
 // Ask is the request to the reader.
@@ -62,11 +74,26 @@ func (d *Draft) Validate() []Problem {
 	var ps []Problem
 	add := func(path, msg string) { ps = append(ps, Problem{path, msg}) }
 	structured := d.Summary != "" || len(d.Points) > 0 || d.Ask != nil || len(d.Links) > 0
+	shapes := 0
+	for _, has := range []bool{d.Text != "", structured, len(d.Slots) > 0, d.Card != nil} {
+		if has {
+			shapes++
+		}
+	}
 	switch {
-	case d.Text != "" && structured:
-		add("text", "use either text or the structured fields (summary, points, ask, links), not both")
+	case shapes > 1:
+		add("text", "use only one of: text, the structured fields (summary, points, ask, links), slots, or card, not both")
+	case len(d.Slots) > 0 || d.Card != nil:
 	case d.Text == "" && strings.TrimSpace(d.Summary) == "":
-		add("summary", "is required (or give the whole message as text)")
+		add("summary", "is required (or give the whole message as text, or slots for the brief's format)")
+	}
+	if d.Card != nil {
+		if d.Card.Platform == "" {
+			add("card.platform", "is required: lark or slack")
+		}
+		if d.Card.Payload == nil {
+			add("card.payload", "is required")
+		}
 	}
 	for i, p := range d.Points {
 		if strings.TrimSpace(p) == "" {

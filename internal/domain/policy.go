@@ -22,7 +22,7 @@ import (
 // the layer of any platform name (settings and turned-off rules only;
 // rules hang on platform:<name>); a channels list of formats 1 to 5 is read
 // as platform layers, and its limits as rules.
-const PolicyFormat = 6
+const PolicyFormat = 7
 
 // Policy is a complete or partial policy: what a YAML pack declares and
 // what the database holds.
@@ -57,6 +57,9 @@ type Policy struct {
 	// or a description; rules hang on a tag with scope tag:<name>.
 	Tags  []TagLayer `yaml:"tags,omitempty" json:"tags,omitempty"`
 	Rules []Rule     `yaml:"rules,omitempty" json:"rules"`
+	// Formats are message formats (slots and how they look on cards); a
+	// layer picks one with format.template. Policy format 7.
+	Formats []FormatDef `yaml:"formats,omitempty" json:"formats,omitempty"`
 }
 
 // Role is a relationship type ("boss", "peer"); Extends names its parent.
@@ -387,6 +390,20 @@ func (p *Policy) Sort() {
 	sort.SliceStable(p.Sensitivity, func(i, j int) bool { return p.Sensitivity[i].ID < p.Sensitivity[j].ID })
 	sort.SliceStable(p.Tags, func(i, j int) bool { return p.Tags[i].Name < p.Tags[j].Name })
 	sort.SliceStable(p.Packs, func(i, j int) bool { return p.Packs[i].ID < p.Packs[j].ID })
+	for i := range p.Formats {
+		f := &p.Formats[i]
+		f.Name, f.Description = strings.TrimSpace(f.Name), strings.TrimSpace(f.Description)
+		for j := range f.Slots {
+			f.Slots[j].Label = strings.TrimSpace(f.Slots[j].Label)
+		}
+		if len(f.Look) == 0 {
+			f.Look = nil
+		}
+	}
+	sort.SliceStable(p.Formats, func(i, j int) bool { return p.Formats[i].ID < p.Formats[j].ID })
+	if len(p.Formats) == 0 {
+		p.Formats = nil
+	}
 	sort.SliceStable(p.Rules, func(i, j int) bool { return p.Rules[i].ID < p.Rules[j].ID })
 }
 
@@ -711,6 +728,15 @@ func (p *Policy) Validate() []Problem {
 	p.validateAttributeDefs(add)
 	p.validateFamiliarity(add)
 	p.validateSensitivity(add)
+	formatIDs := map[string]bool{}
+	for i, f := range p.Formats {
+		path := fmt.Sprintf("formats[%d]", i)
+		ps = append(ps, ValidateFormat(path, f)...)
+		if formatIDs[f.ID] && f.ID != "" {
+			add(path+".id", "duplicate id %q", f.ID)
+		}
+		formatIDs[f.ID] = true
+	}
 	p.clearanceOutsideLayers(add)
 	seen = map[string]bool{}
 	type pathRule struct {
@@ -783,6 +809,12 @@ func (p *Policy) Validate() []Problem {
 // contact roles, rule scopes and disable_rules. Run it on the merged policy
 // (database plus pack). Paths name objects by id, e.g. "roles[boss].extends".
 func (p *Policy) ValidateRefs() []Problem {
+	var fps []Problem
+	for _, k := range p.allKnobs() {
+		if *k.v != nil && (*k.v).Format != nil && (*k.v).Format.Template != nil && p.Format(*(*k.v).Format.Template) == nil {
+			fps = append(fps, Problem{k.path + ".format.template", fmt.Sprintf("no format %q; see a2h format list", *(*k.v).Format.Template)})
+		}
+	}
 	var ps []Problem
 	add := func(path, format string, args ...any) { ps = append(ps, Problem{path, fmt.Sprintf(format, args...)}) }
 	roles := map[string]*Role{}
@@ -949,7 +981,7 @@ func (p *Policy) ValidateRefs() []Problem {
 			}
 		}
 	}
-	return ps
+	return append(ps, fps...)
 }
 
 // IdentityConflict reports an identity that two contacts claim.

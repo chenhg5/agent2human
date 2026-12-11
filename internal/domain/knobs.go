@@ -110,6 +110,9 @@ func (k *Knobs) Validate(path string) []Problem {
 	if f := k.Format; f != nil {
 		enum("format.layout", f.Layout, []string{"plain", "layered"})
 		positive("format.details_max_lines", f.DetailsMaxLines)
+		if f.Template != nil && !idRE.MatchString(*f.Template) {
+			ps = append(ps, Problem{path + ".format.template", fmt.Sprintf("%q is not a format id", *f.Template)})
+		}
 	}
 	if id := k.Identity; id != nil && id.Mode != nil {
 		enum("identity.mode", id.Mode, IdentityModes)

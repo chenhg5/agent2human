@@ -95,6 +95,8 @@ func TestCheckerMessagesRenderInBothLanguages(t *testing.T) {
 		"internal_links":    {map[string]any{}, "see http://10.0.0.1/x"},
 		"ghostwrite_risk":   {map[string]any{}, "I guarantee it"},
 		"voice_match":       {map[string]any{"avg_chars": 1, "emoji": "never", "address": "Dana"}, "hello there 😀"},
+		"format_slots":      {map[string]any{"format": map[string]any{"id": "f", "name": "F", "slots": []any{map[string]any{"id": "a", "label": "A", "kind": "line", "required": true, "max_chars": 1}, map[string]any{"id": "b", "label": "B", "kind": "list", "max_items": 1}, map[string]any{"id": "c", "label": "C", "kind": "line"}}}, "mode": "slots", "slots": map[string]any{"b": []any{"x", "y"}, "c": []any{"x"}, "d": "x"}}, ""},
+		"card_valid":        {map[string]any{"card": map[string]any{"platform": "slack", "payload": map[string]any{"blocks": []any{map[string]any{"type": "nope"}}}}}, ""},
 		"disclosure":        {map[string]any{"clearance": "public", "recipient": "Sam", "categories": []any{map[string]any{"id": "pay", "name": "Pay", "level": "confidential", "terms": []any{"salary"}}}}, "salary"},
 	}
 	for _, name := range Checkers.Names() {

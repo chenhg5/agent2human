@@ -90,8 +90,8 @@ func TestUpgradeFromV010(t *testing.T) {
 		t.Fatalf("export after upgrade: %d %s", r.code, r.stderr)
 	}
 	exported := r.stdout
-	if !strings.HasPrefix(exported, "version: 6\n") {
-		t.Errorf("export should be format 6:\n%.80s", exported)
+	if !strings.HasPrefix(exported, "version: 7\n") {
+		t.Errorf("export should be format 7:\n%.80s", exported)
 	}
 	// Legacy platform identities became accounts; phone and email stayed.
 	// c_wang's second open_id got its own lark account.
@@ -155,8 +155,8 @@ func TestUpgradeFromV010(t *testing.T) {
 
 	// Re-applying the upgraded export changes nothing, and the history is
 	// kept: the added rules were the sixth and seventh policy versions and
-	// the move to packs the eighth (source "migration"), so the next change
-	// is the ninth.
+	// the move to packs the eighth, the built-in formats the ninth (source
+	// "migration"), so the next change is the tenth.
 	pack := writeFile(t, "export.yaml", exported)
 	var a applyOut
 	ok(t, home, &a, "policy", "apply", "--file", pack, "--prune")
@@ -165,8 +165,8 @@ func TestUpgradeFromV010(t *testing.T) {
 	}
 	var w writeOut
 	ok(t, home, &w, "contact", "update", "--id", "c_zhao", "--org", "示例科技")
-	if w.PolicyVersion.ID != "pv_0009" {
-		t.Errorf("policy history after upgrade: next version %s, want pv_0009", w.PolicyVersion.ID)
+	if w.PolicyVersion.ID != "pv_0010" {
+		t.Errorf("policy history after upgrade: next version %s, want pv_0010", w.PolicyVersion.ID)
 	}
 
 	// Lookups by the old identity kinds still find the contact.
@@ -180,7 +180,7 @@ func TestUpgradeFromV010(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 20 || v.PolicyFormat != 6 {
+	if v.SchemaVersion != 21 || v.PolicyFormat != 7 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 }
@@ -267,8 +267,8 @@ func TestUpgradeFromV020(t *testing.T) {
 	// v0.3 features work on the upgraded store, and history continues.
 	var w writeOut
 	ok(t, home, &w, "contact", "update", "--id", "c_li", "--responsibility", "支付接口", "--familiarity", "familiar")
-	if w.PolicyVersion.ID != "pv_0009" { // pv_0006 and pv_0007 added the default rules, pv_0008 moved work habits into packs
-		t.Errorf("next policy version %s, want pv_0009", w.PolicyVersion.ID)
+	if w.PolicyVersion.ID != "pv_0010" { // pv_0006 and pv_0007 added the default rules, pv_0008 moved work habits into packs, pv_0009 added formats
+		t.Errorf("next policy version %s, want pv_0010", w.PolicyVersion.ID)
 	}
 	ok(t, home, nil, "group", "add", "--id", "g_pay", "--name", "支付项目", "--kind", "project")
 	ok(t, home, nil, "group", "member", "add", "--id", "g_pay", "--contact", "c_li", "--role", "后端负责人")
@@ -282,7 +282,7 @@ func TestUpgradeFromV020(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 20 || v.PolicyFormat != 6 {
+	if v.SchemaVersion != 21 || v.PolicyFormat != 7 {
 		t.Errorf("version after upgrade: %+v", v)
 	}
 
@@ -326,7 +326,7 @@ func TestUpgradeFromV030(t *testing.T) {
 		SchemaVersion int `json:"schema_version"`
 	}
 	ok(t, home, &v, "version")
-	if v.SchemaVersion != 20 {
+	if v.SchemaVersion != 21 {
 		t.Fatalf("schema after upgrade: %d", v.SchemaVersion)
 	}
 	// Setup runs on the upgraded store: the existing contacts are matched
@@ -396,6 +396,7 @@ func canonV06(t *testing.T, export string) string {
 		t.Fatalf("parse export: %v\n%s", err, export)
 	}
 	p := pk.Policy
+	p.Formats = nil // added by the v0.10 upgrade; unused until a layer picks one
 	if work := p.Pack("work"); work != nil && work.Knobs != nil {
 		if p.Knobs == nil {
 			p.Knobs = &domain.Knobs{}

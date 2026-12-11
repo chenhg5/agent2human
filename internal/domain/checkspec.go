@@ -56,6 +56,15 @@ var CheckTypes = map[string]map[string]string{
 	// dropped (openings or closings they removed) and user_avg_chars (the
 	// average length of their own, much shorter versions).
 	"voice_match": {"avg_chars": "int?", "emoji": "text?", "address": "text?", "replaced": "strings?", "dropped": "strings?", "user_avg_chars": "int?"},
+	// format_slots is added by a2h when a layer picks a message format
+	// (format.template): format is the definition; the draft's slots and
+	// what the draft gave (mode: slots | text | card) are filled in by the
+	// draft check.
+	"format_slots": {"format": "object?", "slots": "object?", "mode": "text?"},
+	// card_valid checks a card the agent wrote itself (draft card): its
+	// structure for lark or slack, and with a format, that the required
+	// slots are in it; ghostwrite marks a card sent in the user's voice.
+	"card_valid": {"card": "object?", "format": "object?", "ghostwrite": "bool?"},
 }
 
 // CheckTypeNames returns the checker names, sorted.
@@ -141,6 +150,14 @@ func ValidateCheckSpec(path string, spec map[string]any) []Problem {
 				if l, ok := asStrings(list); !ok || len(l) == 0 {
 					add(p+"."+tag, "must be a non-empty list of strings")
 				}
+			}
+		case "object":
+			if _, ok := v.(map[string]any); !ok {
+				add(p, "must be an object")
+			}
+		case "bool":
+			if _, ok := v.(bool); !ok {
+				add(p, "must be true or false")
 			}
 		case "strings", "regexes":
 			list, ok := asStrings(v)

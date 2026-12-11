@@ -53,6 +53,14 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    ("Move the demo to Monday, or keep Friday?").
    If the brief asks for something you do not have (options, a recommendation, a deadline), do not invent it:
    leave it out and list it for your human in step 6.
+   **If `brief.format.template` is set** (a message format such as a weekly report or an incident update), write
+   the draft in its slots instead: `{"slots": {"<slot id>": ...}}`, a string for `line` and `text`, a list of
+   strings for `list`, `{"question", "options", "deadline"}` for `ask`, `[{"title", "url"}]` for `links`, an
+   object of name → value for `fields`. Respect `required`, `max_chars` and `max_items`; a plain-text draft is sent
+   back (`format_slots`, revise). Do not build a card yourself: a2h renders the slots as a Lark or Slack card. Only
+   when the format cannot say what is needed, write your own card in `{"card": {"platform": "lark"|"slack",
+   "payload": ...}}`; it is checked (`card_valid`) and its text goes through the same rules. In your human's voice
+   there is no format (`template_note` says so) and no card: plain text.
 5. **Check it:** `a2h draft check --to c_dana --scenario bad_news --file draft.json`, then act on the exit code:
    - `0` ok → good to send: the rules and the tone were checked (`judged_by` says by whom) → step 6.
    - `21` unjudged → the rules pass; the items of tone and judgment (`judge[]`) are still to judge. This is not a
@@ -82,7 +90,9 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    send; revise following `reason` and start over with a new check. Never send before the approval says `approved`,
    never treat silence or your own judgment as approval, and never route around the queue.
    After an `ok` check (and its approval, if required), run
-   `a2h draft render --check-id <check_id> --channel <lark|slack|text>`. Use the platform interface with the returned
+   `a2h draft render --check-id <check_id> --channel <lark|slack|text>` and send what it returns, not your own
+   rendering: for a format, the Lark `payload` is the card (the content of an interactive message) and the Slack
+   `payload` is `{text, blocks}`. Use the platform interface with the returned
    `payload` and the destination from `contact reach`. If Slack returns a parent timestamp, send any
    `thread_replies` with that value as `thread_ts`. If you change anything, check and render again. Respect `timing.*` and `quiet_hours` from the brief or
    `contact reach`: outside them, schedule or wait instead of sending now. Pass on anything you left out or

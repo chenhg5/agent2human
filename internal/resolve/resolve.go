@@ -691,6 +691,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	}
 	b.Format = messageFormat(b, ch)
 	ghostwrite(b, in)
+	messageTemplate(b, p)
 	if b.Format.Layout == "layered" && b.Format.DetailsMaxLines > 0 {
 		b.Checks = append(b.Checks, Check{RuleID: DetailsLimitRule, Type: "max_lines", Strength: "must",
 			From:   b.Knobs["format.details_max_lines"].From,
