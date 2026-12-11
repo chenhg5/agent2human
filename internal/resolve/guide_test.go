@@ -52,3 +52,27 @@ func TestGuide(t *testing.T) {
 		t.Errorf("address from %+v", lines[0].Why)
 	}
 }
+
+// What the message is about adds that scenario's rules, ahead of the person's own.
+func TestGuideSaysWhatTheMessageIsAbout(t *testing.T) {
+	p := base()
+	early := rule("early", "scenario:s", "must", "guide", "judge")
+	early.Statement = "坏消息开门见山"
+	mine := rule("weekend", "contact:c_boss", "should")
+	mine.Statement = "周末不发非紧急消息"
+	p.Rules = []domain.Rule{early, mine}
+	text := func(scenario string) string {
+		var texts []string
+		for _, l := range Guide(p, mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: scenario})) {
+			texts = append(texts, l.Text)
+		}
+		return strings.Join(texts, "\n")
+	}
+	with, without := text("s"), text("")
+	if !strings.Contains(with, "坏消息开门见山") || strings.Index(with, "坏消息开门见山") > strings.Index(with, "周末不发非紧急消息") {
+		t.Errorf("the scenario's rule should come before the person's:\n%s", with)
+	}
+	if strings.Contains(without, "坏消息开门见山") {
+		t.Errorf("a scenario rule without the scenario:\n%s", without)
+	}
+}

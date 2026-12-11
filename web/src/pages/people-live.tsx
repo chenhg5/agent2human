@@ -1,6 +1,6 @@
 // "People" on the real API: list, filters, batch edits, new and delete, a person's
-// page with accounts and all rules, and a chat's page. What to keep in mind and
-// try a message still use mock data until /guide and the new check land.
+// page with what to keep in mind, all rules, trying a message and accounts, and a
+// chat's page.
 import { useEffect, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Check, CircleCheck, Pencil, Plus, Star, Tag as TagIcon, Trash2, UserPlus, X } from "lucide-react"

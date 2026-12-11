@@ -24,7 +24,7 @@ export type JudgeSettings = { configured: boolean; type: string; provider?: stri
 
 const layerNames: Record<string, [string, string]> = {
   global: ["Everyone", "所有人"], role: ["Role", "角色"], tag: ["Tag", "标签"], group: ["Chat", "群"], contact: ["Only for them", "只对 TA"],
-  a2h: ["Built in", "a2h 内置"], locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], group_kind: ["Kind of chat", "群的类型"], merged: ["Combined", "合并"],
+  a2h: ["Built in", "a2h 内置"], locale: ["Language", "语言"], familiarity: ["Familiarity", "熟悉程度"], group_kind: ["Kind of chat", "群的类型"], merged: ["Combined", "合并"], scenario: ["About", "要说的事"], channel: ["Channel", "渠道"],
 }
 
 /** What to keep in mind with a person or chat, for what the message is about. */
@@ -136,6 +136,7 @@ export function TryMessageLive({ to, name, about, judge }: { to: string; name: s
         {ranges.length > 0 && <p className="try-text">{marked(report.text, ranges)}</p>}
         <ul className="try-issues">
           {failed.map((c) => <li key={c.rule_id}><b>{checkName(c.type)}</b>{c.evidence?.filter((e) => e.snippet).map((e, i) => <q key={i}>{e.snippet}</q>)}
+            {c.evidence?.filter((e) => e.note).map((e, i) => <p className="evidence-note muted" key={i}>{e.note}</p>)}
             {c.suggestion && <div className="suggestion"><ArrowRight size={14} /><span>{c.suggestion}</span></div>}</li>)}
           {judgeFailed.map((j) => <li key={j.rule_id}><b>{j.text ?? j.question}</b>{j.answer?.quote && <q>{j.answer.quote}</q>}
             {j.answer?.reason && <div className="suggestion"><ArrowRight size={14} /><span>{j.answer.reason}</span></div>}</li>)}
@@ -258,7 +259,7 @@ export function InboxLive({ go }: { go: (hash: string) => void }) {
       <h3 id={`inbox-${g.key}`}>{g.icon}{phrasing(...g.title)}<span className="nav-count">{g.items.length}</span></h3>
       <ul>{g.items.slice(0, 6).map((item) => <li key={item.id} className="inbox-row">
         <div><b>{item.title}</b><small>{item.detail}</small></div>
-        <Button className="subtle" onClick={() => go(item.hash)}>{phrasing("Open", "去看看")}<ArrowRight size={13} /></Button>
+        <Button className="subtle" aria-label={`${phrasing("Open", "去看看")} ${item.title}`} onClick={() => go(item.hash)}>{phrasing("Open", "去看看")}<ArrowRight size={13} /></Button>
       </li>)}</ul>
     </section>)}
   </div>

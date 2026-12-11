@@ -47,7 +47,7 @@ function shortVersion(version?: string) {
   return release && release !== version ? `${release}-dev` : version
 }
 
-export function ProtoApp({ language, changeLanguage, theme, setTheme }: {
+export function App({ language, changeLanguage, theme, setTheme }: {
   language: Language; changeLanguage: (l: Language) => void; theme: Theme; setTheme: (t: Theme) => void
 }) {
   const { chinese, phrasing, t } = useStrings()

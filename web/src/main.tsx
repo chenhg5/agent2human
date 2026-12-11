@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { stringsFor, StringsContext } from "./strings"
 import { useLanguage } from "./components/language"
-import { ProtoApp } from "./proto/app"
+import { App } from "./pages/app"
 import { setFavicon } from "./brand/logo"
 import "./style.css"
 
@@ -33,7 +33,7 @@ function LocalizedApp() {
   const [theme, setTheme] = useTheme()
   useEffect(() => { document.documentElement.lang = strings.chinese ? "zh-CN" : "en" }, [strings.chinese])
   return <StringsContext.Provider value={strings}>
-    <ProtoApp language={language} changeLanguage={changeLanguage} theme={theme} setTheme={setTheme} />
+    <App language={language} changeLanguage={changeLanguage} theme={theme} setTheme={setTheme} />
   </StringsContext.Provider>
 }
 

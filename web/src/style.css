@@ -455,7 +455,7 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .editor-actions > .muted { margin-right: auto; font-size: 12px; }
 @media (max-width: 760px) { .edit-field { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 
-/* v0.5 prototype */
+/* v0.5 pages */
 .nav-count { margin-left: auto; min-width: 18px; padding: 0 6px; border-radius: 99px; background: var(--line); color: var(--secondary); font-size: 11px; text-align: center; }
 .proto-bottom { flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 0 0; }
 .proto-bottom .app-version { padding: 0 10px; }
@@ -504,6 +504,7 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .try-text { padding: 8px 10px; border-radius: var(--radius-control); background: var(--surface-2); white-space: pre-wrap; }
 .try-issues { display: grid; gap: 8px; }
 .try-issues .suggestion { margin-top: 3px; }
+.evidence-note { margin-top: 3px; font-size: 12.5px; }
 .checked-what { display: grid; gap: 4px; padding: 8px 10px; border-radius: var(--radius-control); background: var(--surface-2); font-size: 12.5px; }
 .checked-what > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; }
 .checked-what dt { color: var(--muted); }

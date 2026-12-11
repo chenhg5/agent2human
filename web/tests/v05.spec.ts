@@ -1,7 +1,7 @@
-// v0.5 prototype: People and Rules on the real API (docs/api.md). What to keep in
-// mind and try a message are still mock data, so they are not asserted here.
+// The v0.5 workbench end to end on the real API (docs/api.md): people, rules,
+// what to keep in mind, trying a message, the judge, messages and the to-do list.
 import { spawn, execFileSync, type ChildProcess } from "node:child_process"
-import { mkdtempSync, rmSync } from "node:fs"
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { test, expect, type Page } from "@playwright/test"
@@ -38,6 +38,30 @@ test.afterEach(async () => {
 
 function a2h(...args: string[]) {
   return JSON.parse(execFileSync(binary, [...args, "--format", "json"], { env: { ...process.env, A2H_HOME: home } }).toString())
+}
+
+/** draft check on stdin; exit codes 20-22 are verdicts, not failures. */
+function draftCheck(to: string, text: string): { check_id: string; verdict: string } {
+  try {
+    return JSON.parse(execFileSync(binary, ["draft", "check", "--to", to, "--file", "-", "--format", "json"], { env: { ...process.env, A2H_HOME: home }, input: JSON.stringify({ text }) }).toString())
+  } catch (e) {
+    return JSON.parse(String((e as { stdout: Buffer }).stdout))
+  }
+}
+
+/** A judge command that answers every question "fine" after a pause, so the hard-rules-first state is visible. */
+function fakeJudge(delaySeconds: number) {
+  const file = join(home, "fake-judge.mjs")
+  writeFileSync(file, `#!/usr/bin/env node
+let input = ""
+process.stdin.on("data", (d) => { input += d })
+process.stdin.on("end", () => setTimeout(() => {
+  const { questions } = JSON.parse(input)
+  process.stdout.write(JSON.stringify({ answers: questions.map((q) => ({ rule_id: q.id, ok: true, quote: "", reason: "Fine." })) }))
+}, ${delaySeconds * 1000}))
+`)
+  chmodSync(file, 0o755)
+  return file
 }
 
 async function open(page: Page, hash: string) {
@@ -333,5 +357,120 @@ test.describe("search en dark", () => {
     await noAxeViolations(page)
     await page.keyboard.press("Escape")
     await expect(box).toHaveCount(0)
+  })
+})
+
+test.describe("checking zh light", () => {
+  test.use({ locale: "zh-CN", colorScheme: "light", viewport: { width: 1360, height: 900 } })
+
+  test("shows what to keep in mind for a person, by what the message is about, with why", async ({ page }) => {
+    await open(page, "people/c_zhang")
+    const guide = page.getByRole("region", { name: "跟张总说话要注意" })
+    const about = guide.getByRole("group", { name: "要说的事" })
+    await expect(about.getByRole("button", { name: "随便说说" })).toHaveAttribute("aria-pressed", "true")
+    const lines = guide.locator(".guide-lines > li")
+    await expect(lines.first()).toBeVisible()
+    await expect(guide.locator(".guide-lines")).not.toContainText("坏消息开门见山")
+    await about.getByRole("button", { name: "汇报坏消息" }).click()
+    await expect(about.getByRole("button", { name: "汇报坏消息" })).toHaveAttribute("aria-pressed", "true")
+    const early = lines.filter({ hasText: "坏消息开门见山" })
+    await early.locator("summary").click()
+    await expect(early.locator("details p")).toHaveText("为什么：要说的事 · 汇报坏消息")
+    await noAxeViolations(page)
+  })
+
+  test("blocks an insult at once, highlights it, and never says it can go out without a judge", async ({ page }) => {
+    await open(page, "people/c_li")
+    const panel = page.getByRole("region", { name: "试写一条" })
+    const box = panel.getByRole("textbox", { name: "要发的话" })
+    await box.fill("你这个蠢货，方案明天再说")
+    await expect(panel.getByRole("status")).toHaveText("不能发")
+    await expect(panel.locator(".try-text mark")).toHaveText("蠢货")
+    await expect(panel.locator(".try-issues")).toContainText("不骂人")
+    await expect(panel.locator(".checked-what")).toContainText("已经不能发了")
+    await box.fill("接口文档我今晚更新，明早给你")
+    await expect(panel.getByRole("status")).toHaveText("硬规则没问题，语气没检查")
+    await expect(panel.getByText("能发", { exact: true })).toHaveCount(0)
+    await expect(panel.getByRole("link", { name: "去设置" })).toHaveAttribute("href", "#settings")
+    await noAxeViolations(page)
+  })
+
+  test("shows what to keep in mind in a group chat and checks a message to it", async ({ page }) => {
+    await open(page, "people/g_pay_chat")
+    const guide = page.getByRole("region", { name: "在这个群里说话要注意" })
+    await expect(guide.locator(".guide-lines")).toContainText("「薪酬」")
+    const panel = page.getByRole("region", { name: "试写一条" })
+    await expect(panel).toContainText("给支付项目对接群")
+    await panel.getByRole("textbox", { name: "要发的话" }).fill("你这个蠢货")
+    await expect(panel.getByRole("status")).toHaveText("不能发")
+  })
+})
+
+test.describe("checking en dark", () => {
+  test.use({ locale: "en-US", colorScheme: "dark", viewport: { width: 1440, height: 900 } })
+
+  test("blocks what the recipient may not know, naming the topic and their level", async ({ page }) => {
+    await open(page, "people/c_casey")
+    const panel = page.getByRole("region", { name: "Try a message" })
+    await panel.getByRole("textbox", { name: "Your message" }).fill("The contract amount is $50,000.")
+    await expect(panel.getByRole("status")).toHaveText("Don't send")
+    await expect(panel.locator(".try-text mark")).toHaveText("contract amount")
+    const issue = panel.locator(".try-issues li").filter({ hasText: "Sensitive information" })
+    await expect(issue).toContainText("Contract value and commercial terms")
+    await expect(issue).toContainText("Casey Brooks may know up to: public")
+    await noAxeViolations(page)
+  })
+
+  test("sets up a command judge, tries it, and shows hard rules first, then the judge's answer", async ({ page }) => {
+    const judge = fakeJudge(1.5)
+    await open(page, "settings")
+    const settings = page.getByRole("region", { name: "Checking model" })
+    await expect(settings.getByText("Not set up")).toBeVisible()
+    await settings.getByRole("button", { name: "Your own command" }).click()
+    await settings.getByRole("textbox", { name: "Command" }).fill(judge)
+    await settings.getByRole("button", { name: "Save and try once" }).click()
+    await expect(settings.getByRole("status")).toContainText("Works")
+    expect(a2h("judge", "show").type).toBe("command")
+    await noAxeViolations(page)
+
+    await page.goto(page.url().replace(/#.*$/, "") + "#people/c_alex")
+    const panel = page.getByRole("region", { name: "Try a message" })
+    await panel.getByRole("textbox", { name: "Your message" }).fill("I'll update the API doc tonight and send it over tomorrow morning.")
+    await expect(panel.getByRole("status")).toHaveText("Hard rules are fine; tone not judged yet")
+    await expect(panel.getByRole("status")).toHaveText("Good to send", { timeout: 10_000 })
+    await expect(panel.locator(".checked-what .judged-by")).toHaveText(/^Command · /)
+
+    await page.goto(page.url().replace(/#.*$/, "") + "#settings")
+    await settings.getByRole("button", { name: "Turn off" }).click()
+    await expect(settings.getByText("Not set up")).toBeVisible()
+    expect(a2h("judge", "show").configured).toBe(false)
+  })
+
+  test("lists what needs you, filters the message log and shows who judged a message", async ({ page }) => {
+    const checked = draftCheck("c_dana", "Payments migration is done; rollback plan is in the doc.")
+    a2h("message", "log", "add", "--to", "c_dana", "--method", "api", "--status", "sent", "--check-id", checked.check_id, "--text", "Payments migration is done; rollback plan is in the doc.", "--platform", "lark")
+    a2h("message", "log", "add", "--to", "c_alex", "--method", "human", "--status", "sent", "--text", "Ok, will look tonight", "--platform", "wechat")
+    await open(page, "inbox")
+    await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: /^To do/ })).toContainText("2")
+    const unchecked = page.getByRole("region", { name: "Sent without a check" })
+    await expect(unchecked).toContainText("To Alex Kim")
+    await expect(page.getByRole("region", { name: "Sent without your check" })).toContainText("To Dana Chen")
+    await noAxeViolations(page)
+    await unchecked.getByRole("button", { name: "Open To Alex Kim" }).click()
+    await expect(page).toHaveURL(/#messages\/ml_/)
+    const details = page.getByRole("region", { name: "Message", exact: true })
+    await expect(details).toContainText("Ok, will look tonight")
+    await expect(details).toContainText("Not checked")
+
+    const log = page.getByRole("list", { name: "Messages" })
+    await expect(log.getByRole("listitem")).toHaveCount(2)
+    await page.getByRole("button", { name: "Sent without your check", exact: true }).click()
+    await expect(log.getByRole("listitem")).toHaveCount(1)
+    await log.getByRole("button", { name: /Dana Chen/ }).click()
+    await expect(details).toContainText("Hard rules fine, tone not checked")
+    await expect(details.locator(".judged-by")).toHaveText("Not checked")
+    await page.getByRole("button", { name: "In your name", exact: true }).click()
+    await expect(page.getByText("No messages match.")).toBeVisible()
+    await noAxeViolations(page)
   })
 })

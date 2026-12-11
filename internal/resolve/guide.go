@@ -133,12 +133,13 @@ func Guide(p *domain.Policy, b *Brief) []GuideLine {
 		add(i18n.T(lang, "guide.quiet", v), w)
 	}
 
-	// 7. Their own rules: the person's, then tags', groups' and roles'.
+	// 7. What this message is about, then their own rules: the person's,
+	// then tags', groups' and roles'.
 	kinds := []struct {
 		kind string
 		list []Item
 	}{{"must", b.Must}, {"should", b.Should}, {"avoid", b.Avoid}}
-	for _, layer := range []string{"contact:", "tag:", "group:", "role:"} {
+	for _, layer := range []string{"scenario:", "contact:", "tag:", "group:", "role:"} {
 		for _, k := range kinds {
 			for _, it := range k.list {
 				if len(out) >= 8 || !strings.HasPrefix(it.From, layer) || alreadySaid(out, it.RuleID) || isNoTopic(p, it.RuleID) || isApproval(b, it.RuleID) || saidByKnobs(p, it.RuleID) {
