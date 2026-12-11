@@ -10,12 +10,13 @@ import { Avatar, avatarURL, Button, ContextSelect, GuessMark, Panel, SearchField
 import { SplitView } from "../components/split"
 import { VoiceCorrections } from "../components/voice"
 import { AvatarButton, AvatarHint, useAvatarEdit } from "../components/avatar-edit"
+import { FormatPickDialog, useFormats, useScopeName } from "./formats"
 import { ErrorNotice, type Catalog } from "../components/common"
 import { ContactEditor } from "../components/contact-edit"
 import { fieldLabel } from "../components/accounts"
 import { Modal } from "./manage"
 import { AllRulesLive, ScopeRules } from "./rules-live"
-import { useContacts, useGroups, useRoles, useTags, useRefresh, useSetup, write } from "./live"
+import { useContacts, useGroups, usePersonRules, useRoles, useTags, useRefresh, useSetup, write } from "./live"
 import { TryMessageLive, useJudge } from "./check-live"
 import { identityMode, modeNames, SigningDialog, VoiceExamples } from "./signing"
 import { NewPublicLive, PublicLive } from "./public"
@@ -177,6 +178,14 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
   const guessed = contact.guessed ?? {}
   const mode = identityMode(contact.knobs)
   const [signing, setSigning] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const personRules = usePersonRules(contact.id)
+  const formats = useFormats()
+  const fmtKnob = personRules.data?.knobs.find((k) => k.path === "format.template")
+  const fmtId = typeof fmtKnob?.value === "string" ? fmtKnob.value : undefined
+  const fmtName = formats.data?.find((f) => f.id === fmtId)?.name ?? fmtId
+  const sourceLabel = (src?: { layer: string; scope: string; name: string }) => !src ? undefined : src.layer === "contact" ? phrasing("only for them", "只对 TA") : src.layer === "global" ? phrasing("anywhere", "任何场合") : scopeName(src.scope)
+  const scopeName = useScopeName()
   const confirm = async () => { await api(`contacts/${encodeURIComponent(contact.id)}/confirm`, undefined, undefined, "POST"); await client.invalidateQueries() }
   const fact = (label: string, value: string, field?: string, open = () => setEditing(true)) => <button type="button" className="person-fact" onClick={open}
     aria-label={phrasing(`${label}: ${value || "—"}. Edit`, `${label}：${value || "—"}，点击修改`)}><span>{label}</span><b>{value || "—"}</b>
@@ -195,13 +204,15 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
         {fact(phrasing("How well you know them", "熟悉程度"), contact.familiarity ? t(familiarityName(contact.familiarity)) : "", "familiarity")}
         {fact(phrasing("How much they may know", "能知道到哪一级"), t(contact.clearance), "clearance")}
         {fact(phrasing("Signed", "署名"), phrasing(...modeNames[mode]), undefined, () => setSigning(true))}
+        {fact(phrasing("Message format", "消息格式"), mode !== "agent" ? (fmtName ? phrasing(`None while sent as you (${fmtName})`, `代你发时不用（${fmtName}）`) : phrasing("None", "不用"))
+          : fmtName ? fmtName + (fmtKnob && fmtKnob.source.layer !== "contact" ? ` · ${sourceLabel(fmtKnob.source)}` : "") : phrasing("None", "不用"), undefined, () => setPicking(true))}
       </div>
       {Object.keys(guessed).length > 0 && <div className="guess-banner"><div><b>{phrasing("Some of this was guessed by setup", "部分信息是 setup 推测的")}</b>
         <ul>{contact.evidence?.map((e) => <li key={e}>{e}</li>)}</ul></div><Button onClick={() => void confirm()}><Check size={14} />{phrasing("Looks right", "没问题")}</Button></div>}
       <AllRulesLive id={contact.id} name={contact.name} />
       <VoiceExamples id={contact.id} name={contact.name} ghost={mode !== "agent"} />
       <VoiceCorrections id={contact.id} name={contact.name} ghost={mode !== "agent"} />
-      <TryMessageLive to={contact.id} name={contact.name} judge={judge.data} ghost={mode} />
+      <TryMessageLive to={contact.id} name={contact.name} judge={judge.data} ghost={mode} format={mode === "agent" ? fmtId : undefined} />
       <div className="person-more">
         <AccountsLive owner={contact} platforms={platforms} />
         <Panel title={phrasing("Chats", "所在的群")}>{contact.groups.map((g) => <p className="plain-row" key={g.group}>{g.name}{g.key && <small className="chip ml-2">{t("keyMember")}</small>}</p>)}
@@ -210,6 +221,9 @@ function PersonLive({ contact, catalog, platforms, onGone }: { contact: Contact;
     </>}
     {deleting && <DeleteLive contact={contact} onClose={(gone) => { setDeleting(false); if (gone) onGone() }} />}
     {signing && <SigningDialog kind="contacts" id={contact.id} name={contact.name} mode={mode} onClose={() => setSigning(false)} />}
+    {picking && <FormatPickDialog name={contact.name} current={fmtId} from={sourceLabel(fmtKnob?.source)} ghost={mode !== "agent"} onClose={() => setPicking(false)}
+      targets={[{ scope: `contact:${contact.id}`, label: phrasing(`Only for ${contact.name}`, `只对${contact.name}`) },
+        ...(fmtKnob && fmtKnob.source.layer !== "contact" ? [{ scope: fmtKnob.source.scope, label: scopeName(fmtKnob.source.scope) }] : [])]} />}
   </article>
 }
 
@@ -336,6 +350,10 @@ function GroupLive({ group, catalog, onPerson }: { group: Group; catalog: Catalo
   const judge = useJudge()
   const groupMode = identityMode(group.knobs)
   const [signing, setSigning] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const formats = useFormats()
+  const groupFmt = (group.knobs?.format as { template?: string } | undefined)?.template
+  const groupFmtName = formats.data?.find((f) => f.id === groupFmt)?.name ?? groupFmt
   return <article className="contact-detail person-page">
     {signing && <SigningDialog kind="groups" id={group.id} name={group.name} mode={groupMode} onClose={() => setSigning(false)} />}
     <header className="contact-header"><span className="avatar big" aria-hidden="true">#</span>
@@ -343,9 +361,13 @@ function GroupLive({ group, catalog, onPerson }: { group: Group; catalog: Catalo
     <div className="person-facts"><div className="person-fact"><span>{phrasing("How much it may know", "能知道到哪一级")}</span><b>{t(group.clearance)}</b></div>
       <div className="person-fact"><span>{phrasing("Members", "成员")}</span><b>{group.members.length}</b></div>
       <button type="button" className="person-fact" onClick={() => setSigning(true)} aria-label={phrasing(`Signed: ${phrasing(...modeNames[groupMode])}. Change`, `署名：${phrasing(...modeNames[groupMode])}，点击修改`)}>
-        <span>{phrasing("Signed", "署名")}</span><b>{phrasing(...modeNames[groupMode])}</b><Pencil size={11} className="fact-edit" aria-hidden="true" /></button></div>
+        <span>{phrasing("Signed", "署名")}</span><b>{phrasing(...modeNames[groupMode])}</b><Pencil size={11} className="fact-edit" aria-hidden="true" /></button>
+      <button type="button" className="person-fact" onClick={() => setPicking(true)} aria-label={phrasing(`Message format: ${groupFmtName ?? "none"}. Change`, `消息格式：${groupFmtName ?? "不用"}，点击修改`)}>
+        <span>{phrasing("Message format", "消息格式")}</span><b>{groupMode !== "agent" ? phrasing("None while sent as you", "代你发时不用") : groupFmtName ?? phrasing("None set here", "这里没设")}</b><Pencil size={11} className="fact-edit" aria-hidden="true" /></button></div>
+    {picking && <FormatPickDialog name={group.name} current={groupFmt} ghost={groupMode !== "agent"} onClose={() => setPicking(false)}
+      targets={[{ scope: `group:${group.id}`, label: group.name }]} />}
     <ScopeRules scope={`group:${group.id}`} title={phrasing("Rules in this chat", "在这个群里的规矩")} />
-    <TryMessageLive to={group.id} name={group.name} judge={judge.data} ghost={groupMode} />
+    <TryMessageLive to={group.id} name={group.name} judge={judge.data} ghost={groupMode} format={groupMode === "agent" ? groupFmt : undefined} />
     <Panel title={phrasing("Members", "成员")}>
       {group.members.map((m) => <div className="kv" key={m.contact}>
         <a href={`#people/${m.contact}`} className="directory-link" onClick={(e) => { e.preventDefault(); onPerson(m.contact) }}>{m.name}</a>

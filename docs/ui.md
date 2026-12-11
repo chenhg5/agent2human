@@ -80,6 +80,16 @@ a2h checks drafts for three kinds of readers: one person (direct messages), a gr
 
 Work habits (lead with the conclusion, one ask at a time, no unconfirmed promises, quiet hours) are a rule pack, Work, attached to direct messages and group chats. Public posting is the Public posts pack. A pack is a set of rules and settings you attach where it belongs (to an audience or a tag), turn off, or make yourself. Detaching or turning off a pack with rules that must hold asks first and says how many people it affects.
 
+## Message formats
+
+A message format names the parts of a kind of message (a weekly report, an incident update) so the agent fills them in, and a2h sends them as a Feishu (Lark) card, Slack blocks or plain text. On the Rules page, Message formats lists them, built-in ones marked, each with where it is used; New format starts one with a title and a body.
+
+- **A format's page.** Built-in formats are shown as they are (their parts, and a preview of their example); Copy to change makes your own copy. A format of your own is edited on the left: name and what it is for; its parts, each with a label, a kind (one line, a paragraph, a list, a question with options and a deadline, links, key–value pairs), required or not, and at most how many characters or items; dragged or moved up and down to reorder; the Feishu header color and which parts are folded; and the example the preview shows. On the right, a live preview, drawn like a Feishu card (colored header, Markdown blocks, folded panels, buttons), like a Slack message (header, sections, context) or as plain text; JSON shows the payload to copy. Changes show in the preview before they are saved.
+- **Where it's used.** The places that pick it (all direct messages, group chats or public posts, a platform, a role, a tag, a chat, one person, a kind of message) and how many people that reaches; add a place or take one away. Messages written in your voice never use a format.
+- **Delete** first lists the places still using it; they go back to plain text.
+
+On a person's page and a chat's page, Message format shows the format in effect and where it comes from; click it to pick another, or none, for them alone or on that layer. When messages to them are sent as you, it says the format is not used. With a format, Try a message asks for the format's parts, one input each, marks a part's problem (too long, missing) under it, and previews how the message will look.
+
 ## Conflicts and exceptions
 
 Rules add up. When a group of people needs the opposite of a rule for everyone (everyone must not get passwords, the on-call engineers may), write the exception where it belongs: on their tag, role or chat, add the rule and mark which wider rule it is an exception to, or turn the wider rule off for that layer alone. When you add a rule that looks related to a wider rule still on there, the form asks whether to turn that one off for this layer. Deleting an exception asks whether to turn the wider rule back on. Rules that must hold ask before they are turned off, and say how many people it affects.

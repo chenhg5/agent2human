@@ -8,6 +8,7 @@ import { useStrings } from "../strings"
 import { Button, ContextSelect } from "../components/ui"
 import { ErrorNotice } from "../components/common"
 import { useContacts, useGroups, useRefresh, write, type Source } from "./live"
+import { filledSlots, FormatPreview, SlotInputs, useFormats } from "./formats"
 
 type Named = { id: string; name: string }
 type Guide = { about: Named | null; abouts: Named[]; lines: { text: string; why: ({ source: Source } & ({ rule_id: string } | { knob: string }))[] }[] }
@@ -92,8 +93,14 @@ export function Findings({ text, checks, judge }: { text: string; checks: CheckI
 }
 
 /** Try a message: hard rules answer at once; the judge's answer replaces it when it comes back. */
-export function TryMessageLive({ to, name, judge, ghost = "agent" }: { to: string; name: string; judge?: JudgeSettings; ghost?: "agent" | "as_user" | "as_user_direct" }) {
+export function TryMessageLive({ to, name, judge, ghost = "agent", format }: { to: string; name: string; judge?: JudgeSettings; ghost?: "agent" | "as_user" | "as_user_direct"; format?: string }) {
   const { phrasing } = useStrings()
+  // With a message format picked for them, the message is written part by part (slots).
+  const formats = useFormats()
+  const fmt = format ? formats.data?.find((f) => f.id === format) : undefined
+  const [slots, setSlots] = useState<Record<string, unknown>>({})
+  const filled = filledSlots(slots)
+  const slotKey = fmt ? JSON.stringify(filled) : ""
   const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: ({ signal }) => api<Named[]>("scenarios", signal) })
   const [about, setAbout] = useState("")
   const [text, setText] = useState("")
@@ -106,9 +113,9 @@ export function TryMessageLive({ to, name, judge, ghost = "agent" }: { to: strin
     const id = ++run.current
     setFull(undefined)
     setError(undefined)
-    if (!text.trim()) { setHard(undefined); return }
+    if (fmt ? !Object.keys(filled).length : !text.trim()) { setHard(undefined); return }
     const timer = setTimeout(async () => {
-      const body = { to: [to], ...(about && { scenario: about }), draft: { text } }
+      const body = { to: [to], ...(about && { scenario: about }), draft: fmt ? { slots: filled } : { text } }
       try {
         const first = await api<Report>("draft/check", undefined, { ...body, judge: false })
         if (id !== run.current) return
@@ -124,7 +131,7 @@ export function TryMessageLive({ to, name, judge, ghost = "agent" }: { to: strin
       }
     }, 450)
     return () => clearTimeout(timer)
-  }, [text, to, about, judge?.configured])
+  }, [text, slotKey, fmt?.id, to, about, judge?.configured])
   const report = full ?? hard
   const titles: Record<Report["verdict"], [string, string]> = {
     ok: ["Good to send", "能发"], revise: ["Revise first", "改一下再发"], blocked: ["Don't send", "不能发"],
@@ -142,10 +149,14 @@ export function TryMessageLive({ to, name, judge, ghost = "agent" }: { to: strin
     {ghost !== "agent" && <p className="plain-row ghost-note">{ghost === "as_user_direct"
       ? phrasing("Sent as you, without your review: it is also checked for whether it reads like you and for agent-style writing.", "代你发，不经你过目：还会检查读起来像不像你本人，以及有没有 agent 腔。")
       : phrasing("Sent as you: it is also checked for whether it reads like you and for agent-style writing.", "代你发：还会检查读起来像不像你本人，以及有没有 agent 腔。")}</p>}
-    <div className="plain-row"><textarea aria-label={phrasing("Your message", "要发的话")} rows={3} value={text}
-      placeholder={phrasing("Paste or write a message to see whether it can go out.", "贴一段话，看能不能发。")} onChange={(e) => setText(e.target.value)} /></div>
+    {fmt ? <div className="plain-row try-slots">
+      <p className="muted format-note">{phrasing(`Messages to ${name} use the ${fmt.name} format: fill in its parts.`, `给${name}的消息用「${fmt.name}」格式，按格子写。`)}
+        <a className="directory-link" href={`#rules/format:${fmt.id}`}>{phrasing("See the format", "看这个格式")}</a></p>
+      <SlotInputs format={fmt} values={slots} onChange={setSlots} problems={slotProblems(report)} />
+    </div> : <div className="plain-row"><textarea aria-label={phrasing("Your message", "要发的话")} rows={3} value={text}
+      placeholder={phrasing("Paste or write a message to see whether it can go out.", "贴一段话，看能不能发。")} onChange={(e) => setText(e.target.value)} /></div>}
     {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
-    {report && text.trim() && <div className="plain-row try-result">
+    {report && (fmt ? Object.keys(filled).length > 0 : text.trim()) && <div className="plain-row try-result">
       <div className={`try-verdict ${report.verdict}`} role="status"><span className="verdict-icon">{icons[report.verdict]}</span><b>{phrasing(...titles[report.verdict])}</b></div>
       <Findings text={report.text} checks={report.checks} judge={report.judge} />
       {report.gate.approval === "required" && <p className="notice approval-note"><Eye size={15} /><span><b>{phrasing("You check it first", "要你先过目")}</b> · {report.gate.reasons.map((r) => r.text).join(phrasing("; ", "；"))}</span></p>}
@@ -176,6 +187,7 @@ export function TryMessageLive({ to, name, judge, ghost = "agent" }: { to: strin
           : <>{phrasing(`${s.judgment} not checked: no checking model yet. `, `${s.judgment} 条没检查：还没配检查模型。`)}<a href="#settings" className="directory-link">{phrasing("Set one up", "去设置")}</a></>}</dd></div>
       </dl>}
       {s && s.judged > 0 && <JudgeBreakdown items={report.judge} judgedBy={report.judged_by} open={s.judged < s.judgment} />}
+      {fmt && <FormatPreview id={fmt.id} slots={slots} title={<b>{phrasing("How it will look", "发出去的样子")}</b>} />}
     </div>}
   </section>
 }
@@ -327,4 +339,10 @@ export function useNames() {
   return (id: string) => contacts.data?.find((c) => c.id === id)?.name ?? groups.data?.find((g) => g.id === id)?.name ?? id
 }
 
-
+/** Problems with the parts of a format, by slot id (evidence of the format_slots check). */
+function slotProblems(report?: Report) {
+  const out: Record<string, string> = {}
+  for (const c of report?.checks ?? []) if (c.type === "format_slots" && !c.pass)
+    for (const e of c.evidence ?? []) { const id = e.in?.replace(/^slots\./, ""); if (id && e.note) out[id] = out[id] ? `${out[id]}；${e.note}` : e.note }
+  return out
+}

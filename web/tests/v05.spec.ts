@@ -1355,3 +1355,85 @@ for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280]
     })
   })
 }
+
+// Message formats: list, copy and edit with a live preview, where it is used, deleting, and Try a message part by part.
+const formatCopy = {
+  zh: { boss: "c_zhang", bossName: "张总", copyToChange: "复制一份再改", copy: "复制", progress: "本周进展", renamed: "本周完成", color: "标题颜色", save: "保存",
+    slack: "Slack", feishu: "飞书", json: "看 JSON", useOn: "用在", role: "角色 · 老板", fact: "消息格式", weekly: "周报", announcement: "通知", del: "删除",
+    stillUsed: "它还用在这些地方", keep: "不删了", tryTitle: "标题", longTitle: "支付组第 50 周周报：回调重试上线、对账日报、退款联调和测试环境停机安排",
+    shortTitle: "支付组周报（第 50 周）", items: "支付回调重试上线\n对账报表改成每日生成", ok: "能发", revise: "改一下再发", blocked: "不能发", overLimit: /最多 30 字/, list: "消息格式" },
+  en: { boss: "c_dana", bossName: "Dana Chen", copyToChange: "Copy to change", copy: "Copy", progress: "This week", renamed: "Done this week", color: "Header color", save: "Save",
+    slack: "Slack", feishu: "Feishu / Lark", json: "JSON", useOn: "Use it on", role: "Role · Executive", fact: "Message format", weekly: "Weekly report", announcement: "Announcement", del: "Delete",
+    stillUsed: "It is still used on", keep: "Keep it", tryTitle: "Title", longTitle: "Payments weekly, week 50: callback retries shipped, daily reconciliation, refunds integration and the test environment downtime plan",
+    shortTitle: "Payments weekly (week 50)", items: "Payment callback retries shipped\nReconciliation report now daily", ok: "Good to send", revise: "Revise first", blocked: "Don't send", overLimit: /at most 60/, list: "Message formats" },
+}
+
+for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280], ["en", "en-US", "dark", 1440]] as const) {
+  test.describe(`formats ${lang} ${colorScheme} ${width}`, () => {
+    test.use({ locale, colorScheme, viewport: { width, height: 900 } })
+    const c = formatCopy[lang]
+
+    test("copies a built-in format, changes a part, and the preview follows", async ({ page }) => {
+      await open(page, "rules/format:weekly_report")
+      await expect(page.locator(".layer-group.format")).toContainText(c.list)
+      await expect(page.getByRole("form")).toHaveCount(0)
+      await page.getByRole("button", { name: c.copyToChange }).first().click()
+      await page.getByRole("dialog").getByRole("button", { name: c.copy, exact: true }).click()
+      const form = page.getByRole("form", { name: new RegExp(c.weekly) })
+      const preview = page.getByRole("region", { name: lang === "zh" ? "预览" : "Preview" })
+      await expect(preview.locator(".lark-card")).toContainText(c.progress)
+      await form.getByRole("textbox", { name: lang === "zh" ? "标签" : "Label" }).nth(1).fill(c.renamed)
+      await expect(preview.locator(".lark-card")).toContainText(c.renamed)
+      await form.getByRole("radiogroup", { name: c.color }).getByRole("radio", { name: "green" }).click()
+      await expect(preview.locator(".lark-card header")).toHaveAttribute("data-color", "green")
+      await preview.getByRole("button", { name: c.slack, exact: true }).click()
+      await expect(preview.locator(".slack-chat")).toContainText(c.renamed)
+      await preview.getByRole("button", { name: c.json }).click()
+      await expect(preview.locator("pre")).toContainText('"blocks"')
+      await noAxeViolations(page)
+      await form.getByRole("button", { name: c.save, exact: true }).click()
+      await expect.poll(() => (a2h("format", "list") as { id: string; slots: { label: string }[]; look?: { lark?: { header_color?: string } } }[])
+        .find((f) => f.id === "my_weekly_report")).toMatchObject({ slots: expect.arrayContaining([expect.objectContaining({ label: c.renamed })]), look: { lark: { header_color: "green" } } })
+      expect((a2h("format", "list") as { id: string; slots: { label: string }[] }[]).find((f) => f.id === "weekly_report")!.slots[1].label).toBe(c.progress)
+    })
+
+    test("uses a format on a role, the person page shows it, and deleting lists where it is used", async ({ page }) => {
+      await open(page, "rules/format:announcement")
+      const usedBy = page.getByRole("region", { name: lang === "zh" ? "用在哪儿" : "Where it's used" })
+      await usedBy.getByRole("combobox", { name: c.useOn }).click()
+      await page.getByRole("option", { name: c.role }).click()
+      await expect(usedBy).toContainText(c.role)
+      await expect.poll(() => (a2h("format", "list") as { id: string; used_by: string[] }[]).find((f) => f.id === "announcement")!.used_by).toContain("role:boss")
+
+      await page.goto(page.url().replace(/#.*$/, "") + `#people/${c.boss}`)
+      await expect(page.locator(".person-fact").filter({ hasText: c.fact })).toContainText(c.announcement)
+
+      await page.goto(page.url().replace(/#.*$/, "") + "#rules/format:announcement")
+      await page.getByRole("button", { name: new RegExp(`^${c.del}`) }).click()
+      const dialog = page.getByRole("dialog")
+      await expect(dialog).toContainText(c.stillUsed)
+      await expect(dialog).toContainText(c.role)
+      await noAxeViolations(page)
+      await dialog.getByRole("button", { name: c.del, exact: true }).click()
+      await expect(dialog).toHaveCount(0)
+      expect((a2h("format", "list") as { id: string }[]).map((f) => f.id)).not.toContain("announcement")
+    })
+
+    test("writes a message part by part in Try a message, revising until it is good", async ({ page }) => {
+      a2h("knob", "set", "--scope", `contact:${c.boss}`, "--set", "format.template=weekly_report")
+      await open(page, `people/${c.boss}`)
+      const panel = page.locator(".try-message")
+      const title = panel.locator(".slot-input").filter({ hasText: c.tryTitle }).first().locator("input")
+      await title.fill(c.longTitle)
+      await panel.locator(".slot-input").nth(1).locator("textarea").fill(c.items)
+      await expect(panel.locator(".try-verdict")).toContainText(new RegExp(`${c.revise}|${c.blocked}`))
+      await expect(panel.locator(".slot-problem").first()).toContainText(c.overLimit)
+      await title.fill(c.shortTitle)
+      // Slot problems are gone; other rules (a line limit, say) may still ask for a revision.
+      await expect(panel.locator(".slot-problem")).toHaveCount(0)
+      await expect(panel.locator(".try-verdict")).toContainText(new RegExp(`${c.ok}|${c.revise}|${lang === "zh" ? "硬规则没问题" : "Hard rules are fine"}`))
+      await expect(panel.locator(".format-preview .lark-card header")).toHaveText(c.shortTitle)
+      await noAxeViolations(page)
+    })
+  })
+}
