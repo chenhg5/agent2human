@@ -124,6 +124,8 @@ const settingNames: Record<string, [string, string]> = {
   emoji: ["Emoji", "表情"], structure: ["Structure", "结构"], language: ["Language", "语言"],
   ask_style: ["Request style", "提问方式"], "timing.quiet_hours": ["Quiet hours", "免打扰"], honorific: ["Form of address", "称呼"],
   "timing.timezone": ["Time zone", "时区"], "timing.cooldown_minutes": ["Cooldown (minutes)", "冷却（分钟）"],
+  "format.layout": ["Layout", "布局"], "format.details_max_lines": ["Detail lines", "详情最多行数"], "format.template": ["Message format", "消息格式"],
+  "identity.mode": ["Signed", "署名"], "identity.footer": ["Signature line", "署名文字"],
 }
 const settingValues: Record<string, [string, string]> = {
   none: ["None", "不使用"], few: ["A few", "少量"], free: ["Allowed", "允许"], very_short: ["Very short", "很短"],
@@ -138,6 +140,7 @@ const checkNames: Record<string, [string, string]> = {
   secret_patterns: ["Credentials", "凭证"], link_domain_allow: ["Allowed links", "链接域名"], language_is: ["Language", "语言"],
   forbid_terms: ["Forbidden terms", "禁用词"], require_any: ["Required terms", "必备词"], regex_forbid: ["Forbidden pattern", "禁用模式"],
   no_insults: ["No insults", "不骂人"], agent_style: ["Sounds like an agent", "agent 腔"], contact_names: ["Names from your address book", "提到了通讯录里的人"], internal_links: ["Internal link", "内部链接"], ghostwrite_risk: ["Risky to send as you", "代发有风险"], voice_match: ["Sounds like you", "像不像你"], no_agent_denial: ["Never deny being an agent", "不否认是 agent"], ack: ["Acknowledgement", "确认收到"],
+  format_slots: ["Format", "格式"], card_valid: ["Card format", "卡片格式"], title_max_chars: ["Title length", "标题字数上限"],
 }
 export function stringsFor(locale: string) {
   const chinese = /^zh\b/i.test(locale)
@@ -147,7 +150,8 @@ export function stringsFor(locale: string) {
     locale, chinese, t, phrasing,
     settingName: (key: string) => settingNames[key] ? phrasing(...settingNames[key]) : key,
     settingValue: (value: unknown) => typeof value === "string" && settingValues[value] ? phrasing(...settingValues[value]) : String(value),
-    checkName: (key: string) => checkNames[key] ? phrasing(...checkNames[key]) : key,
+    // an unknown check type (a newer a2h, say) is never shown by its internal name
+    checkName: (key: string) => checkNames[key] ? phrasing(...checkNames[key]) : phrasing("Automatic check", "自动检查"),
     enforcement: (key: string) => ({ check: t("program"), guide: t("guide"), judge: t("judge"), approval: t("approvalRule") })[key] ?? key,
   }
 }

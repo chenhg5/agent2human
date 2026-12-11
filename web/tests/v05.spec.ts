@@ -1450,6 +1450,8 @@ for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280]
       await panel.locator(".slot-input").nth(1).locator("textarea").fill(c.items)
       await expect(panel.locator(".try-verdict")).toContainText(new RegExp(`${c.revise}|${c.blocked}`))
       await expect(panel.locator(".slot-problem").first()).toContainText(c.overLimit)
+      await expect(panel.locator(".try-issues")).toContainText(lang === "zh" ? "格式：标题" : "Format: Title")
+      await expect(panel).not.toContainText(/format_slots|card_valid/)
       await title.fill(c.shortTitle)
       // Slot problems are gone; other rules (a line limit, say) may still ask for a revision.
       await expect(panel.locator(".slot-problem")).toHaveCount(0)

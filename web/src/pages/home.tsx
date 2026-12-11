@@ -8,7 +8,7 @@ import { api, type Platform } from "../api"
 import { useStrings } from "../strings"
 import { Button } from "../components/ui"
 import { useAllRules, useContacts, useGroups, usePacks, useSetup } from "./live"
-import { flagNames, useJudge, useNames, type MessageSummary } from "./check-live"
+import { flagNames, JudgedBy, useJudge, useNames, type MessageSummary } from "./check-live"
 import { usePendingApprovals } from "./approvals"
 
 type Summary = MessageSummary & { preview?: string }
@@ -97,7 +97,7 @@ export function HomeLive({ go, platforms, openSettings }: { go: (hash: string) =
       <button type="button" className="dash-card" onClick={openSettings}>
         <span className="dash-card-head"><Gauge size={16} />{phrasing("Tone and judgment", "语气和分寸")}<ArrowRight size={13} /></span>
         <b className="dash-card-word">{judge.data?.configured ? phrasing("Checked", "会检查") : phrasing("Not checked", "不检查")}</b>
-        <small>{judge.data?.configured ? judge.data.judged_by ?? judge.data.type : phrasing("Only the hard rules are checked", "现在只检查硬规则")}</small>
+        <small>{judge.data?.configured ? <JudgedBy value={judge.data.judged_by} /> : phrasing("Only the hard rules are checked", "现在只检查硬规则")}</small>
       </button>
     </div>
 

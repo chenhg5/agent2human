@@ -66,7 +66,8 @@ function SourceLabel({ source }: { source: Source }) {
 }
 
 // Shown elsewhere on the page (facts at the top) or only meaningful to the agent.
-const hiddenSettings = ["clearance", "language", "timing.timezone", "honorific", "format.template"]
+// shown elsewhere on the person page (facts: clearance, signing, format) or not a writing setting
+const hiddenSettings = ["clearance", "language", "timing.timezone", "honorific", "format.template", "identity.mode"]
 
 /** A person's whole rule set, grouped by where each rule comes from. */
 export function AllRulesLive({ id, name }: { id: string; name: string }) {

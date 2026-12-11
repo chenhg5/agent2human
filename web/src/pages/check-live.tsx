@@ -83,7 +83,10 @@ export function Findings({ text, checks, judge }: { text: string; checks: CheckI
   return <>
     {ranges.length > 0 && <p className="try-text">{marked(text, ranges)}</p>}
     <ul className="try-issues">
-      {failed.map((c) => <li key={c.rule_id}><b>{checkName(c.type)}</b>{c.evidence?.filter((e) => e.snippet).map((e, i) => <q key={i}>{e.snippet}</q>)}
+      {failed.map((c) => <li key={c.rule_id}>{c.type === "format_slots" || c.type === "card_valid"
+          // a format's problems name the part: "Format: Title"
+          ? <b>{checkName(c.type)}{(c.evidence ?? []).some((e) => e.snippet) && phrasing(": ", "：")}{(c.evidence ?? []).filter((e) => e.snippet).map((e) => e.snippet).join(phrasing(", ", "、"))}</b>
+          : <><b>{checkName(c.type)}</b>{c.evidence?.filter((e) => e.snippet).map((e, i) => <q key={i}>{e.snippet}</q>)}</>}
         {c.evidence?.filter((e) => e.note).map((e, i) => <p className="evidence-note muted" key={i}>{e.note}</p>)}
         {c.suggestion && <div className="suggestion"><ArrowRight size={14} /><span>{c.suggestion}</span></div>}</li>)}
       {judgeFailed.map((j) => <li key={j.rule_id}><b>{j.text ?? j.question}</b>{j.answer?.quote && <q>{j.answer.quote}</q>}

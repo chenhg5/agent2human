@@ -32,7 +32,15 @@ const commands: Record<string, [string, string]> = {
   "pack add": ["Made a rule pack", "新建了规矩包"], "pack update": ["Changed a rule pack", "改了规矩包"], "pack attach": ["Attached a rule pack", "挂上了规矩包"],
   "pack detach": ["Took a rule pack off", "拿下了规矩包"], "pack remove": ["Deleted a rule pack", "删了规矩包"],
   "knob set": ["Changed a setting", "改了一项设置"], "tag add": ["Added a tag", "加了标签"], "tag remove": ["Removed a tag", "删了标签"],
-  "setup confirm": ["Confirmed the people from setup", "确认了导入的人"], "setup apply": ["Applied setup", "应用了导入"],
+  "setup confirm": ["Confirmed the people from setup", "确认了导入的人"], "setup apply": ["Applied setup", "应用了导入"], setup: ["Applied setup", "应用了导入"],
+  "tag update": ["Changed a tag", "改了标签"], "attribute define": ["Added an attribute", "加了一项属性"], "attribute remove": ["Removed an attribute", "删了一项属性"],
+  "contact link": ["Linked a contact", "关联了联系人"], "contact unlink": ["Unlinked a contact", "取消了联系人关联"],
+  "group account set": ["Set a chat's account", "设置了群的账号"], "group account remove": ["Removed a chat's account", "删了群的账号"],
+  "group member add": ["Added someone to a chat", "把人加进了群"], "group member remove": ["Took someone out of a chat", "把人移出了群"],
+  "sensitivity add": ["Added something sensitive", "加了一项敏感内容"], "sensitivity remove": ["Removed something sensitive", "删了一项敏感内容"],
+  "format add": ["Made a message format", "新建了消息格式"], "format copy": ["Copied a message format", "复制了消息格式"],
+  "format update": ["Changed a message format", "改了消息格式"], "format remove": ["Deleted a message format", "删了消息格式"],
+  migration: ["Updated by an a2h upgrade", "a2h 升级时自动调整"],
 }
 const actions: Record<string, [string, string]> = {
   rule_add: ["Added", "加了"], rule_update: ["Changed", "改了"], rule_remove: ["Deleted", "删了"], rule_delete: ["Deleted", "删了"],
@@ -64,13 +72,14 @@ export function useDescribeChange() {
     }
     if (v.action && actions[v.action]) {
       const verb = phrasing(...actions[v.action])
-      return v.rule_text ? phrasing(`${verb} “${v.rule_text}” (${scopeName(v.scope)})`, `${verb}『${v.rule_text}』（${scopeName(v.scope)}）`) : `${verb} ${v.rule_id ?? ""}`
+      return v.rule_text ? phrasing(`${verb} “${v.rule_text}” (${scopeName(v.scope)})`, `${verb}『${v.rule_text}』（${scopeName(v.scope)}）`) : phrasing(`${verb} a rule`, `${verb}一条规矩`)
     }
     const [origin, rest = ""] = v.source.split(/:(.*)/s)
     if (origin === "init") return phrasing("Started with the default rules", "用默认规矩开始")
     if (origin === "apply") { const file = rest.split(/[\\/]/).pop(); return phrasing(`Applied a policy file (${file})`, `导入了策略文件（${file}）`) }
-    const known = (v.action && commands[v.action.replace(/_/g, " ")]) ?? commands[rest] ?? commands[v.source]
-    const base = known ? phrasing(...known) : (rest || v.source)
+    const known = (v.action && commands[v.action.replace(/_/g, " ")]) ?? commands[rest] ?? commands[v.source] ?? commands[origin]
+    // never the internal command name: an unknown change still reads as a change
+    const base = known ? phrasing(...known) : phrasing("Changed the rules", "改了规矩")
     const target = [v.pack && phrasing(`“${v.pack}”`, `「${v.pack}」`), v.scope && v.scope !== "global" && `(${scopeName(v.scope)})`].filter(Boolean).join(" ")
     return target ? `${base} ${target}` : base
   }
