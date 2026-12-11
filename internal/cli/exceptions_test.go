@@ -196,3 +196,67 @@ func TestRuleOffForLayer(t *testing.T) {
 	assertError(t, run(t, home, "rule", "off", "--id", "env_first", "--scope", "tag:可以收密码"), ExitUsage, "invalid_scope")
 	assertError(t, run(t, home, "rule", "off", "--id", "no_secrets"), ExitUsage, "missing_flag")
 }
+
+// Only conflicts that may be real are reported: two restrictions pointing
+// the same way add up and are left alone.
+func TestMaybeConflictsOnlyWhenReal(t *testing.T) {
+	home := initHome(t)
+	ok(t, home, nil, "tag", "add", "--name", "周报组")
+	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工", "--role", "peer", "--tag", "周报组")
+	add := func(args ...string) []conflict {
+		t.Helper()
+		var o struct {
+			MaybeConflicts []conflict `json:"maybe_conflicts"`
+		}
+		ok(t, home, &o, append([]string{"rule", "add"}, args...)...)
+		return o.MaybeConflicts
+	}
+	// Two upper limits: the smaller wins, no conflict.
+	if c := add("--scope", "platform:mastodon", "--kind", "must", "--text", "正文不超过 500 字", "--check", "max_chars:500"); len(c) != 0 {
+		t.Errorf("a stricter limit: %+v", c)
+	}
+	// Forbidding "保证" points the same way as not promising.
+	if c := add("--scope", "platform:mastodon", "--kind", "must", "--text", "不能出现：保证、免费", "--check", "forbid_terms:保证|免费"); len(c) != 0 {
+		t.Errorf("same-direction prohibitions: %+v", c)
+	}
+	if c := add("--scope", "tag:周报组", "--kind", "avoid", "--text", `不要说"保证"`); len(c) != 0 {
+		t.Errorf("an avoid like no_commitment: %+v", c)
+	}
+	// (c) A looser limit will not take effect, and says why.
+	c := add("--scope", "platform:blog", "--kind", "should", "--text", "可以写到 2000 字")
+	if len(c) != 1 || c[0].RuleID != "concise" || c[0].Reason != "looser_limit:max_chars" || !strings.Contains(c[0].Note, "这条不会生效") || !strings.Contains(c[0].Note, "更严") {
+		t.Errorf("a looser limit: %+v", c)
+	}
+	if c := add("--scope", "platform:blog2", "--kind", "must", "--text", "Keep it short", "--check", "max_chars:5000"); len(c) != 1 || c[0].Reason != "looser_limit:max_chars" {
+		t.Errorf("a looser check: %+v", c)
+	}
+	// (a) A permission on what a wider restriction covers.
+	if c := add("--scope", "tag:周报组", "--kind", "should", "--text", "可以给 TA 发测试环境的密码"); len(c) == 0 || c[0].RuleID != "no_secrets" || c[0].Reason != "same_check:secret_patterns" {
+		t.Errorf("a permission against no_secrets: %+v", c)
+	}
+	// (b) A requirement against a prohibition over the same words.
+	add("--scope", "global", "--kind", "should", "--text", "每周五发周报", "--id", "friday_report")
+	if c := add("--scope", "tag:周报组", "--kind", "avoid", "--text", "不要发周报"); len(c) != 1 || c[0].RuleID != "friday_report" || !strings.HasPrefix(c[0].Reason, "opposite_kind:") {
+		t.Errorf("opposite kinds: %+v", c)
+	}
+	// Two prohibitions over the same words: no conflict.
+	add("--scope", "global", "--kind", "avoid", "--text", "不要在周末发周报", "--id", "no_weekend_report")
+	if c := add("--scope", "tag:周报组", "--kind", "no_topic", "--text", "周报的数字"); containsRule(c, "no_weekend_report") {
+		t.Errorf("same-direction over shared words: %+v", c)
+	}
+}
+
+type conflict struct {
+	RuleID string `json:"rule_id"`
+	Reason string
+	Note   string
+}
+
+func containsRule(cs []conflict, id string) bool {
+	for _, c := range cs {
+		if c.RuleID == id {
+			return true
+		}
+	}
+	return false
+}
