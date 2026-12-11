@@ -119,7 +119,7 @@ const zh: Record<Key, string> = {
 }
 
 const settingNames: Record<string, [string, string]> = {
-  formality: ["Formality", "正式程度"], directness: ["Directness", "直接程度"], warmth: ["Warmth", "温度"],
+  formality: ["Formality", "正式程度"], directness: ["Directness", "说话直接的程度"], warmth: ["Warmth", "亲近程度"],
   "length.level": ["Length", "篇幅"], "length.max_lines": ["Line limit", "行数上限"], "length.max_chars": ["Character limit", "字数上限"],
   emoji: ["Emoji", "表情"], structure: ["Structure", "结构"], language: ["Language", "语言"],
   ask_style: ["Request style", "提问方式"], "timing.quiet_hours": ["Quiet hours", "免打扰"], honorific: ["Form of address", "称呼"],

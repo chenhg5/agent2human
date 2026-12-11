@@ -604,3 +604,14 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .edit-field input.short-input { width: 6em; }
 .edit-field input.mono { font-family: "SF Mono", ui-monospace, monospace; font-size: 12.5px; }
 .settings-page .theme-switch, .settings-page .language-trigger { justify-self: start; }
+.setting-row .kv { grid-template-columns: 140px minmax(0, 1fr) auto; align-items: baseline; padding-inline: 14px; }
+.setting-row b { font-weight: 500; }
+.setting-source { display: inline-flex; gap: 8px; align-items: baseline; justify-self: end; }
+.setting-source .link-button { margin: 0; }
+.overridden-list { margin: -4px 14px 8px 154px; padding: 6px 10px; border-left: 2px solid var(--line); display: grid; gap: 2px; font-size: 12px; }
+.overridden-list li { display: flex; gap: 8px; }
+.overridden-list li .muted::after { content: "："; }
+:lang(en) .overridden-list li .muted::after { content: ":"; }
+.setup-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 8px 10px; border: 1px dashed color-mix(in srgb, var(--revise) 45%, transparent); border-radius: var(--radius-control); background: var(--revise-soft); font-size: 12.5px; }
+.setup-banner p { flex: 1; min-width: 12em; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.setup-banner.done { border-style: solid; border-color: transparent; background: var(--pass-soft); color: var(--pass); }

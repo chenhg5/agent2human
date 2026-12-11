@@ -35,7 +35,7 @@ const hiddenSettings = ["clearance", "language", "timing.timezone", "honorific"]
 
 /** A person's whole rule set, grouped by where each rule comes from. */
 export function AllRulesLive({ id, name }: { id: string; name: string }) {
-  const { phrasing, settingName, settingValue } = useStrings()
+  const { phrasing } = useStrings()
   const sourceName = (source: Source) => source.layer === "contact" ? phrasing("Only for them", "只对 TA")
     : source.layer === "global" ? source.name : `${phrasing(...(layerNames[source.layer] ?? [source.layer, source.layer]))} · ${source.name}`
   const data = usePersonRules(id)
@@ -78,13 +78,28 @@ export function AllRulesLive({ id, name }: { id: string; name: string }) {
     {main.map(block)}
     {more.length > 0 && <Fold className="rules-more" title={phrasing("More: language, familiarity", "更多：语言、熟悉程度")}>{more.map(block)}</Fold>}
     {knobs.length > 0 && <div className="rule-source-group"><div className="rule-source-head"><b>{phrasing("Settings", "设置")}</b></div>
-      {knobs.filter((k) => !hiddenSettings.includes(k.path)).map((k) => <div className="kv" key={k.path}><span title={k.path}>{settingName(k.path)}</span><span>{settingValue(k.value as never)}
-        {k.overridden?.map((o) => <s key={o.source.scope} className="muted" title={o.source.name}> {settingValue(o.value as never)}</s>)}</span>
-        <small className="muted">{sourceName(k.source)}</small></div>)}</div>}
+      {knobs.filter((k) => !hiddenSettings.includes(k.path)).map((k) => <SettingRow key={k.path} setting={k} sourceName={sourceName} />)}</div>}
     {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
     {adding && <RuleDialog scope={adding} onClose={() => setAdding(undefined)} />}
   </section>
 }
+
+/** One setting: the value in effect and where it comes from; the wider layers it overrides fold away. */
+function SettingRow({ setting, sourceName }: { setting: PersonRulesKnob; sourceName: (s: Source) => string }) {
+  const { phrasing, settingName, settingValue } = useStrings()
+  const [open, setOpen] = useState(false)
+  const value = (v: unknown) => typeof v === "number" && scaled.includes(setting.path) ? `${v} / 5` : settingValue(v as never)
+  const overridden = [...(setting.overridden ?? [])].reverse() // narrowest first, as they were overridden
+  return <div className="setting-row">
+    <div className="kv"><span title={setting.path}>{settingName(setting.path)}</span><b>{value(setting.value)}</b>
+      <span className="setting-source"><small className="muted">{sourceName(setting.source)}</small>
+        {overridden.length > 0 && <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {phrasing(`overrides ${overridden.length} ${overridden.length === 1 ? "layer" : "layers"}`, `覆盖了 ${overridden.length} 层`)}</button>}</span></div>
+    {open && <ul className="overridden-list">{overridden.map((o) => <li key={o.source.scope}><span className="muted">{sourceName(o.source)}</span><s>{value(o.value)}</s></li>)}</ul>}
+  </div>
+}
+const scaled = ["formality", "directness", "warmth"]
+type PersonRulesKnob = { path: string; value: unknown; source: Source; overridden?: { value: unknown; source: Source }[] }
 
 /** Add or edit a rule: one sentence, a kind, where it applies, an optional why. */
 export function RuleDialog({ scope, rule, onClose }: { scope: string; rule?: RuleView; onClose: () => void }) {

@@ -26,7 +26,15 @@ const subtitles: Record<Page, [string, string]> = {
   messages: ["What the agent sent for you, and what it held back", "agent 替你发了什么，拦下了什么"],
   settings: ["Checking model, language and appearance", "检查模型、语言和外观"],
 }
-const readPage = (): Page => (["inbox", "people", "rules", "messages", "settings"] as const).find((p) => location.hash.slice(1).split("/")[0] === p) ?? "inbox"
+function readPage(): Page {
+  // `a2h setup review` (ui --page setup) lands on /?page=setup: people, showing who setup left unconfirmed.
+  if (new URLSearchParams(location.search).get("page") === "setup") {
+    sessionStorage.setItem("people-unconfirmed", "1")
+    history.replaceState(null, "", `${location.pathname}#people`)
+    return "people"
+  }
+  return (["inbox", "people", "rules", "messages", "settings"] as const).find((p) => location.hash.slice(1).split("/")[0] === p) ?? "inbox"
+}
 
 export function ProtoApp({ language, changeLanguage, theme, setTheme }: {
   language: Language; changeLanguage: (l: Language) => void; theme: Theme; setTheme: (t: Theme) => void

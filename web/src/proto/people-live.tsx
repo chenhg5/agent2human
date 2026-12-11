@@ -2,9 +2,9 @@
 // page with accounts and all rules, and a chat's page. What to keep in mind and
 // try a message still use mock data until /guide and the new check land.
 import { useEffect, useState } from "react"
-import { useQueryClient } from "@tanstack/react-query"
-import { Check, Pencil, Plus, Star, Tag as TagIcon, Trash2, UserPlus, X } from "lucide-react"
-import { api, type Account, type Contact, type Group, type Platform } from "../api"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { Check, CircleCheck, Pencil, Plus, Star, Tag as TagIcon, Trash2, UserPlus, X } from "lucide-react"
+import { api, type Account, type Contact, type Group, type Platform, type SetupView } from "../api"
 import { familiarityName, useStrings } from "../strings"
 import { Avatar, avatarURL, Button, ContextSelect, GuessMark, Panel, SearchField } from "../components/ui"
 import { ErrorNotice, type Catalog } from "../components/common"
@@ -25,7 +25,8 @@ export function PeopleLive({ lang, current, onSelect, platforms, keepInMind, try
   const { phrasing } = useStrings()
   const contacts = useContacts(), groups = useGroups(), roles = useRoles(), tags = useTags()
   const [query, setQuery] = useState("")
-  const [filter, setFilter] = useState({ role: "", tag: "", channel: "", unconfirmed: false })
+  const [filter, setFilter] = useState(() => ({ role: "", tag: "", channel: "", unconfirmed: sessionStorage.getItem("people-unconfirmed") === "1" }))
+  useEffect(() => { sessionStorage.removeItem("people-unconfirmed") }, [])
   const [selected, setSelected] = useState<string[]>([])
   const [creating, setCreating] = useState(false)
   if (contacts.error || groups.error) return <div className="content-state"><ErrorNotice error={contacts.error ?? groups.error} /></div>
@@ -55,6 +56,7 @@ export function PeopleLive({ lang, current, onSelect, platforms, keepInMind, try
           <Button className="icon-button ml-auto" aria-label={phrasing("New contact", "新建联系人")} title={phrasing("New contact", "新建联系人")} onClick={() => setCreating(true)}><UserPlus size={16} /></Button>
         </div>
       </div>
+      <SetupBanner />
       {selected.length > 0 && <BatchLive ids={selected} roles={catalog.roles} tags={(tags.data ?? []).map((t) => t.name)} onDone={() => setSelected([])} />}
       <div className="list-body">
         {people.length > 0 && <section><h2 className="nav-group">{phrasing("People", "人")}</h2>
@@ -80,6 +82,26 @@ export function PeopleLive({ lang, current, onSelect, platforms, keepInMind, try
       : activeGroup ? <GroupLive key={activeGroup.id} group={activeGroup} catalog={catalog} onPerson={onSelect} />
       : <p className="content-state muted">{phrasing("No contacts yet. Add one, or ask the agent to run setup.", "还没有联系人。新建一个，或者让 agent 做一次 setup。")}</p>}
     {creating && <NewContactLive roles={catalog.roles} platforms={platforms} onClose={(id) => { setCreating(false); if (id) onSelect(id) }} />}
+  </div>
+}
+
+/** While setup waits for the user: what it imported, and Confirm all (the agent is waiting on it). */
+function SetupBanner() {
+  const { phrasing } = useStrings()
+  const refresh = useRefresh()
+  const setup = useQuery({ queryKey: ["setup"], queryFn: ({ signal }) => api<SetupView>("setup", signal), retry: false })
+  const [error, setError] = useState<unknown>()
+  const [justConfirmed, setJustConfirmed] = useState(false)
+  const view = setup.data
+  if (!view || view.done && !justConfirmed) return null
+  const { guessed, confirmed, pending } = view.progress
+  return <div className={`setup-banner ${view.done ? "done" : ""}`} role="region" aria-label={phrasing("Setup", "导入")}>
+    {view.done ? <p><CircleCheck size={15} />{phrasing("Setup confirmed. You can still change anyone.", "导入已确认，仍然可以随时修改。")}</p> : <>
+      <p><b>{phrasing(`Setup imported ${guessed + confirmed} people`, `导入了 ${guessed + confirmed} 个人`)}</b>
+        {phrasing(` · ${guessed} guessed${pending ? `, ${pending} the agent will ask you about` : ""}`, ` · ${guessed} 个是推测的${pending ? `，还有 ${pending} 个 agent 会问你` : ""}`)}</p>
+      <Button className="primary" onClick={() => { setError(undefined); write("setup/confirm", "POST", {}).then(() => { setJustConfirmed(true); return refresh() }, setError) }}><Check size={14} />{phrasing("Confirm all", "全部确认")}</Button>
+    </>}
+    {error != null && <ErrorNotice error={error} />}
   </div>
 }
 
