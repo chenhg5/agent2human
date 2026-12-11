@@ -2,9 +2,8 @@
 // stamped with its position so the arrows know when there is somewhere to go.
 // Survives reloads (history.state and sessionStorage both do).
 import { useEffect, useState } from "react"
-import { ArrowLeft, ArrowRight } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useStrings } from "../strings"
-import { Button } from "./ui"
 
 const KEY = "a2h-history-max"
 const indexOf = () => (history.state as { a2hIndex?: number } | null)?.a2hIndex
@@ -37,8 +36,17 @@ function useHistoryPosition() {
 export function BackForward() {
   const { phrasing } = useStrings()
   const { index, max } = useHistoryPosition()
-  return <span className="back-forward" role="group" aria-label={phrasing("History", "前进后退")}>
-    <Button className="icon-button" aria-label={phrasing("Back", "后退")} title={phrasing("Back", "后退")} aria-keyshortcuts="Alt+ArrowLeft" disabled={index <= 0} onClick={() => history.back()}><ArrowLeft size={16} /></Button>
-    <Button className="icon-button" aria-label={phrasing("Forward", "前进")} title={phrasing("Forward", "前进")} aria-keyshortcuts="Alt+ArrowRight" disabled={index >= max} onClick={() => history.forward()}><ArrowRight size={16} /></Button>
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"
+  useEffect(() => { // ⌘[ and ⌘] (Ctrl on other systems), as in myco
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return
+      if (e.key === "[") { e.preventDefault(); history.back() } else if (e.key === "]") { e.preventDefault(); history.forward() }
+    }
+    addEventListener("keydown", onKey)
+    return () => removeEventListener("keydown", onKey)
+  }, [])
+  return <span className="nav-arrows" role="group" aria-label={phrasing("History", "前进后退")}>
+    <button type="button" className="plain-icon" aria-label={phrasing("Back", "后退")} title={phrasing(`Back (${mod}[)`, `后退（${mod}[）`)} aria-keyshortcuts="Meta+BracketLeft Control+BracketLeft" disabled={index <= 0} onClick={() => history.back()}><ChevronLeft size={16} /></button>
+    <button type="button" className="plain-icon" aria-label={phrasing("Forward", "前进")} title={phrasing(`Forward (${mod}])`, `前进（${mod}]）`)} aria-keyshortcuts="Meta+BracketRight Control+BracketRight" disabled={index >= max} onClick={() => history.forward()}><ChevronRight size={16} /></button>
   </span>
 }

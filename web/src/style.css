@@ -1162,3 +1162,12 @@ input[aria-invalid="true"] { border-color: var(--block); }
 .layer-head h2 { margin-top: 4px; font-size: 22px; letter-spacing: -.01em; }
 .layer-stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 4px; font-size: 13px; color: var(--secondary); }
 .layer-stats b { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* Top bar icons (after myco): quiet 26px buttons, 16px glyphs, soft hover, faint when there is nowhere to go */
+.plain-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.plain-icon:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+.plain-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.plain-icon:disabled { opacity: .35; cursor: default; }
+.toolbar .fold-sidebar { margin: 0; }
+.nav-arrows { display: inline-flex; gap: 2px; margin-left: 4px; }
+.toolbar { padding-left: calc(var(--page-x) - 5px); }

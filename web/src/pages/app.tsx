@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { BookText, House, Inbox, MessageSquare, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Search, Settings, Sun, Users } from "lucide-react"
+import { BookText, House, Inbox, MessageSquare, Monitor, Moon, Search, Settings, Sun, Users } from "lucide-react"
 import { api, type MessageFlag, type Platform, type Policy, type SetupView, type Sensitivity } from "../api"
 import { useStrings } from "../strings"
 import { LanguageMenu, type Language } from "../components/language"
 import { Button } from "../components/ui"
 import { BackForward } from "../components/history"
+import { IconSidebar } from "../components/icons"
 import { useRemembered } from "../components/split"
 import { Modal } from "./manage"
 import { Logo } from "../brand/logo"
@@ -99,9 +100,8 @@ export function App({ language, changeLanguage, theme, setTheme }: {
     </aside>
     <main id="main-content" tabIndex={-1}>
       <header className="toolbar">
-        <Button className="icon-button fold-sidebar" aria-label={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")}
-          title={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
-          {folded ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</Button>
+        <button type="button" className="plain-icon fold-sidebar" aria-label={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")}
+          title={folded ? phrasing("Show the sidebar", "展开侧栏") : phrasing("Hide the sidebar", "收起侧栏")} aria-expanded={!folded} onClick={() => setFolded(!folded)}><IconSidebar /></button>
         <BackForward />
         {/* The sidebar shows where you are; the page title stays for screen readers and the window title. */}
         <h1 className="sr-only">{title}</h1>
