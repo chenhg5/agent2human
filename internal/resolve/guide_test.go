@@ -76,3 +76,11 @@ func TestGuideSaysWhatTheMessageIsAbout(t *testing.T) {
 		t.Errorf("a scenario rule without the scenario:\n%s", without)
 	}
 }
+
+func TestGuideLinesStartWithACapital(t *testing.T) {
+	for in, want := range map[string]string{"no emoji": "No emoji", "Lead": "Lead", "": "", "称呼": "称呼"} {
+		if got := capitalize(in); got != want {
+			t.Errorf("capitalize(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

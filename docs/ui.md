@@ -1,6 +1,6 @@
 # Local web interface
 
-`a2h ui` opens a local workbench for checking drafts and inspecting communication policy. Use the same initialized database as the CLI.
+`a2h ui` opens a local workbench for the people your agents write to: who they are, what to keep in mind with each, the rules behind that, and what was sent. It uses the same database as the CLI.
 
 ```sh
 a2h init --lang en
@@ -8,7 +8,9 @@ a2h policy apply --file examples/en/people.yaml
 a2h ui
 ```
 
-The example directory contains fictional contacts. If you already use a2h, start with `a2h ui` to keep your existing policy. Set `A2H_HOME` to test with a separate database.
+The example directory contains fictional contacts. If you already use a2h, run `a2h ui` alone to keep your policy. Set `A2H_HOME` to try it with a separate database.
+
+![A person's page: what to keep in mind when delivering bad news](images/ui-person-en.png)
 
 ## Start and stop
 
@@ -17,27 +19,67 @@ The example directory contains fictional contacts. If you already use a2h, start
 - `a2h ui --port 8080` requests port 8080. The default `0` selects a free port.
 - Press Ctrl+C to stop the server. `a2h ui --help` and `a2h schema ui` describe the command.
 
-Treat the URL printed at startup as a temporary credential. The first visit exchanges its token for an HttpOnly session cookie and redirects to a clean URL. Reload the clean URL in that browser. Restart a2h to get a new entry URL. The server binds only to `127.0.0.1`, checks the request Host, and requires its own Origin on draft checks.
+Treat the URL printed at startup as a temporary credential. The first visit exchanges its token for an HttpOnly session cookie and redirects to a clean URL; reload that URL in the same browser. Restart a2h to get a new entry URL. The server binds only to `127.0.0.1`, checks the request Host, and requires its own Origin on every write.
 
-## Use the workbench
+## Pages
 
-- **Draft check.** Pick one or more people, a scenario, and optionally a channel. Enter a structured draft or plain text. Changes run after a short pause. Use Command+Enter or Ctrl+Enter to check now. The preview numbers non-blank lines and highlights evidence. Focus or hover a failed check to emphasize its evidence. Copy result copies the checked text. A passing verdict can still require a person's approval.
-- **Brief preview.** Select a layer to filter the resolved rules, style settings, and checks. Hover a source label for its machine ID. When recipients differ, the merged style settings identify whose value was used.
-- **Contacts.** Search the address book and browse by role. Arrow keys or J and K move through the list. Identity values are masked by default. Show identities reveals values in the current detail view, and Hide identities or leaving that contact removes them from the view.
-- **Information boundaries.** Contacts and groups show their clearance and its source, briefs show withheld categories, and Sensitive information lists the categories and keywords defined in the policy.
-- **Group briefs and finding people.** Browse contact facts and group membership, open a chat’s brief to see who needs a mention, or choose Find who to ask from the command palette.
-- **Platform accounts and records.** Contacts groups accounts by platform and reveals identifiers on demand. Records filters the message log, by sender identity too (sent by an agent or ghostwritten), and shows stored text and the linked draft check.
-- **Setup review.** `a2h setup review` (or `a2h ui --page setup`) opens Setup review. The bar at the top shows how many imported people are confirmed, guessed, still to ask or skipped, and the apps they came from; Confirm all accepts the guesses and tells the waiting agent you are done. Pick someone on the left to see a2h's evidence, change their role, familiarity or clearance (saved at once and marked as yours), skip them, or merge a likely duplicate. Groups show their members; mark the key ones. How you write lists the statistics setup recorded, overall and to this person, and the example sentences you picked; add or remove examples there. Without a setup session the page explains how to start one.
-- **Guesses, avatars and ghostwriting.** A dashed Guessed tag marks values setup guessed; hover it for the evidence. Confirm on a contact makes the guesses yours. Contacts show their avatar when a2h has one, and a Ghostwritten tag when messages to them are written in your voice, with a warning for external people. A ghostwriting brief adds Your voice: the habits, address, openings, closings, catchphrases and examples the agent should follow, each with its source. Voice hints in draft checks use a lighter style than suggestions, and approvals that ghostwriting requires are labelled Ghostwritten.
-- **Search and appearance.** Command+K or Ctrl+K opens search, and Escape closes it. The appearance switch at the top right chooses System, Light, or Dark; it defaults to System. The language menu at the bottom of the sidebar, next to the a2h version, switches between the browser default, Simplified Chinese, and English; the command palette's Change interface language opens it too. The browser remembers your choice, and policy text and draft check explanations keep their configured language.
+The sidebar has four pages and Settings. Every page has its own address (`#people/c_dana`, `#messages/ml_0003`), so the browser's back button and bookmarks work.
 
-- **Edit a contact.** Edit on a contact changes the name, title, organization, locale and notes; the primary role, familiarity, reporting line and clearance; and aliases and responsibilities. Save checks the values like `a2h contact update` and writes one new policy version; Command+Enter or Ctrl+Enter saves and Escape cancels. A changed guess becomes the user's. Photos are saved as soon as they are chosen and stay on this computer. Ghostwriting, platform accounts and identities, and adding or deleting contacts are still done with the CLI.
+- **To do.** What needs you now: people from setup still to confirm, and messages sent without your check, sent without a check, or changed after the check. The number next to To do counts them. Open goes to the person or the message.
+- **People.** Everyone you write to, and your group chats. Search, or filter by role, tag, channel, or people still to confirm. Tick several people to add or remove a tag, or add a role, for all of them at once. The plus button adds a contact with its accounts.
+- **Rules.** Every rule by where it comes from: everyone, a role, a tag, a chat, or built into a2h. Add, edit or delete a rule there, and manage tags.
+- **Messages.** What agents logged as sent, newest first. Filter by what went wrong (sent without your check, without a check, changed after the check) and by signature (as the agent, or in your name). Pick one to see its text, how it was signed, the check's result, and who judged its tone.
+- **Settings.** The checking model, the interface language and the appearance.
 
-The UI checks drafts locally and displays approval guidance. It has no send action or model scoring, and edits only contacts.
+Command+K or Ctrl+K searches people, chats, tags and rules from anywhere; arrow keys move, Enter jumps, Escape closes.
+
+## A person's page
+
+From top to bottom:
+
+1. **Keep in mind.** Five to eight plain sentences the agent follows when writing to them: how to address them, length and structure, tone, what needs your look first, what not to bring up, when not to disturb, and their own rules. Choose what the message is about (bad news, a follow-up, a request for a decision, ...) and the lines for that kind of message are added. Open a line to see why: which role, tag, chat or personal rule it comes from.
+2. **All rules.** Every rule that applies to them, grouped by source, then the settings in effect (formality, length, quiet hours, ...). A setting that overrides wider ones says how many layers it overrides; open it to see them. Turn a rule off for this person alone, and turn it back on. Add a rule at any of their sources; the form shows how many people it will affect before you save.
+3. **Try a message.** Type or paste a message to see whether it can go out (below).
+4. **Accounts and chats.** Their accounts per platform, with the main one marked; identifiers are masked. The chats they are in, and whether they are a key member.
+
+Edit changes their name, title, role, familiarity, what they may know, notes and photo, and whether agents write to them in your name. Delete shows what goes with the contact before anything is removed; logged messages are kept.
+
+A chat's page has the same parts for the chat: what to keep in mind in this chat, the chat's own rules, trying a message to it, and its members.
+
+## Trying a message
+
+The answer comes in two steps, so you are never kept waiting:
+
+1. **Hard rules, at once.** Limits, forbidden words, insults, promises, credentials and what the recipient may not know are checked by program. A failure highlights the words in your message and says how to fix it. "Don't send" means a rule that must hold failed; "Revise first" means a softer one did.
+2. **Tone and judgment, when a checking model is set up.** The questions that need reading ("does it lead with the impact?", "does it belittle anyone?") go to the checking model. Until it answers, the result reads "Hard rules are fine; tone not judged yet", and it updates when the answer comes back.
+
+Without a checking model the result stays "Hard rules are fine; tone not checked", with a link to Settings. The workbench never says "Good to send" before tone has been judged. When the message needs your look first, a note says why. Below the result, a short summary says how many rules were checked, how many items of tone were judged, and by whom.
+
+![Trying a message: an insult is blocked and highlighted; tone is not judged once a must rule fails](images/ui-try-en.png)
+
+## Settings
+
+**Checking model** is what reads each message for tone and judgment, separate from whatever wrote it. Choose one of three kinds; each shows only its own fields:
+
+- **Language model**: Anthropic or any OpenAI-compatible API, a model name and the environment variable that holds the key.
+- **Decision model**: a decision service's address, model and key variable.
+- **Your own command**: any program that reads the questions as JSON and writes the answers as JSON (see the [judge guide](judge.md)).
+
+Save and try once stores the settings and asks the model one round of questions; the result says whether it works and how long it took. Turn off goes back to letting the agent's subagent judge. Only the name of the key's environment variable is stored, never the key.
+
+**Language** follows the browser by default, or choose Simplified Chinese or English. **Appearance** is System, Light or Dark. The browser remembers both. Rules, guide lines and check suggestions keep the language of your policy.
+
+## Setup review
+
+`a2h setup review` (or `a2h ui --page setup`) opens People filtered to the people setup imported and has not confirmed. A bar at the top shows how many are confirmed and how many are guessed or still to ask. Guessed values carry a dashed mark; hover it for the evidence. Correct anyone on their page (your changes count as confirmed), or press Confirm all to accept every guess and tell the waiting agent you are done.
+
+## What the workbench does not do
+
+It does not send messages, and it has no approval queue: approvals happen where the agent asks you. To do shows messages that went out without the approval they needed.
 
 ## Build and verify
 
-The compiled assets are checked in and embedded by Go. A normal Go build or release uses those assets directly. For frontend changes, use Node.js 22.12 or newer and run:
+The compiled assets are checked in and embedded by Go, so a normal Go build or release uses them directly. For frontend changes, use Node.js 22.12 or newer and run:
 
 ```sh
 make web
@@ -47,4 +89,4 @@ cd ..
 make web-test
 ```
 
-The frontend build checks the gzip budget: at most 200,000 bytes of JavaScript for the first screen (draft check, brief, contacts), and 300,000 for all pages; groups, records, sensitive information and setup review load on demand. Browser tests start the real Go CLI with a temporary policy database.
+`make web` checks the gzip budget: at most 200,000 bytes of JavaScript for the first screen and 300,000 for all pages. Browser tests start the real Go CLI with a temporary database, in both languages and both themes, and run an accessibility check (axe, WCAG 2.1 AA) on each page they visit.

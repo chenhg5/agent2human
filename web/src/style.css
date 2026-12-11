@@ -505,6 +505,7 @@ mark.hot { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparen
 .try-issues { display: grid; gap: 8px; }
 .try-issues .suggestion { margin-top: 3px; }
 .evidence-note { margin-top: 3px; font-size: 12.5px; }
+.try-issues q { margin-left: 6px; }
 .checked-what { display: grid; gap: 4px; padding: 8px 10px; border-radius: var(--radius-control); background: var(--surface-2); font-size: 12.5px; }
 .checked-what > div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; }
 .checked-what dt { color: var(--muted); }

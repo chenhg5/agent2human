@@ -141,12 +141,14 @@ See the [CLI reference](docs/cli.md) and [policy pack format](docs/policy.md) fo
 
 ## Local web interface
 
-Run `a2h ui` to open the local workbench. Check drafts with live evidence, inspect the sources behind a brief, and browse the address book. See the [web interface guide](docs/ui.md).
+Run `a2h ui` to open the local workbench: what to keep in mind with each person and chat, every rule by where it comes from, trying a message before it goes out, the checking model, and the log of what was sent. People and rules can be edited there. See the [web interface guide](docs/ui.md).
+
+![The a2h workbench: a person's page with what to keep in mind](docs/images/ui-person-en.png)
 
 ## Roadmap
 
 - **Available today.** Local Go CLI and SQLite policy store, layered briefs, deterministic draft checks, platform accounts and `contact reach`, a message log, groups and chats, familiarity, custom attributes, `contact find --about`, agent skill, synthetic examples, and a local web workbench.
-- **Planned.** Editing policies and contacts in the browser, model-based review with calibration, then tracked requests and human approval. Channel sending and reply handling are optional later integrations.
+- **Planned.** Model-based review with calibration, then tracked requests and human approval. Channel sending and reply handling are optional later integrations.
 
 ## License
 

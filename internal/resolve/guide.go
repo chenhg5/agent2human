@@ -3,6 +3,8 @@ package resolve
 import (
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/i18n"
@@ -30,7 +32,9 @@ type GuideWhy struct {
 func Guide(p *domain.Policy, b *Brief) []GuideLine {
 	lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
 	var out []GuideLine
-	add := func(text string, why ...GuideWhy) { out = append(out, GuideLine{Text: text, Why: why}) }
+	add := func(text string, why ...GuideWhy) {
+		out = append(out, GuideLine{Text: capitalize(text), Why: why})
+	}
 	knob := func(path string) (any, GuideWhy, bool) {
 		k, ok := b.Knobs[path]
 		return k.Value, GuideWhy{From: k.From, Knob: path}, ok
@@ -230,4 +234,14 @@ func isApproval(b *Brief, id string) bool {
 // should rules as advice, avoid rules as something to stay away from.
 func sentence(lang, kind, text string) string {
 	return i18n.T(lang, "guide.rule."+kind, strings.TrimRight(text, "。."))
+}
+
+// capitalize starts a line with a capital letter: a part such as "no emoji"
+// can stand alone when the parts before it are missing.
+func capitalize(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	if n == 0 || !unicode.IsLower(r) {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[n:]
 }
