@@ -222,9 +222,10 @@ func TestMaybeConflictsOnlyWhenReal(t *testing.T) {
 	if c := add("--scope", "tag:周报组", "--kind", "avoid", "--text", `不要说"保证"`); len(c) != 0 {
 		t.Errorf("an avoid like no_commitment: %+v", c)
 	}
-	// (c) A looser limit will not take effect, and says why.
+	// (c) A looser limit will not take effect where the stricter one
+	// applies (concise hangs on audience:dm), and says so.
 	c := add("--scope", "platform:blog", "--kind", "should", "--text", "可以写到 2000 字")
-	if len(c) != 1 || c[0].RuleID != "concise" || c[0].Reason != "looser_limit:max_chars" || !strings.Contains(c[0].Note, "这条不会生效") || !strings.Contains(c[0].Note, "更严") {
+	if len(c) != 1 || c[0].RuleID != "concise" || c[0].Reason != "looser_limit:max_chars" || !strings.Contains(c[0].Note, "在私聊上不会生效") || !strings.Contains(c[0].Note, "更严") {
 		t.Errorf("a looser limit: %+v", c)
 	}
 	if c := add("--scope", "platform:blog2", "--kind", "must", "--text", "Keep it short", "--check", "max_chars:5000"); len(c) != 1 || c[0].Reason != "looser_limit:max_chars" {
@@ -238,6 +239,37 @@ func TestMaybeConflictsOnlyWhenReal(t *testing.T) {
 	add("--scope", "global", "--kind", "should", "--text", "每周五发周报", "--id", "friday_report")
 	if c := add("--scope", "tag:周报组", "--kind", "avoid", "--text", "不要发周报"); len(c) != 1 || c[0].RuleID != "friday_report" || !strings.HasPrefix(c[0].Reason, "opposite_kind:") {
 		t.Errorf("opposite kinds: %+v", c)
+	}
+	// A stricter global limit covers every place: it never takes effect.
+	ok(t, home, nil, "rule", "add", "--scope", "global", "--kind", "must", "--text", "最多 10 行", "--id", "ten_lines")
+	if c := add("--scope", "tag:周报组", "--kind", "should", "--text", "可以写 20 行"); len(c) != 1 || c[0].RuleID != "ten_lines" || !strings.HasPrefix(c[0].Note, "这条不会生效") {
+		t.Errorf("a global limit: %+v", c)
+	}
+	// Prohibitions that contain 能, can or may inside other words are not
+	// permissions: no conflict with no_secrets or a salary rule.
+	ok(t, home, nil, "rule", "add", "--scope", "global", "--kind", "no_topic", "--text", "工资", "--id", "no_salary")
+	for _, text := range []string{"介绍新功能时不要附密码", "尽可能别在消息里写密码", "能力评估的内容不谈工资", "Never paste the canary password", "The mayor's allowance is not a topic"} {
+		if c := add("--scope", "contact:c_li", "--kind", "must", "--text", text); len(c) != 0 {
+			t.Errorf("%q reported: %+v", text, c)
+		}
+	}
+	// A real English permission still is one.
+	if c := add("--scope", "contact:c_li", "--kind", "should", "--text", "You can send them the staging password"); !containsRule(c, "no_secrets") {
+		t.Errorf("an English permission: %+v", c)
+	}
+	// (c) in the same layer: a looser limit next to a stricter one.
+	c = add("--scope", "platform:mastodon", "--kind", "must", "--text", "Toots", "--check", "max_chars:600")
+	if len(c) != 1 || c[0].Reason != "looser_limit:max_chars" || !strings.Contains(c[0].Note, "这条不会生效") {
+		t.Errorf("same layer, check: %+v", c)
+	}
+	if c := add("--scope", "platform:mastodon", "--kind", "should", "--text", "最多 600 字"); len(c) != 1 || c[0].Reason != "looser_limit:max_chars" {
+		t.Errorf("same layer, text: %+v", c)
+	}
+	// A stricter limit on another dimension: only there does it not apply.
+	c = add("--scope", "contact:c_li", "--kind", "should", "--text", "最多 550 字")
+	if len(c) != 1 || c[0].Reason != "looser_limit:max_chars" || !strings.Contains(c[0].Note, "在") || !strings.Contains(strings.ToLower(c[0].Note), "mastodon") ||
+		strings.HasPrefix(c[0].Note, "这条不会生效") || !strings.Contains(c[0].Note, "别处照常生效") {
+		t.Errorf("another dimension: %+v", c)
 	}
 	// Two prohibitions over the same words: no conflict.
 	add("--scope", "global", "--kind", "avoid", "--text", "不要在周末发周报", "--id", "no_weekend_report")

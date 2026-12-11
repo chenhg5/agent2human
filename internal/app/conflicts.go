@@ -33,12 +33,52 @@ var checkTopics = map[string][]string{
 }
 
 var (
-	permissiveWords = []string{"可以", "允许", "能发", "能说", "可发", "能", "can", "may", "allowed", "allow", "ok to"}
-	// notPermissive are negated permissions: "不可以" forbids.
-	notPermissive = []string{"不可以", "不允许", "不能", "不得", "不可", "cannot", "can't", "can not", "may not", "not allowed", "not ok"}
-	negativeWords = []string{"不", "别", "禁止", "勿", "never", "don't", "do not", "no ", "not "}
-	quotedRE      = regexp.MustCompile(`[「“"']([^」”"']{1,40})[」”"']`)
+	// permissiveZH are Chinese permissions as verb phrases: a bare 能 is
+	// also in 功能, 可能, 能力, 性能, 智能, so it does not count alone.
+	permissiveZH = []string{"可以", "允许", "能发", "能说", "能提", "能给", "能写", "能谈", "能告诉", "能直接", "能把", "可发", "可提", "可直接"}
+	// permissiveEN are English permissions, matched as whole words (can,
+	// not canary; may, not mayor; allowed, not allowance).
+	permissiveEN = []string{"can", "may", "allowed", "allow", "ok to", "okay to", "permitted"}
+	// negativeZH and negativeEN make a sentence a prohibition; a sentence
+	// with any of them is never a permission ("不可以", "never paste").
+	negativeZH = []string{"不", "别", "禁止", "勿", "没有", "无需"}
+	negativeEN = []string{"never", "don't", "do not", "dont", "not", "no", "cannot", "can't", "mustn't", "must not", "avoid", "without"}
+	quotedRE   = regexp.MustCompile(`[「“"']([^」”"']{1,40})[」”"']`)
 )
+
+// latinWords are the lowercase Latin words of a text, apostrophes kept.
+func latinWords(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+		return !(r < unicode.MaxASCII && (unicode.IsLetter(r) || r == '\'')) && r != '’'
+	})
+}
+
+// mentionsWord: one of terms appears as whole words (a phrase of several
+// words matches consecutive words).
+func mentionsWord(text string, terms []string) bool {
+	words := latinWords(strings.ReplaceAll(text, "’", "'"))
+	for _, t := range terms {
+		tw := latinWords(t)
+		for i := 0; i+len(tw) <= len(words); i++ {
+			match := len(tw) > 0
+			for j := range tw {
+				if words[i+j] != tw[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// negated: the sentence contains a negation (不要, 别, never, don't, not).
+func negated(text string) bool {
+	return mentions(text, negativeZH) || mentionsWord(text, negativeEN)
+}
 
 // maybeConflicts lists the wider rules still on in r's layer that may
 // really conflict with r, deterministically. Two restrictions pointing the
@@ -58,10 +98,19 @@ func maybeConflicts(p *domain.Policy, r *domain.Rule) []MaybeConflict {
 	lang := policyLang(p)
 	for i := range p.Rules {
 		w := &p.Rules[i]
-		if w.ID == r.ID || !w.IsEnabled() || w.ID == r.ExceptionOf || domain.Contains(off, w.ID) || !widerThanRule(p, w, r) {
+		if w.ID == r.ID || !w.IsEnabled() || w.ID == r.ExceptionOf || domain.Contains(off, w.ID) {
 			continue
 		}
-		if c := related(p, w, r, lang); c.Reason != "" {
+		var c MaybeConflict
+		switch {
+		case widerThanRule(p, w, r):
+			c = related(p, w, r, lang)
+		case sameLayer(p, w, r):
+			// In the same layer only a looser limit matters: both apply
+			// everywhere the layer does, so the smaller one always wins.
+			c = looserLimit(p, w, r, lang)
+		}
+		if c.Reason != "" {
 			c.RuleID, c.Text = w.ID, w.Statement
 			out = append(out, c)
 		}
@@ -108,13 +157,9 @@ func limitOf(r *domain.Rule) (string, int, bool) {
 
 func related(p *domain.Policy, w, r *domain.Rule, lang string) MaybeConflict {
 	// (c) Limits of the same check: only a looser new limit matters.
-	if tw, vw, okw := limitOf(w); okw {
-		if tr, vr, okr := limitOf(r); okr && tr == tw {
-			if vr > vw {
-				return MaybeConflict{Reason: "looser_limit:" + tr, Note: i18n.T(lang, "conflict.looser_limit", w.Statement, vw)}
-			}
-			return MaybeConflict{}
-		}
+	tw, _, okw := limitOf(w)
+	if tr, _, okr := limitOf(r); okw && okr && tr == tw {
+		return looserLimit(p, w, r, lang)
 	}
 	// (a) A permission against a wider restriction on the same thing.
 	if permits(r) && restricts(w) {
@@ -157,9 +202,10 @@ func sameSubject(p *domain.Policy, a, b *domain.Rule) string {
 	return ""
 }
 
-// permits: worded as a permission ("may", 可以), not a negated one (不可以).
+// permits: worded as a permission ("may", 可以, 能发) with no negation
+// anywhere in it (不可以, 别, never).
 func permits(r *domain.Rule) bool {
-	return mentions(r.Statement, permissiveWords) && !mentions(r.Statement, notPermissive)
+	return (mentions(r.Statement, permissiveZH) || mentionsWord(r.Statement, permissiveEN)) && !negated(r.Statement)
 }
 
 // forbids: avoid or no_topic, or a must or should worded as a prohibition.
@@ -168,7 +214,7 @@ func forbids(r *domain.Rule) bool {
 	case "avoid", "no_topic":
 		return true
 	case "must", "should":
-		return mentions(r.Statement, negativeWords) && !permits(r)
+		return negated(r.Statement)
 	}
 	return false
 }
@@ -227,8 +273,12 @@ func quoted(text string) []string {
 func keywords(text string) map[string]bool {
 	out := map[string]bool{}
 	low := strings.ToLower(text)
-	for _, w := range append(append([]string{}, permissiveWords...), negativeWords...) {
+	for _, w := range append(append([]string{}, permissiveZH...), negativeZH...) {
 		low = strings.ReplaceAll(low, w, " ")
+	}
+	stop := map[string]bool{}
+	for _, w := range append(append([]string{}, permissiveEN...), negativeEN...) {
+		stop[w] = true
 	}
 	var han []rune
 	flush := func() {
@@ -251,7 +301,7 @@ func keywords(text string) map[string]bool {
 				return -1
 			}
 			return r
-		}, f); len(latin) >= 3 {
+		}, f); len(latin) >= 3 && !stop[latin] {
 			out[latin] = true
 		}
 	}
@@ -277,6 +327,65 @@ func sharedWord(a, b string) string {
 func widerThanRule(p *domain.Policy, w, r *domain.Rule) bool {
 	for _, s := range p.RuleScopes(r) {
 		if p.RuleWider(w, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// looserLimit reports r's limit when it is looser than w's limit of the
+// same check. The note says where r will not take effect: everywhere when
+// w covers every place r applies, otherwise only where w applies (a
+// platform, an audience, a group chat).
+func looserLimit(p *domain.Policy, w, r *domain.Rule, lang string) MaybeConflict {
+	tw, vw, okw := limitOf(w)
+	tr, vr, okr := limitOf(r)
+	if !okw || !okr || tw != tr || vr <= vw {
+		return MaybeConflict{}
+	}
+	c := MaybeConflict{Reason: "looser_limit:" + tr}
+	if where, all := covers(p, w, r, lang); all {
+		c.Note = i18n.T(lang, "conflict.looser_limit", w.Statement, vw)
+	} else {
+		c.Note = i18n.T(lang, "conflict.looser_limit_in", where, w.Statement, vw)
+	}
+	return c
+}
+
+// whoLayers are layers about the person written to: a wider one of these
+// applies wherever a narrower one for that person does. Other layers
+// (platform, audience, group, scenario, locale) depend on where and why a
+// message is written.
+var whoLayers = []string{"role", "tag", "familiarity", "attr", "contact"}
+
+// covers reports whether w applies everywhere r does: the same layer,
+// global, or a person layer wider than r's person layer. Otherwise it
+// names the place w is tied to.
+func covers(p *domain.Policy, w, r *domain.Rule, lang string) (string, bool) {
+	rs := p.RuleScopes(r)
+	allWho := len(rs) > 0
+	for _, s := range rs {
+		t, _, _ := strings.Cut(s, ":")
+		allWho = allWho && domain.Contains(whoLayers, t)
+	}
+	where := ""
+	for _, s := range p.RuleScopes(w) {
+		t, _, _ := strings.Cut(s, ":")
+		if s == "global" || domain.Contains(rs, s) || (allWho && domain.Contains(whoLayers, t)) {
+			return "", true
+		}
+		if where == "" {
+			where = sourceOf(p, s, lang).Name
+		}
+	}
+	return where, false
+}
+
+// sameLayer reports whether w and r hang on the same layer.
+func sameLayer(p *domain.Policy, w, r *domain.Rule) bool {
+	rs := p.RuleScopes(r)
+	for _, s := range p.RuleScopes(w) {
+		if domain.Contains(rs, s) {
 			return true
 		}
 	}
