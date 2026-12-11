@@ -308,3 +308,21 @@ func TestLLMJudgeMock(t *testing.T) {
 		t.Fatalf("judge test: %d %s %s", r.code, r.stdout, r.stderr)
 	}
 }
+
+// Changing the judge (here only its arguments) must not reuse answers
+// cached for the previous one.
+func TestJudgeCacheFollowsConfig(t *testing.T) {
+	home := judgeHome(t)
+	useFakeJudge(t, home, "ok")
+	if o, r := checkJSON(t, home, politeBoss); r.code != ExitOK || o.Verdict != "ok" {
+		t.Fatalf("ok judge: %d %+v", r.code, o)
+	}
+	useFakeJudge(t, home, "blocked")
+	if o, r := checkJSON(t, home, politeBoss); r.code != ExitBlocked || o.Verdict != "blocked" {
+		t.Fatalf("blocked judge reused the cache: %d %+v", r.code, o)
+	}
+	useFakeJudge(t, home, "ok")
+	if o, r := checkJSON(t, home, politeBoss); r.code != ExitOK {
+		t.Fatalf("back to ok: %d %+v", r.code, o)
+	}
+}

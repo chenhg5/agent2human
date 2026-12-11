@@ -282,7 +282,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	var answers []port.JudgeAnswer
 	if len(req.Questions) > 0 {
 		if hard == check.Blocked {
-			r.JudgeError = &JudgeError{"skipped_blocked", "a must rule failed, so tone was not judged"}
+			r.JudgeError = &JudgeError{Code: "skipped_blocked"}
 		} else {
 			j, err := s.judgeSettings()
 			if err != nil {
@@ -296,6 +296,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 			st.Close()
 		}
 	}
+	r.JudgeError = r.JudgeError.localize(lang)
 	r.Verdict = judge.Verdict(hard, req.Questions, answers)
 	r.Judge = judgeResults(b.JudgeItems, answers)
 	r.Summary = summarize(r)

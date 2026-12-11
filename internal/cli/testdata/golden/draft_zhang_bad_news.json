@@ -189,7 +189,7 @@
   "judged_by": "none",
   "judge_error": {
     "code": "skipped_blocked",
-    "message": "a must rule failed, so tone was not judged"
+    "message": "有 must 规则没过，语气就不判断了"
   },
   "gate": {
     "approval": "required",

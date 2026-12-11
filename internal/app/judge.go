@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/i18n"
 	"github.com/chenhg5/agent2human/internal/judge"
 	"github.com/chenhg5/agent2human/internal/port"
 )
@@ -62,10 +63,25 @@ func (j JudgeSettings) name() string {
 		return "decision"
 	case "command":
 		if len(j.Command) > 0 {
-			return "command:" + filepath.Base(j.Command[0])
+			return "command:" + commandName(j.Command)
 		}
 	}
 	return "none"
+}
+
+// commandName is the program's file name, or the script's when the
+// program is an interpreter (python3 my_judge.py → my_judge.py).
+func commandName(cmd []string) string {
+	name := filepath.Base(cmd[0])
+	switch strings.TrimRight(name, "0123456789.") {
+	case "python", "node", "sh", "bash", "zsh", "ruby", "perl", "deno", "bun", "php":
+		for _, a := range cmd[1:] {
+			if !strings.HasPrefix(a, "-") {
+				return filepath.Base(a)
+			}
+		}
+	}
+	return name
 }
 
 func (j JudgeSettings) timeout() time.Duration {
@@ -207,24 +223,33 @@ func (s *Service) setMeta(key, value string) error {
 type JudgeError struct {
 	Code    string `json:"code"` // judge_not_configured | judge_key_missing | judge_timeout | judge_failed | judge_bad_answer | skipped_blocked
 	Message string `json:"message"`
+	Detail  string `json:"detail,omitempty"` // the variable name, the timeout, or what went wrong (not translated)
+}
+
+// localize fills in Message in lang.
+func (e *JudgeError) localize(lang string) *JudgeError {
+	if e != nil {
+		e.Message = i18n.T(lang, "judge_err."+e.Code, e.Detail)
+	}
+	return e
 }
 
 // askJudge runs the configured judge once with its timeout and checks
 // the answers. It never blocks longer than the timeout and never retries.
 func (s *Service) askJudge(st port.Store, j *JudgeSettings, req port.JudgeRequest, policyVersion string) ([]port.JudgeAnswer, string, *JudgeError) {
 	if j == nil {
-		return nil, "none", &JudgeError{"judge_not_configured", "no judge is set up (a2h judge set); have a subagent judge instead"}
+		return nil, "none", &JudgeError{Code: "judge_not_configured"}
 	}
 	impl, err := judge.Types.Lookup(j.Type)
 	if err != nil {
-		return nil, "none", &JudgeError{"judge_failed", err.Error()}
+		return nil, "none", &JudgeError{Code: "judge_failed", Detail: err.Error()}
 	}
 	key := s.getenv(j.KeyEnv)
 	if j.KeyEnv != "" && key == "" {
-		return nil, "none", &JudgeError{"judge_key_missing", "the environment variable " + j.KeyEnv + " is not set"}
+		return nil, "none", &JudgeError{Code: "judge_key_missing", Detail: j.KeyEnv}
 	}
 	by := j.name()
-	cacheKey := judgeCacheKey(by, policyVersion, req)
+	cacheKey := judgeCacheKey(*j, policyVersion, req)
 	ctx := context.Background()
 	if cachedBy, items, err := st.JudgeCache(ctx, cacheKey); err == nil && items != nil {
 		return answersOf(items), cachedBy, nil
@@ -234,24 +259,29 @@ func (s *Service) askJudge(st port.Store, j *JudgeSettings, req port.JudgeReques
 	answers, err := impl.Judge(ctx, port.JudgeConfig{Type: j.Type, Provider: j.Provider, Model: j.Model, BaseURL: j.BaseURL, APIKey: key, Command: j.Command}, req)
 	if err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, "none", &JudgeError{"judge_timeout", "the judge did not answer within " + j.timeout().String()}
+			return nil, "none", &JudgeError{Code: "judge_timeout", Detail: j.timeout().String()}
 		}
 		msg := err.Error()
 		if key != "" {
 			msg = strings.ReplaceAll(msg, key, "***")
 		}
-		return nil, "none", &JudgeError{"judge_failed", msg}
+		return nil, "none", &JudgeError{Code: "judge_failed", Detail: msg}
 	}
 	if ps := judge.Check(answers, req.Questions, req.Draft, true); len(ps) > 0 {
-		return nil, "none", &JudgeError{"judge_bad_answer", "the judge's answer was not usable: " + ps[0].ID + ": " + ps[0].Message}
+		return nil, "none", &JudgeError{Code: "judge_bad_answer", Detail: ps[0].ID + ": " + ps[0].Message}
 	}
 	_ = st.SaveJudgeCache(context.Background(), cacheKey, by, records(req.Questions, answers))
 	return answers, by, nil
 }
 
-func judgeCacheKey(by, policyVersion string, req port.JudgeRequest) string {
+// judgeCacheKey identifies an answer: the whole judge configuration (type,
+// provider, model, URL, command, key variable name), the policy version and
+// the request.
+func judgeCacheKey(j JudgeSettings, policyVersion string, req port.JudgeRequest) string {
+	j.TimeoutSeconds = 0
+	conf, _ := json.Marshal(j)
 	raw, _ := json.Marshal(req)
-	sum := sha256.Sum256([]byte(by + "\n" + policyVersion + "\n" + string(raw)))
+	sum := sha256.Sum256([]byte(string(conf) + "\n" + policyVersion + "\n" + string(raw)))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -323,5 +353,5 @@ func (s *Service) JudgeTest(lang string) (*JudgeTestResult, error) {
 	start := time.Now()
 	// A fresh policy version in the cache key makes every test a real call.
 	answers, by, jerr := s.askJudge(st, j, req, "test:"+start.Format(time.RFC3339Nano))
-	return &JudgeTestResult{OK: jerr == nil, JudgedBy: by, LatencyMS: time.Since(start).Milliseconds(), Answers: answers, Error: jerr}, nil
+	return &JudgeTestResult{OK: jerr == nil, JudgedBy: by, LatencyMS: time.Since(start).Milliseconds(), Answers: answers, Error: jerr.localize(lang)}, nil
 }
