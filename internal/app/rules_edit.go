@@ -35,7 +35,6 @@ type RuleView struct {
 	Why        string `json:"why,omitempty"`
 	AutoCheck  bool   `json:"auto_check"`
 	CanTurnOff bool   `json:"can_turn_off"`
-	Builtin    bool   `json:"builtin"`
 	Affects    int    `json:"affects"`
 }
 
@@ -48,15 +47,13 @@ func policyLang(p *domain.Policy) string {
 	return i18n.ForBrief(p.Locale, nil)
 }
 
-// sourceOf describes a scope (global, role:boss, tag:VIP, a2h, ...).
+// sourceOf describes a scope (global, role:boss, tag:VIP, ...).
 func sourceOf(p *domain.Policy, scope, lang string) Source {
 	layer, id, _ := strings.Cut(scope, ":")
 	s := Source{Layer: layer, ID: id, Scope: scope, Name: id}
 	switch layer {
 	case "global":
 		s.Name = i18n.T(lang, "scope.global")
-	case "a2h", "clearance":
-		s.Layer, s.Name = "a2h", i18n.T(lang, "scope.a2h")
 	case "role":
 		if r := p.Role(id); r != nil {
 			s.Name = r.Name
@@ -279,10 +276,6 @@ func (s *Service) UpdateRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 		}
 		if in.Why != nil {
 			r.Why = strings.TrimSpace(*in.Why)
-		}
-		if !r.CanTurnOff() {
-			// A rule that can no longer be turned off cannot stay off anywhere.
-			removeDisables(p, r.ID)
 		}
 		return nil, checkDuplicate(p, r)
 	})

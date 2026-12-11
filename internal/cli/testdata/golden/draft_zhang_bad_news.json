@@ -67,7 +67,7 @@
       "rule_id": "no_denying_agent",
       "type": "no_agent_denial",
       "strength": "must",
-      "from": "a2h",
+      "from": "global",
       "pass": true,
       "evidence": []
     },
@@ -75,7 +75,7 @@
       "rule_id": "no_insults",
       "type": "no_insults",
       "strength": "must",
-      "from": "a2h",
+      "from": "global",
       "pass": true,
       "evidence": []
     },
@@ -138,6 +138,14 @@
       "status": "not_judged"
     },
     {
+      "rule_id": "no_insults",
+      "question": "草稿是否做到了这条：不骂人、不贬低人，对事不对人？",
+      "text": "不骂人、不贬低人，对事不对人",
+      "strength": "must",
+      "from": "global",
+      "status": "not_judged"
+    },
+    {
       "rule_id": "no_internal_info_external",
       "question": "草稿是否完全没有提到、也没有暗示：对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级？",
       "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级",
@@ -176,14 +184,6 @@
       "strength": "must",
       "from": "scenario:bad_news",
       "status": "not_judged"
-    },
-    {
-      "rule_id": "no_insults",
-      "question": "草稿是否没有贬低、嘲讽或指责收件人或任何人？",
-      "text": "不骂人、不贬低人，对事不对人（任何模式下都适用）",
-      "strength": "must",
-      "from": "a2h",
-      "status": "not_judged"
     }
   ],
   "judged_by": "none",
@@ -210,5 +210,5 @@
     "name": "汇报坏消息"
   },
   "ack_only": false,
-  "brief_etag": "be_fdf79d5dd229a83b"
+  "brief_etag": "be_759fa2fe544d3649"
 }

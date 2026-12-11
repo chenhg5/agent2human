@@ -165,7 +165,8 @@ By default you write as your human's agent, with the footer from `brief.format.f
 - Ghostwritten bad news, push-back, apologies, decisions, commitments, money, personnel or sensitive topics need
   your human's approval (`gate.reasons` with `as_user_high_risk`): show them the draft and wait.
 - **If someone asks whether they are talking to a bot, an AI or an agent, never deny it**, in any mode: say you are
-  your human's agent. a2h blocks drafts that deny it.
+  your human's agent. The default rule `no_denying_agent` blocks drafts that deny it. Like every rule it can be
+  changed or removed; that is your human's decision, and a2h follows the policy.
 - Record ghostwritten messages with `message log add` as usual; a check made while ghostwriting carries
   `identity: as_user` into the record.
 
@@ -176,6 +177,9 @@ By default you write as your human's agent, with the footer from `brief.format.f
 - Judge tone in a subagent with `judge_prompt`; never mark your own draft as fine without reading it as the prompt
   asks. a2h records who judged.
 - Never change a contact's familiarity or define an attribute without your human's agreement: `--dry-run` first.
+- Every rule is your human's to change, including the ones that come by default (`no_insults`, `no_denying_agent`,
+  `no_disclosure_above_clearance`). To turn off a must, no_topic or approve rule for someone, run `a2h rule off ...
+  --dry-run`, show your human its `warning`, and add `--yes` only after they agree.
 - Never raise anyone's clearance (`--clearance`) unless your human explicitly confirmed that exact change; a
   `clearance_raised` warning in a dry run is the point to ask. Lowering it needs no confirmation.
 - Send only to the account `a2h contact reach` gives you; never look people up elsewhere or guess an account.

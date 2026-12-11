@@ -21,14 +21,15 @@ var CheckTypes = map[string]map[string]string{
 	"commitment_terms":  {"terms": "strings?", "negations": "locale_strings?"},
 	"secret_patterns":   {"patterns": "regexes?"},
 	"language_is":       {"value": "language"},
-	// disclosure is added to briefs by a2h from the recipients' clearance
-	// and the policy's sensitivity categories; rules rarely need it.
-	"disclosure": {"clearance": "clearance", "categories": "categories", "recipient": "text?", "via": "text?", "negations": "locale_strings?"},
-	// no_agent_denial is added to every brief by a2h: a draft never denies
-	// being an agent or claims to be the user in person.
+	// disclosure checks what the recipients may not know: a rule declares
+	// it bare ({type: disclosure}) and the brief fills in the recipients'
+	// clearance and the policy's sensitivity categories.
+	"disclosure": {"clearance": "clearance?", "categories": "categories?", "recipient": "text?", "via": "text?", "negations": "locale_strings?"},
+	// no_agent_denial: a draft never denies being an agent or claims to be
+	// the user in person (the default packs' no_denying_agent rule).
 	"no_agent_denial": {},
-	// no_insults is added to every brief by a2h: no insults, belittling or
-	// swearing; reported speech and technical terms pass.
+	// no_insults: no insults, belittling or swearing; reported speech and
+	// technical terms pass (the default packs' no_insults rule).
 	"no_insults": {},
 	// voice_match is added by a2h to ghostwriting (as_user) briefs as a
 	// hint that never changes the verdict.

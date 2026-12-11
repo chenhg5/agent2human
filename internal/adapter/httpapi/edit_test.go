@@ -111,7 +111,7 @@ func TestRulesTagsAndPersonRules(t *testing.T) {
 		t.Fatalf("quoted words should become a check: %+v", r)
 	}
 	json.Unmarshal([]byte(post("POST", "/api/rules", `{"scope":"contact:c_zhang","text":"预算相关先给我看","kind":"approve"}`, 200)), &r)
-	if r.Rule.Kind != "approve" || r.Rule.CanTurnOff || r.Rule.Affects != 1 {
+	if r.Rule.Kind != "approve" || !r.Rule.CanTurnOff || r.Rule.Affects != 1 {
 		t.Fatalf("approve rule: %+v", r)
 	}
 	onlyZhang := r.Rule.ID
@@ -133,7 +133,15 @@ func TestRulesTagsAndPersonRules(t *testing.T) {
 	post("PATCH", "/api/layers/role:nobody/knobs", `{"formality":2}`, 404)
 	post("POST", "/api/people/c_zhang/rules/"+tagRule+"/off", "", 200)
 	post("POST", "/api/people/c_zhang/rules/"+onlyZhang+"/off", "", 400)
-	post("POST", "/api/people/c_zhang/rules/boss_approval/off", "", 400)
+	// A must (here approve) rule: dry run first warns, the real call needs confirm.
+	if b := post("POST", "/api/people/c_zhang/rules/boss_approval/off", "", 400); !strings.Contains(b, "confirmation_required") {
+		t.Fatalf("must off without confirm: %s", b)
+	}
+	if b := post("POST", "/api/people/c_zhang/rules/boss_approval/off?dry_run=1", "", 200); !strings.Contains(b, "这条是一定要遵守的，关掉后 agent 给 TA 写的东西不会再检查这一点") || !strings.Contains(b, `"dry_run":true`) {
+		t.Fatalf("must off dry run: %s", b)
+	}
+	post("POST", "/api/people/c_zhang/rules/boss_approval/off?confirm=1", "", 200)
+	post("DELETE", "/api/people/c_zhang/rules/boss_approval/off", "", 200)
 	post("POST", "/api/people/c_wang/rules/"+tagRule+"/off", "", 400)
 
 	var pr struct {

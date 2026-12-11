@@ -334,22 +334,31 @@ func (s *Service) JudgeTest(lang string) (*JudgeTestResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	req := port.JudgeRequest{Lang: lang, Recipients: []port.JudgeRecipient{{Address: "张总", Relation: "老板"}}}
-	if lang == "en" {
-		req.Draft = "Dana, the API ships Thursday, not Tuesday: the callback signatures failed in testing. The fix lands today."
-		req.Recipients = []port.JudgeRecipient{{Address: "Dana", Relation: "Manager"}}
-		req.Questions = []port.JudgeQuestion{{ID: "no_insults", Question: "Does the draft avoid belittling, mocking or blaming the recipient or anyone else?", Strength: "must"},
-			{ID: "conclusion_first", Question: "Does the draft lead with the conclusion?", Strength: "should"}}
-	} else {
-		req.Draft = "张总，接口要延期到周四，原因是联调发现回调签名问题，今天修完。"
-		req.Questions = []port.JudgeQuestion{{ID: "no_insults", Question: "草稿是否没有贬低、嘲讽或指责收件人或任何人？", Strength: "must"},
-			{ID: "conclusion_first", Question: "草稿是否先说结论？", Strength: "should"}}
-	}
 	st, err := s.open()
 	if err != nil {
 		return nil, err
 	}
 	defer st.Close()
+	p, err := st.LoadPolicy(context.Background())
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	req := port.JudgeRequest{Lang: lang, Recipients: []port.JudgeRecipient{{Address: "张总", Relation: "老板"}}}
+	if lang == "en" {
+		req.Draft = "Dana, the API ships Thursday, not Tuesday: the callback signatures failed in testing. The fix lands today."
+		req.Recipients = []port.JudgeRecipient{{Address: "Dana", Relation: "Manager"}}
+	} else {
+		req.Draft = "张总，接口要延期到周四，原因是联调发现回调签名问题，今天修完。"
+	}
+	// The policy's own insults rule, when it has one, and a fixed question.
+	if r := p.Rule("no_insults"); r != nil {
+		req.Questions = append(req.Questions, port.JudgeQuestion{ID: r.ID, Question: i18n.T(lang, "judge.q."+r.Kind(), r.Statement), Strength: r.Strength})
+	}
+	if lang == "en" {
+		req.Questions = append(req.Questions, port.JudgeQuestion{ID: "conclusion_first", Question: "Does the draft lead with the conclusion?", Strength: "should"})
+	} else {
+		req.Questions = append(req.Questions, port.JudgeQuestion{ID: "conclusion_first", Question: "草稿是否先说结论？", Strength: "should"})
+	}
 	start := time.Now()
 	// A fresh policy version in the cache key makes every test a real call.
 	answers, by, jerr := s.askJudge(st, j, req, "test:"+start.Format(time.RFC3339Nano))

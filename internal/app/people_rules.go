@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/i18n"
 	"github.com/chenhg5/agent2human/internal/resolve"
 )
 
@@ -19,6 +20,9 @@ type PersonRules struct {
 	Changes []Change              `json:"changes,omitempty"`
 	Version *domain.PolicyVersion `json:"policy_version,omitempty"`
 	DryRun  bool                  `json:"dry_run,omitempty"`
+	// Warning is set on a dry run that turns off a must, no_topic or
+	// approve rule: the real call needs confirm.
+	Warning string `json:"warning,omitempty"`
 }
 
 // SourceAffects is a layer and how many people it covers.
@@ -69,15 +73,6 @@ func (s *Service) personRules(p *domain.Policy, id string) (*PersonRules, error)
 	for _, l := range e.Layers {
 		out.Sources = append(out.Sources, SourceAffects{Source: sourceOf(p, l, lang), Affects: len(membersOf(p, l))})
 	}
-	if b, err := resolve.Resolve(p, resolve.Input{To: []string{id}}); err == nil {
-		for _, it := range b.Must {
-			if it.From == "a2h" || it.From == "clearance" {
-				src := sourceOf(p, "a2h", lang)
-				out.Rules = append(out.Rules, PersonRule{Status: "active", Rule: RuleView{ID: it.RuleID, Scope: "a2h", Source: src, Text: it.Text,
-					Kind: "must", AutoCheck: domain.Contains(it.Enforcement, "check"), Builtin: true, Affects: len(p.Contacts)}})
-			}
-		}
-	}
 	for _, st := range e.Rules {
 		pr := PersonRule{Rule: ruleView(p, st.Rule, lang), Status: st.Status}
 		if st.By != "" {
@@ -111,7 +106,10 @@ func knobLayer(from string) string {
 
 // TurnRule turns an inherited rule off for one person (off true) or back
 // on, through the person's disable_rules.
-func (s *Service) TurnRule(personID, ruleID string, off, dryRun bool) (*PersonRules, error) {
+// Turning off a must, no_topic or approve rule needs confirm (a dry run
+// returns the warning instead).
+func (s *Service) TurnRule(personID, ruleID string, off, confirm, dryRun bool) (*PersonRules, error) {
+	var warning string
 	cmd := "rule on"
 	if off {
 		cmd = "rule off"
@@ -129,8 +127,12 @@ func (s *Service) TurnRule(personID, ruleID string, off, dryRun bool) (*PersonRu
 			c.DisableRules = filter(c.DisableRules, func(id string) bool { return id != ruleID })
 			return nil, nil
 		}
-		if !r.CanTurnOff() {
-			return nil, Invalid("not_overridable", "only should and avoid rules can be turned off for one person; change the rule itself instead", "rule %s (%s) cannot be turned off", ruleID, r.Kind())
+		if r.TurnOffNeedsConfirm() {
+			warning = i18n.T(policyLang(p), "rule.off_must_warning")
+			if !confirm && !dryRun {
+				return nil, Invalid("confirmation_required", "tell the user: "+warning+"; once they agree, repeat with confirm (CLI --yes, HTTP ?confirm=1)",
+					"rule %s is a %s rule; turning it off for %s needs confirmation", ruleID, r.Kind(), personID)
+			}
 		}
 		if r.Scope == "contact:"+personID {
 			return nil, Invalid("own_rule", "remove it with a2h rule remove --id "+ruleID, "rule %s is only for %s; remove it instead", ruleID, personID)
@@ -156,6 +158,9 @@ func (s *Service) TurnRule(personID, ruleID string, off, dryRun bool) (*PersonRu
 		return nil, err
 	}
 	out.Changes, out.Version, out.DryRun = res.Changes, res.PolicyVersion, res.DryRun
+	if res.DryRun {
+		out.Warning = warning
+	}
 	return out, nil
 }
 

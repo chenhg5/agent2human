@@ -46,9 +46,20 @@ func TestRuleTagKnobCommands(t *testing.T) {
 	if !off {
 		t.Fatalf("rule off: %+v", pr)
 	}
-	if r := run(t, home, "rule", "off", "--id", "boss_approval", "--for", "c_zhang"); r.code != ExitUsage || !strings.Contains(r.stderr, "not_overridable") {
-		t.Fatalf("must rule off: %d %s", r.code, r.stderr)
+	// A must (here approve) rule can be turned off too, once confirmed.
+	if r := run(t, home, "rule", "off", "--id", "boss_approval", "--for", "c_zhang"); r.code != ExitUsage || !strings.Contains(r.stderr, "confirmation_required") {
+		t.Fatalf("must rule off without --yes: %d %s", r.code, r.stderr)
 	}
+	if r := run(t, home, "rule", "off", "--id", "boss_approval", "--for", "c_zhang", "--dry-run"); r.code != ExitDryRun || !strings.Contains(r.stdout, "关掉后 agent 给 TA 写的东西不会再检查这一点") {
+		t.Fatalf("must rule off dry run: %d %s", r.code, r.stdout)
+	}
+	ok(t, home, nil, "rule", "off", "--id", "boss_approval", "--for", "c_zhang", "--yes")
+	var b struct{ Gate struct{ Approval string } }
+	ok(t, home, &b, "brief", "get", "--to", "c_zhang", "--scenario", "status_update")
+	if b.Gate.Approval == "required" {
+		t.Fatalf("boss_approval still gates c_zhang after rule off --yes: %+v", b)
+	}
+	ok(t, home, nil, "rule", "on", "--id", "boss_approval", "--for", "c_zhang")
 	ok(t, home, nil, "rule", "on", "--id", id, "--for", "c_zhang")
 
 	var k struct {

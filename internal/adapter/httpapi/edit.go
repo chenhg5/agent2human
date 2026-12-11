@@ -10,8 +10,11 @@ import (
 )
 
 // dryRun reports whether the request asks for a dry run (?dry_run=1).
-func dryRun(r *http.Request) bool {
-	v := r.URL.Query().Get("dry_run")
+func dryRun(r *http.Request) bool { return flag(r, "dry_run") }
+
+// flag reads a boolean query parameter (1 or true).
+func flag(r *http.Request, name string) bool {
+	v := r.URL.Query().Get(name)
 	return v == "1" || v == "true"
 }
 
@@ -88,11 +91,11 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("POST /api/people/{id}/rules/{rule}/off", func(w http.ResponseWriter, r *http.Request) {
-		v, err := svc.TurnRule(r.PathValue("id"), r.PathValue("rule"), true, dryRun(r))
+		v, err := svc.TurnRule(r.PathValue("id"), r.PathValue("rule"), true, flag(r, "confirm"), dryRun(r))
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("DELETE /api/people/{id}/rules/{rule}/off", func(w http.ResponseWriter, r *http.Request) {
-		v, err := svc.TurnRule(r.PathValue("id"), r.PathValue("rule"), false, dryRun(r))
+		v, err := svc.TurnRule(r.PathValue("id"), r.PathValue("rule"), false, false, dryRun(r))
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("GET /api/scopes/{scope}/members", func(w http.ResponseWriter, r *http.Request) {

@@ -123,12 +123,41 @@
       ]
     },
     {
+      "rule_id": "no_denying_agent",
+      "rule_version": 1,
+      "text": "不否认自己是 agent，也不自称是本人",
+      "from": "global",
+      "enforcement": [
+        "check"
+      ]
+    },
+    {
+      "rule_id": "no_disclosure_above_clearance",
+      "rule_version": 1,
+      "text": "不说超出对方能知道范围的事",
+      "from": "global",
+      "enforcement": [
+        "check",
+        "judge"
+      ]
+    },
+    {
       "rule_id": "no_fabrication",
       "rule_version": 1,
       "text": "不编造事实；没有来源的信息要标明是推测",
       "from": "global",
       "enforcement": [
         "guide",
+        "judge"
+      ]
+    },
+    {
+      "rule_id": "no_insults",
+      "rule_version": 1,
+      "text": "不骂人、不贬低人，对事不对人",
+      "from": "global",
+      "enforcement": [
+        "check",
         "judge"
       ]
     },
@@ -159,35 +188,6 @@
       "from": "global",
       "enforcement": [
         "check"
-      ]
-    },
-    {
-      "rule_id": "no_disclosure_above_clearance",
-      "rule_version": 1,
-      "text": "不说超出对方能知道范围的事（对方最多能知道到「内部」）",
-      "from": "clearance",
-      "enforcement": [
-        "check",
-        "judge"
-      ]
-    },
-    {
-      "rule_id": "no_denying_agent",
-      "rule_version": 1,
-      "text": "不否认自己是 agent，也不自称是本人（任何模式下都适用）",
-      "from": "a2h",
-      "enforcement": [
-        "check"
-      ]
-    },
-    {
-      "rule_id": "no_insults",
-      "rule_version": 1,
-      "text": "不骂人、不贬低人，对事不对人（任何模式下都适用）",
-      "from": "a2h",
-      "enforcement": [
-        "check",
-        "judge"
       ]
     }
   ],
@@ -432,7 +432,7 @@
         "recipient": "李工"
       },
       "strength": "must",
-      "from": "clearance"
+      "from": "global"
     },
     {
       "rule_id": "boss_no_emoji",
@@ -472,14 +472,14 @@
       "type": "no_agent_denial",
       "params": {},
       "strength": "must",
-      "from": "a2h"
+      "from": "global"
     },
     {
       "rule_id": "no_insults",
       "type": "no_insults",
       "params": {},
       "strength": "must",
-      "from": "a2h"
+      "from": "global"
     },
     {
       "rule_id": "one_core_ask",
@@ -535,6 +535,13 @@
       "from": "global"
     },
     {
+      "rule_id": "no_insults",
+      "text": "不骂人、不贬低人，对事不对人",
+      "question": "草稿是否做到了这条：不骂人、不贬低人，对事不对人？",
+      "strength": "must",
+      "from": "global"
+    },
+    {
       "rule_id": "no_internal_info_external",
       "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级",
       "question": "草稿是否完全没有提到、也没有暗示：对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级？",
@@ -564,17 +571,10 @@
     },
     {
       "rule_id": "no_disclosure_above_clearance",
-      "text": "关键词会漏掉换了说法的敏感信息：对照不能说的事再读一遍，换种说法提到也不行",
+      "text": "不说超出对方能知道范围的事",
       "question": "草稿是否没有提到、也没有换种说法暗示这些不能说的事：「薪酬」、「合同金额与商务条款」、「未公开财务数据」、「融资与估值」、「人事变动」？",
       "strength": "must",
-      "from": "clearance"
-    },
-    {
-      "rule_id": "no_insults",
-      "text": "不骂人、不贬低人，对事不对人（任何模式下都适用）",
-      "question": "草稿是否没有贬低、嘲讽或指责收件人或任何人？",
-      "strength": "must",
-      "from": "a2h"
+      "from": "global"
     }
   ],
   "gate": {
@@ -629,5 +629,5 @@
     "several recipients (c_zhang, c_li): each was resolved alone, then knobs combined to the strictest and most formal values, rules and approvals unioned",
     "knob warmth differs between recipients; using c_zhang's value (most formal)"
   ],
-  "brief_etag": "be_2909548d3182b97f"
+  "brief_etag": "be_893e9c674c4d1e68"
 }

@@ -116,7 +116,7 @@ func TestValidateRefs(t *testing.T) {
 		{"cycle", func(p *Policy) { p.Roles[0].Extends = "boss" }, "cycle"},
 		{"contact role", func(p *Policy) { p.Contacts = []Contact{{ID: "c", Name: "x", Roles: []ContactRole{{Role: "vip"}}}} }, "contacts[c].roles: unknown role"},
 		{"rule scope", func(p *Policy) { p.Rules[0].Scope = "scenario:nope" }, "rules[hard].scope: unknown scenario"},
-		{"disable must", func(p *Policy) { p.Roles[1].DisableRules = []string{"hard"} }, "not overridable"},
+		{"disable must", func(p *Policy) { p.Roles[1].DisableRules = []string{"hard"} }, ""}, // any rule can be turned off
 		{"disable soft", func(p *Policy) { p.Roles[1].DisableRules = []string{"soft"} }, ""},
 		{"disable unknown", func(p *Policy) { p.Scenarios[0].DisableRules = []string{"x"} }, "unknown rule"},
 	}

@@ -139,12 +139,13 @@ func TestUpgradeFromV010(t *testing.T) {
 	if r := run(t, fresh, "policy", "apply", "--file", filepath.Join("testdata", "v0.1.0", "export-v0.1.0.yaml"), "--prune"); r.code != ExitOK {
 		t.Fatalf("apply v0.1.0 export: %d %s", r.code, r.stderr)
 	}
-	if got := run(t, fresh, "policy", "export").stdout; got != exported {
+	if got := run(t, fresh, "policy", "export").stdout; got != withoutAddedRules(t, exported) {
 		t.Errorf("fresh apply of the v0.1.0 export differs from the upgraded store:\n%s\n---\n%s", got, exported)
 	}
 
 	// Re-applying the upgraded export changes nothing, and the history is
-	// kept: the next change is the sixth policy version.
+	// kept: the added rules were the sixth policy version (source
+	// "migration"), so the next change is the seventh.
 	pack := writeFile(t, "export.yaml", exported)
 	var a applyOut
 	ok(t, home, &a, "policy", "apply", "--file", pack, "--prune")
@@ -153,8 +154,8 @@ func TestUpgradeFromV010(t *testing.T) {
 	}
 	var w writeOut
 	ok(t, home, &w, "contact", "update", "--id", "c_zhao", "--org", "示例科技")
-	if w.PolicyVersion.ID != "pv_0006" {
-		t.Errorf("policy history after upgrade: next version %s, want pv_0006", w.PolicyVersion.ID)
+	if w.PolicyVersion.ID != "pv_0007" {
+		t.Errorf("policy history after upgrade: next version %s, want pv_0007", w.PolicyVersion.ID)
 	}
 
 	// Lookups by the old identity kinds still find the contact.
@@ -203,7 +204,7 @@ func TestUpgradeFromV020(t *testing.T) {
 	// Line for line the v0.2.0 export, except the format number (now 4) and the
 	// clearance migration 0008 gives the default roles.
 	want := strings.Replace(string(before), "version: 2\n", "version: 4\n", 1)
-	exported, tags := withoutTagRecords(r.stdout)
+	exported, tags := withoutTagRecords(withoutAddedRules(t, r.stdout))
 	if len(tags) == 0 {
 		t.Errorf("migration 0013 should give the contacts' tags records:\n%s", r.stdout)
 	}
@@ -257,8 +258,8 @@ func TestUpgradeFromV020(t *testing.T) {
 	// v0.3 features work on the upgraded store, and history continues.
 	var w writeOut
 	ok(t, home, &w, "contact", "update", "--id", "c_li", "--responsibility", "支付接口", "--familiarity", "familiar")
-	if w.PolicyVersion.ID != "pv_0006" {
-		t.Errorf("next policy version %s, want pv_0006", w.PolicyVersion.ID)
+	if w.PolicyVersion.ID != "pv_0007" { // pv_0006 added the default rules
+		t.Errorf("next policy version %s, want pv_0007", w.PolicyVersion.ID)
 	}
 	ok(t, home, nil, "group", "add", "--id", "g_pay", "--name", "支付项目", "--kind", "project")
 	ok(t, home, nil, "group", "member", "add", "--id", "g_pay", "--contact", "c_li", "--role", "后端负责人")
@@ -282,7 +283,7 @@ func TestUpgradeFromV020(t *testing.T) {
 	if r := run(t, fresh, "policy", "apply", "--file", filepath.Join("testdata", "v0.2.0", "export-v0.2.0.yaml"), "--prune"); r.code != ExitOK {
 		t.Fatalf("apply v0.2.0 export: %d %s", r.code, r.stderr)
 	}
-	if got := run(t, fresh, "policy", "export").stdout; got != r.stdout {
+	if got := run(t, fresh, "policy", "export").stdout; got != withoutAddedRules(t, r.stdout) {
 		t.Errorf("fresh apply of the v0.2.0 export differs from the upgraded store")
 	}
 }
@@ -307,8 +308,8 @@ func TestUpgradeFromV030(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The same export, in format 4.
-	if r := run(t, home, "policy", "export"); r.code != ExitOK || r.stdout != strings.Replace(string(before), "version: 3\n", "version: 4\n", 1) {
+	// The same export, in format 4, plus the default rules opening added.
+	if r := run(t, home, "policy", "export"); r.code != ExitOK || withoutAddedRules(t, r.stdout) != strings.Replace(string(before), "version: 3\n", "version: 4\n", 1) {
 		t.Fatalf("export after upgrade differs from the v0.3.0 export: %d %s", r.code, r.stderr)
 	}
 	var v struct {
@@ -343,4 +344,30 @@ func TestUpgradeFromV030(t *testing.T) {
 			t.Errorf("a contact setup did not touch is reported as guessed: %s", w)
 		}
 	}
+}
+
+// withoutAddedRules removes from an export the rules that opening an old
+// database adds once (no_insults, no_denying_agent,
+// no_disclosure_above_clearance), failing when one is missing.
+func withoutAddedRules(t *testing.T, export string) string {
+	t.Helper()
+	lines := strings.Split(export, "\n")
+	var out []string
+	found := map[string]bool{}
+	skip := false
+	for _, l := range lines {
+		if strings.HasPrefix(l, "  - id: ") || !strings.HasPrefix(l, "    ") {
+			skip = false
+		}
+		if id, ok := strings.CutPrefix(l, "  - id: "); ok && (id == "no_insults" || id == "no_denying_agent" || id == "no_disclosure_above_clearance") {
+			found[id], skip = true, true
+		}
+		if !skip {
+			out = append(out, l)
+		}
+	}
+	if len(found) != 3 {
+		t.Fatalf("the upgrade should add the three default rules once; found %v", found)
+	}
+	return strings.Join(out, "\n")
 }

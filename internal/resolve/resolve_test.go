@@ -111,8 +111,8 @@ func TestLimitsOnlyTighten(t *testing.T) {
 	}
 }
 
-// Rule 2: rules are unioned; disable_rules turns off overridable rules from
-// the same or a less specific layer only.
+// Rule 2: rules are unioned; disable_rules turns off any rule (must ones
+// too) from the same or a less specific layer only.
 func TestRulesUnionAndDisable(t *testing.T) {
 	p := base()
 	p.Rules = []domain.Rule{
@@ -121,21 +121,21 @@ func TestRulesUnionAndDisable(t *testing.T) {
 		rule("s_rule", "scenario:s", "should"), rule("c_rule", "contact:c_boss", "should"),
 		rule("p_rule", "role:peer", "should"),
 	}
-	p.Contacts[0].DisableRules = []string{"g_soft", "g_hard"} // contact disables a global rule; must can't go
+	p.Contacts[0].DisableRules = []string{"g_soft", "g_hard"} // contact disables global rules, must ones too
 	p.Roles[0].DisableRules = []string{"c_rule"}              // a role may not disable a contact rule
 	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
 	var got []string
 	for _, it := range userRules(append(b.Must, b.Should...)) {
 		got = append(got, it.RuleID)
 	}
-	if strings.Join(got, ",") != "g_hard,m_rule,b_rule,s_rule,c_rule" {
+	if strings.Join(got, ",") != "m_rule,b_rule,s_rule,c_rule" {
 		t.Fatalf("active rules %v", got)
 	}
-	if len(b.Disabled) != 1 || b.Disabled[0].RuleID != "g_soft" || b.Disabled[0].From != "contact:c_boss" || b.Disabled[0].Scope != "global" {
+	if len(b.Disabled) != 2 || b.Disabled[0].RuleID != "g_hard" || b.Disabled[1].RuleID != "g_soft" || b.Disabled[1].From != "contact:c_boss" || b.Disabled[1].Scope != "global" {
 		t.Fatalf("disabled %+v", b.Disabled)
 	}
 	w := strings.Join(b.Warnings, "\n")
-	if !strings.Contains(w, "cannot disable g_hard") || !strings.Contains(w, "cannot disable c_rule") {
+	if strings.Contains(w, "cannot disable g_hard") || !strings.Contains(w, "cannot disable c_rule") {
 		t.Fatalf("warnings %v", b.Warnings)
 	}
 }
@@ -162,15 +162,61 @@ func userRules(items []Item) []Item {
 	return out
 }
 
-func TestAgentDenialInEveryBrief(t *testing.T) {
-	b := mustResolve(t, base(), Input{To: []string{"c_peer"}})
-	found, insults := false, false
-	for _, c := range b.Checks {
-		found = found || (c.RuleID == AgentDenialRuleID && c.Type == "no_agent_denial" && c.Strength == "must")
-		insults = insults || (c.RuleID == InsultsRuleID && c.Type == "no_insults" && c.Strength == "must")
+// No rule is built in: a brief checks only what the policy holds.
+func TestNoBuiltInRules(t *testing.T) {
+	p := base()
+	p.Sensitivity = []domain.Sensitivity{{ID: "pay", Name: "薪酬", Level: "confidential", Terms: []string{"工资"}}}
+	checksOf := func(b *Brief) map[string]Check {
+		out := map[string]Check{}
+		for _, c := range b.Checks {
+			out[c.RuleID] = c
+		}
+		return out
 	}
-	if !found || !insults || len(b.Must) < 2 || b.Must[len(b.Must)-2].RuleID != AgentDenialRuleID || b.Must[len(b.Must)-1].RuleID != InsultsRuleID {
-		t.Fatalf("no_denying_agent missing: must %+v checks %+v", b.Must, b.Checks)
+	b := mustResolve(t, p, Input{To: []string{"c_peer"}})
+	got := checksOf(b)
+	for _, id := range []string{AgentDenialRuleID, InsultsRuleID, DisclosureRuleID} {
+		if _, ok := got[id]; ok {
+			t.Fatalf("%s checked without being in the policy: %+v", id, b.Checks)
+		}
+	}
+	if len(b.Must) != 0 || len(b.JudgeItems) != 0 {
+		t.Fatalf("must %+v judge %+v", b.Must, b.JudgeItems)
+	}
+	if len(b.Disclosure.Withheld) != 1 {
+		t.Fatalf("withheld %+v: the categories still resolve", b.Disclosure.Withheld)
+	}
+
+	// The same rules written into the policy are checked like any other.
+	withCheck := func(id, typ string, enf ...string) domain.Rule {
+		r := rule(id, "global", "must", enf...)
+		r.Check = map[string]any{"type": typ}
+		return r
+	}
+	p.Rules = []domain.Rule{withCheck(InsultsRuleID, "no_insults", "check", "judge"), withCheck(AgentDenialRuleID, "no_agent_denial", "check"),
+		withCheck(DisclosureRuleID, "disclosure", "check", "judge")}
+	b = mustResolve(t, p, Input{To: []string{"c_peer"}})
+	got = checksOf(b)
+	if got[InsultsRuleID].Type != "no_insults" || got[AgentDenialRuleID].Type != "no_agent_denial" || got[InsultsRuleID].From != "global" {
+		t.Fatalf("checks %+v", b.Checks)
+	}
+	d := got[DisclosureRuleID]
+	if d.Type != "disclosure" || d.Params["clearance"] != domain.DefaultClearance || d.Params["categories"] == nil || d.Strength != "must" {
+		t.Fatalf("disclosure check %+v", d)
+	}
+	var judged []string
+	for _, j := range b.JudgeItems {
+		judged = append(judged, j.RuleID+": "+j.Question)
+	}
+	if len(judged) != 2 || !strings.Contains(judged[0], "规则 no_insults") || !strings.Contains(judged[1], "薪酬") {
+		t.Fatalf("judge items %v", judged)
+	}
+
+	// Nothing withheld: the disclosure rule has nothing to check.
+	p.Sensitivity = nil
+	b = mustResolve(t, p, Input{To: []string{"c_peer"}})
+	if _, ok := checksOf(b)[DisclosureRuleID]; ok {
+		t.Fatalf("disclosure checked with nothing withheld: %+v", b.Checks)
 	}
 }
 
@@ -235,8 +281,7 @@ func TestChecksJudgeGate(t *testing.T) {
 	c.Check = map[string]any{"type": "commitment_terms", "terms": []any{"保证"}}
 	p.Rules = []domain.Rule{c, rule("needs_ok", "role:boss", "must", "approval")}
 	b := mustResolve(t, p, Input{To: []string{"c_boss"}, Scenario: "s"})
-	// The rule's item, then the built-in no_insults item.
-	if len(b.JudgeItems) != 2 || b.JudgeItems[0].RuleID != "no_promise" || !strings.Contains(b.JudgeItems[0].Question, "规则 no_promise") || b.JudgeItems[1].RuleID != InsultsRuleID {
+	if len(b.JudgeItems) != 1 || b.JudgeItems[0].RuleID != "no_promise" || !strings.Contains(b.JudgeItems[0].Question, "规则 no_promise") {
 		t.Fatalf("judge %+v", b.JudgeItems)
 	}
 	found := false

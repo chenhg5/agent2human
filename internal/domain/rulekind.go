@@ -24,8 +24,18 @@ func (r *Rule) Kind() string {
 }
 
 // CanTurnOff reports whether a person's or a narrower layer's
-// disable_rules can turn the rule off.
-func (r *Rule) CanTurnOff() bool { return r.IsOverridable() }
+// disable_rules can turn the rule off: every rule can.
+func (r *Rule) CanTurnOff() bool { return true }
+
+// TurnOffNeedsConfirm reports whether turning the rule off for someone
+// needs the user's explicit confirmation: must, no_topic and approve rules.
+func (r *Rule) TurnOffNeedsConfirm() bool {
+	switch r.Kind() {
+	case "must", "no_topic", "approve":
+		return true
+	}
+	return false
+}
 
 // ApplyKind sets the rule's strength, category, enforcement and
 // overridable for kind and text, and adds a programmatic check when the

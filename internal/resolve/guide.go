@@ -122,7 +122,11 @@ func Guide(p *domain.Policy, b *Brief) []GuideLine {
 		topics = append(topics, w.Name)
 	}
 	if len(topics) > 0 {
-		topicWhy = append(topicWhy, GuideWhy{From: "clearance", RuleID: DisclosureRuleID})
+		for _, c := range b.Checks {
+			if c.Type == "disclosure" {
+				topicWhy = append(topicWhy, GuideWhy{From: c.From, RuleID: c.RuleID})
+			}
+		}
 	}
 	for i := range p.Rules {
 		r := &p.Rules[i]
@@ -171,7 +175,7 @@ func Guide(p *domain.Policy, b *Brief) []GuideLine {
 			if len(out) >= 5 {
 				break
 			}
-			if it.From == "a2h" || it.From == "clearance" || alreadySaid(out, it.RuleID) || isNoTopic(p, it.RuleID) || isApproval(b, it.RuleID) || saidByKnobs(p, it.RuleID) {
+			if isDisclosure(p, it.RuleID) || alreadySaid(out, it.RuleID) || isNoTopic(p, it.RuleID) || isApproval(b, it.RuleID) || saidByKnobs(p, it.RuleID) {
 				continue
 			}
 			add(sentence(lang, k.kind, it.Text), GuideWhy{From: it.From, RuleID: it.RuleID})
@@ -247,4 +251,11 @@ func capitalize(s string) string {
 		return s
 	}
 	return string(unicode.ToUpper(r)) + s[n:]
+}
+
+// isDisclosure reports whether the rule checks what the recipients may not
+// know: the topics line already says what it means for them.
+func isDisclosure(p *domain.Policy, id string) bool {
+	r := p.Rule(id)
+	return r != nil && r.Check != nil && r.Check["type"] == "disclosure"
 }

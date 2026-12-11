@@ -112,7 +112,7 @@ func TestEnglishPackMirrorsChinese(t *testing.T) {
 			global++
 		}
 	}
-	if len(en.Roles) != 9 || len(en.Scenarios) != 8 || global != 12 {
+	if len(en.Roles) != 9 || len(en.Scenarios) != 8 || global != 15 {
 		t.Fatalf("en pack: %d roles, %d scenarios, %d principles", len(en.Roles), len(en.Scenarios), global)
 	}
 	for _, r := range string(policy.DefaultPackFor("en")) {

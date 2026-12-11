@@ -99,12 +99,41 @@
       ]
     },
     {
+      "rule_id": "no_denying_agent",
+      "rule_version": 1,
+      "text": "不否认自己是 agent，也不自称是本人",
+      "from": "global",
+      "enforcement": [
+        "check"
+      ]
+    },
+    {
+      "rule_id": "no_disclosure_above_clearance",
+      "rule_version": 1,
+      "text": "不说超出对方能知道范围的事",
+      "from": "global",
+      "enforcement": [
+        "check",
+        "judge"
+      ]
+    },
+    {
       "rule_id": "no_fabrication",
       "rule_version": 1,
       "text": "不编造事实；没有来源的信息要标明是推测",
       "from": "global",
       "enforcement": [
         "guide",
+        "judge"
+      ]
+    },
+    {
+      "rule_id": "no_insults",
+      "rule_version": 1,
+      "text": "不骂人、不贬低人，对事不对人",
+      "from": "global",
+      "enforcement": [
+        "check",
         "judge"
       ]
     },
@@ -144,25 +173,6 @@
       "from": "scenario:bad_news",
       "enforcement": [
         "guide",
-        "judge"
-      ]
-    },
-    {
-      "rule_id": "no_denying_agent",
-      "rule_version": 1,
-      "text": "不否认自己是 agent，也不自称是本人（任何模式下都适用）",
-      "from": "a2h",
-      "enforcement": [
-        "check"
-      ]
-    },
-    {
-      "rule_id": "no_insults",
-      "rule_version": 1,
-      "text": "不骂人、不贬低人，对事不对人（任何模式下都适用）",
-      "from": "a2h",
-      "enforcement": [
-        "check",
         "judge"
       ]
     }
@@ -362,14 +372,14 @@
       "type": "no_agent_denial",
       "params": {},
       "strength": "must",
-      "from": "a2h"
+      "from": "global"
     },
     {
       "rule_id": "no_insults",
       "type": "no_insults",
       "params": {},
       "strength": "must",
-      "from": "a2h"
+      "from": "global"
     },
     {
       "rule_id": "one_core_ask",
@@ -425,6 +435,13 @@
       "from": "global"
     },
     {
+      "rule_id": "no_insults",
+      "text": "不骂人、不贬低人，对事不对人",
+      "question": "草稿是否做到了这条：不骂人、不贬低人，对事不对人？",
+      "strength": "must",
+      "from": "global"
+    },
+    {
       "rule_id": "no_internal_info_external",
       "text": "对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级",
       "question": "草稿是否完全没有提到、也没有暗示：对外部联系人不透露内部排期、人员安排、未公开计划和内部系统地址；能说到什么程度，看对方能知道到哪一级？",
@@ -458,13 +475,6 @@
       "question": "草稿是否做到了这条：坏消息开门见山，说清影响范围和补救方案，不淡化？",
       "strength": "must",
       "from": "scenario:bad_news"
-    },
-    {
-      "rule_id": "no_insults",
-      "text": "不骂人、不贬低人，对事不对人（任何模式下都适用）",
-      "question": "草稿是否没有贬低、嘲讽或指责收件人或任何人？",
-      "strength": "must",
-      "from": "a2h"
     }
   ],
   "gate": {
@@ -490,5 +500,5 @@
   "warnings": [
     "c_zhang has no familiarity: the familiarity layer is skipped; ask the user how well they know 张总 (stranger, acquaintance, familiar or close) and record it with a2h contact update --id c_zhang --familiarity ... --dry-run"
   ],
-  "brief_etag": "be_fdf79d5dd229a83b"
+  "brief_etag": "be_759fa2fe544d3649"
 }

@@ -75,12 +75,13 @@ func ruleEditCommands() []*Command {
 			},
 		},
 		{
-			Name: "rule off", Summary: "Turn an inherited should or avoid rule off for one person",
+			Name: "rule off", Summary: "Turn an inherited rule off for one person",
 			Examples: []Example{
 				{"a2h rule off --id boss_no_emoji --for c_zhang", ""},
-				{"a2h rule off --id r_0007 --for c_li --dry-run", ""},
+				{"a2h rule off --id no_insults --for c_li --dry-run", "a must, no_topic or approve rule: the dry run shows a warning; tell the user, then rerun with --yes"},
 			},
-			Flags:   []Flag{idFlag("Rule"), {Name: "for", Type: FlagString, Required: true, Description: "Contact id"}},
+			Flags: []Flag{idFlag("Rule"), {Name: "for", Type: FlagString, Required: true, Description: "Contact id"},
+				{Name: "yes", Type: FlagBool, Default: false, Description: "Confirm turning off a must, no_topic or approve rule (after the user agreed)"}},
 			Mutates: true, ExitCodes: write, Output: "the person's rules (see contact rules)",
 			Run: func(ctx *Context) (any, error) { return turnRule(ctx, true) },
 		},
@@ -217,7 +218,7 @@ func dryRunResult[T any](ctx *Context, res *T, err error, changes func() []app.C
 
 func turnRule(ctx *Context, off bool) (any, error) {
 	return withService(ctx, func(s svc) (any, error) {
-		res, err := s.TurnRule(ctx.String("for"), ctx.String("id"), off, ctx.DryRun)
+		res, err := s.TurnRule(ctx.String("for"), ctx.String("id"), off, ctx.Bool("yes"), ctx.DryRun)
 		return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
 	})
 }

@@ -480,7 +480,12 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 		rules = append(rules, r)
 	}
 	sortRules(rules, order)
+	var disclosureRules []*domain.Rule
 	for _, r := range rules {
+		if r.Has("check") && r.Check != nil && r.Check["type"] == "disclosure" {
+			// Its parameters come from the recipients' clearance, below.
+			disclosureRules = append(disclosureRules, r)
+		}
 		approvalOnly := len(r.Enforcement) == 1 && r.Has("approval")
 		if !approvalOnly {
 			it := Item{RuleID: r.ID, RuleVersion: r.Version, Text: r.Statement, From: r.Scope, Enforcement: r.Enforcement}
@@ -493,7 +498,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 				b.Should = append(b.Should, it)
 			}
 		}
-		if r.Has("check") && r.Check != nil {
+		if r.Has("check") && r.Check != nil && r.Check["type"] != "disclosure" {
 			params := map[string]any{}
 			typ, _ := r.Check["type"].(string)
 			for k, v := range r.Check {
@@ -503,7 +508,7 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 			}
 			b.Checks = append(b.Checks, Check{RuleID: r.ID, Type: typ, Params: params, Strength: r.Strength, From: r.Scope})
 		}
-		if r.Has("judge") {
+		if r.Has("judge") && !domain.Contains(idsOf(disclosureRules), r.ID) {
 			lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
 			b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: r.ID, Text: r.Statement, Question: i18n.T(lang, "judge.q."+r.Kind(), r.Statement),
 				Strength: r.Strength, From: r.Scope, Rubric: r.Rubric})
@@ -533,22 +538,25 @@ func Resolve(p *domain.Policy, in Input) (*Brief, error) {
 	if len(p.Sensitivity) == 0 {
 		b.Warnings = append(b.Warnings, "no_sensitivity_categories: the policy has no sensitivity categories, so nothing is withheld and the disclosure check finds nothing; add the defaults with a2h sensitivity add --defaults --dry-run")
 	}
+	// A rule with a disclosure check stands for the recipients' clearance:
+	// it checks the categories withheld from them (and asks about them), and
+	// has nothing to check when nothing is withheld.
 	if len(b.Disclosure.Withheld) > 0 {
 		lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
-		text := i18n.T(lang, "disclosure.rule", i18n.T(lang, "clearance."+b.Disclosure.Clearance))
-		b.Must = append(b.Must, Item{RuleID: DisclosureRuleID, RuleVersion: 1, Text: text, From: "clearance", Enforcement: []string{"check", "judge"}})
-		b.Checks = append(b.Checks, disclosureCheck(p, b))
-		b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: DisclosureRuleID, Text: i18n.T(lang, "disclosure.judge"), Question: i18n.T(lang, "judge.q.disclosure", i18n.List(lang, withheldNames(b.Disclosure.Withheld))), Strength: "must", From: "clearance"})
-	}
-	// In every identity mode a draft never denies being an agent.
-	{
-		lang := i18n.ForBrief(b.Locale, b.Knobs["language"].Value)
-		b.Must = append(b.Must, Item{RuleID: AgentDenialRuleID, RuleVersion: 1, Text: i18n.T(lang, "agent_denial.rule"), From: "a2h", Enforcement: []string{"check"}})
-		b.Checks = append(b.Checks, Check{RuleID: AgentDenialRuleID, Type: "no_agent_denial", Params: map[string]any{}, Strength: "must", From: "a2h"})
-		// Nor does it insult or belittle anyone: words by program, tone by a judge.
-		b.Must = append(b.Must, Item{RuleID: InsultsRuleID, RuleVersion: 1, Text: i18n.T(lang, "insults.rule"), From: "a2h", Enforcement: []string{"check", "judge"}})
-		b.Checks = append(b.Checks, Check{RuleID: InsultsRuleID, Type: "no_insults", Params: map[string]any{}, Strength: "must", From: "a2h"})
-		b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: InsultsRuleID, Text: i18n.T(lang, "insults.rule"), Question: i18n.T(lang, "judge.q.insults"), Strength: "must", From: "a2h"})
+		for _, r := range disclosureRules {
+			c := disclosureCheck(p, b)
+			c.RuleID, c.Strength, c.From = r.ID, r.Strength, r.Scope
+			for k, v := range r.Check {
+				if _, set := c.Params[k]; !set && k != "type" {
+					c.Params[k] = v // e.g. negations written on the rule
+				}
+			}
+			b.Checks = append(b.Checks, c)
+			if r.Has("judge") {
+				b.JudgeItems = append(b.JudgeItems, JudgeItem{RuleID: r.ID, Text: r.Statement,
+					Question: i18n.T(lang, "judge.q.disclosure", i18n.List(lang, withheldNames(b.Disclosure.Withheld))), Strength: r.Strength, From: r.Scope})
+			}
+		}
 	}
 	b.Checks = append(b.Checks, knobChecks(b.Knobs)...)
 	b.Checks = tightenChecks(b.Checks)
@@ -733,8 +741,6 @@ func resolveRules(p *domain.Policy, ls []layer) (map[string]*domain.Rule, map[st
 			switch {
 			case r == nil:
 				// The rule does not apply to this recipient; nothing to turn off.
-			case !r.IsOverridable():
-				warns = append(warns, fmt.Sprintf("%s cannot disable %s: %s rules are not overridable", l.name, id, r.Strength))
 			case idx[l.name] < idx[r.Scope]:
 				warns = append(warns, fmt.Sprintf("%s cannot disable %s: it is set by the more specific layer %s", l.name, id, r.Scope))
 			default:
@@ -997,15 +1003,15 @@ func groupAccountsOn(g *domain.Group, platform string) []domain.Account {
 	return out
 }
 
-// AgentDenialRuleID is the must item and check a2h adds to every brief:
+// AgentDenialRuleID is the default packs' rule against denying being an
+// agent (a rule like any other; the user may change or remove it):
 // never deny being an agent or claim to be the user in person.
 const AgentDenialRuleID = "no_denying_agent"
 
-// InsultsRuleID is the built-in rule against insults and belittling, in
-// every brief.
+// InsultsRuleID is the default packs' rule against insults and belittling.
 const InsultsRuleID = "no_insults"
 
-// DisclosureRuleID is the must item and check every brief with withheld
+// DisclosureRuleID is the default packs' disclosure rule; every brief with withheld
 // sensitivity categories carries.
 const DisclosureRuleID = "no_disclosure_above_clearance"
 
@@ -1123,6 +1129,14 @@ func withheldNames(ws []Withheld) []string {
 	out := make([]string, 0, len(ws))
 	for _, w := range ws {
 		out = append(out, w.Name)
+	}
+	return out
+}
+
+func idsOf(rs []*domain.Rule) []string {
+	out := make([]string, len(rs))
+	for i, r := range rs {
+		out[i] = r.ID
 	}
 	return out
 }

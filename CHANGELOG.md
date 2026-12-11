@@ -4,10 +4,16 @@ All notable changes for users of a2h. Each version has the English notes first, 
 
 ## Unreleased
 
+- **No rule is built in any more.** `no_insults`, `no_denying_agent` and `no_disclosure_above_clearance` are ordinary global must rules in both default packs, with their checks written on the rule. They show in `rule list`, `/api/rules` and under Everyone on the Rules page, and can be changed, turned off for someone or removed like any other rule. a2h checks only the rules the policy holds: remove `no_insults` and insults are no longer checked; remove `no_disclosure_above_clearance` and nothing is blocked by how much a recipient may know (sensitivity categories and clearances stay, so adding the rule back makes it work again). An existing database gets the three rules once, the first time a2h opens it, as a policy version with source `migration`; ids already taken are left alone.
+- **Any rule can be turned off for one person.** `can_turn_off` is true for every rule. Turning off a must, no_topic or approve rule needs confirmation: `a2h rule off ... --yes` (exit 2 `confirmation_required` without it), or `?confirm=1` over HTTP; the dry run carries a `warning` to show the user. A pack's `disable_rules` may now name must rules.
+- **Removed:** the `builtin` field of rule views and the `a2h` source layer; Everyone (`global`) is the widest layer.
 - Open the workbench with a sign-in button so link previews leave the one-time entry available. Expired browser sessions show recovery instructions.
 
 **中文**
 
+- **不再有内置规则。** `no_insults`、`no_denying_agent`、`no_disclosure_above_clearance` 现在是中英文默认策略包里普通的全局“一定要遵守”的规矩，检查写在规矩上。它们出现在 `rule list`、`/api/rules` 和规矩页的“所有人”下，和别的规矩一样可以修改、只对某人关掉或删除。a2h 只检查策略里有的规矩：删掉 `no_insults`，就不再检查骂人；删掉 `no_disclosure_above_clearance`，就不会再因为对方能知道的范围拦下草稿（敏感类别和可知范围的数据都还在，把规矩加回来就又生效）。已有的数据库第一次被打开时，会把这三条加进去一次，记为来源是 `migration` 的一个策略版本；已经有同名 id 的不动。
+- **任何规矩都可以只对某个人关掉。** 每条规矩的 `can_turn_off` 都是 true。关掉一定要遵守、不能提或要本人过目的规矩需要确认：`a2h rule off ... --yes`（不加会以退出码 2 `confirmation_required` 结束），HTTP 加 `?confirm=1`；先试运行会返回一句 `warning`，给用户看。策略包里的 `disable_rules` 现在也可以写一定要遵守的规矩。
+- **去掉：** 规矩视图里的 `builtin` 字段和来源层 `a2h`；“所有人”（`global`）是最宽的一层。
 - 打开工作台入口后，点击按钮才登录，链接预览不会消耗一次性入口。浏览器会话失效时，页面会给出恢复方法。
 
 ## v0.5.0

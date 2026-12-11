@@ -49,12 +49,27 @@ func TestBriefGetEndToEnd(t *testing.T) {
 	assertError(t, run(t, home, "brief", "get", "--scenario", "bad_news"), ExitUsage, "missing_flag")
 }
 
-func TestDisablingMustRuleIsRejectedAtApply(t *testing.T) {
+// Any rule can be turned off for someone, must ones too.
+func TestDisablingMustRuleAtApply(t *testing.T) {
 	home := initHome(t)
 	pack := "contacts:\n  - id: c_x\n    name: x\n    disable_rules: [no_commitment]\n"
-	e := assertError(t, run(t, home, "policy", "apply", "--file", writeFile(t, "p.yaml", pack)), ExitUsage, "invalid_policy")
-	if !strings.Contains(e["message"].(string), "not overridable") {
-		t.Fatalf("message %v", e["message"])
+	ok(t, home, nil, "policy", "apply", "--file", writeFile(t, "p.yaml", pack))
+	var b struct {
+		Must []struct {
+			RuleID string `json:"rule_id"`
+		}
+		Disabled []struct {
+			RuleID string `json:"rule_id"`
+		}
+	}
+	ok(t, home, &b, "brief", "get", "--to", "c_x", "--scenario", "status_update")
+	for _, it := range b.Must {
+		if it.RuleID == "no_commitment" {
+			t.Fatalf("no_commitment still applies: %+v", b)
+		}
+	}
+	if len(b.Disabled) != 1 || b.Disabled[0].RuleID != "no_commitment" {
+		t.Fatalf("disabled %+v", b.Disabled)
 	}
 }
 

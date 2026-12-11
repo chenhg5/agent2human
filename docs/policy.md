@@ -47,7 +47,7 @@ contacts:
       - {platform: whatsapp, phone: "+1 415 555 0100", name: Dana}
     knobs: {length: {max_lines: 3}}
     tags: [bottom line only]
-    disable_rules: [one_core_ask]   # turn off an overridable rule for this contact
+    disable_rules: [one_core_ask]   # turn off a rule for this contact
 rules:
   - id: no_commitment
     scope: global
@@ -239,7 +239,7 @@ The registry decides for known platforms. For any other field, and on unknown pl
 | `enforcement` | any of `guide` (shown in the brief), `check` (program check), `judge` (a yes/no question a judge answers in draft check; see judge.md), `approval` (needs human approval). Default `[guide]` |
 | `check` | required exactly when `enforcement` has `check`: `{type: ..., params}` (below) |
 | `rubric` | free-form mapping for model review (1/3/5 anchors); stored, not used in M0 |
-| `overridable` | whether lower layers may turn the rule off with `disable_rules`. Default `false` for `must` (and `must` rules can never be overridable), `true` otherwise |
+| `overridable` | kept for older packs: default `false` for `must` (and `must` rules can never be overridable), `true` otherwise. Any rule can be turned off with `disable_rules`; turning off a must, no_topic or approve rule for a person needs the user's confirmation (`rule off --yes`) |
 | `examples` | `{good: [...], bad: [...]}` |
 | `enabled` | default `true` |
 | `why` | the reason a person gave for the rule (optional; shown with it) |
@@ -275,7 +275,7 @@ rules:
     enforcement: [guide, judge]
 ```
 
-Layers apply from wide to narrow: global, locale, roles, familiarity, attributes, tags (by name), scenario, channel, then the contact (or, in a group brief, the group). Rules add up; a narrower layer's knob overrides a wider one's; a narrower layer's `disable_rules` turns off an overridable rule of a wider layer. `a2h contact rules --id <c>` lists every rule and knob that applies to a person with its source and status: `active`, `off` (their own `disable_rules`) or `overridden` (a narrower shared layer's, such as a tag). Rules of groups the person is in are listed with `only_in`. `a2h tag update --name <t> --to <new>` renames a tag on contacts, rule scopes and its layer; `a2h tag remove` takes it off everyone and deletes its rules.
+Layers apply from wide to narrow: global, locale, roles, familiarity, attributes, tags (by name), scenario, channel, then the contact (or, in a group brief, the group). Rules add up; a narrower layer's knob overrides a wider one's; a narrower layer's `disable_rules` turns off any rule of a wider layer. `a2h contact rules --id <c>` lists every rule and knob that applies to a person with its source and status: `active`, `off` (their own `disable_rules`) or `overridden` (a narrower shared layer's, such as a tag). Rules of groups the person is in are listed with `only_in`. `a2h tag update --name <t> --to <new>` renames a tag on contacts, rule scopes and its layer; `a2h tag remove` takes it off everyone and deletes its rules.
 
 Rule versions are not part of the pack: a2h starts each rule at version 1 and bumps it whenever an apply changes it.
 
@@ -290,7 +290,11 @@ Rule versions are not part of the pack: a2h starts each rule at version 1 and bu
 | `commitment_terms` | `terms` (optional; built-in list otherwise); `negations` (optional): locale or language tag → list of negations, see below |
 | `secret_patterns` | `patterns` (optional; built-in credential patterns otherwise) |
 | `language_is` | `value`: `zh` or `en` |
-| `no_agent_denial` | none; a2h adds it to every brief (rule `no_denying_agent`), so policies need not |
+| `no_agent_denial` | none (the default packs' rule `no_denying_agent`) |
+| `no_insults` | none (the default packs' rule `no_insults`) |
+| `disclosure` | none needed: the brief fills in the recipients' clearance and the policy's sensitivity categories (the default packs' rule `no_disclosure_above_clearance`); optional `negations`. Nothing to check while nothing is withheld |
+
+**Rules that come by default.** Three global must rules in both default packs check every message: `no_insults` (no insults or belittling), `no_denying_agent` (never deny being an agent or claim to be the user in person) and `no_disclosure_above_clearance` (nothing beyond what the recipients may know). They are ordinary rules: the user can change, turn off for someone or remove them, and a2h checks only the rules the policy holds. Without `no_disclosure_above_clearance`, nothing is blocked by how much a recipient may know; the sensitivity categories and clearances stay, so adding the rule back makes it work again. A database from before v0.6 gets the three rules once, the first time a2h opens it (a policy version with source `migration`; ids already taken are left alone).
 
 ## Locale
 
@@ -386,7 +390,7 @@ With `as_user` the agent writes in the user's own voice, without a footer. Guard
 - **Consent.** A change that turns it on for a layer is refused (exit 2 `dry_run_required`) unless the same change ran with `--dry-run` within the hour. The agent shows the user the dry run and asks first. `a2h contact update --id <c> --identity-mode as_user` is the usual way; turning it off needs nothing.
 - **External people.** For contacts whose role is, or extends, `customer` or `partner`, ghostwriting set on a role, group or channel does not apply (warning `as_user_blocked_external`); only their own contact entry can turn it on, and the brief then warns `as_user_external`.
 - **One voice per message.** With several recipients, the message is ghostwritten only if every one of them is set to `as_user` (otherwise warning `as_user_mixed`). A chat counts as itself, not as its key members.
-- **Never deny being an agent.** In every mode, the built-in rule `no_denying_agent` blocks drafts such as "I'm not a bot" (exit 22).
+- **Never deny being an agent.** The default packs' rule `no_denying_agent` blocks drafts such as "I'm not a bot" (exit 22) in every mode. It is a rule like any other: removing it is the user's decision, and a2h follows the policy.
 - **Approval.** A ghostwritten `bad_news`, `push_back`, `apologize` or `request_decision` message needs the user's approval, and so does any ghostwritten draft that makes a commitment, touches a sensitivity category, money or personnel matters (gate reason `as_user_high_risk`).
 - **Records.** `message log add --identity as_user` (or a check made while ghostwriting) records it; `message log list --identity as_user` lists them.
 
@@ -405,6 +409,6 @@ Feishu supports cards, collapsible sections, Markdown and footers. Slack support
 ## Changes from the M0 plan draft
 
 - `channels` added as a layer (knobs, rules, `disable_rules`), because rule scopes and brief layering include channels.
-- `disable_rules` added on roles, scenarios, channels and contacts: this is how a lower layer turns off an `overridable` rule.
+- `disable_rules` added on roles, scenarios, channels and contacts: this is how a lower layer turns off a rule.
 - Contacts gained `org`, `title` and `notes`; rules gained `enabled`.
 - Principles are `scope: global` rules; there is no separate principles table.

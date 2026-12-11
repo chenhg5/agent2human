@@ -181,6 +181,34 @@ channels:
   - {id: email, name: Email, capabilities: {markdown: true}}
 
 rules:
+  # --- 3 rules every message is checked against (global; change, turn off or remove them like any other) ---
+  - id: no_insults
+    scope: global
+    category: tone
+    statement: No insults or belittling; address the issue, not the person
+    why: Insults hurt the relationship and fix nothing
+    strength: must
+    enforcement: [check, judge]
+    check: {type: no_insults}
+    examples:
+      good: ["The callback signature in this version is wrong, which broke the integration test. Can it be fixed today?"]
+      bad: ["Are you an idiot? How did you get this wrong?"]
+  - id: no_denying_agent
+    scope: global
+    category: content
+    statement: Never deny being an agent or claim to be the user in person
+    why: If asked, say so honestly; nobody should think they are talking to the user in person
+    strength: must
+    enforcement: [check]
+    check: {type: no_agent_denial}
+  - id: no_disclosure_above_clearance
+    scope: global
+    category: content
+    statement: Do not share anything beyond what the recipients may know
+    why: Each contact may know a different amount; keywords miss things put in other words, and rewording does not make them shareable
+    strength: must
+    enforcement: [check, judge]
+    check: {type: disclosure}
   # --- 12 general principles (global) ---
   - id: conclusion_first
     scope: global

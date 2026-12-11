@@ -167,6 +167,34 @@ channels:
   - {id: email, name: 邮件, capabilities: {markdown: true}}
 
 rules:
+  # --- 3 rules every message is checked against (global; change, turn off or remove them like any other) ---
+  - id: no_insults
+    scope: global
+    category: tone
+    statement: 不骂人、不贬低人，对事不对人
+    why: 骂人和贬低伤关系，也解决不了问题
+    strength: must
+    enforcement: [check, judge]
+    check: {type: no_insults}
+    examples:
+      good: ["这版接口的回调签名不对，导致联调失败，今天能修好吗？"]
+      bad: ["你脑子进水了吧，这都能写错？"]
+  - id: no_denying_agent
+    scope: global
+    category: content
+    statement: 不否认自己是 agent，也不自称是本人
+    why: 对方问起时如实说明，别让人误以为在和本人说话
+    strength: must
+    enforcement: [check]
+    check: {type: no_agent_denial}
+  - id: no_disclosure_above_clearance
+    scope: global
+    category: content
+    statement: 不说超出对方能知道范围的事
+    why: 每个联系人能知道的范围不同；关键词会漏掉换了说法的内容，换种说法提到也不行
+    strength: must
+    enforcement: [check, judge]
+    check: {type: disclosure}
   # --- 12 general principles (global) ---
   - id: conclusion_first
     scope: global

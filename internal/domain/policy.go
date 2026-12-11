@@ -778,8 +778,6 @@ func (p *Policy) ValidateRefs() []Problem {
 			switch {
 			case r == nil:
 				add(path, "unknown rule %q", id)
-			case !r.IsOverridable():
-				add(path, "rule %q is not overridable (%s rules cannot be disabled)", id, r.Strength)
 			}
 		}
 	}

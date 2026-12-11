@@ -16,7 +16,7 @@ This page lists the v0.5 endpoints. Read-only endpoints from earlier versions (`
 {"layer": "tag", "id": "key_account", "scope": "tag:key_account", "name": "key_account"}
 ```
 
-`layer` is one of `global`, `locale`, `role`, `familiarity`, `attr`, `tag`, `group`, `contact`, plus `scenario` and `channel` in briefs and `a2h` for built-in rules. `name` is the display name: the role's, group's or contact's name, the tag itself, and for `global` the localized "Everyone".
+`layer` is one of `global`, `locale`, `role`, `familiarity`, `attr`, `tag`, `group`, `contact`, plus `scenario` and `channel` in briefs. `global` ("Everyone") is the widest layer. `name` is the display name: the role's, group's or contact's name, the tag itself, and for `global` the localized "Everyone".
 
 Scopes, widest to narrowest: `global` → `role:<id>` → `tag:<name>` → `group:<id>` → `contact:<id>`. The other layers (`locale:<tag>`, `familiarity:<level>`, `attr:<name>=<value>`) still apply; the workbench shows them under "More".
 
@@ -44,12 +44,11 @@ Rules written through this API are enforced by `guide` and `judge` (the check mo
   "why": "They escalate quickly",
   "auto_check": false,
   "can_turn_off": true,
-  "builtin": false,
   "affects": 4
 }
 ```
 
-`auto_check` is true when a2h checks the rule by program. `builtin` marks the rules a2h adds itself (never deny being an agent, information boundaries); they cannot be edited or removed. `affects` is the number of people the scope covers.
+`auto_check` is true when a2h checks the rule by program. `can_turn_off` is true for every rule. `affects` is the number of people the scope covers.
 
 **PersonRef**: `{"id": "c_zhang", "name": "Zhang Wei", "has_avatar": true}`.
 
@@ -106,7 +105,7 @@ Answer: `{scope, source: Source, knobs: {...the layer's knobs after the change},
 - `only_in` marks rules of a group the person is in: they apply when writing in that group, not one to one.
 - `knobs` lists each setting's effective value and source, and the wider layers' values it overrides.
 
-Turn an inherited rule off or back on for one person: `POST /api/people/{id}/rules/{rule}/off` and `DELETE /api/people/{id}/rules/{rule}/off`. Answer: the same object as `GET .../rules`. A rule that cannot be turned off is `400 not_overridable`. CLI: `a2h rule off --id r_0007 --for c_zhang`, `a2h rule on --id r_0007 --for c_zhang`.
+Turn an inherited rule off or back on for one person: `POST /api/people/{id}/rules/{rule}/off` and `DELETE /api/people/{id}/rules/{rule}/off`. Answer: the same object as `GET .../rules`. Any rule can be turned off. For a must, no_topic or approve rule, call with `?dry_run=1` first: the answer carries `warning` ("This rule is one to always follow; once it is off, what the agent writes to this person is no longer checked for it") to show the user; the real call needs `?confirm=1`, else `400 confirmation_required`. CLI: `a2h rule off --id r_0007 --for c_zhang`, `a2h rule on --id r_0007 --for c_zhang` (`--yes` confirms).
 
 ## Who a scope covers
 

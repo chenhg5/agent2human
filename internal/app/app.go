@@ -53,6 +53,10 @@ func (s *Service) open() (port.Store, error) {
 		st.Close()
 		return nil, Internal(err, "the database could not be upgraded; back it up and report this")
 	}
+	if err := addDefaultRules(context.Background(), st); err != nil {
+		st.Close()
+		return nil, Internal(err, "the database could not be upgraded; back it up and report this")
+	}
 	return st, nil
 }
 
