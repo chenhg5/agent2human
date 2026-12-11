@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "../api"
-import { ArrowUpRight, BadgeCheck, ChevronRight, Globe, Hash, HeartHandshake, Languages, History, LayoutTemplate, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
+import { ArrowUpRight, BadgeCheck, ChevronRight, Star, Globe, Hash, HeartHandshake, Languages, History, LayoutTemplate, Megaphone, MessageCircle, Package, Pencil, Plus, RotateCcw, SlidersHorizontal, Tag as TagIcon, Trash2, Users } from "lucide-react"
 import { familiarityName, useStrings } from "../strings"
 import { SplitView } from "../components/split"
 import { onPlatform, PlatformInput, platformProblem, usedPlatforms, usePlatformLabel } from "./platforms"
@@ -193,6 +193,17 @@ function useSettingValue(path: string) {
   return (v: unknown) => v === undefined || v === null ? "—" : typeof v === "number" && scaled.includes(path) ? `${v} / 5` : settingValue(v as never)
 }
 
+/** A 1–5 setting as stars, with the number for screen readers. */
+function Stars({ value }: { value: number }) {
+  const { phrasing } = useStrings()
+  return <span className="stars" role="img" aria-label={phrasing(`${value} out of 5`, `${value} / 5`)}>
+    {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={13} className={n <= value ? "on" : "off"} fill={n <= value ? "currentColor" : "none"} aria-hidden="true" />)}</span>
+}
+function SettingShown({ path, value }: { path: string; value: unknown }) {
+  const text = useSettingValue(path)
+  return typeof value === "number" && scaled.includes(path) ? <Stars value={value} /> : <>{text(value)}</>
+}
+
 /** One setting: the value in effect and where it comes from; the wider layers it overrides fold away. */
 function SettingRow({ setting, onEdit }: { setting: PersonRulesKnob; onEdit: () => void }) {
   const { phrasing, settingName } = useStrings()
@@ -203,11 +214,11 @@ function SettingRow({ setting, onEdit }: { setting: PersonRulesKnob; onEdit: () 
   return <div className="setting-row">
     <div className="kv">
       <button type="button" className="setting-open" onClick={onEdit} aria-label={phrasing(`Change ${settingName(setting.path)}`, `改「${settingName(setting.path)}」`)}>
-        <span title={setting.path}>{settingName(setting.path)}</span><b>{value(setting.value)}</b><Pencil size={12} className="rule-open-icon" /></button>
+        <span title={setting.path}>{settingName(setting.path)}</span><b><SettingShown path={setting.path} value={setting.value} /></b><Pencil size={12} className="rule-open-icon" /></button>
       <span className="setting-source"><small className="muted">{sourceName(setting.source)}</small>
         {overridden.length > 0 && <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen(!open)}>
           {phrasing(`overrides ${overridden.length} ${overridden.length === 1 ? "layer" : "layers"}`, `覆盖了 ${overridden.length} 层`)}</button>}</span></div>
-    {open && <ul className="overridden-list">{overridden.map((o) => <li key={o.source.scope}><span className="muted">{sourceName(o.source)}</span><s>{value(o.value)}</s></li>)}</ul>}
+    {open && <ul className="overridden-list">{overridden.map((o) => <li key={o.source.scope}><span className="muted">{sourceName(o.source)}</span><s><SettingShown path={setting.path} value={o.value} /></s></li>)}</ul>}
   </div>
 }
 const scaled = ["formality", "directness", "warmth"]

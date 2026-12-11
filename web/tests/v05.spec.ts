@@ -551,7 +551,7 @@ test.describe("checking zh light", () => {
     await dialog.getByRole("button", { name: "保存" }).click()
     await expect(dialog).toHaveCount(0)
     const row = how.locator(".setting-row").filter({ hasText: "正式程度" })
-    await expect(row).toContainText("5 / 5")
+    await expect(row.getByRole("img", { name: "5 / 5" })).toBeVisible()
     await expect(row).toContainText("只对 TA")
     expect(a2h("contact", "get", "--id", "c_zhang").knobs.formality).toBe(5)
 
