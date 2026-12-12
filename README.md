@@ -168,6 +168,10 @@ Run `a2h ui` to open the local workbench: each person's and chat's rules by wher
 - **Available today.** Local Go CLI and SQLite policy store, layered briefs, deterministic draft checks, platform accounts and `contact reach`, a message log, groups and chats, familiarity, custom attributes, `contact find --about`, agent skill, synthetic examples, and a local web workbench.
 - **Planned.** Model-based review with calibration, then tracked requests and human approval. Channel sending and reply handling are optional later integrations.
 
+## Disclaimer
+
+a2h is provided “as is,” without warranty, under the MIT License. You are responsible for how you and your agents use it and for the messages sent: comply with applicable laws and platform terms, and respect recipients’ rights, including privacy, consent, anti-spam rules, and disclosure of automated or AI-written messages where required. Do not use a2h for illegal or unlawful purposes, including fraud, impersonation, harassment, spam, deceptive manipulation, or collecting personal data without a lawful basis. The authors are not liable for misuse.
+
 ## License
 
 [MIT](LICENSE)
