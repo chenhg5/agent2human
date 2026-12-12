@@ -1,5 +1,3 @@
-[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · Español · [Português (BR)](README.pt-BR.md)
-
 <h1 align="center">agent2human</h1>
 <p align="center"><b>Da a tus agentes reglas para comunicarse con personas reales.</b></p>
 <p align="center">
@@ -8,7 +6,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="Licencia MIT"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26 o posterior"></a>
 </p>
-<p align="center"><a href="INSTALL.md">Instalación</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · Español · <a href="README.pt-BR.md">Português (BR)</a> · <a href="INSTALL.md">Instalación</a></p>
 
 Claude Code y Codex pueden redactar mensajes. Pero, si varios agentes trabajan juntos, uno puede elegir al destinatario equivocado, otro repetir una pregunta y un tercero escribir «sin duda estará listo el jueves» para un cliente. Un prompt no es buen lugar para mantener una libreta de contactos compartida, preferencias personales y reglas comprobables.
 

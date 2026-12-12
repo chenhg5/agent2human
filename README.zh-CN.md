@@ -1,5 +1,3 @@
-[English](README.md) · 简体中文 · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md)
-
 <h1 align="center">agent2human</h1>
 <p align="center"><b>让你的 Agent 按规矩跟真人沟通。</b></p>
 <p align="center">
@@ -8,7 +6,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26 or later"></a>
 </p>
-<p align="center"><a href="INSTALL.zh-CN.md">安装指南</a></p>
+<p align="center"><a href="README.md">English</a> · 简体中文 · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (BR)</a> · <a href="INSTALL.zh-CN.md">安装指南</a></p>
 
 Claude Code 和 Codex 都能替你起草消息。一群 Agent 一起干活，一个选错收件人，一个把同一件事问了三遍，另一个给客户起草了「周四一定交」。通讯录、个人偏好和可执行的规则，靠一段提示词很难管住。
 

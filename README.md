@@ -1,5 +1,3 @@
-English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md)
-
 <h1 align="center">agent2human</h1>
 <p align="center"><b>Give your agents rules for talking to real people.</b></p>
 <p align="center">
@@ -8,7 +6,7 @@ English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26 or later"></a>
 </p>
-<p align="center"><a href="INSTALL.md">Install</a></p>
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (BR)</a> · <a href="INSTALL.md">Install</a></p>
 
 Claude Code and Codex can each draft a message. Put several agents on the same team and one picks the wrong recipient, another asks the same question for the third time, and a third drafts “definitely Thursday” for a customer. A prompt is a poor place to keep a shared address book, personal preferences, and rules you can actually check.
 

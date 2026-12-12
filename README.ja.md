@@ -1,5 +1,3 @@
-[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · 日本語 · [Español](README.es.md) · [Português (BR)](README.pt-BR.md)
-
 <h1 align="center">agent2human</h1>
 <p align="center"><b>実際の人と話すためのルールを Agent に。</b></p>
 <p align="center">
@@ -8,7 +6,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT ライセンス"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26 以降"></a>
 </p>
-<p align="center"><a href="INSTALL.md">インストール</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · 日本語 · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (BR)</a> · <a href="INSTALL.md">インストール</a></p>
 
 Claude Code も Codex もメッセージの下書きを作れます。しかし複数の Agent が働くと、宛先を間違えたり、同じ質問を繰り返したり、顧客向けに「木曜日に必ず完了します」と書いたりします。共有の連絡先、相手ごとの好み、検証できるルールをプロンプトだけで管理するのは難しいものです。
 

@@ -59,7 +59,7 @@ func TestEnglishDocsHaveNoCJK(t *testing.T) {
 	english, _ := docFiles(t)
 	for _, f := range english {
 		for i, line := range strings.Split(read(t, f), "\n") {
-			if f == "README.md" && i == 0 && strings.Contains(line, "[简体中文](README.zh-CN.md)") {
+			if f == "README.md" && strings.HasPrefix(line, `<p align="center">English · <a href="README.zh-CN.md">`) {
 				continue // the language switcher intentionally names other languages
 			}
 			for _, r := range line {
@@ -154,13 +154,13 @@ func TestChineseDocsHaveNoEnglishSentences(t *testing.T) {
 }
 
 func TestReadmeTranslations(t *testing.T) {
-	languages := []struct{ file, label string }{
-		{"README.md", "English"},
-		{"README.zh-CN.md", "简体中文"},
-		{"README.zh-TW.md", "繁體中文"},
-		{"README.ja.md", "日本語"},
-		{"README.es.md", "Español"},
-		{"README.pt-BR.md", "Português (BR)"},
+	languages := []struct{ file, label, installFile, installLabel string }{
+		{"README.md", "English", "INSTALL.md", "Install"},
+		{"README.zh-CN.md", "简体中文", "INSTALL.zh-CN.md", "安装指南"},
+		{"README.zh-TW.md", "繁體中文", "INSTALL.md", "安裝指南"},
+		{"README.ja.md", "日本語", "INSTALL.md", "インストール"},
+		{"README.es.md", "Español", "INSTALL.md", "Instalación"},
+		{"README.pt-BR.md", "Português (BR)", "INSTALL.md", "Instalação"},
 	}
 	englishBlocks := fenceRE.FindAllString(read(t, "README.md"), -1)
 	markdownLinks := regexp.MustCompile(`!?\[[^]]*\]\(([^)]+)\)`)
@@ -180,17 +180,21 @@ func TestReadmeTranslations(t *testing.T) {
 	englishCommands := commandRows(read(t, "README.md"))
 	for i, language := range languages {
 		body := read(t, language.file)
-		first, _, _ := strings.Cut(body, "\n")
+		if !strings.HasPrefix(body, `<h1 align="center">agent2human</h1>`) {
+			t.Errorf("%s: heading must be first", language.file)
+		}
 		var switcher []string
 		for j, item := range languages {
 			if i == j {
 				switcher = append(switcher, item.label)
 			} else {
-				switcher = append(switcher, "["+item.label+"]("+item.file+")")
+				switcher = append(switcher, `<a href="`+item.file+`">`+item.label+`</a>`)
 			}
 		}
-		if first != strings.Join(switcher, " · ") {
-			t.Errorf("%s: language switcher differs", language.file)
+		switcher = append(switcher, `<a href="`+language.installFile+`">`+language.installLabel+`</a>`)
+		want := `<p align="center">` + strings.Join(switcher, " · ") + `</p>`
+		if !strings.Contains(body, "</p>\n"+want+"\n") || strings.Count(body, want) != 1 {
+			t.Errorf("%s: language switcher under badges differs", language.file)
 		}
 		if i >= 2 {
 			for _, prefix := range []string{"\n## ", "\n### "} {

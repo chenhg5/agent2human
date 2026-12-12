@@ -1,5 +1,3 @@
-[English](README.md) · [简体中文](README.zh-CN.md) · 繁體中文 · [日本語](README.ja.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md)
-
 <h1 align="center">agent2human</h1>
 <p align="center"><b>讓你的 Agent 按規則與真人溝通。</b></p>
 <p align="center">
@@ -8,7 +6,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT 授權"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26 以上"></a>
 </p>
-<p align="center"><a href="INSTALL.md">安裝指南</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · 繁體中文 · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português (BR)</a> · <a href="INSTALL.md">安裝指南</a></p>
 
 Claude Code 和 Codex 都能起草訊息。但多個 Agent 一起工作時，可能有人選錯收件者、重複詢問同一件事，或替客戶起草「週四一定完成」。通訊錄、個人偏好與可檢查的規則，不適合只放在提示詞裡。
 
