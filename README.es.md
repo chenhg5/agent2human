@@ -76,7 +76,7 @@ a2h no envía mensajes: tu agente usa una API, una CLI, el control del escritori
 
 ## Inicio rápido
 
-¿No tienes Go? [Descarga el binario precompilado v0.12.1](INSTALL.md#download-a-prebuilt-binary). La [guía de instalación](INSTALL.md) también explica cómo instalar con Go y actualizar.
+¿No tienes Go? [Descarga un binario precompilado](INSTALL.md#download-a-prebuilt-binary). La [guía de instalación](INSTALL.md) también explica cómo instalar con Go y actualizar.
 
 Estos pasos tardan unos cinco minutos. Necesitas Go 1.26 o posterior, Git y Make; se usan una base de datos temporal y contactos ficticios.
 

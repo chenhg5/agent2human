@@ -76,7 +76,7 @@ a2h não envia mensagens; seu agente usa uma API, uma CLI, o computador no WeCha
 
 ## Início rápido
 
-Não tem Go instalado? [Baixe o binário pré-compilado v0.12.1](INSTALL.md#download-a-prebuilt-binary). O [guia de instalação](INSTALL.md) também explica a instalação com Go e as atualizações.
+Não tem Go instalado? [Baixe um binário pré-compilado](INSTALL.md#download-a-prebuilt-binary). O [guia de instalação](INSTALL.md) também explica a instalação com Go e as atualizações.
 
 O procedimento leva cerca de cinco minutos. É preciso ter Go 1.26 ou superior, Git e Make; o exemplo usa um banco temporário e contatos fictícios.
 

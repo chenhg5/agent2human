@@ -205,11 +205,48 @@ func TestRemoteURLRejectsCredentialsQueryAndFragment(t *testing.T) {
 	}
 	client := &remote.Manager{Home: t.TempDir()}
 	for _, raw := range []string{base + "?x=1", base + "#part", "https://user@example.test/a2h"} {
-		code["URL"] = raw
+		code["url"] = raw
 		changed, _ := json.Marshal(code)
 		if _, err := client.Connect(context.Background(), base64.RawURLEncoding.EncodeToString(changed), ""); err == nil {
 			t.Fatalf("accepted pairing URL %q", raw)
 		}
+	}
+}
+func TestRemoteURLUsageErrors(t *testing.T) {
+	srv, _, _, hubHome, _ := setup(t)
+	badURL := "http://u:p@host/a2h?x=1"
+	exit, out, errOut := run(t, hubHome, srv, "remote", "token", "create", "--name", "bad", "--url", badURL)
+	if exit != cli.ExitUsage || out != "" || !strings.Contains(errOut, `"error":"invalid_remote_url"`) || !strings.Contains(errOut, "https://hub.example.com/a2h") {
+		t.Fatalf("token URL error: exit=%d out=%q err=%s", exit, out, errOut)
+	}
+	if strings.Contains(errOut, "u:p") || strings.Contains(errOut, badURL) {
+		t.Fatalf("URL credentials leaked in error: %s", errOut)
+	}
+
+	valid, err := srv.CreateToken(context.Background(), "valid", "https://example.test/a2h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := base64.RawURLEncoding.DecodeString(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pair map[string]any
+	if err := json.Unmarshal(decoded, &pair); err != nil {
+		t.Fatal(err)
+	}
+	pair["url"] = badURL
+	changed, err := json.Marshal(pair)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientHome := t.TempDir()
+	exit, out, errOut = run(t, clientHome, &remote.Manager{Home: clientHome}, "remote", "connect", "--pair", base64.RawURLEncoding.EncodeToString(changed))
+	if exit != cli.ExitUsage || out != "" || !strings.Contains(errOut, `"error":"invalid_pair_code"`) || !strings.Contains(errOut, "https://hub.example.com/a2h") {
+		t.Fatalf("connect URL error: exit=%d out=%q err=%s", exit, out, errOut)
+	}
+	if strings.Contains(errOut, "u:p") || strings.Contains(errOut, badURL) {
+		t.Fatalf("pairing code leaked in error: %s", errOut)
 	}
 }
 func TestSingleUseExpiredAndPrivate(t *testing.T) {

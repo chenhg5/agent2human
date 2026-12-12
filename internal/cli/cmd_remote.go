@@ -76,7 +76,7 @@ func serveCommand() *Command {
 }
 func remoteCommands() []*Command {
 	return []*Command{
-		{Name: "remote token create", Summary: "Create a 15-minute pairing code / 创建 15 分钟有效的配对码", Examples: []Example{{"a2h remote token create --name laptop --url https://a2h.example.com", "pair a laptop"}, {"a2h remote token create --name sandbox --url https://a2h.example.com", "pair a cloud sandbox"}}, Flags: []Flag{{Name: "name", Type: FlagString, Required: true, Description: "Unique machine name / 唯一设备名"}, {Name: "url", Type: FlagString, Description: "Public HTTPS URL; default local HTTP / 公网地址，默认本机 HTTP"}}, Mutates: true, ExitCodes: []int{ExitOK, ExitUsage, ExitError, ExitDryRun}, Output: "{pairing_code, expires_in_seconds}; shown once", Run: func(c *Context) (any, error) {
+		{Name: "remote token create", Summary: "Create a 15-minute pairing code / 创建 15 分钟有效的配对码", Examples: []Example{{"a2h remote token create --name laptop --url https://a2h.example.com", "pair a laptop"}, {"a2h remote token create --name sandbox --url https://a2h.example.com", "pair a cloud sandbox"}}, Flags: []Flag{{Name: "name", Type: FlagString, Required: true, Description: "Unique machine name / 唯一设备名"}, {Name: "url", Type: FlagString, Sensitive: true, Description: "Public HTTP(S) URL with optional path; default local HTTP / 公网 HTTP(S) 地址，可含路径，默认本机 HTTP"}}, Mutates: true, ExitCodes: []int{ExitOK, ExitUsage, ExitError, ExitDryRun}, Output: "{pairing_code, expires_in_seconds}; shown once", Run: func(c *Context) (any, error) {
 			if e := serverOnly(c); e != nil {
 				return nil, e
 			}
@@ -89,6 +89,10 @@ func remoteCommands() []*Command {
 			r, _ := requireRemote(c)
 			code, e := r.CreateToken(context.Background(), c.String("name"), c.String("url"))
 			if e != nil {
+				var rf *port.RemoteFault
+				if errors.As(e, &rf) {
+					return nil, e
+				}
 				return nil, Internal(e, "check the name and server database")
 			}
 			return struct {

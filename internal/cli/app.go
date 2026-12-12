@@ -211,7 +211,7 @@ func (a *App) fail(err error, inv *invocation) int {
 func toCLIError(err error) *Error {
 	var rf *port.RemoteFault
 	if errors.As(err, &rf) {
-		exit := map[string]int{"invalid_pair_code": ExitUsage, "remote_unreachable": ExitRemoteUnreachable, "remote_unauthorized": ExitRemoteUnauthorized, "remote_bad_server_key": ExitRemoteBadServerKey, "remote_version_mismatch": ExitRemoteVersionMismatch}[rf.Code]
+		exit := map[string]int{"invalid_pair_code": ExitUsage, "invalid_remote_url": ExitUsage, "remote_unreachable": ExitRemoteUnreachable, "remote_unauthorized": ExitRemoteUnauthorized, "remote_bad_server_key": ExitRemoteBadServerKey, "remote_version_mismatch": ExitRemoteVersionMismatch}[rf.Code]
 		if exit == 0 {
 			exit = ExitError
 		}

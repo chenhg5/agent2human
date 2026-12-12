@@ -76,7 +76,7 @@ a2h は送信しません。Agent が API や CLI、WeChat・Lark の画面操�
 
 ## クイックスタート
 
-Go のツールチェーンがない場合は、[v0.12.1 のビルド済みバイナリをダウンロード](INSTALL.md#download-a-prebuilt-binary)してください。[インストールガイド](INSTALL.md)には Go による導入と更新方法もあります。
+Go のツールチェーンがない場合は、[ビルド済みバイナリをダウンロード](INSTALL.md#download-a-prebuilt-binary)してください。[インストールガイド](INSTALL.md)には Go による導入と更新方法もあります。
 
 以下は約 5 分の手順です。Go 1.26 以降、Git、Make が必要で、一時データベースと架空の連絡先を使います。
 

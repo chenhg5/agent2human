@@ -76,7 +76,7 @@ a2h does not send; your agent sends with whatever it has (an API, a CLI, compute
 
 ## Quick start
 
-No Go toolchain? [Download the v0.12.1 binary](INSTALL.md#download-a-prebuilt-binary) instead. [INSTALL.md](INSTALL.md) also covers Go installation and updates.
+No Go toolchain? [Download a prebuilt binary](INSTALL.md#download-a-prebuilt-binary) instead. [INSTALL.md](INSTALL.md) also covers Go installation and updates.
 
 Allow about five minutes. You need Go 1.26+, Git, and Make. This walkthrough uses a scratch database and synthetic contacts.
 

@@ -76,7 +76,7 @@ a2h 不發送訊息；Agent 可用 API、CLI、在 WeChat 或 Lark 上操作電�
 
 ## 快速開始
 
-沒有 Go 工具鏈？請[下載 v0.12.1 預先編譯的執行檔](INSTALL.md#download-a-prebuilt-binary)。[安裝指南](INSTALL.md)也介紹 Go 安裝與更新方式。
+沒有 Go 工具鏈？請[下載預先編譯的執行檔](INSTALL.md#download-a-prebuilt-binary)。[安裝指南](INSTALL.md)也介紹 Go 安裝與更新方式。
 
 以下步驟約需五分鐘，需 Go 1.26 以上、Git 和 Make，並使用暫存資料庫與虛構聯絡人。
 

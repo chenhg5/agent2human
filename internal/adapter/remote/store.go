@@ -42,7 +42,7 @@ func tokenHash(secret string) []byte { h := sha256.Sum256([]byte(secret)); retur
 func normalizeServerURL(raw string) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Opaque != "" || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "?#") {
-		return "", errors.New("URL must be http(s) without credentials, query or fragment")
+		return "", fault("invalid_remote_url", "invalid server URL", "use --url https://hub.example.com/a2h without credentials, query, or fragment", false)
 	}
 	return strings.TrimRight(u.String(), "/"), nil
 }

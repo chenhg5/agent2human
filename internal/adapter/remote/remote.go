@@ -78,6 +78,7 @@ func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }
 func fault(code, msg, suggestion string, retry bool) error {
 	translations := map[string][2]string{
 		"invalid_pair_code":       {"配对码无效或已过期", "请在服务器上创建新的配对码"},
+		"invalid_remote_url":      {"服务器 URL 无效", "请使用不含用户名、密码、查询参数或片段的 --url https://hub.example.com/a2h"},
 		"remote_unreachable":      {"远程服务器或代理不可达", "检查网络、代理和证书后重试"},
 		"remote_unauthorized":     {"客户端未授权或已被撤销", "请在服务器上重新配对"},
 		"remote_bad_server_key":   {"服务器密钥或消息认证失败", "请核对服务器密钥并重新配对"},
@@ -178,7 +179,7 @@ func (m *Manager) Connect(ctx context.Context, code, ca string) (port.RemoteStat
 	}
 	p.URL, e = normalizeServerURL(p.URL)
 	if e != nil {
-		return port.RemoteStatus{}, fault("invalid_pair_code", "invalid server URL", "create a new code on the hub", false)
+		return port.RemoteStatus{}, fault("invalid_pair_code", "invalid server URL", "create a new code with --url https://hub.example.com/a2h", false)
 	}
 	server, e := decoded(p.ServerKey)
 	if e != nil {
