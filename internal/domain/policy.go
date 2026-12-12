@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// PolicyFormat is the policy pack format version this a2h writes. Format 2
+// PolicyFormat is the newest policy pack format this a2h reads. Format 2
 // added platform accounts; packs in format 1 are still read, and their
 // lark_open_id, lark_union_id and slack_user_id identities become accounts.
 // Format 3 added groups, custom attributes, familiarity and the contact
@@ -24,8 +24,9 @@ import (
 // as platform layers, and its limits as rules. Format 7 added message
 // formats. Format 8 removed scenarios: packs no longer carry them; older
 // packs' scenarios are read, the built-in ones dropped and the user's own
-// kept without effect.
-const PolicyFormat = 8
+// kept without effect. Format 9 records whether a rule's check was set
+// explicitly; exports without that field still use format 8.
+const PolicyFormat = 9
 
 // Policy is a complete or partial policy: what a YAML pack declares and
 // what the database holds.
@@ -63,6 +64,17 @@ type Policy struct {
 	// Formats are message formats (slots and how they look on cards); a
 	// layer picks one with format.template. Policy format 7.
 	Formats []FormatDef `yaml:"formats,omitempty" json:"formats,omitempty"`
+}
+
+// ExportFormat uses format 9 only when a rule needs check provenance.
+// Otherwise the pack remains readable by a2h v0.11.
+func (p *Policy) ExportFormat() int {
+	for _, r := range p.Rules {
+		if r.CheckExplicit {
+			return PolicyFormat
+		}
+	}
+	return 8
 }
 
 // Role is a relationship type ("boss", "peer"); Extends names its parent.
@@ -536,6 +548,13 @@ func (p *Policy) Validate() []Problem {
 	add := func(path, format string, args ...any) { ps = append(ps, Problem{path, fmt.Sprintf(format, args...)}) }
 	if p.Version != 0 && (p.Version < 1 || p.Version > PolicyFormat) {
 		add("version", "unsupported policy format %d; this a2h reads versions 1 to %d", p.Version, PolicyFormat)
+	}
+	if p.Version > 0 && p.Version < 9 {
+		for i, r := range p.Rules {
+			if r.CheckExplicit {
+				add(fmt.Sprintf("rules[%d].check_explicit", i), "requires policy format 9")
+			}
+		}
 	}
 	checkID := func(path, id string, seen map[string]bool) {
 		switch {

@@ -24,7 +24,7 @@ func TestValidate(t *testing.T) {
 		want string // substring of one problem; "" means valid
 	}{
 		{"valid", Policy{Roles: []Role{{ID: "boss", Name: "老板"}}}, ""},
-		{"bad version", Policy{Version: 9}, "version: unsupported"},
+		{"bad version", Policy{Version: 10}, "version: unsupported"},
 		{"bad id", Policy{Roles: []Role{{ID: "Boss", Name: "x"}}}, "roles[0].id"},
 		{"duplicate id", Policy{Roles: []Role{{ID: "a", Name: "x"}, {ID: "a", Name: "y"}}}, "roles[1].id: duplicate"},
 		{"missing name", Policy{Scenarios: []Scenario{{ID: "s"}}}, "scenarios[0].name: is required"},

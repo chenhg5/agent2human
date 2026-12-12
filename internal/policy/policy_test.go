@@ -68,6 +68,37 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
+func TestExportFormatTracksExplicitChecks(t *testing.T) {
+	p := mustParse(t, string(DefaultPack())).Policy
+	plain, err := Marshal(p)
+	if err != nil || !strings.HasPrefix(string(plain), "version: 8\n") {
+		t.Fatalf("pack without explicit checks should stay format 8: %v\n%.80s", err, plain)
+	}
+	var checked *domain.Rule
+	for i := range p.Rules {
+		if p.Rules[i].Check != nil {
+			checked = &p.Rules[i]
+			break
+		}
+	}
+	if checked == nil {
+		t.Fatal("default pack has no checked rule")
+	}
+	checked.CheckExplicit = true
+	newer, err := Marshal(p)
+	if err != nil || !strings.HasPrefix(string(newer), "version: 9\n") || !strings.Contains(string(newer), "check_explicit: true") {
+		t.Fatalf("explicit check should use format 9: %v\n%.160s", err, newer)
+	}
+	q := mustParse(t, string(newer)).Policy
+	if got := q.Rule(checked.ID); got == nil || !got.CheckExplicit {
+		t.Fatalf("check provenance lost on export/import: %+v", got)
+	}
+	bad := strings.Replace(string(newer), "version: 9", "version: 8", 1)
+	if _, err := Parse([]byte(bad)); err == nil || !strings.Contains(err.Error(), "requires policy format 9") {
+		t.Fatalf("format 8 must reject format 9 fields: %v", err)
+	}
+}
+
 func TestParseErrorsAreLocated(t *testing.T) {
 	cases := []struct {
 		name, src string

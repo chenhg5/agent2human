@@ -78,3 +78,39 @@ func TestRuleUpdateCheckCLI(t *testing.T) {
 		t.Fatalf("missing looser_limit hint: %+v", out.MaybeConflicts)
 	}
 }
+
+func TestRuleCheckExportFormat(t *testing.T) {
+	home := initHome(t)
+	export := func(format string) string {
+		t.Helper()
+		args := []string{"policy", "export"}
+		if format != "" {
+			args = append(args, "--format", format)
+		}
+		r := run(t, home, args...)
+		if r.code != ExitOK {
+			t.Fatalf("export: %d %s", r.code, r.stderr)
+		}
+		return r.stdout
+	}
+	if got := export(""); !strings.HasPrefix(got, "version: 8\n") {
+		t.Fatalf("compatible export: %.80s", got)
+	}
+	ok(t, home, nil, "rule", "add", "--id", "demo_limit", "--scope", "global", "--kind", "must", "--text", "At most 280 characters", "--check", "max_chars:280")
+	yaml := export("")
+	if !strings.HasPrefix(yaml, "version: 9\n") || !strings.Contains(yaml, "check_explicit: true") {
+		t.Fatalf("explicit check export: %.160s", yaml)
+	}
+	json := decode(t, export("json"))
+	if json["version"] != float64(9) {
+		t.Fatalf("JSON export version: %+v", json["version"])
+	}
+	r := run(t, home, "policy", "apply", "--file", writeFile(t, "format9.yaml", yaml), "--prune", "--dry-run")
+	if r.code != ExitDryRun || len(decode(t, r.stdout)["changes"].([]any)) != 0 {
+		t.Fatalf("export/apply should be empty: %d %s %s", r.code, r.stdout, r.stderr)
+	}
+	ok(t, home, nil, "rule", "update", "--id", "demo_limit", "--check", "none")
+	if got := export(""); !strings.HasPrefix(got, "version: 8\n") || strings.Contains(got, "check_explicit:") {
+		t.Fatalf("export after check removal: %.160s", got)
+	}
+}

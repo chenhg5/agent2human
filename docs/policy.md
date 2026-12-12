@@ -295,7 +295,7 @@ The registry decides for known platforms. For any other field, and on unknown pl
 | `strength` | `must`, `should`, `avoid` |
 | `enforcement` | any of `guide` (shown in the brief), `check` (program check), `judge` (a yes/no question a judge answers in draft check; see judge.md), `approval` (needs human approval). Default `[guide]` |
 | `check` | required exactly when `enforcement` has `check`: `{type: ..., params}` (below) |
-| `check_explicit` | optional provenance for a check supplied by a person; a2h writes `true` for explicit CLI or web checks so later text edits can preserve them |
+| `check_explicit` | format 9 only: optional provenance for a check supplied by a person; a2h writes `true` for explicit CLI or web checks so later text edits can preserve them |
 | `rubric` | free-form mapping for model review (1/3/5 anchors); stored, not used in M0 |
 | `overridable` | kept for older packs: default `false` for `must` (and `must` rules can never be overridable), `true` otherwise. Any rule can be turned off with `disable_rules`; turning off a must, no_topic or approve rule for a person needs the user's confirmation (`rule off --yes`) |
 | `examples` | `{good: [...], bad: [...]}` |
@@ -553,7 +553,9 @@ formats:
 
 ## Format versions
 
-`version: 8` (a2h v0.11) removed scenarios (see "Scenarios (removed)"): a2h writes format 8 without `scenarios` and reads 1 to 8; an older pack's scenarios are read as described there, and a `ghostwrite_risk` check's `scenarios` is dropped.
+`version: 9` adds the optional `rules[].check_explicit` flag. When a person sets a program check through the CLI or workbench, a2h records this flag so a later text-only edit does not discard that check, even if the old wording happened to imply the same check. Exports with this flag use format 9; exports without it still use format 8 so a2h v0.11 can read them. This a2h reads formats 1 to 9. A format-8 pack must not contain `check_explicit`. a2h v0.11 reports `field check_explicit not found in type Rule` for a format-9 pack because it checks fields before the version; update a2h to import that pack.
+
+`version: 8` (a2h v0.11) removed scenarios (see "Scenarios (removed)"): a2h v0.11 wrote format 8 without `scenarios` and read 1 to 8; an older pack's scenarios are read as described there, and a `ghostwrite_risk` check's `scenarios` is dropped.
 
 `version: 7` (a2h v0.10) added `formats` and the setting `format.template`. Opening an older database adds the built-in formats once (a policy version with source `migration`); nothing uses them until a layer picks one, so briefs and verdicts stay the same.
 

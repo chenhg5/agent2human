@@ -208,6 +208,7 @@ func lookup(node *yaml.Node, path string) *yaml.Node {
 // Marshal writes a policy as a YAML pack.
 func Marshal(p *domain.Policy) ([]byte, error) {
 	cp := Clone(p)
+	cp.Version = cp.ExportFormat()
 	for i := range cp.Rules {
 		cp.Rules[i].Version = 0
 	}

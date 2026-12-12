@@ -159,6 +159,7 @@ func (s *Service) ExportPolicy(format string) ([]byte, error) {
 		return nil, Internal(err, "")
 	}
 	if format == "json" {
+		p.Version = p.ExportFormat()
 		for i := range p.Rules {
 			p.Rules[i].Version = 0
 		}

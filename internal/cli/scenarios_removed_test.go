@@ -121,7 +121,7 @@ func TestUpgradeRemovesScenarios(t *testing.T) {
 		PolicyFormat  int `json:"policy_format"`
 	}
 	ok(t, home, &v, "version")
-	if v.PolicyFormat != 8 {
+	if v.PolicyFormat != 9 {
 		t.Fatalf("version: %+v", v)
 	}
 	export := run(t, home, "policy", "export").stdout
