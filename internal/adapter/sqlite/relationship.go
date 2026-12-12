@@ -47,11 +47,22 @@ func (s *Store) GetMemoryKind(ctx context.Context, name string) (*domain.MemoryK
 	return &k, nil
 }
 
+type relationshipWriter interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
 func (s *Store) SaveMemoryKind(ctx context.Context, k domain.MemoryKind) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO memory_kinds(`+kindColumns+`) VALUES (?,?,?,?,?,?,?,?)
-		ON CONFLICT(name) DO UPDATE SET about=excluded.about, default_owes=excluded.default_owes,
+	return writeMemoryKind(ctx, s.DB, k, false)
+}
+
+func writeMemoryKind(ctx context.Context, db relationshipWriter, k domain.MemoryKind, createOnly bool) error {
+	query := `INSERT INTO memory_kinds(` + kindColumns + `) VALUES (?,?,?,?,?,?,?,?)`
+	if !createOnly {
+		query += ` ON CONFLICT(name) DO UPDATE SET about=excluded.about, default_owes=excluded.default_owes,
 		needs_due=excluded.needs_due, default_repeat=excluded.default_repeat, auto_confirm=excluded.auto_confirm,
-		built_in_starter=excluded.built_in_starter, status=excluded.status`, k.Name, k.About, k.DefaultOwes, k.NeedsDue, k.DefaultRepeat, k.AutoConfirm, k.BuiltInStarter, k.Status)
+		built_in_starter=excluded.built_in_starter, status=excluded.status`
+	}
+	_, err := db.ExecContext(ctx, query, k.Name, k.About, k.DefaultOwes, k.NeedsDue, k.DefaultRepeat, k.AutoConfirm, k.BuiltInStarter, k.Status)
 	return err
 }
 
@@ -64,22 +75,26 @@ func (s *Store) DeleteMemoryKind(ctx context.Context, name string) (bool, error)
 	return n > 0, err
 }
 
-const memoryColumns = `id, contact_id, kind, text, owes, due_at, repeat, status, source, source_note, created_at, updated_at, done_at, via, said`
+const memoryColumns = `id, contact_id, kind, text, owes, due_at, repeat, status, source, source_note, created_at, updated_at, done_at, via, said, resolved_by`
 
 func scanMemory(row interface{ Scan(...any) error }) (domain.Memory, error) {
 	var m domain.Memory
 	err := row.Scan(&m.Seq, &m.ContactID, &m.Kind, &m.Text, &m.Owes, &m.DueAt, &m.Repeat,
-		&m.Status, &m.Source, &m.SourceNote, &m.CreatedAt, &m.UpdatedAt, &m.DoneAt, &m.Via, &m.Said)
+		&m.Status, &m.Source, &m.SourceNote, &m.CreatedAt, &m.UpdatedAt, &m.DoneAt, &m.Via, &m.Said, &m.ResolvedBy)
 	m.ID = domain.MemoryID(m.Seq)
 	return m, err
 }
 
 func (s *Store) AddMemory(ctx context.Context, m *domain.Memory) error {
+	return insertMemory(ctx, s.DB, m)
+}
+
+func insertMemory(ctx context.Context, db relationshipWriter, m *domain.Memory) error {
 	if m.CreatedAt == "" {
 		m.CreatedAt = now()
 	}
 	m.UpdatedAt = m.CreatedAt
-	r, err := s.DB.ExecContext(ctx, `INSERT INTO memories(contact_id, kind, text, owes, due_at, repeat, status, source, source_note, created_at, updated_at, done_at, via, said)
+	r, err := db.ExecContext(ctx, `INSERT INTO memories(contact_id, kind, text, owes, due_at, repeat, status, source, source_note, created_at, updated_at, done_at, via, said)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, m.ContactID, m.Kind, m.Text, m.Owes, m.DueAt, m.Repeat,
 		m.Status, m.Source, m.SourceNote, m.CreatedAt, m.UpdatedAt, m.DoneAt, m.Via, m.Said)
 	if err != nil {
@@ -96,8 +111,8 @@ func (s *Store) SaveMemory(ctx context.Context, m *domain.Memory) error {
 		return sql.ErrNoRows
 	}
 	m.UpdatedAt = now()
-	r, err := s.DB.ExecContext(ctx, `UPDATE memories SET contact_id=?, kind=?, text=?, owes=?, due_at=?, repeat=?, status=?, source=?, source_note=?, updated_at=?, done_at=?, via=?, said=? WHERE id=?`,
-		m.ContactID, m.Kind, m.Text, m.Owes, m.DueAt, m.Repeat, m.Status, m.Source, m.SourceNote, m.UpdatedAt, m.DoneAt, m.Via, m.Said, seq)
+	r, err := s.DB.ExecContext(ctx, `UPDATE memories SET contact_id=?, kind=?, text=?, owes=?, due_at=?, repeat=?, status=?, source=?, source_note=?, updated_at=?, done_at=?, via=?, said=?, resolved_by=? WHERE id=?`,
+		m.ContactID, m.Kind, m.Text, m.Owes, m.DueAt, m.Repeat, m.Status, m.Source, m.SourceNote, m.UpdatedAt, m.DoneAt, m.Via, m.Said, m.ResolvedBy, seq)
 	if err != nil {
 		return err
 	}
@@ -134,6 +149,9 @@ func (s *Store) ListMemories(ctx context.Context, f domain.MemoryFilter) ([]doma
 			where = append(where, field.col+"=?")
 			args = append(args, field.val)
 		}
+	}
+	if f.OpenOnly {
+		where = append(where, "status IN ('confirmed','proposed')")
 	}
 	if f.DueBefore != "" {
 		where = append(where, "due_at<>'' AND due_at<=?")
@@ -261,4 +279,50 @@ func (s *Store) RelationshipSetting(ctx context.Context, key string) (string, er
 func (s *Store) SetRelationshipSetting(ctx context.Context, key, value string) error {
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO relationship_settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
 	return err
+}
+
+// ApplyMemoryProposal keeps the classification, additions and closures in
+// one transaction. A concurrent change that closes an item wins.
+func (s *Store) ApplyMemoryProposal(ctx context.Context, kind *domain.MemoryKind, items, resolved []domain.Memory, source *domain.MessageRecord, needsReply *bool) (bool, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	if kind != nil {
+		if err := writeMemoryKind(ctx, tx, *kind, true); err != nil {
+			return false, err
+		}
+	}
+	for i := range items {
+		if err := insertMemory(ctx, tx, &items[i]); err != nil {
+			return false, err
+		}
+	}
+	if needsReply != nil {
+		result, err := tx.ExecContext(ctx, `UPDATE message_log SET needs_reply=? WHERE id=? AND direction='in'`, *needsReply, source.Seq)
+		if err != nil {
+			return false, err
+		}
+		if n, err := result.RowsAffected(); err != nil || n == 0 {
+			return false, err
+		}
+	}
+	for i := range resolved {
+		m := &resolved[i]
+		m.UpdatedAt = now()
+		result, err := tx.ExecContext(ctx, `UPDATE memories SET status='done', done_at=?, resolved_by=?, updated_at=?
+   WHERE id=? AND contact_id=? AND status IN ('confirmed','proposed')
+   AND EXISTS (SELECT 1 FROM message_log WHERE id=?)`, m.DoneAt, m.ResolvedBy, m.UpdatedAt, m.Seq, m.ContactID, source.Seq)
+		if err != nil {
+			return false, err
+		}
+		if n, err := result.RowsAffected(); err != nil || n == 0 {
+			return false, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
 }

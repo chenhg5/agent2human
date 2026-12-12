@@ -186,14 +186,9 @@ func (s *Service) Digest(since string) (*Digest, error) {
 	for _, r := range rels {
 		medians[r.ContactID] = r.MedianReplySeconds
 	}
-	replied := map[string]bool{}
+	unanswered := unansweredInbound(all)
 	for _, m := range all {
-		if m.Direction == "out" && m.InReplyTo != "" {
-			replied[m.InReplyTo] = true
-		}
-	}
-	for _, m := range all {
-		if m.Direction == "in" && !replied[m.ID] && (m.ExternalRef == "" || !replied[m.ExternalRef]) && len(d.Due.UnansweredInbound) < 20 {
+		if unanswered[m.ID] && len(d.Due.UnansweredInbound) < 20 {
 			d.Due.UnansweredInbound = append(d.Due.UnansweredInbound, DigestMessage{ID: m.ID, At: m.CreatedAt, To: []string{m.From}, Flags: []string{}})
 		}
 	}

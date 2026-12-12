@@ -110,6 +110,7 @@ type Store interface {
 	SaveMemoryKind(ctx context.Context, kind domain.MemoryKind) error
 	DeleteMemoryKind(ctx context.Context, name string) (bool, error)
 	AddMemory(ctx context.Context, m *domain.Memory) error
+	ApplyMemoryProposal(ctx context.Context, kind *domain.MemoryKind, items, resolved []domain.Memory, source *domain.MessageRecord, needsReply *bool) (bool, error)
 	SaveMemory(ctx context.Context, m *domain.Memory) error
 	GetMemory(ctx context.Context, id string) (*domain.Memory, error)
 	ListMemories(ctx context.Context, f domain.MemoryFilter) ([]domain.Memory, error)

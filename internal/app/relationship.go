@@ -22,15 +22,19 @@ type MemoryItem struct {
 }
 
 type MemoryProposal struct {
-	Source  string             `json:"source"`
-	Items   []MemoryItem       `json:"items"`
-	NewKind *domain.MemoryKind `json:"new_kind,omitempty"`
+	Source     string             `json:"source"`
+	Resolves   []string           `json:"resolves,omitempty"`
+	NeedsReply *bool              `json:"needs_reply,omitempty"`
+	Items      []MemoryItem       `json:"items"`
+	NewKind    *domain.MemoryKind `json:"new_kind,omitempty"`
 }
 
 type MemoryProposeResult struct {
-	Items   []domain.Memory    `json:"items"`
-	NewKind *domain.MemoryKind `json:"new_kind,omitempty"`
-	DryRun  bool               `json:"dry_run,omitempty"`
+	Resolved   []domain.Memory    `json:"resolved,omitempty"`
+	NeedsReply *bool              `json:"needs_reply,omitempty"`
+	Items      []domain.Memory    `json:"items"`
+	NewKind    *domain.MemoryKind `json:"new_kind,omitempty"`
+	DryRun     bool               `json:"dry_run,omitempty"`
 }
 
 func validateKind(k domain.MemoryKind) error {
@@ -195,13 +199,11 @@ func (s *Service) ProposeMemories(contact string, p MemoryProposal, dryRun bool)
 	if err := checkRecipient(policy, contact); err != nil {
 		return nil, err
 	}
-	if len(p.Items) == 0 && p.NewKind == nil {
-		return nil, Invalid("invalid_memory", "pass items or new_kind in the JSON file", "no memory proposals")
-	}
 	if p.Source == "" {
 		return nil, Invalid("missing_source", "set source to ml_..., ck_... or manual", "memory proposal needs a source")
 	}
 	ownOutbound := false
+	var source *domain.MessageRecord
 	switch {
 	case p.Source == "manual":
 	case strings.HasPrefix(p.Source, "ml_"):
@@ -212,6 +214,7 @@ func (s *Service) ProposeMemories(contact string, p MemoryProposal, dryRun bool)
 		if m == nil {
 			return nil, NotFound("message_not_found", "use a message id from message log add", "source message not found")
 		}
+		source = m
 		if m.Direction == "out" {
 			if !domain.Contains(m.To, contact) {
 				return nil, Invalid("invalid_source", "use a message involving this contact", "source does not involve contact")
@@ -234,7 +237,29 @@ func (s *Service) ProposeMemories(contact string, p MemoryProposal, dryRun bool)
 	default:
 		return nil, Invalid("invalid_source", "use source ml_..., ck_... or manual", "invalid source")
 	}
-	res := &MemoryProposeResult{Items: []domain.Memory{}, DryRun: dryRun}
+	if p.NeedsReply != nil && (source == nil || source.Direction != "in") {
+		return nil, Invalid("invalid_source", "use an incoming message as the source for needs_reply", "needs_reply requires an incoming message")
+	}
+	if len(p.Resolves) > 0 && (source == nil || source.Direction == "out" && !ownOutbound) {
+		return nil, Invalid("invalid_source", "use a sent or received message as the source for resolves", "resolves requires a sent or received message")
+	}
+	res := &MemoryProposeResult{Items: []domain.Memory{}, NeedsReply: p.NeedsReply, DryRun: dryRun}
+	seen := map[string]bool{}
+	for _, id := range p.Resolves {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		m, err := st.GetMemory(ctx, id)
+		if err != nil {
+			return nil, Internal(err, "")
+		}
+		if m == nil || m.ContactID != contact || m.Status != "confirmed" && m.Status != "proposed" {
+			return nil, Invalid("invalid_resolution", "use open memory ids for this contact", "resolves contains a memory that is missing, closed or belongs to another contact")
+		}
+		m.Status, m.DoneAt, m.ResolvedBy = "done", source.CreatedAt, source.ID
+		res.Resolved = append(res.Resolved, *m)
+	}
 	if p.NewKind != nil {
 		k := *p.NewKind
 		k.Status = "proposed"
@@ -265,11 +290,16 @@ func (s *Service) ProposeMemories(contact string, p MemoryProposal, dryRun bool)
 		if k == nil {
 			return nil, Invalid("invalid_kind", "list memory kinds or propose new_kind", "unknown memory kind")
 		}
-		m, e := memoryFromItem(contact, p.Source, item, *k)
+		defaults := *k
+		// Model output may leave an ambiguous date empty rather than invent it.
+		if source != nil {
+			defaults.NeedsDue = false
+		}
+		m, e := memoryFromItem(contact, p.Source, item, defaults)
 		if e != nil {
 			return nil, e
 		}
-		if k.Status == "confirmed" && (k.AutoConfirm == "always" || k.AutoConfirm == "own_outbound" && ownOutbound && m.Owes == "me") {
+		if k.Status == "confirmed" && (k.AutoConfirm == "always" || k.AutoConfirm == "own_outbound" && ownOutbound) {
 			m.Status = "confirmed"
 		}
 		res.Items = append(res.Items, m)
@@ -277,14 +307,13 @@ func (s *Service) ProposeMemories(contact string, p MemoryProposal, dryRun bool)
 	if dryRun {
 		return res, nil
 	}
-	if res.NewKind != nil {
-		if err := st.SaveMemoryKind(ctx, *res.NewKind); err != nil {
+	if res.NewKind != nil || len(res.Items) > 0 || len(res.Resolved) > 0 || res.NeedsReply != nil {
+		applied, err := st.ApplyMemoryProposal(ctx, res.NewKind, res.Items, res.Resolved, source, res.NeedsReply)
+		if err != nil {
 			return nil, Internal(err, "")
 		}
-	}
-	for i := range res.Items {
-		if err := st.AddMemory(ctx, &res.Items[i]); err != nil {
-			return nil, Internal(err, "")
+		if !applied {
+			return nil, Conflict("proposal_changed", "refresh the message and open memories, then retry", "the source or an open memory changed")
 		}
 	}
 	return res, nil
@@ -388,6 +417,7 @@ func (s *Service) ChangeMemory(id, action string, changes MemoryChanges, via, sa
 		} else {
 			m.DoneAt = ""
 		}
+		m.ResolvedBy = ""
 	}
 	k, e := st.GetMemoryKind(ctx, m.Kind)
 	if e != nil {
@@ -396,9 +426,15 @@ func (s *Service) ChangeMemory(id, action string, changes MemoryChanges, via, sa
 	if k == nil || k.Status != "confirmed" && action == "confirm" {
 		return nil, Invalid("invalid_kind", "use a confirmed kind", "memory kind unavailable")
 	}
-	if _, e := memoryFromItem(m.ContactID, m.Source, MemoryItem{Kind: m.Kind, Text: m.Text, Owes: m.Owes, DueAt: m.DueAt, Repeat: m.Repeat}, *k); e != nil {
+	defaults := *k
+	if m.DueAt == "" && changes.Kind == nil && changes.DueAt == nil {
+		defaults.NeedsDue = false
+	}
+	validated, e := memoryFromItem(m.ContactID, m.Source, MemoryItem{Kind: m.Kind, Text: m.Text, Owes: m.Owes, DueAt: m.DueAt, Repeat: m.Repeat}, defaults)
+	if e != nil {
 		return nil, e
 	}
+	m.DueAt = validated.DueAt
 	if via != "" {
 		m.Via = via
 	}

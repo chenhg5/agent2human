@@ -41,12 +41,14 @@ type Memory struct {
 	SourceNote string `json:"source_note,omitempty"`
 	CreatedAt  string `json:"created_at"`
 	UpdatedAt  string `json:"updated_at"`
+	ResolvedBy string `json:"resolved_by,omitempty"`
 	DoneAt     string `json:"done_at,omitempty"`
 	Via        string `json:"via,omitempty"`
 	Said       string `json:"said,omitempty"`
 }
 
 type MemoryFilter struct {
+	OpenOnly  bool
 	Contact   string
 	Status    string
 	Kind      string

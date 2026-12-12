@@ -1,6 +1,6 @@
 # Relationship component evaluation
 
-`cases.json` has 12 fictional conversation pairs: Chinese workplace, English customer, Japanese honorific, and family/friends. Every pair labels memory kinds and structural properties, whether the outgoing message expects a reply, and the reply's result and tone. The test data is synthetic. A Japanese pair uses the English a2h prompt because a2h currently offers English and Chinese prompts; the message itself remains Japanese.
+`cases.json` has 14 fictional conversation pairs: Chinese workplace, English customer, Japanese honorific, and family/friends. Every pair labels memory kinds and structural properties, whether the outgoing message expects a reply, and the reply's result and tone. Two cases also label an existing obligation closed by a reply or a relative due date anchored to a fixed message time. A Japanese pair uses the English a2h prompt because a2h currently offers English and Chinese prompts; the message itself remains Japanese.
 
 The free CI flow test in `internal/cli/relationship_test.go` uses fixed model output and checks propose, automatic confirmation, incoming retention, outcome update, brief, digest and derived `no_reply`. It measures wiring, not model accuracy.
 

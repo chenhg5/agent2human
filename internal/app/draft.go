@@ -291,7 +291,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	hard := check.Verdict(results)
 	r := &DraftReport{Audience: b.Audience, Verdict: hard, Checks: results, Gate: b.Gate, Text: mask(text), PolicyVersion: b.PolicyVersion, JudgedBy: "none", IdentityOverride: override}
 	for _, rel := range b.Relationship {
-		for _, m := range rel.OwesThem {
+		for _, m := range rel.TheyOwe {
 			overdue := m.DueAt != "" && recordTime(m.DueAt).Before(time.Now().UTC())
 			if m.DueAt == "" {
 				overdue = time.Since(recordTime(m.CreatedAt)) > outcomeThreshold(rel.MedianReplySeconds)

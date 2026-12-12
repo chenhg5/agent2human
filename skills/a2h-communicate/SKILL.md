@@ -141,8 +141,9 @@ do not guess.
 --reply-to <ml_…|external id> --text-file <file>`; by default a2h keeps the sender, time and hash, not the text.
 Give its `memory_prompt` and, when a logged outgoing message matched, `outcome_prompt` to a subagent, then use `a2h message outcome set --id <outgoing ml_…>
 --result <answered|agreed|declined|partial> --tone <warmer|same|colder>` and `a2h memory propose --contact <id>
---file items.json`. These prompts also treat chat content as data. Before writing, read `brief.relationship` and use
-confirmed facts naturally, without reciting them. Ask your human to confirm proposed memories when appropriate.
+--file items.json`. Submit `needs_reply` for incoming messages and `resolves` for fulfilled obligations even when
+`items` is empty. Use the platform timestamp with `--sent-at` when logging an earlier message. Before writing, read
+`brief.relationship`, including `user_owes` and `they_owe`, and use confirmed facts naturally. Ask your human to confirm proposed memories when appropriate.
 
 **Caching.** Keep the brief's `brief_etag`. Later, `a2h brief get --to c_dana --if-none-match
 be_...` returns `{"unchanged": true}` while that brief still says the same (changes to other people do not count);

@@ -83,15 +83,10 @@ func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Rel
 	for _, o := range outs {
 		byOutcome[o.MessageID] = o
 	}
-	answerTo := map[string]bool{}
-	for _, m := range msgs {
-		if m.Direction == "out" && m.InReplyTo != "" {
-			answerTo[m.InReplyTo] = true
-		}
-	}
+	unanswered := unansweredInbound(msgs)
 	res := make([]resolve.Relationship, 0, len(ids))
 	for _, id := range ids {
-		r := resolve.Relationship{ContactID: id, CaresAbout: []domain.Memory{}, OwesMe: []resolve.MemoryDue{}, OwesThem: []resolve.MemoryDue{}, Dates: []resolve.RelationshipDate{}}
+		r := resolve.Relationship{ContactID: id, CaresAbout: []domain.Memory{}, UserOwes: []resolve.MemoryDue{}, TheyOwe: []resolve.MemoryDue{}, Dates: []resolve.RelationshipDate{}}
 		mems, e := st.ListMemories(ctx, domain.MemoryFilter{Contact: id, Status: "confirmed"})
 		if e != nil {
 			return nil, Internal(e, "")
@@ -106,9 +101,9 @@ func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Rel
 				if m.Owes == "them" {
 					v := daysBetween(recordTime(m.CreatedAt), now)
 					d.WaitingDays = &v
-					r.OwesThem = append(r.OwesThem, d)
+					r.TheyOwe = append(r.TheyOwe, d)
 				} else {
-					r.OwesMe = append(r.OwesMe, d)
+					r.UserOwes = append(r.UserOwes, d)
 				}
 			} else if m.DueAt != "" {
 				at := nextOccurrence(recordTime(m.DueAt), m.Repeat, now)
@@ -122,8 +117,8 @@ func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Rel
 		}
 		// Obligations come first by deadline. Without one, the longest
 		// outstanding obligation to us is the most urgent follow-up.
-		sort.Slice(r.OwesThem, func(i, j int) bool {
-			a, b := r.OwesThem[i], r.OwesThem[j]
+		sort.Slice(r.TheyOwe, func(i, j int) bool {
+			a, b := r.TheyOwe[i], r.TheyOwe[j]
 			if a.DueAt != b.DueAt {
 				if a.DueAt == "" {
 					return false
@@ -135,11 +130,11 @@ func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Rel
 			}
 			return a.CreatedAt < b.CreatedAt
 		})
-		if len(r.OwesThem) > relationshipLimit {
-			r.OwesThem = r.OwesThem[:relationshipLimit]
+		if len(r.TheyOwe) > relationshipLimit {
+			r.TheyOwe = r.TheyOwe[:relationshipLimit]
 		}
-		if len(r.OwesMe) > relationshipLimit {
-			r.OwesMe = r.OwesMe[:relationshipLimit]
+		if len(r.UserOwes) > relationshipLimit {
+			r.UserOwes = r.UserOwes[:relationshipLimit]
 		}
 		sort.Slice(r.Dates, func(i, j int) bool { return r.Dates[i].NextAt < r.Dates[j].NextAt })
 		if len(r.Dates) > relationshipLimit {
@@ -156,7 +151,7 @@ func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Rel
 				r.LastContactAt = m.CreatedAt
 			}
 			if m.Direction == "in" {
-				if !answerTo[m.ID] && (m.ExternalRef == "" || !answerTo[m.ExternalRef]) {
+				if unanswered[m.ID] {
 					r.UnansweredInbound++
 				}
 				continue
@@ -183,11 +178,37 @@ func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Rel
 			v := float64(answered) / float64(sent)
 			r.ReplyRate = &v
 		}
-		if len(r.CaresAbout)+len(r.OwesMe)+len(r.OwesThem)+len(r.Dates) > 0 || r.LastContactAt != "" {
+		if len(r.CaresAbout)+len(r.UserOwes)+len(r.TheyOwe)+len(r.Dates) > 0 || r.LastContactAt != "" {
 			res = append(res, r)
 		}
 	}
 	return res, nil
+}
+
+// unansweredInbound counts only classified requests with no later sent
+// message to that sender. Log order breaks ties at second precision.
+func unansweredInbound(messages []domain.MessageRecord) map[string]bool {
+	after := func(a, b domain.MessageRecord) bool {
+		return a.CreatedAt > b.CreatedAt || a.CreatedAt == b.CreatedAt && a.Seq > b.Seq
+	}
+	latest := map[string]domain.MessageRecord{}
+	for _, m := range messages {
+		if m.Direction != "out" || m.Status != "sent" {
+			continue
+		}
+		for _, id := range m.To {
+			if after(m, latest[id]) {
+				latest[id] = m
+			}
+		}
+	}
+	result := map[string]bool{}
+	for _, m := range messages {
+		if m.Direction == "in" && m.NeedsReply != nil && *m.NeedsReply && !after(latest[m.From], m) {
+			result[m.ID] = true
+		}
+	}
+	return result
 }
 
 // ListOutcomes derives no_reply at read time; it never writes a timer result.

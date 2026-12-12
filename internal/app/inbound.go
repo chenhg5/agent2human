@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 )
@@ -49,7 +50,12 @@ func (s *Service) logInbound(in MessageInput, dryRun bool) (*MessageResult, erro
 	if mode == "summary" && strings.TrimSpace(in.Summary) == "" {
 		return nil, Invalid("missing_summary", "pass --summary with a short summary when inbound_text is summary", "incoming summary is required by the setting")
 	}
-	m := &domain.MessageRecord{Direction: "in", From: in.From, To: []string{}, Actor: in.Actor, Platform: domain.CanonicalPlatform(in.Platform),
+	now := time.Now()
+	at, err := messageTimestamp(in.SentAt, now)
+	if err != nil {
+		return nil, err
+	}
+	m := &domain.MessageRecord{CreatedAt: at, Direction: "in", From: in.From, To: []string{}, Actor: in.Actor, Platform: domain.CanonicalPlatform(in.Platform),
 		Channel: in.Channel, TextSHA256: domain.TextHash(in.Text), Method: in.Method, Status: "received", Approval: "none",
 		ExternalRef: in.ExternalRef, InReplyTo: in.InReplyTo, Notes: in.Notes}
 	if m.Method == "" {
@@ -89,22 +95,23 @@ func (s *Service) logInbound(in MessageInput, dryRun bool) (*MessageResult, erro
 	if err != nil {
 		return nil, Internal(err, "")
 	}
-	res := &MessageResult{Message: m, Flags: []string{}, Warnings: []string{}, DryRun: dryRun,
-		MemoryPrompt: relationshipMemoryPrompt(policyLang(p), "in", in.Text, kinds, in.InReplyTo)}
-	if out != nil {
-		original := ""
-		if out.Text != nil {
-			original = *out.Text
-		}
-		res.OutcomePrompt = relationshipOutcomePrompt(policyLang(p), in.Text, original, out.ID)
+	info, err := relationshipContext(ctx, st, p, m, now)
+	if err != nil {
+		return nil, Internal(err, "")
 	}
+	res := &MessageResult{Message: m, Flags: []string{}, Warnings: []string{}, DryRun: dryRun}
+	if out != nil {
+		res.OutcomePrompt = relationshipOutcomePrompt(policyLang(p), in.Text, out, info)
+	}
+	if !dryRun {
+		if err := st.AddMessage(ctx, m); err != nil {
+			return nil, Internal(err, "")
+		}
+	}
+	res.MemoryPrompt = relationshipMemoryPrompt(policyLang(p), in.Text, kinds, m.ID, info)
 	if dryRun {
 		return res, nil
 	}
-	if err := st.AddMessage(ctx, m); err != nil {
-		return nil, Internal(err, "")
-	}
-	res.MemoryPrompt = relationshipMemoryPrompt(policyLang(p), "in", in.Text, kinds, m.ID)
 	if out != nil {
 		o, err := st.GetOutcome(ctx, out.ID)
 		if err != nil {

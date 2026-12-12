@@ -73,12 +73,12 @@ func TestRelationshipFlow(t *testing.T) {
 	var brief struct {
 		Relationship []struct {
 			ContactID  string `json:"contact_id"`
-			OwesMe     []any  `json:"owes_me"`
+			UserOwes   []any  `json:"user_owes"`
 			CaresAbout []any  `json:"cares_about"`
 		}
 	}
 	ok(t, home, &brief, "brief", "get", "--to", "c_li")
-	if len(brief.Relationship) != 1 || len(brief.Relationship[0].OwesMe) != 1 || len(brief.Relationship[0].CaresAbout) != 1 {
+	if len(brief.Relationship) != 1 || len(brief.Relationship[0].UserOwes) != 1 || len(brief.Relationship[0].CaresAbout) != 1 {
 		t.Fatalf("brief relationship: %+v", brief)
 	}
 	var digest struct {
@@ -169,4 +169,95 @@ func TestOverdueRelationshipHintDoesNotBlock(t *testing.T) {
 	if json.Unmarshal([]byte(before.stdout), &first) != nil || json.Unmarshal([]byte(after.stdout), &second) != nil || after.code != before.code || second.Verdict != first.Verdict || len(second.RelationshipHints) != 1 {
 		t.Fatalf("relationship hint changed verdict: before=%+v after=%+v", before, after)
 	}
+}
+
+func TestRelationshipFollowup(t *testing.T) {
+	home := t.TempDir()
+	ok(t, home, nil, "init", "--lang", "en")
+	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "Example Person", "--role", "peer")
+	ok(t, home, nil, "knob", "set", "--scope", "global", "--set", "timing.timezone=America/New_York")
+	type logged struct {
+		Message       struct{ ID, Direction string }
+		MemoryPrompt  string `json:"memory_prompt"`
+		OutcomePrompt string `json:"outcome_prompt"`
+	}
+	var sent, reply, delivery, question logged
+	ok(t, home, &sent, "message", "log", "add", "--to", "c_li", "--method", "cli", "--status", "sent", "--sent-at", "2026-12-07T09:00:00-05:00", "--text", "I will send the revised plan by Friday. Could you confirm the budget cap?")
+	for _, want := range []string{`"now":`, `"timezone":"America/New_York"`, `"direction":"out"`, `"message_at":"2026-12-07T09:00:00-05:00"`, `"id":"c_li","name":"Example Person"`, "Leave due_at empty when the date cannot be determined"} {
+		if !strings.Contains(sent.MemoryPrompt, want) {
+			t.Fatalf("missing %s in prompt: %s", want, sent.MemoryPrompt)
+		}
+	}
+	if strings.Contains(sent.MemoryPrompt, "built_in_starter") {
+		t.Fatal("starter flag in prompt")
+	}
+	var proposed struct{ Items []struct{ ID, Status string } }
+	propose := func(result any, data string) {
+		t.Helper()
+		ok(t, home, result, "memory", "propose", "--contact", "c_li", "--file", writeFile(t, "followup.json", data))
+	}
+	propose(&proposed, `{"source":"`+sent.Message.ID+`","items":[{"kind":"promise","text":"Send the revised plan","due_at":"2026-12-11"},{"kind":"awaiting","text":"Confirm the budget cap"}]}`)
+	if len(proposed.Items) != 2 || proposed.Items[0].Status != "confirmed" || proposed.Items[1].Status != "confirmed" {
+		t.Fatalf("proposal: %+v", proposed)
+	}
+	var brief struct {
+		Relationship []struct {
+			UserOwes []struct {
+				DueAt string `json:"due_at"`
+			} `json:"user_owes"`
+			TheyOwe    []any `json:"they_owe"`
+			Unanswered int   `json:"unanswered_inbound"`
+		}
+	}
+	ok(t, home, &brief, "brief", "get", "--to", "c_li")
+	if len(brief.Relationship) != 1 || len(brief.Relationship[0].UserOwes) != 1 || brief.Relationship[0].UserOwes[0].DueAt != "2026-12-11T00:00:00Z" || len(brief.Relationship[0].TheyOwe) != 1 {
+		t.Fatalf("brief fields: %+v", brief)
+	}
+	ok(t, home, &reply, "message", "log", "add", "--direction", "in", "--from", "c_li", "--reply-to", sent.Message.ID, "--sent-at", "2026-12-07T10:00:00-05:00", "--text", "Budget cap is 50k, confirmed.")
+	if !strings.Contains(reply.MemoryPrompt, proposed.Items[1].ID) || !strings.Contains(reply.OutcomePrompt, `"direction":"in"`) || !strings.Contains(reply.OutcomePrompt, `"message_at":"2026-12-07T10:00:00-05:00"`) {
+		t.Fatal("reply prompts missing context")
+	}
+	var resolved struct {
+		Resolved []struct {
+			Source     string
+			ResolvedBy string `json:"resolved_by"`
+			DoneAt     string `json:"done_at"`
+			Status     string
+		}
+	}
+	propose(&resolved, `{"source":"`+reply.Message.ID+`","resolves":["`+proposed.Items[1].ID+`"],"needs_reply":false}`)
+	if len(resolved.Resolved) != 1 || resolved.Resolved[0].Status != "done" || resolved.Resolved[0].Source != sent.Message.ID || resolved.Resolved[0].ResolvedBy != reply.Message.ID || resolved.Resolved[0].DoneAt != "2026-12-07T15:00:00Z" {
+		t.Fatalf("resolution: %+v", resolved)
+	}
+	checkPending := func(want string) {
+		t.Helper()
+		var digest struct {
+			Due struct {
+				Unanswered []struct{ ID string } `json:"unanswered_inbound"`
+			}
+		}
+		ok(t, home, &digest, "digest", "--no-link")
+		brief.Relationship = nil
+		ok(t, home, &brief, "brief", "get", "--to", "c_li")
+		got := digest.Due.Unanswered
+		if want == "" && (len(got) != 0 || brief.Relationship[0].Unanswered != 0) || want != "" && (len(got) != 1 || got[0].ID != want || brief.Relationship[0].Unanswered != 1) {
+			t.Fatalf("unanswered = %+v, brief %+v; want %q", got, brief, want)
+		}
+	}
+	checkPending("")
+	ok(t, home, &question, "message", "log", "add", "--direction", "in", "--from", "c_li", "--sent-at", "2026-12-07T11:00:00-05:00", "--text", "Can you send the plan in PDF?")
+	checkPending("")
+	propose(nil, `{"source":"`+question.Message.ID+`","needs_reply":true}`)
+	checkPending(question.Message.ID)
+	ok(t, home, &delivery, "message", "log", "add", "--to", "c_li", "--method", "cli", "--status", "sent", "--sent-at", "2026-12-07T11:00:00-05:00", "--text", "Attached is the revised plan.")
+	if !strings.Contains(delivery.MemoryPrompt, proposed.Items[0].ID) || strings.Contains(delivery.MemoryPrompt, proposed.Items[1].ID) {
+		t.Fatal("outbound prompt has incorrect open memories")
+	}
+	checkPending("")
+	propose(nil, `{"source":"`+delivery.Message.ID+`","resolves":["`+proposed.Items[0].ID+`"]}`)
+	ok(t, home, &brief, "brief", "get", "--to", "c_li")
+	if len(brief.Relationship[0].UserOwes)+len(brief.Relationship[0].TheyOwe) != 0 {
+		t.Fatalf("closed items in brief: %+v", brief)
+	}
+	propose(nil, `{"source":"`+delivery.Message.ID+`","items":[{"kind":"promise","text":"An undated commitment","due_at":""}]}`)
 }

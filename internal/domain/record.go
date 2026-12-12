@@ -101,8 +101,9 @@ var (
 // on which platform account, how, and how it relates to the check before
 // it. a2h records it; the agent sent it by its own means.
 type MessageRecord struct {
-	Layout   string `json:"layout,omitempty"`
-	Identity string `json:"identity,omitempty"`
+	NeedsReply *bool  `json:"needs_reply,omitempty"`
+	Layout     string `json:"layout,omitempty"`
+	Identity   string `json:"identity,omitempty"`
 	// IdentityOverride comes from the check: the signature was given for
 	// this message.
 	IdentityOverride *IdentityOverride `json:"identity_override,omitempty"`

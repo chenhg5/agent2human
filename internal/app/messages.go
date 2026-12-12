@@ -27,6 +27,7 @@ type MessageInput struct {
 	Layout      string
 	Identity    string
 	Direction   string
+	SentAt      string
 	From        string
 	Summary     string
 	Actor       string
@@ -93,7 +94,12 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 	if in.Identity != "" && !domain.Contains(domain.IdentityModes, in.Identity) {
 		return nil, Invalid("invalid_identity", "use --identity agent or as_user (ghostwritten in the user's voice)", "unknown message identity")
 	}
-	m := &domain.MessageRecord{Direction: "out", Layout: in.Layout, Identity: in.Identity, Actor: in.Actor, To: in.To, Platform: domain.CanonicalPlatform(in.Platform), Channel: in.Channel,
+	now := time.Now()
+	at, err := messageTimestamp(in.SentAt, now)
+	if err != nil {
+		return nil, err
+	}
+	m := &domain.MessageRecord{CreatedAt: at, Direction: "out", Layout: in.Layout, Identity: in.Identity, Actor: in.Actor, To: in.To, Platform: domain.CanonicalPlatform(in.Platform), Channel: in.Channel,
 		TextSHA256: domain.TextHash(in.Text), ApprovedBy: strings.TrimSpace(in.ApprovedBy), ApprovedAt: in.ApprovedAt, Method: in.Method, Status: in.Status,
 		Error: in.Error, ExternalRef: in.ExternalRef, InReplyTo: in.InReplyTo, Notes: in.Notes}
 	if !in.NoText {
@@ -230,18 +236,20 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 	if err != nil {
 		return nil, Internal(err, "")
 	}
-	res := &MessageResult{Message: m, Flags: m.Flags(), Warnings: warnings, DryRun: dryRun,
-		MemoryPrompt: relationshipMemoryPrompt(policyLang(p), "out", in.Text, kinds, "")}
+	info, err := relationshipContext(ctx, st, p, m, now)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	res := &MessageResult{Message: m, Flags: m.Flags(), Warnings: warnings, DryRun: dryRun}
 	if res.Flags == nil {
 		res.Flags = []string{}
 	}
-	if dryRun {
-		return res, nil
+	if !dryRun {
+		if err := st.AddMessage(ctx, m); err != nil {
+			return nil, Internal(err, "")
+		}
 	}
-	if err := st.AddMessage(ctx, m); err != nil {
-		return nil, Internal(err, "")
-	}
-	res.MemoryPrompt = relationshipMemoryPrompt(policyLang(p), "out", in.Text, kinds, m.ID)
+	res.MemoryPrompt = relationshipMemoryPrompt(policyLang(p), in.Text, kinds, m.ID, info)
 	return res, nil
 }
 

@@ -6,8 +6,8 @@ import "github.com/chenhg5/agent2human/internal/domain"
 type Relationship struct {
 	ContactID          string             `json:"contact_id"`
 	CaresAbout         []domain.Memory    `json:"cares_about"`
-	OwesMe             []MemoryDue        `json:"owes_me"`
-	OwesThem           []MemoryDue        `json:"owes_them"`
+	UserOwes           []MemoryDue        `json:"user_owes"`
+	TheyOwe            []MemoryDue        `json:"they_owe"`
 	Dates              []RelationshipDate `json:"dates"`
 	LastContactAt      string             `json:"last_contact_at,omitempty"`
 	ReplyRate          *float64           `json:"reply_rate,omitempty"`

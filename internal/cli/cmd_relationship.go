@@ -26,14 +26,14 @@ func stringPtr(c *Context, name string) *string {
 func relationshipCommands() []*Command {
 	mut := []int{ExitOK, ExitUsage, ExitNotFound, ExitDryRun}
 	return []*Command{
-		{Name: "memory propose", Summary: "Record model-proposed relationship memories from a JSON file", Examples: []Example{{"a2h memory propose --contact c_li --file items.json", "items.json has source, items and optional new_kind"}, {"a2h memory propose --contact c_li --file items.json --dry-run", "preview confirmation decisions"}}, Flags: []Flag{{Name: "contact", Type: FlagString, Required: true, Description: "Contact id"}, {Name: "file", Type: FlagString, Required: true, Description: "JSON proposal file; - reads stdin"}}, Mutates: true, ExitCodes: mut, Output: "{items[],new_kind?,dry_run?}", Run: func(c *Context) (any, error) {
+		{Name: "memory propose", Summary: "Record model-proposed relationship memories from a JSON file", Examples: []Example{{"a2h memory propose --contact c_li --file items.json", "items.json has source, items, resolves, needs_reply or new_kind"}, {"a2h memory propose --contact c_li --file items.json --dry-run", "preview confirmation decisions"}}, Flags: []Flag{{Name: "contact", Type: FlagString, Required: true, Description: "Contact id"}, {Name: "file", Type: FlagString, Required: true, Description: "JSON proposal file; - reads stdin"}}, Mutates: true, ExitCodes: append(mut, ExitConflict), Output: "{items[],resolved[],needs_reply?,new_kind?,dry_run?}", Run: func(c *Context) (any, error) {
 			data, e := readInput(c.String("file"))
 			if e != nil {
 				return nil, e
 			}
 			var p app.MemoryProposal
 			if json.Unmarshal(data, &p) != nil {
-				return nil, usageError("invalid_memory_json", "pass JSON with source, items and optional new_kind", "invalid proposal JSON")
+				return nil, usageError("invalid_memory_json", "pass JSON with source and items, resolves, needs_reply or new_kind", "invalid proposal JSON")
 			}
 			return withService(c, func(s svc) (any, error) {
 				v, e := s.ProposeMemories(c.String("contact"), p, c.DryRun)

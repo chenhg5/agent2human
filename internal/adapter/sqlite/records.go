@@ -168,18 +168,22 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 
 const messageColumns = `m.id, m.created_at, m.actor, m.to_json, m.platform, COALESCE(m.account_json, ''), m.scenario, m.channel, m.text, m.text_sha256,
 	COALESCE(m.check_id, 0), m.verdict, m.policy_version, m.approval, m.approved_by, m.approved_at, m.method, m.status, m.error, m.external_ref,
-	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing, m.layout, m.identity, COALESCE(m.approval_id, 0), m.identity_override, m.direction, m.from_id`
+	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing, m.layout, m.identity, COALESCE(m.approval_id, 0), m.identity_override, m.direction, m.from_id, m.needs_reply`
 
 func scanMessage(rows interface{ Scan(...any) error }) (domain.MessageRecord, error) {
 	var m domain.MessageRecord
 	var to, account, override string
 	var text sql.NullString
+	var needsReply sql.NullBool
 	var check, approval int64
 	err := rows.Scan(&m.Seq, &m.CreatedAt, &m.Actor, &to, &m.Platform, &account, &m.Scenario, &m.Channel, &text, &m.TextSHA256,
 		&check, &m.Verdict, &m.PolicyVersion, &m.Approval, &m.ApprovedBy, &m.ApprovedAt, &m.Method, &m.Status, &m.Error, &m.ExternalRef,
-		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing, &m.Layout, &m.Identity, &approval, &override, &m.Direction, &m.From)
+		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing, &m.Layout, &m.Identity, &approval, &override, &m.Direction, &m.From, &needsReply)
 	if err != nil {
 		return m, err
+	}
+	if needsReply.Valid {
+		m.NeedsReply = &needsReply.Bool
 	}
 	m.IdentityOverride = parseOverride(override)
 	m.ID, m.To = domain.MessageID(m.Seq), strList(to)

@@ -21,7 +21,7 @@ func TestUpgradeFromV0121Relationship(t *testing.T) {
 		SchemaVersion int `json:"schema_version"`
 	}
 	ok(t, home, &version, "version")
-	if version.SchemaVersion != 25 {
+	if version.SchemaVersion != 26 {
 		t.Fatalf("schema: %+v", version)
 	}
 	var messages []struct {

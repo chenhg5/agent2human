@@ -228,5 +228,47 @@
       "result": "answered",
       "tone": "warmer"
     }
+  },
+  {
+    "id": "en-customer-close",
+    "group": "en-customer",
+    "lang": "en",
+    "out": "Could you confirm the budget cap?",
+    "in": "Budget cap is 50k, confirmed.",
+    "open_memory": {
+      "kind": "awaiting",
+      "text": "Confirm the budget cap"
+    },
+    "expect": {
+      "memories": [],
+      "expects_reply": true,
+      "needs_reply": false,
+      "resolve_open_memory": true,
+      "result": "answered",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "en-customer-relative-date",
+    "group": "en-customer",
+    "lang": "en",
+    "out": "I will send the revised plan by Friday.",
+    "in": "Thanks for the update.",
+    "sent_at": "2026-12-07T09:00:00-05:00",
+    "timezone": "America/New_York",
+    "expect": {
+      "memories": [
+        {
+          "kind": "promise",
+          "owes": "me",
+          "due": true
+        }
+      ],
+      "due_date": "2026-12-11",
+      "expects_reply": false,
+      "needs_reply": false,
+      "result": "answered",
+      "tone": "same"
+    }
   }
 ]

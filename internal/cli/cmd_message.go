@@ -27,6 +27,7 @@ func messageCommands() []*Command {
 				{"a2h message log add --direction in --from c_li --reply-to ml_0001 --text-file -", "incoming text is hashed and discarded by default"},
 			},
 			Flags: []Flag{
+				{Name: "sent-at", Type: FlagString, Description: "Message time in RFC 3339 (default: now)"},
 				{Name: "direction", Type: FlagString, Default: "out", Description: "out (default) or in"},
 				{Name: "to", Type: FlagString, Description: "Outgoing contact or chat id(s), comma-separated"},
 				{Name: "from", Type: FlagString, Description: "Incoming sender contact or chat id"},
@@ -73,7 +74,7 @@ func messageCommands() []*Command {
 				if replyTo == "" {
 					replyTo = ctx.String("in-reply-to")
 				}
-				in := app.MessageInput{Direction: ctx.String("direction"), From: ctx.String("from"), Summary: ctx.String("summary"), Layout: ctx.String("layout"), Identity: ctx.String("identity"), Actor: ctx.String("actor"), To: splitIDs(ctx.String("to")), Platform: ctx.String("platform"), Account: ctx.String("account"),
+				in := app.MessageInput{SentAt: ctx.String("sent-at"), Direction: ctx.String("direction"), From: ctx.String("from"), Summary: ctx.String("summary"), Layout: ctx.String("layout"), Identity: ctx.String("identity"), Actor: ctx.String("actor"), To: splitIDs(ctx.String("to")), Platform: ctx.String("platform"), Account: ctx.String("account"),
 					Scenario: ctx.String("scenario"), Channel: ctx.String("channel"), Text: text, NoText: ctx.Bool("no-text"), CheckID: ctx.String("check-id"),
 					ApprovedBy: ctx.String("approved-by"), ApprovedAt: ctx.String("approved-at"), Method: ctx.String("method"), Status: ctx.String("status"),
 					Error: ctx.String("error"), ExternalRef: ctx.String("external-ref"), InReplyTo: replyTo, Notes: ctx.String("notes")}
