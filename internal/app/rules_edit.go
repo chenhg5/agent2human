@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -27,15 +28,16 @@ type PersonRef struct {
 // RuleView is a rule as people see it: one sentence, a kind and where it
 // hangs.
 type RuleView struct {
-	ID         string `json:"id"`
-	Scope      string `json:"scope"`
-	Source     Source `json:"source"`
-	Text       string `json:"text"`
-	Kind       string `json:"kind"` // must | should | avoid | no_topic | approve
-	Why        string `json:"why,omitempty"`
-	AutoCheck  bool   `json:"auto_check"`
-	CanTurnOff bool   `json:"can_turn_off"`
-	When       string `json:"when,omitempty"` // as_user: only messages sent in the user's voice
+	ID         string         `json:"id"`
+	Scope      string         `json:"scope"`
+	Source     Source         `json:"source"`
+	Text       string         `json:"text"`
+	Kind       string         `json:"kind"` // must | should | avoid | no_topic | approve
+	Why        string         `json:"why,omitempty"`
+	AutoCheck  bool           `json:"auto_check"`
+	Check      map[string]any `json:"check,omitempty"` // current program check, if any
+	CanTurnOff bool           `json:"can_turn_off"`
+	When       string         `json:"when,omitempty"` // as_user: only messages sent in the user's voice
 	// ExceptionOf is the wider rule this rule is an exception to (turned
 	// off in this rule's layer); ExceptedBy lists this rule's exceptions.
 	ExceptionOf string    `json:"exception_of,omitempty"`
@@ -155,7 +157,7 @@ func (s *Service) personRef(g *viewCtx, c *domain.Contact) PersonRef {
 
 func ruleView(p *domain.Policy, r *domain.Rule, lang string) RuleView {
 	return RuleView{ID: r.ID, Scope: r.Scope, Source: sourceOf(p, r.Scope, lang), Text: r.Statement, Kind: r.Kind(), Why: r.Why, When: r.When, ExceptionOf: r.ExceptionOf, ExceptedBy: exceptionsTo(p, r.ID),
-		AutoCheck: r.Has("check"), CanTurnOff: r.CanTurnOff(), Affects: len(membersOf(p, r.Scope))}
+		AutoCheck: r.Has("check"), Check: r.Check, CanTurnOff: r.CanTurnOff(), Affects: len(membersOf(p, r.Scope))}
 }
 
 // RuleInput is a rule written by a person (rule add, rule update, the
@@ -172,8 +174,10 @@ type RuleInput struct {
 	ExceptionOf *string
 	Confirm     bool // the user agreed to turn off a must, no_topic or approve rule
 	// Check is a programmatic check for the rule ({type: max_chars, value:
-	// 280}); rule add only. It replaces a check derived from quoted words.
-	Check map[string]any
+	// 280}). On update, CheckSet distinguishes an omitted check from nil,
+	// which removes the check. An explicit check overrides text inference.
+	Check    map[string]any
+	CheckSet bool
 }
 
 // RuleResult is a rule after a change.
@@ -272,13 +276,10 @@ func (s *Service) AddRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 			r.Why = strings.TrimSpace(*in.Why)
 		}
 		if in.Check != nil {
-			if ps := domain.ValidateCheckSpec("check", in.Check); len(ps) > 0 {
-				return nil, Invalid("invalid_check", "use a check type and its params, e.g. max_chars:280 or title_max_chars:20 (docs/policy.md lists the types)", "%s: %s", ps[0].Path, ps[0].Message)
+			if err := validateRuleCheck(in.Check); err != nil {
+				return nil, err
 			}
-			r.Check = in.Check
-			if !domain.Contains(r.Enforcement, "check") {
-				r.Enforcement = append(r.Enforcement, "check")
-			}
+			setRuleCheck(&r, in.Check, true)
 		}
 		if err := checkDuplicate(p, &r); err != nil {
 			return nil, err
@@ -327,10 +328,55 @@ func ruleResult(res *MutationResult, p *domain.Policy, id string) *RuleResult {
 	return out
 }
 
-// UpdateRule changes a rule's text, kind, scope or why.
+func validateRuleCheck(check map[string]any) error {
+	if ps := domain.ValidateCheckSpec("check", check); len(ps) > 0 {
+		return Invalid("invalid_check", "use a check type and its params, e.g. max_chars:280 or title_max_chars:20 (docs/policy.md lists the types)", "%s: %s", ps[0].Path, ps[0].Message)
+	}
+	return nil
+}
+
+// setRuleCheck keeps the rule's kind and approval gate while changing its
+// program check. A no_topic rule also keeps judge review with a check.
+func setRuleCheck(r *domain.Rule, check map[string]any, explicit bool) {
+	r.Check = check
+	r.CheckExplicit = check != nil && explicit
+	r.Enforcement = filter(r.Enforcement, func(v string) bool { return v != "check" && v != "judge" })
+	if check != nil {
+		r.Enforcement = append(r.Enforcement, "check")
+	}
+	if (check == nil && r.Kind() != "approve") || (check != nil && r.Kind() == "no_topic") {
+		r.Enforcement = append(r.Enforcement, "judge")
+	}
+}
+
+// inferredRuleCheck matches the check that ApplyKind would derive from text.
+func inferredRuleCheck(kind, text string) map[string]any {
+	typ, params := domain.InferCheck(kind, text)
+	if typ == "" || kind == "approve" {
+		return nil
+	}
+	check := map[string]any{"type": typ}
+	for k, v := range params {
+		check[k] = v
+	}
+	return check
+}
+
+func sameRuleCheck(a, b map[string]any) bool {
+	aJSON, _ := json.Marshal(a)
+	bJSON, _ := json.Marshal(b)
+	return string(aJSON) == string(bJSON)
+}
+
+// UpdateRule changes a rule's text, kind, scope, why or program check.
 func (s *Service) UpdateRule(in RuleInput, dryRun bool) (*RuleResult, error) {
-	if in.Scope == nil && in.Text == nil && in.Kind == nil && in.Why == nil && in.ExceptionOf == nil {
-		return nil, Invalid("nothing_to_update", "pass --text, --kind, --scope, --why or --exception-of", "no change given")
+	if in.Scope == nil && in.Text == nil && in.Kind == nil && in.Why == nil && in.ExceptionOf == nil && !in.CheckSet {
+		return nil, Invalid("nothing_to_update", "pass --text, --kind, --scope, --why, --check or --exception-of", "no change given")
+	}
+	if in.CheckSet && in.Check != nil {
+		if err := validateRuleCheck(in.Check); err != nil {
+			return nil, err
+		}
 	}
 	if in.Scope != nil {
 		scope := domain.CanonicalScope(*in.Scope)
@@ -360,14 +406,18 @@ func (s *Service) UpdateRule(in RuleInput, dryRun bool) (*RuleResult, error) {
 		}
 		if in.Text != nil || in.Kind != nil {
 			keepCheck := r.Check
+			wasManual := keepCheck != nil && (r.CheckExplicit || !sameRuleCheck(keepCheck, inferredRuleCheck(r.Kind(), r.Statement)))
 			if err := r.ApplyKind(kind, text); err != nil {
 				return nil, Invalid("invalid_kind", "use must, should, avoid, no_topic or approve", "%s", err.Error())
 			}
-			if r.Check == nil && keepCheck != nil && in.Text == nil && kind != "approve" {
-				// A kind change keeps a check the pack wrote by hand.
-				r.Check = keepCheck
-				r.Enforcement = append(r.Enforcement, "check")
+			if r.Check == nil && keepCheck != nil && ((in.Text == nil && kind != "approve") || (in.Text != nil && wasManual)) {
+				// A text edit removes an inferred check when the new text no
+				// longer describes it, but keeps a check supplied by hand.
+				setRuleCheck(r, keepCheck, wasManual)
 			}
+		}
+		if in.CheckSet {
+			setRuleCheck(r, in.Check, true)
 		}
 		if in.Why != nil {
 			r.Why = strings.TrimSpace(*in.Why)

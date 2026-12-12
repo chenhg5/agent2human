@@ -51,6 +51,7 @@ func (r *Rule) ApplyKind(kind, text string) error {
 	}
 	r.Statement = strings.TrimSpace(text)
 	r.Check = nil
+	r.CheckExplicit = false
 	switch kind {
 	case "approve":
 		r.Strength, r.Category, r.Enforcement = "must", "approval", []string{"guide", "approval"}

@@ -48,7 +48,7 @@ Rules written through this API are enforced by `guide` and `judge` (the check mo
 }
 ```
 
-`auto_check` is true when a2h checks the rule by program. `can_turn_off` is true for every rule. `affects` is the number of people the scope covers.
+`auto_check` is true when a2h checks the rule by program. When true, `check` contains its current spec (for example `{"type":"max_chars","value":280}` or `{"type":"forbid_terms","terms":["guarantee"]}`); it is omitted when no check exists. A rule editor can prefill the check from this field and send it back in PATCH. `can_turn_off` is true for every rule. `affects` is the number of people the scope covers.
 
 **PersonRef**: `{"id": "c_zhang", "name": "Zhang Wei", "has_avatar": true}`.
 
@@ -58,12 +58,12 @@ Rules written through this API are enforced by `guide` and `judge` (the check mo
 |---|---|---|
 | `GET /api/rules?scope=` | | `[RuleView]` |
 | `POST /api/rules` | `{scope, text, kind, why?, exception_of?, check?}` | `{rule: RuleView, policy_version, dry_run?}` |
-| `PATCH /api/rules/{id}` | any of `{scope, text, kind, why}` | `{rule: RuleView, policy_version, dry_run?}` |
+| `PATCH /api/rules/{id}` | any of `{scope, text, kind, why, check}`; `check: {type, value}` sets a program check, `check: null` removes it | `{rule: RuleView, changes, maybe_conflicts, policy_version, dry_run?}` |
 | `DELETE /api/rules/{id}` | | `{removed: "r_0007", turned_off_for: ["c_li"], policy_version, dry_run?}` |
 
 Every change is validated like `a2h policy apply`. A rule whose text, after trimming and folding case and spaces, equals another rule's in the same scope is `409 duplicate_rule`. Deleting a rule also removes it from every `disable_rules` list (`turned_off_for`).
 
-CLI: `a2h rule add --scope tag:key_account --text "..." --kind should [--why "..."]`, `a2h rule update --id r_0007 [--text|--kind|--scope|--why]`, `a2h rule remove --id r_0007`.
+CLI: `a2h rule add --scope tag:key_account --text "..." --kind should [--why "..."]`, `a2h rule update --id r_0007 [--text|--kind|--scope|--why|--check type:value|--check none]`, `a2h rule remove --id r_0007`. PATCH omitting `check` leaves it unchanged when text is not edited. A text edit re-derives an inferred check, but keeps a hand-set check if the new text implies no check; `check: null` removes the program check without turning off the rule or requiring `?confirm=1`. An explicit `check` wins over check inference from `text`. Use `?dry_run=1` to preview the diff. Rule ids stay the same, and `changes` lists `check` when it changes.
 
 ## Layer settings (knobs)
 
@@ -197,7 +197,7 @@ CLI: `a2h brief get --to c_zhang --plain`.
 
 ## Message log
 
-Every write through this API is recorded as made on the web: policy versions carry `via: "web"`, and approvals decided here `decided_via: "web"`. `GET /api/policy/versions?since=7d&limit=50` lists policy versions, newest first, as `[{id, created_at, snapshot_hash, source, via, said, consent, action, rule_id, rule_text, scope, pack_id}]` (`consent` is the warning the user agreed to when a change needed `?confirm=1`; `action`, `rule_id`, `rule_text`, `scope` and `pack_id` say what the change did, as in `a2h policy history`). `GET /api/digest?since=7d` returns the same look back as `a2h digest --format json` (without `link`), for To do; each risky change carries `scope_name`, `pack_name` and a one-line `summary`. Approval views carry `decided_via` and `said`; the setup session carries `confirmed_at`, `confirmed_via` and `confirmed_said`. This is a trail, not proof.
+Every write through this API is recorded as made on the web: policy versions carry `via: "web"`, and approvals decided here `decided_via: "web"`. `GET /api/policy/versions?since=7d&limit=50` lists policy versions, newest first, as `[{id, created_at, snapshot_hash, source, changes, via, said, consent, action, rule_id, rule_text, scope, pack_id}]` (`changes` is the structured diff, including a `check` field for rule check edits; `consent` is the warning the user agreed to when a change needed `?confirm=1`; `action`, `rule_id`, `rule_text`, `scope` and `pack_id` say what the change did, as in `a2h policy history`). `GET /api/digest?since=7d` returns the same look back as `a2h digest --format json` (without `link`), for To do; each risky change carries `scope_name`, `pack_name` and a one-line `summary`. Approval views carry `decided_via` and `said`; the setup session carries `confirmed_at`, `confirmed_via`, and `confirmed_said`. This is a trail, not proof.
 
 Message formats (docs/policy.md): `GET /api/formats` and `GET /api/formats/{id}` (`used_by` lists the layers that pick it); `POST /api/formats` with a format `{id, name, description, slots, look, example}`; `PATCH /api/formats/{id}` with `name`, `description` and/or `format` (the whole definition); `POST /api/formats/{id}/copy` with `{to, name}`; `DELETE /api/formats/{id}` (while layers pick it: `400 confirmation_required` with `used_by`; add `?confirm=1`). `POST /api/formats/{id}/preview` with `{platform: lark|slack|text, slots}` renders it (without `slots`, its example); for a format not saved yet, also send `format` with its definition (the path id is then ignored), for a live preview while editing. Writes take `?dry_run=1`. A layer picks a format with `PATCH /api/layers/{scope}/knobs` and `{"format": {"template": "<id>"}}`.
 

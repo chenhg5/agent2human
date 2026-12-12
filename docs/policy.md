@@ -295,6 +295,7 @@ The registry decides for known platforms. For any other field, and on unknown pl
 | `strength` | `must`, `should`, `avoid` |
 | `enforcement` | any of `guide` (shown in the brief), `check` (program check), `judge` (a yes/no question a judge answers in draft check; see judge.md), `approval` (needs human approval). Default `[guide]` |
 | `check` | required exactly when `enforcement` has `check`: `{type: ..., params}` (below) |
+| `check_explicit` | optional provenance for a check supplied by a person; a2h writes `true` for explicit CLI or web checks so later text edits can preserve them |
 | `rubric` | free-form mapping for model review (1/3/5 anchors); stored, not used in M0 |
 | `overridable` | kept for older packs: default `false` for `must` (and `must` rules can never be overridable), `true` otherwise. Any rule can be turned off with `disable_rules`; turning off a must, no_topic or approve rule for a person needs the user's confirmation (`rule off --yes`) |
 | `examples` | `{good: [...], bad: [...]}` |
@@ -314,6 +315,8 @@ People write rules with `a2h rule add --scope <scope> --kind <kind> --text "..."
 | `approve` | `must` | `approval` | `guide`, `approval` |
 
 When the text states something a program can check, a2h adds the check and replaces `judge` with `check` (a `no_topic` rule keeps both): a line or character limit ("at most 3 lines", and the Chinese equivalents) gives `max_lines` or `max_chars`, "no emoji" gives `emoji_max: 0`, and words in quotes (straight, curly or corner quotes) in an `avoid`, `no_topic` or negative `must` rule (`Never say "guarantee"`) give `forbid_terms`. Two rules with the same text in the same scope are a conflict (exit 5, `duplicate_rule`).
+
+`a2h rule update --id <rule> --check type:value` sets or replaces a program check without changing the rule id; `--check none` removes it and leaves the rule enabled. HTTP PATCH uses `check: {type, value}` or `check: null`; omitting the field leaves the check alone unless the text is edited. When `--text` and `--check` are both supplied, the explicit check wins, including `none`. A text-only edit re-derives an inferred check from the new words; if those words imply no check, an inferred check disappears but a check supplied by hand stays, even when it happens to equal the check old text would imply. A new inferred check replaces a previous one. Without a program check, ordinary and `no_topic` rules use `judge`; an `approve` rule keeps its approval gate. Removing a check never turns the rule off or requires `--yes`.
 
 ### Tags
 

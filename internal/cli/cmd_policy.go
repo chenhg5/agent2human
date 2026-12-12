@@ -21,7 +21,7 @@ func policyCommands() []*Command {
 				{Name: "limit", Type: FlagInt, Default: 50, Description: "At most this many (0: all)"},
 			},
 			ExitCodes: []int{ExitOK, ExitUsage},
-			Output:    "[{id, created_at, snapshot_hash, source, via, said, consent, action, rule_id, rule_text, scope, pack_id}]",
+			Output:    "[{id, created_at, snapshot_hash, source, changes[], via, said, consent, action, rule_id, rule_text, scope, pack_id}]",
 			Run: func(ctx *Context) (any, error) {
 				return withService(ctx, func(s svc) (any, error) { return s.PolicyHistory(ctx.String("since"), ctx.Int("limit")) })
 			},

@@ -271,12 +271,12 @@ func loadPolicy(ctx context.Context, q querier) (*domain.Policy, error) {
 		return nil, err
 	}
 	err = each(ctx, q, `SELECT id, scope_type, scope_id, category, statement, strength, enforcement_json,
-		COALESCE(check_spec_json, ''), COALESCE(rubric_json, ''), overridable, COALESCE(examples_json, ''), enabled, version, why, when_identity, exception_of
+		COALESCE(check_spec_json, ''), COALESCE(rubric_json, ''), overridable, COALESCE(examples_json, ''), enabled, version, why, when_identity, exception_of, check_explicit
 		FROM rules ORDER BY id`, func(rows *sql.Rows) error {
 		var r domain.Rule
 		var st, sid, enf, chk, rub, ex string
 		var over, enabled bool
-		if err := rows.Scan(&r.ID, &st, &sid, &r.Category, &r.Statement, &r.Strength, &enf, &chk, &rub, &over, &ex, &enabled, &r.Version, &r.Why, &r.When, &r.ExceptionOf); err != nil {
+		if err := rows.Scan(&r.ID, &st, &sid, &r.Category, &r.Statement, &r.Strength, &enf, &chk, &rub, &over, &ex, &enabled, &r.Version, &r.Why, &r.When, &r.ExceptionOf, &r.CheckExplicit); err != nil {
 			return err
 		}
 		r.Scope = st
@@ -331,7 +331,7 @@ func (s *Store) SavePolicy(ctx context.Context, p *domain.Policy, rec port.Polic
 			return nil, err
 		}
 		id, _ := res.LastInsertId()
-		pv = &domain.PolicyVersion{Seq: id, ID: domain.PolicyVersionID(id), CreatedAt: now, SnapshotHash: rec.Hash, Source: rec.Source, Via: rec.Via, Said: rec.Said, Consent: rec.Consent, Decision: rec.Decision}
+		pv = &domain.PolicyVersion{Seq: id, ID: domain.PolicyVersionID(id), CreatedAt: now, SnapshotHash: rec.Hash, Source: rec.Source, Changes: raw, Via: rec.Via, Said: rec.Said, Consent: rec.Consent, Decision: rec.Decision}
 		if ev := rec.Event; ev != nil {
 			res, err := tx.ExecContext(ctx, `INSERT INTO merge_events(kind, contact_ids_json, identities_json, snapshot_json, actor, created_at, policy_version_id)
 				VALUES (?, ?, ?, ?, ?, ?, ?)`, ev.Kind, jsonList(ev.ContactIDs), jsonStr(nonNil(ev.Identities)), string(ev.Snapshot), ev.Actor, now, id)
@@ -509,9 +509,9 @@ func writePolicy(ctx context.Context, tx *sql.Tx, p *domain.Policy) error {
 			version = 1
 		}
 		if err := exec(`INSERT INTO rules(id, scope_type, scope_id, category, statement, strength, enforcement_json,
-			check_spec_json, rubric_json, overridable, examples_json, enabled, version, why, when_identity, exception_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			check_spec_json, rubric_json, overridable, examples_json, enabled, version, why, when_identity, exception_of, check_explicit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.ID, storedScopeType(r.ScopeType()), r.ScopeID(), r.Category, r.Statement, r.Strength, jsonList(r.Enforcement),
-			chk, rub, r.IsOverridable(), ex, r.IsEnabled(), version, r.Why, r.When, r.ExceptionOf); err != nil {
+			chk, rub, r.IsOverridable(), ex, r.IsEnabled(), version, r.Why, r.When, r.ExceptionOf, r.CheckExplicit); err != nil {
 			return fmt.Errorf("rule %s: %w", r.ID, err)
 		}
 	}
@@ -560,8 +560,9 @@ func putContact(ctx context.Context, tx *sql.Tx, c domain.Contact) error {
 // LatestPolicyVersion returns the newest policy version, or nil if none.
 func (s *Store) LatestPolicyVersion(ctx context.Context) (*domain.PolicyVersion, error) {
 	var pv domain.PolicyVersion
+	var changes string
 	err := s.DB.QueryRowContext(ctx, `SELECT `+versionColumns+` FROM policy_versions ORDER BY id DESC LIMIT 1`).
-		Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &pv.Via, &pv.Said, &pv.Consent, &pv.Action, &pv.RuleID, &pv.RuleText, &pv.Scope, &pv.PackID)
+		Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &changes, &pv.Via, &pv.Said, &pv.Consent, &pv.Action, &pv.RuleID, &pv.RuleText, &pv.Scope, &pv.PackID)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -569,6 +570,7 @@ func (s *Store) LatestPolicyVersion(ctx context.Context) (*domain.PolicyVersion,
 		return nil, err
 	}
 	pv.ID = domain.PolicyVersionID(pv.Seq)
+	pv.Changes = json.RawMessage(changes)
 	return &pv, nil
 }
 
@@ -579,8 +581,9 @@ func (s *Store) GetPolicyVersion(ctx context.Context, id string) (*domain.Policy
 		return nil, nil
 	}
 	var pv domain.PolicyVersion
+	var changes string
 	err := s.DB.QueryRowContext(ctx, `SELECT `+versionColumns+` FROM policy_versions WHERE id = ?`, seq).
-		Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &pv.Via, &pv.Said, &pv.Consent, &pv.Action, &pv.RuleID, &pv.RuleText, &pv.Scope, &pv.PackID)
+		Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &changes, &pv.Via, &pv.Said, &pv.Consent, &pv.Action, &pv.RuleID, &pv.RuleText, &pv.Scope, &pv.PackID)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -588,6 +591,7 @@ func (s *Store) GetPolicyVersion(ctx context.Context, id string) (*domain.Policy
 		return nil, err
 	}
 	pv.ID = domain.PolicyVersionID(pv.Seq)
+	pv.Changes = json.RawMessage(changes)
 	return &pv, nil
 }
 
@@ -650,7 +654,7 @@ func storedScopeType(t string) string {
 	return t
 }
 
-const versionColumns = `id, created_at, snapshot_hash, source, via, said, consent, action, rule_id, rule_text, scope, pack_id`
+const versionColumns = `id, created_at, snapshot_hash, source, changes_json, via, said, consent, action, rule_id, rule_text, scope, pack_id`
 
 // ListPolicyVersions returns the policy versions made at or after since
 // (RFC 3339; "" for all), newest first, at most limit (0: all).
@@ -664,10 +668,12 @@ func (s *Store) ListPolicyVersions(ctx context.Context, since string, limit int)
 	out := []domain.PolicyVersion{}
 	err := each(ctx, s.DB, q, func(rows *sql.Rows) error {
 		var pv domain.PolicyVersion
-		if err := rows.Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &pv.Via, &pv.Said, &pv.Consent, &pv.Action, &pv.RuleID, &pv.RuleText, &pv.Scope, &pv.PackID); err != nil {
+		var changes string
+		if err := rows.Scan(&pv.Seq, &pv.CreatedAt, &pv.SnapshotHash, &pv.Source, &changes, &pv.Via, &pv.Said, &pv.Consent, &pv.Action, &pv.RuleID, &pv.RuleText, &pv.Scope, &pv.PackID); err != nil {
 			return err
 		}
 		pv.ID = domain.PolicyVersionID(pv.Seq)
+		pv.Changes = json.RawMessage(changes)
 		out = append(out, pv)
 		return nil
 	}, args...)

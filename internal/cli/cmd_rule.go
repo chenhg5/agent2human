@@ -16,7 +16,7 @@ func ruleEditCommands() []*Command {
 	read := []int{ExitOK, ExitUsage, ExitNotFound}
 	scopeHelp := "Where it hangs: global (anywhere), audience:dm|group|public, platform:<any name>, role:<id>, tag:<name>, group:<id> or contact:<id>"
 	kindHelp := "must, should (better to), avoid (try not to), no_topic (never bring up) or approve (the user checks it first)"
-	ruleOut := "{rule: {id, scope, source, text, kind, why, when, exception_of, excepted_by[], auto_check, can_turn_off, affects}, warning, maybe_conflicts[{rule_id, text, reason}], changes[], policy_version}"
+	ruleOut := "{rule: {id, scope, source, text, kind, why, when, exception_of, excepted_by[], auto_check, check?, can_turn_off, affects}, warning, maybe_conflicts[{rule_id, text, reason}], changes[], policy_version}"
 	forFlag := Flag{Name: "for", Type: FlagString, Description: "Contact id (same as --scope contact:<id>)"}
 	layerFlag := Flag{Name: "scope", Type: FlagString, Description: "Layer: role:<id>, tag:<name>, group:<id> or contact:<id>"}
 	exceptionFlags := []Flag{
@@ -67,23 +67,39 @@ func ruleEditCommands() []*Command {
 			},
 		},
 		{
-			Name: "rule update", Summary: "Change a rule's text, kind, scope or why",
+			Name: "rule update", Summary: "Change a rule's text, kind, scope, why or program check",
 			Examples: []Example{
 				{`a2h rule update --id r_0007 --kind must`, ""},
-				{`a2h rule update --id r_0007 --scope tag:key_account --dry-run`, "see who it would cover"},
+				{`a2h rule update --id r_0007 --check max_chars:280 --dry-run`, "preview a program check"},
+				{`a2h rule update --id r_0007 --check none`, "give the rule to the judge"},
 			},
 			Flags: []Flag{idFlag("Rule"),
 				{Name: "scope", Type: FlagString, Description: scopeHelp},
 				{Name: "text", Type: FlagString, Description: "New text"},
 				{Name: "kind", Type: FlagString, Enum: domain.RuleKinds, Description: kindHelp},
 				{Name: "why", Type: FlagString, Description: "New reason (\"\" clears)"},
+				{Name: "check", Type: FlagString, Description: "Set type:value (e.g. max_chars:280, forbid_terms:a|b), or none to remove the check"},
 				exceptionFlags[0], exceptionFlags[1],
 			},
 			Mutates: true, ExitCodes: write, Output: ruleOut,
 			Run: func(ctx *Context) (any, error) {
+				var chk map[string]any
+				if ctx.Set("check") {
+					v := strings.TrimSpace(ctx.String("check"))
+					if v == "" {
+						return nil, usageError("invalid_check", "pass a check such as max_chars:280, or --check none", "check cannot be empty")
+					}
+					if v != "none" {
+						var err error
+						chk, err = parseCheckFlag(v)
+						if err != nil {
+							return nil, err
+						}
+					}
+				}
 				return withService(ctx, func(s svc) (any, error) {
 					res, err := s.UpdateRule(app.RuleInput{ID: ctx.String("id"), Scope: ctx.Optional("scope"), Text: ctx.Optional("text"), Kind: ctx.Optional("kind"), Why: ctx.Optional("why"),
-						ExceptionOf: ctx.Optional("exception-of"), Confirm: ctx.Bool("yes")}, ctx.DryRun)
+						ExceptionOf: ctx.Optional("exception-of"), Confirm: ctx.Bool("yes"), Check: chk, CheckSet: ctx.Set("check")}, ctx.DryRun)
 					return dryRunResult(ctx, res, err, func() []app.Change { return res.Changes })
 				})
 			},

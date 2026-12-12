@@ -88,7 +88,7 @@ func TestBackupRoundTrip(t *testing.T) {
 		t.Fatalf("entries: %s", got)
 	}
 	m := b.Manifest
-	if m.SchemaVersion != 23 || m.Avatars != 1 || m.Counts["contacts"] != 3 || m.Counts["voice_corrections"] != 1 || m.Counts["voice_examples"] != 2 || m.Counts["messages"] != 1 || m.Counts["checks"] != 1 {
+	if m.SchemaVersion != 24 || m.Avatars != 1 || m.Counts["contacts"] != 3 || m.Counts["voice_corrections"] != 1 || m.Counts["voice_examples"] != 2 || m.Counts["messages"] != 1 || m.Counts["checks"] != 1 {
 		t.Fatalf("manifest: %+v", m)
 	}
 	assertError(t, run(t, home, "backup", "create", "--output", out), ExitConflict, "file_exists")
@@ -243,7 +243,7 @@ func TestRestoreRefusesAndUpgrades(t *testing.T) {
 	ok(t, fresh, &v, "version")
 	var contacts []map[string]any
 	ok(t, fresh, &contacts, "contact", "list")
-	if !res.Migrated || v.SchemaVersion != 23 || len(contacts) != 2 {
+	if !res.Migrated || v.SchemaVersion != 24 || len(contacts) != 2 {
 		t.Fatalf("old backup: %+v schema %d, %d contacts", res, v.SchemaVersion, len(contacts))
 	}
 	names := []string{}

@@ -184,11 +184,14 @@ type Rule struct {
 	Strength    string         `yaml:"strength" json:"strength"`
 	Enforcement []string       `yaml:"enforcement" json:"enforcement"`
 	Check       map[string]any `yaml:"check,omitempty" json:"check,omitempty"`
-	Rubric      map[string]any `yaml:"rubric,omitempty" json:"rubric,omitempty"`
-	Overridable *bool          `yaml:"overridable" json:"overridable"`
-	Examples    *Examples      `yaml:"examples,omitempty" json:"examples,omitempty"`
-	Enabled     *bool          `yaml:"enabled" json:"enabled"`
-	Version     int            `yaml:"-" json:"version,omitempty"` // bumped by apply on every change
+	// CheckExplicit preserves a check supplied by a person across text edits
+	// that no longer imply a check. Older packs without this flag still work.
+	CheckExplicit bool           `yaml:"check_explicit,omitempty" json:"check_explicit,omitempty"`
+	Rubric        map[string]any `yaml:"rubric,omitempty" json:"rubric,omitempty"`
+	Overridable   *bool          `yaml:"overridable" json:"overridable"`
+	Examples      *Examples      `yaml:"examples,omitempty" json:"examples,omitempty"`
+	Enabled       *bool          `yaml:"enabled" json:"enabled"`
+	Version       int            `yaml:"-" json:"version,omitempty"` // bumped by apply on every change
 	// Why is the reason the user gave for the rule (optional).
 	Why string `yaml:"why,omitempty" json:"why,omitempty"`
 	// When limits the rule to some messages: "as_user" applies it only to
@@ -785,6 +788,9 @@ func (p *Policy) Validate() []Problem {
 			}
 		}
 		hasCheck := Contains(r.Enforcement, "check")
+		if r.CheckExplicit && r.Check == nil {
+			add(path+".check_explicit", "requires a check spec")
+		}
 		switch {
 		case hasCheck && r.Check == nil:
 			add(path+".check", "enforcement includes check, so a check spec is required")

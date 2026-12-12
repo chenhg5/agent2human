@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -13,6 +14,8 @@ type PolicyVersion struct {
 	CreatedAt    string `json:"created_at"`
 	SnapshotHash string `json:"snapshot_hash"`
 	Source       string `json:"source"`
+	// Changes is the structured policy diff recorded with this version.
+	Changes json.RawMessage `json:"changes,omitempty"`
 	// Via is where the change was made: cli, web or chat ("" before v0.8).
 	Via string `json:"via,omitempty"`
 	// Said is the user's own words when they agreed in a conversation.

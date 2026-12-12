@@ -81,12 +81,20 @@ func registerEditRoutes(mux *http.ServeMux, svc *app.Service) {
 		var in struct {
 			Scope, Text, Kind *string
 			Why               *string
-			ExceptionOf       *string `json:"exception_of"`
+			ExceptionOf       *string         `json:"exception_of"`
+			Check             json.RawMessage `json:"check"`
 		}
-		if !readJSON(w, r, &in, "Send a JSON object with any of scope, text, kind, why and exception_of.") {
+		if !readJSON(w, r, &in, "Send a JSON object with any of scope, text, kind, why, check and exception_of.") {
 			return
 		}
-		v, err := svc.UpdateRule(app.RuleInput{ID: r.PathValue("id"), Scope: in.Scope, Text: in.Text, Kind: in.Kind, Why: in.Why, ExceptionOf: in.ExceptionOf, Confirm: flag(r, "confirm")}, dryRun(r))
+		var check map[string]any
+		if len(in.Check) > 0 {
+			if err := json.Unmarshal(in.Check, &check); err != nil {
+				problem(w, r, http.StatusBadRequest, "invalid_request", "Could not read the request.", "Send check as an object or null.")
+				return
+			}
+		}
+		v, err := svc.UpdateRule(app.RuleInput{ID: r.PathValue("id"), Scope: in.Scope, Text: in.Text, Kind: in.Kind, Why: in.Why, ExceptionOf: in.ExceptionOf, Confirm: flag(r, "confirm"), Check: check, CheckSet: len(in.Check) > 0}, dryRun(r))
 		respond(w, r, v, err)
 	})
 	mux.HandleFunc("DELETE /api/rules/{id}", func(w http.ResponseWriter, r *http.Request) {

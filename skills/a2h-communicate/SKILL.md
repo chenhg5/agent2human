@@ -201,6 +201,7 @@ a2h rule add --scope platform:xiaohongshu --kind must --text "Title at most 20 c
 - Do not invent a platform's limits. If you do not know them, ask your human ("Is there a length or title limit
   on Mastodon for your account?") and write down only what they say; a2h presets none.
 - Check what is there before adding: `a2h rule list --scope platform:<name>`.
+- To change an existing rule's program check without changing its id, use `a2h rule update --id <rule> --check max_chars:280 --dry-run`, then apply it. Use `--check none` when your human wants the program check removed; the rule remains on. Ordinary and `no_topic` rules return to judge review, while `approve` rules keep the approval gate. Do not remove and re-add the rule for this edit.
 
 ## Ghostwriting (writing as your human)
 

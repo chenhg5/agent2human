@@ -14,6 +14,7 @@ import (
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/llm"
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/typesafe"
 	"github.com/chenhg5/agent2human/internal/app"
+	"github.com/chenhg5/agent2human/internal/domain"
 )
 
 // Every v0.5 write needs the session cookie and the UI's Origin.
@@ -89,6 +90,60 @@ type ruleOut struct {
 		Source                     struct{ Layer, ID, Name string }
 	}
 	DryRun bool `json:"dry_run"`
+}
+
+func TestRuleUpdateCheckAPI(t *testing.T) {
+	entry, base, _ := startTestServer(t)
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	call := func(method, path, body string, status int) string {
+		t.Helper()
+		_, got := do(t, c, method, base+path, base, "", body, status)
+		return got
+	}
+	var out struct {
+		Rule struct {
+			ID        string
+			AutoCheck bool `json:"auto_check"`
+			Check     map[string]any
+		}
+		Changes []app.Change
+		DryRun  bool `json:"dry_run"`
+	}
+	json.Unmarshal([]byte(call("POST", "/api/rules", `{"scope":"global","text":"Keep it concise","kind":"must"}`, 200)), &out)
+	path := "/api/rules/" + out.Rule.ID
+	json.Unmarshal([]byte(call("PATCH", path+"?dry_run=1", `{"check":{"type":"max_chars","value":280}}`, 200)), &out)
+	if !out.DryRun || !out.Rule.AutoCheck {
+		t.Fatalf("dry run: %+v", out)
+	}
+	json.Unmarshal([]byte(call("PATCH", path, `{"check":{"type":"max_chars","value":280}}`, 200)), &out)
+	if !out.Rule.AutoCheck || out.Rule.Check["type"] != "max_chars" || out.Rule.Check["value"] != float64(280) || len(out.Changes) != 1 || !domain.Contains(out.Changes[0].Fields, "check") {
+		t.Fatalf("set check: %+v", out)
+	}
+	// Omitted check preserves the explicit check when text has no inference.
+	json.Unmarshal([]byte(call("PATCH", path, `{"text":"Keep it clear"}`, 200)), &out)
+	if !out.Rule.AutoCheck {
+		t.Fatalf("omitted check: %+v", out)
+	}
+	json.Unmarshal([]byte(call("PATCH", path, `{"text":"At most 3 lines","check":{"type":"question_max","value":2}}`, 200)), &out)
+	if !out.Rule.AutoCheck {
+		t.Fatalf("text and explicit check: %+v", out)
+	}
+	if b := call("PATCH", path, `{"check":{"type":"unknown"}}`, 400); !strings.Contains(b, "invalid_check") {
+		t.Fatalf("invalid check: %s", b)
+	}
+	removed := call("PATCH", path, `{"check":null}`, 200)
+	json.Unmarshal([]byte(removed), &out)
+	if out.Rule.AutoCheck || len(out.Changes) != 1 || !domain.Contains(out.Changes[0].Fields, "check") {
+		t.Fatalf("remove check without confirm: %+v", out)
+	}
+	var gone struct {
+		Rule struct{ Check map[string]any }
+	}
+	json.Unmarshal([]byte(removed), &gone)
+	if gone.Rule.Check != nil {
+		t.Fatalf("removed check still in rule view: %+v", gone.Rule.Check)
+	}
 }
 
 func TestRulesTagsAndPersonRules(t *testing.T) {
