@@ -115,6 +115,27 @@ func TestPairAndForward(t *testing.T) {
 	if code, _, err := run(t, local, client, "ui", "ensure", "--open", "--page", "setup"); code != 2 || !strings.Contains(err, "remote_ui_on_server") {
 		t.Fatalf("ui ensure --open denial %d %s", code, err)
 	}
+	code, out, err = run(t, local, client, "message", "log", "add", "--to", "c_alex", "--method", "cli", "--status", "sent", "--text", "Please review the outline")
+	if code != 0 || !strings.Contains(out, `"memory_prompt"`) {
+		t.Fatalf("remote log %d %s %s", code, out, err)
+	}
+	var logged struct{ Message struct{ ID string } }
+	if e := json.Unmarshal([]byte(out), &logged); e != nil {
+		t.Fatal(e)
+	}
+	items := filepath.Join(local, "items.json")
+	if e := os.WriteFile(items, []byte(`{"source":"`+logged.Message.ID+`","items":[{"kind":"interest","text":"Likes concise outlines"}]}`), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if code, out, err = run(t, local, client, "memory", "propose", "--contact", "c_alex", "--file", items); code != 0 || !strings.Contains(out, `"proposed"`) {
+		t.Fatalf("remote propose %d %s %s", code, out, err)
+	}
+	if code, out, err = run(t, local, client, "message", "outcome", "set", "--id", logged.Message.ID, "--expects-reply"); code != 0 || !strings.Contains(out, `"expects_reply": true`) {
+		t.Fatalf("remote outcome %d %s %s", code, out, err)
+	}
+	if code, out, err = run(t, local, client, "brief", "get", "--to", "c_alex"); code != 0 || !strings.Contains(out, `"relationship"`) {
+		t.Fatalf("remote relationship brief %d %s %s", code, out, err)
+	}
 	if e := srv.RevokeToken(context.Background(), "laptop"); e != nil {
 		t.Fatal(e)
 	}

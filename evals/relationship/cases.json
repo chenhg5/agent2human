@@ -1,0 +1,232 @@
+[
+  {
+    "id": "zh-office-1",
+    "group": "zh-office",
+    "lang": "zh",
+    "out": "李工，我明天下午把联调说明发你。你能确认测试窗口吗？",
+    "in": "可以，测试窗口定在周四下午两点。",
+    "expect": {
+      "memories": [
+        {
+          "kind": "promise",
+          "owes": "me",
+          "due": true
+        },
+        {
+          "kind": "awaiting",
+          "owes": "them",
+          "due": false
+        }
+      ],
+      "expects_reply": true,
+      "result": "answered",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "zh-office-2",
+    "group": "zh-office",
+    "lang": "zh",
+    "out": "王经理，方案的两个选项在文档里，你方便选一个吗？",
+    "in": "以后方案都先给我两个选项；这次选第二个，风险更小。",
+    "expect": {
+      "memories": [
+        {
+          "kind": "preference",
+          "owes": "",
+          "due": false
+        }
+      ],
+      "expects_reply": true,
+      "result": "answered",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "zh-office-3",
+    "group": "zh-office",
+    "lang": "zh",
+    "out": "赵同事，资料收到了，谢谢。",
+    "in": "不客气！",
+    "expect": {
+      "memories": [],
+      "expects_reply": false,
+      "result": "answered",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "en-customer-1",
+    "group": "en-customer",
+    "lang": "en",
+    "out": "Hi Dana, I will send the migration checklist by Friday. Could you confirm the review owner?",
+    "in": "Thanks. I can review it, Friday works, and I prefer checklists over slide decks.",
+    "expect": {
+      "memories": [
+        {
+          "kind": "promise",
+          "owes": "me",
+          "due": true
+        },
+        {
+          "kind": "preference",
+          "owes": "",
+          "due": false
+        }
+      ],
+      "expects_reply": true,
+      "result": "agreed",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "en-customer-2",
+    "group": "en-customer",
+    "lang": "en",
+    "out": "Would a short demo next Tuesday help your team evaluate the API?",
+    "in": "A demo would help, but Tuesday is unavailable. Please suggest another day.",
+    "expect": {
+      "memories": [
+        {
+          "kind": "need",
+          "owes": "",
+          "due": false
+        }
+      ],
+      "expects_reply": true,
+      "result": "partial",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "en-customer-3",
+    "group": "en-customer",
+    "lang": "en",
+    "out": "Here is the requested public documentation link. No action needed.",
+    "in": "Received, thank you.",
+    "expect": {
+      "memories": [],
+      "expects_reply": false,
+      "result": "answered",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "ja-keigo-1",
+    "group": "ja-keigo",
+    "lang": "en",
+    "out": "佐藤様、金曜日までに議事録をお送りします。ご確認いただけますでしょうか。",
+    "in": "承知いたしました。届きましたら確認いたします。",
+    "expect": {
+      "memories": [
+        {
+          "kind": "promise",
+          "owes": "me",
+          "due": true
+        },
+        {
+          "kind": "awaiting",
+          "owes": "them",
+          "due": false
+        }
+      ],
+      "expects_reply": true,
+      "result": "agreed",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "ja-keigo-2",
+    "group": "ja-keigo",
+    "lang": "en",
+    "out": "来週の打ち合わせは午前と午後のどちらがよろしいでしょうか。",
+    "in": "午後ですと助かります。今後も午後にしていただけますと幸いです。",
+    "expect": {
+      "memories": [
+        {
+          "kind": "preference",
+          "owes": "",
+          "due": false
+        }
+      ],
+      "expects_reply": true,
+      "result": "answered",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "ja-keigo-3",
+    "group": "ja-keigo",
+    "lang": "en",
+    "out": "ご丁寧なご案内をありがとうございました。",
+    "in": "こちらこそ、引き続きよろしくお願いいたします。",
+    "expect": {
+      "memories": [],
+      "expects_reply": false,
+      "result": "answered",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "family-1",
+    "group": "family-friends",
+    "lang": "zh",
+    "out": "小林，周六我带相册去你家。你想几点见？",
+    "in": "太好了！下午三点吧。",
+    "expect": {
+      "memories": [
+        {
+          "kind": "promise",
+          "owes": "me",
+          "due": true
+        },
+        {
+          "kind": "date",
+          "owes": "",
+          "due": true
+        }
+      ],
+      "expects_reply": true,
+      "result": "answered",
+      "tone": "warmer"
+    }
+  },
+  {
+    "id": "family-2",
+    "group": "family-friends",
+    "lang": "zh",
+    "out": "阿杰，下次散步还去河边吗？",
+    "in": "不了，我最近更喜欢公园那条路。",
+    "expect": {
+      "memories": [
+        {
+          "kind": "preference",
+          "owes": "",
+          "due": false
+        }
+      ],
+      "expects_reply": true,
+      "result": "declined",
+      "tone": "same"
+    }
+  },
+  {
+    "id": "family-3",
+    "group": "family-friends",
+    "lang": "zh",
+    "out": "外婆，今天拍的花我放到相册了。",
+    "in": "看到了，真漂亮！我一直很喜欢这种花。",
+    "expect": {
+      "memories": [
+        {
+          "kind": "interest",
+          "owes": "",
+          "due": false
+        }
+      ],
+      "expects_reply": false,
+      "result": "answered",
+      "tone": "warmer"
+    }
+  }
+]

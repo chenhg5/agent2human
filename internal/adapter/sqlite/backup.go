@@ -49,6 +49,7 @@ var countTables = []struct{ name, table string }{
 	{"contacts", "contacts"}, {"groups", "groups"}, {"rules", "rules"}, {"formats", "formats"},
 	{"voice_examples", "style_examples"}, {"voice_corrections", "voice_corrections"},
 	{"messages", "message_log"}, {"checks", "checks"}, {"approvals", "approvals"}, {"policy_versions", "policy_versions"},
+	{"memories", "memories"}, {"memory_kinds", "memory_kinds"}, {"outcomes", "outcomes"},
 }
 
 // Counts returns how many records of each kind the store holds (a kind

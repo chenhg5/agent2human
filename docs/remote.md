@@ -75,7 +75,11 @@ The server accepts these exact command names. `--file`, `--text-file` and `--ava
 | `group` | `account remove`, `account set`, `add`, `get`, `list`, `member add`, `member remove`, `remove`, `update` |
 | `judge` | `clear`, `eval`, `show`, `test` |
 | `knob` | `set` |
+| `memory` | `add`, `confirm`, `dismiss`, `done`, `list`, `propose`, `remove`, `update` |
+| `memory kind` | `add`, `list`, `remove`, `update` |
+| `message inbound-text` | show or set incoming text retention |
 | `message log` | `add`, `get`, `list`, `prune` |
+| `message outcome` | `list`, `set` |
 | `pack` | `add`, `attach`, `detach`, `list`, `remove`, `show`, `update` |
 | `platform` | `list` |
 | `policy` | `apply`, `export`, `history`, `validate` |

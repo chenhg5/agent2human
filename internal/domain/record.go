@@ -93,7 +93,7 @@ func ParseSeq(prefix, id string) (int64, bool) {
 // Message log enums.
 var (
 	MessageMethods  = []string{"cli", "api", "computer_use", "human", "other"}
-	MessageStatuses = []string{"sent", "failed", "cancelled", "scheduled"}
+	MessageStatuses = []string{"sent", "failed", "cancelled", "scheduled", "received"}
 	MessageFlags    = []string{"text_changed_after_check", "unchecked", "approval_missing"}
 )
 
@@ -107,7 +107,9 @@ type MessageRecord struct {
 	// this message.
 	IdentityOverride *IdentityOverride `json:"identity_override,omitempty"`
 	Seq              int64             `json:"-"`
-	ID               string            `json:"id"` // ml_0001
+	ID               string            `json:"id"`             // ml_0001
+	Direction        string            `json:"direction"`      // out | in
+	From             string            `json:"from,omitempty"` // sender for incoming records
 	CreatedAt        string            `json:"created_at"`
 	Actor            string            `json:"actor,omitempty"`
 	To               []string          `json:"to"`
@@ -197,15 +199,17 @@ func (m *MessageRecord) SetFlags(ck *CheckRecord) {
 const Ghostwritten = "ghostwritten"
 
 type MessageFilter struct {
-	To       string // contact id
-	Platform string
-	Status   string
-	Flag     string // one of MessageFlags
-	Identity string // agent (also records without one) | as_user | as_user_direct | ghostwritten (either)
-	Since    string // RFC 3339; created_at >= Since
-	Before   string // RFC 3339; created_at < Before
-	Text     string // case-insensitive substring of the message text; entries kept with --no-text never match
-	Limit    int
+	To        string // contact id
+	From      string // sender contact id for incoming records
+	Direction string // out | in; empty means both
+	Platform  string
+	Status    string
+	Flag      string // one of MessageFlags
+	Identity  string // agent (also records without one) | as_user | as_user_direct | ghostwritten (either)
+	Since     string // RFC 3339; created_at >= Since
+	Before    string // RFC 3339; created_at < Before
+	Text      string // case-insensitive substring of the message text; entries kept with --no-text never match
+	Limit     int
 }
 
 // NormalizeText is the form of a message text that is hashed: line endings

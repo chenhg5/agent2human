@@ -26,6 +26,9 @@ func (s *Service) saveCheck(c *domain.CheckRecord) error {
 type MessageInput struct {
 	Layout      string
 	Identity    string
+	Direction   string
+	From        string
+	Summary     string
 	Actor       string
 	To          []string
 	Platform    string
@@ -47,10 +50,12 @@ type MessageInput struct {
 
 // MessageResult is the outcome of LogMessage.
 type MessageResult struct {
-	Message  *domain.MessageRecord `json:"message"`
-	Flags    []string              `json:"flags"`
-	Warnings []string              `json:"warnings"`
-	DryRun   bool                  `json:"dry_run,omitempty"`
+	Message       *domain.MessageRecord `json:"message"`
+	Flags         []string              `json:"flags"`
+	Warnings      []string              `json:"warnings"`
+	MemoryPrompt  string                `json:"memory_prompt"`
+	OutcomePrompt string                `json:"outcome_prompt,omitempty"`
+	DryRun        bool                  `json:"dry_run,omitempty"`
 }
 
 // LogMessage records a message the agent sent (or tried to) by its own
@@ -58,11 +63,23 @@ type MessageResult struct {
 // differs from the checked text, when there was no check, and when a
 // required approval is missing.
 func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, error) {
+	if in.Direction == "" {
+		in.Direction = "out"
+	}
+	if in.Direction != "out" && in.Direction != "in" {
+		return nil, Invalid("invalid_direction", "use --direction out or in", "unknown message direction")
+	}
+	if in.Direction == "in" {
+		return s.logInbound(in, dryRun)
+	}
 	if !domain.Contains(domain.MessageMethods, in.Method) {
 		return nil, Invalid("invalid_method", "use --method "+strings.Join(domain.MessageMethods, "|"), "unknown method %q", in.Method)
 	}
 	if !domain.Contains(domain.MessageStatuses, in.Status) {
 		return nil, Invalid("invalid_status", "use --status "+strings.Join(domain.MessageStatuses, "|"), "unknown status %q", in.Status)
+	}
+	if in.Status == "received" || in.From != "" || in.Summary != "" {
+		return nil, Invalid("invalid_outbound_flags", "use --direction in for received messages and --direction out for sent messages", "incoming-only fields were given for an outgoing message")
 	}
 	if len(in.To) == 0 {
 		return nil, Invalid("missing_recipient", "pass --to <contact id>[,<contact id>]", "message log add needs --to")
@@ -76,7 +93,7 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 	if in.Identity != "" && !domain.Contains(domain.IdentityModes, in.Identity) {
 		return nil, Invalid("invalid_identity", "use --identity agent or as_user (ghostwritten in the user's voice)", "unknown message identity")
 	}
-	m := &domain.MessageRecord{Layout: in.Layout, Identity: in.Identity, Actor: in.Actor, To: in.To, Platform: domain.CanonicalPlatform(in.Platform), Channel: in.Channel,
+	m := &domain.MessageRecord{Direction: "out", Layout: in.Layout, Identity: in.Identity, Actor: in.Actor, To: in.To, Platform: domain.CanonicalPlatform(in.Platform), Channel: in.Channel,
 		TextSHA256: domain.TextHash(in.Text), ApprovedBy: strings.TrimSpace(in.ApprovedBy), ApprovedAt: in.ApprovedAt, Method: in.Method, Status: in.Status,
 		Error: in.Error, ExternalRef: in.ExternalRef, InReplyTo: in.InReplyTo, Notes: in.Notes}
 	if !in.NoText {
@@ -209,7 +226,12 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 	if warnings == nil {
 		warnings = []string{}
 	}
-	res := &MessageResult{Message: m, Flags: m.Flags(), Warnings: warnings, DryRun: dryRun}
+	kinds, err := st.ListMemoryKinds(ctx)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	res := &MessageResult{Message: m, Flags: m.Flags(), Warnings: warnings, DryRun: dryRun,
+		MemoryPrompt: relationshipMemoryPrompt(policyLang(p), "out", in.Text, kinds, "")}
 	if res.Flags == nil {
 		res.Flags = []string{}
 	}
@@ -219,6 +241,7 @@ func (s *Service) LogMessage(in MessageInput, dryRun bool) (*MessageResult, erro
 	if err := st.AddMessage(ctx, m); err != nil {
 		return nil, Internal(err, "")
 	}
+	res.MemoryPrompt = relationshipMemoryPrompt(policyLang(p), "out", in.Text, kinds, m.ID)
 	return res, nil
 }
 

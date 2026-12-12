@@ -105,6 +105,20 @@ type Store interface {
 	// PruneMessages deletes entries created before `before` (RFC 3339) and
 	// the unreferenced checks from before then; it returns how many entries.
 	PruneMessages(ctx context.Context, before string) (int, error)
+	ListMemoryKinds(ctx context.Context) ([]domain.MemoryKind, error)
+	GetMemoryKind(ctx context.Context, name string) (*domain.MemoryKind, error)
+	SaveMemoryKind(ctx context.Context, kind domain.MemoryKind) error
+	DeleteMemoryKind(ctx context.Context, name string) (bool, error)
+	AddMemory(ctx context.Context, m *domain.Memory) error
+	SaveMemory(ctx context.Context, m *domain.Memory) error
+	GetMemory(ctx context.Context, id string) (*domain.Memory, error)
+	ListMemories(ctx context.Context, f domain.MemoryFilter) ([]domain.Memory, error)
+	DeleteMemory(ctx context.Context, id string) (bool, error)
+	GetOutcome(ctx context.Context, messageID string) (*domain.Outcome, error)
+	SaveOutcome(ctx context.Context, o *domain.Outcome) error
+	ListOutcomes(ctx context.Context) ([]domain.Outcome, error)
+	RelationshipSetting(ctx context.Context, key string) (string, error)
+	SetRelationshipSetting(ctx context.Context, key, value string) error
 	// SaveBriefSnapshot keeps a resolved brief (JSON) under its etag; saving
 	// an etag that exists changes nothing.
 	SaveBriefSnapshot(ctx context.Context, etag string, brief []byte) error

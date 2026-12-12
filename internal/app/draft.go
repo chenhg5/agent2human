@@ -43,8 +43,9 @@ type DraftReport struct {
 	// AckOnly is a hint that the text is a bare acknowledgement ("好的张总",
 	// "Thanks!"): no new information, date, number or promise. It does not
 	// change the verdict.
-	AckOnly  bool     `json:"ack_only"`
-	Warnings []string `json:"warnings,omitempty"`
+	AckOnly           bool     `json:"ack_only"`
+	Warnings          []string `json:"warnings,omitempty"`
+	RelationshipHints []string `json:"relationship_hints,omitempty"`
 	// BriefEtag is the etag of the brief the draft was checked against.
 	// With --brief <etag> of an older brief, BriefChanges lists what is
 	// different now (or, when the old brief is unknown, Brief is the
@@ -289,6 +290,17 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	hard := check.Verdict(results)
 	r := &DraftReport{Audience: b.Audience, Verdict: hard, Checks: results, Gate: b.Gate, Text: mask(text), PolicyVersion: b.PolicyVersion, JudgedBy: "none", IdentityOverride: override}
+	for _, rel := range b.Relationship {
+		for _, m := range rel.OwesThem {
+			overdue := m.DueAt != "" && recordTime(m.DueAt).Before(time.Now().UTC())
+			if m.DueAt == "" {
+				overdue = time.Since(recordTime(m.CreatedAt)) > outcomeThreshold(rel.MedianReplySeconds)
+			}
+			if overdue {
+				r.RelationshipHints = append(r.RelationshipHints, i18n.T(lang, "relationship.follow_up", m.Text))
+			}
+		}
+	}
 	r.Gate.Reasons = append([]resolve.GateReason{}, b.Gate.Reasons...)
 	for _, res := range results {
 		if res.Type != "ghostwrite_risk" || res.Pass {

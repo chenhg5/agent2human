@@ -30,6 +30,7 @@ func commandTable(a *App) []*Command {
 	cmds = append(cmds, voiceCommands()...)
 	cmds = append(cmds, formatCommands()...)
 	cmds = append(cmds, messageCommands()...)
+	cmds = append(cmds, relationshipCommands()...)
 	cmds = append(cmds, briefCommands()...)
 	cmds = append(cmds, draftCommands()...)
 	cmds = append(cmds, judgeCommands()...)

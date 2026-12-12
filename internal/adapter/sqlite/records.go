@@ -126,6 +126,9 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 	if m.CreatedAt == "" {
 		m.CreatedAt = now()
 	}
+	if m.Direction == "" {
+		m.Direction = "out"
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -146,10 +149,10 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 	}
 	res, err := tx.ExecContext(ctx, `INSERT INTO message_log(created_at, actor, to_json, platform, account_json, scenario, channel, text, text_sha256,
 		check_id, verdict, policy_version, approval, approved_by, approved_at, method, status, error, external_ref, in_reply_to, notes,
-		text_changed_after_check, unchecked, approval_missing, layout, identity, approval_id, identity_override) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		text_changed_after_check, unchecked, approval_missing, layout, identity, approval_id, identity_override, direction, from_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.CreatedAt, m.Actor, jsonList(m.To), m.Platform, account, m.Scenario, m.Channel, text, m.TextSHA256,
 		check, m.Verdict, m.PolicyVersion, m.Approval, m.ApprovedBy, m.ApprovedAt, m.Method, m.Status, m.Error, m.ExternalRef, m.InReplyTo, m.Notes,
-		m.TextChangedAfterCheck, m.Unchecked, m.ApprovalMissing, m.Layout, m.Identity, approval, overrideColumn(m.IdentityOverride))
+		m.TextChangedAfterCheck, m.Unchecked, m.ApprovalMissing, m.Layout, m.Identity, approval, overrideColumn(m.IdentityOverride), m.Direction, m.From)
 	if err != nil {
 		return err
 	}
@@ -165,7 +168,7 @@ func (s *Store) AddMessage(ctx context.Context, m *domain.MessageRecord) error {
 
 const messageColumns = `m.id, m.created_at, m.actor, m.to_json, m.platform, COALESCE(m.account_json, ''), m.scenario, m.channel, m.text, m.text_sha256,
 	COALESCE(m.check_id, 0), m.verdict, m.policy_version, m.approval, m.approved_by, m.approved_at, m.method, m.status, m.error, m.external_ref,
-	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing, m.layout, m.identity, COALESCE(m.approval_id, 0), m.identity_override`
+	m.in_reply_to, m.notes, m.text_changed_after_check, m.unchecked, m.approval_missing, m.layout, m.identity, COALESCE(m.approval_id, 0), m.identity_override, m.direction, m.from_id`
 
 func scanMessage(rows interface{ Scan(...any) error }) (domain.MessageRecord, error) {
 	var m domain.MessageRecord
@@ -174,7 +177,7 @@ func scanMessage(rows interface{ Scan(...any) error }) (domain.MessageRecord, er
 	var check, approval int64
 	err := rows.Scan(&m.Seq, &m.CreatedAt, &m.Actor, &to, &m.Platform, &account, &m.Scenario, &m.Channel, &text, &m.TextSHA256,
 		&check, &m.Verdict, &m.PolicyVersion, &m.Approval, &m.ApprovedBy, &m.ApprovedAt, &m.Method, &m.Status, &m.Error, &m.ExternalRef,
-		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing, &m.Layout, &m.Identity, &approval, &override)
+		&m.InReplyTo, &m.Notes, &m.TextChangedAfterCheck, &m.Unchecked, &m.ApprovalMissing, &m.Layout, &m.Identity, &approval, &override, &m.Direction, &m.From)
 	if err != nil {
 		return m, err
 	}
@@ -222,6 +225,14 @@ func (s *Store) ListMessages(ctx context.Context, f domain.MessageFilter) ([]dom
 	if f.To != "" {
 		where = append(where, `EXISTS (SELECT 1 FROM message_to t WHERE t.message_id = m.id AND t.contact_id = ?)`)
 		args = append(args, f.To)
+	}
+	if f.Direction != "" {
+		where = append(where, "m.direction = ?")
+		args = append(args, f.Direction)
+	}
+	if f.From != "" {
+		where = append(where, "m.from_id = ?")
+		args = append(args, f.From)
 	}
 	for col, v := range map[string]string{"m.platform": f.Platform, "m.status": f.Status} {
 		if v != "" {

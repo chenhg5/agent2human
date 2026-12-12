@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/port"
@@ -115,6 +116,11 @@ func (s *Service) BriefFor(to []string, scenario, channel string, id *IdentityRe
 	}
 	b, err := resolve.Resolve(p, in)
 	if err == nil {
+		b.Relationship, err = relationshipData(st, to, time.Now().UTC())
+		if err != nil {
+			return nil, err
+		}
+		b.BriefEtag = resolve.Etag(b)
 		if _, err := id.override(b); err != nil {
 			return nil, err
 		}

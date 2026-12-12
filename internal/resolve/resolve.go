@@ -83,6 +83,7 @@ type Brief struct {
 	Disclosure    Disclosure      `json:"disclosure"`
 	Disabled      []Disabled      `json:"disabled"`
 	Warnings      []string        `json:"warnings"`
+	Relationship  []Relationship  `json:"relationship,omitempty"`
 	// BriefEtag identifies what this brief says (not when it was made):
 	// equal for equal content, so an agent can keep it and ask whether it
 	// changed (brief get --if-none-match, draft check --brief).

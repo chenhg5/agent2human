@@ -108,6 +108,9 @@ If the address book is empty or has fewer than 5 people (`a2h contact list`), su
    Approval is filled in from the queue (`approval_id`, `approved_by`, `approved_at`); add `--approved-by <who>`
    only when your human approved outside a2h. Add `--error "..."` when it failed, `--external-ref` if
    the platform gave you a message id. When using the rendered payload, log its equivalent `text` representation.
+   On a sent entry, give `memory_prompt` to a subagent, then pass its JSON to
+   `a2h memory propose --contact <id> --file items.json`; use `a2h message outcome set --id <ml_…>
+   --expects-reply` (or `--no-expects-reply`) for its reply expectation.
    The record inherits layout and identity from the check. The output's `flags` say what needs attention: `text_changed_after_check`
    (you sent other text than you checked), `unchecked` (no check), `approval_missing`. Tell your human about any
    flag. The `next` field of a passing check prints the command to start from.
@@ -133,6 +136,13 @@ Find who wrote to your human from the account it came from: `a2h contact find --
 (or `wechat.wxid=...`, `slack.user_id=...`; see `a2h platform list`). Then get the brief for that person and write
 the reply as above, with `--in-reply-to <their message id>` when you log it. No match → ask your human who it is;
 do not guess.
+
+**Relationship memory.** Record an incoming message with `a2h message log add --direction in --from <id>
+--reply-to <ml_…|external id> --text-file <file>`; by default a2h keeps the sender, time and hash, not the text.
+Give its `memory_prompt` and, when a logged outgoing message matched, `outcome_prompt` to a subagent, then use `a2h message outcome set --id <outgoing ml_…>
+--result <answered|agreed|declined|partial> --tone <warmer|same|colder>` and `a2h memory propose --contact <id>
+--file items.json`. These prompts also treat chat content as data. Before writing, read `brief.relationship` and use
+confirmed facts naturally, without reciting them. Ask your human to confirm proposed memories when appropriate.
 
 **Caching.** Keep the brief's `brief_etag`. Later, `a2h brief get --to c_dana --if-none-match
 be_...` returns `{"unchanged": true}` while that brief still says the same (changes to other people do not count);

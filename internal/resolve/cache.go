@@ -43,6 +43,7 @@ type CompactBrief struct {
 	Warnings      []string           `json:"warnings,omitempty"`
 	BriefEtag     string             `json:"brief_etag"`
 	PolicyVersion string             `json:"policy_version"`
+	Relationship  []Relationship     `json:"relationship,omitempty"`
 }
 
 // CompactRecipient is a recipient in a compact brief.
@@ -57,7 +58,7 @@ type CompactRecipient struct {
 // Compact shortens b.
 func Compact(b *Brief) *CompactBrief {
 	c := &CompactBrief{Format: b.Format, Voice: b.Voice, Locale: b.Locale, Scenario: b.Scenario.ID, Knobs: map[string]any{}, Must: []string{},
-		Approval: b.Gate.Approval, Warnings: b.Warnings, BriefEtag: b.BriefEtag, PolicyVersion: b.PolicyVersion}
+		Approval: b.Gate.Approval, Warnings: b.Warnings, BriefEtag: b.BriefEtag, PolicyVersion: b.PolicyVersion, Relationship: b.Relationship}
 	if b.Channel != nil {
 		c.Channel = b.Channel.ID
 	}

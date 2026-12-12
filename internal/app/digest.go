@@ -40,11 +40,25 @@ type Digest struct {
 	// RiskyChanges are policy versions in the window that needed the
 	// user's confirmation.
 	RiskyChanges []DigestChange `json:"risky_changes"`
+	Due          struct {
+		Items             []DigestDue     `json:"items"`
+		UnansweredInbound []DigestMessage `json:"unanswered_inbound"`
+		NoReply           []string        `json:"no_reply"`
+	} `json:"due"`
 	// Link is a sign-in link that opens To do (a2h ui ensure); the CLI fills
 	// it in when it can start the workbench.
 	Link string `json:"link,omitempty"`
 	// Text is the digest as a few lines to send the user, problems first.
 	Text string `json:"text"`
+}
+
+type DigestDue struct {
+	ID        string `json:"id"`
+	ContactID string `json:"contact_id"`
+	Text      string `json:"text"`
+	Owes      string `json:"owes"`
+	DueAt     string `json:"due_at,omitempty"`
+	Overdue   bool   `json:"overdue"`
 }
 
 // DigestMessage is one sent message with a problem.
@@ -108,6 +122,7 @@ func (s *Service) Digest(since string) (*Digest, error) {
 	d := &Digest{Since: from, Until: time.Now().UTC().Format(time.RFC3339), Lang: policyLang(p), RiskyChanges: []DigestChange{}, IdentityOverrides: []DigestOverride{}}
 	d.Problems.Messages = []DigestMessage{}
 	d.Approvals.Pending, d.Approvals.Decided = []DigestApproval{}, []DigestApproval{}
+	d.Due.Items, d.Due.UnansweredInbound, d.Due.NoReply = []DigestDue{}, []DigestMessage{}, []string{}
 
 	msgs, err := s.ListMessages(domain.MessageFilter{Since: from})
 	if err != nil {
@@ -146,6 +161,73 @@ func (s *Service) Digest(since string) (*Digest, error) {
 	}
 	defer st.Close()
 	ctx := context.Background()
+	mems, err := st.ListMemories(ctx, domain.MemoryFilter{Status: "confirmed"})
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	all, err := st.ListMessages(ctx, domain.MessageFilter{})
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	now := time.Now().UTC()
+	contactIDs := []string{}
+	seenContacts := map[string]bool{}
+	for _, m := range mems {
+		if !seenContacts[m.ContactID] {
+			seenContacts[m.ContactID] = true
+			contactIDs = append(contactIDs, m.ContactID)
+		}
+	}
+	rels, err := relationshipData(st, contactIDs, now)
+	if err != nil {
+		return nil, err
+	}
+	medians := map[string]*int64{}
+	for _, r := range rels {
+		medians[r.ContactID] = r.MedianReplySeconds
+	}
+	replied := map[string]bool{}
+	for _, m := range all {
+		if m.Direction == "out" && m.InReplyTo != "" {
+			replied[m.InReplyTo] = true
+		}
+	}
+	for _, m := range all {
+		if m.Direction == "in" && !replied[m.ID] && (m.ExternalRef == "" || !replied[m.ExternalRef]) && len(d.Due.UnansweredInbound) < 20 {
+			d.Due.UnansweredInbound = append(d.Due.UnansweredInbound, DigestMessage{ID: m.ID, At: m.CreatedAt, To: []string{m.From}, Flags: []string{}})
+		}
+	}
+	for _, m := range mems {
+		if len(d.Due.Items) >= 20 {
+			break
+		}
+		if m.Owes != "me" && m.Owes != "them" {
+			continue
+		}
+		due := recordTime(m.DueAt)
+		if m.Owes == "me" && (due.IsZero() || due.After(now.Add(7*24*time.Hour))) {
+			continue
+		}
+		if m.Owes == "them" {
+			if due.IsZero() {
+				if now.Sub(recordTime(m.CreatedAt)) <= outcomeThreshold(medians[m.ContactID]) {
+					continue
+				}
+			} else if due.After(now) {
+				continue
+			}
+		}
+		d.Due.Items = append(d.Due.Items, DigestDue{ID: m.ID, ContactID: m.ContactID, Text: m.Text, Owes: m.Owes, DueAt: m.DueAt, Overdue: due.IsZero() || due.Before(now)})
+	}
+	outs, err := s.ListOutcomes("")
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range outs {
+		if o.Result == "no_reply" && len(d.Due.NoReply) < 20 {
+			d.Due.NoReply = append(d.Due.NoReply, o.MessageID)
+		}
+	}
 	aps, err := st.ListApprovals(ctx, "")
 	if err != nil {
 		return nil, Internal(err, "")
@@ -202,6 +284,15 @@ func (d *Digest) render(link string) string {
 	}
 	if n := len(d.Approvals.Pending); n > 0 {
 		lines = append(lines, t("digest.pending", n))
+	}
+	if n := len(d.Due.Items); n > 0 {
+		lines = append(lines, t("digest.due", n))
+	}
+	if n := len(d.Due.UnansweredInbound); n > 0 {
+		lines = append(lines, t("digest.unanswered_inbound", n))
+	}
+	if n := len(d.Due.NoReply); n > 0 {
+		lines = append(lines, t("digest.no_reply", n))
 	}
 	for _, o := range d.IdentityOverrides {
 		lines = append(lines, o.Summary)
