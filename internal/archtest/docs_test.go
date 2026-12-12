@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// Documentation is monolingual: English files contain no CJK characters,
-// and Chinese files (*.zh-CN.md) contain no English sentences outside code,
-// commands, links and product names.
+// Documentation is monolingual apart from the README language switchers and
+// translated READMEs. Chinese files (*.zh-CN.md) contain no English sentences
+// outside code, commands, links and product names.
 
 func isCJK(r rune) bool {
 	return r >= 0x3400 && r <= 0x9FFF || r >= 0x3000 && r <= 0x303F || r >= 0xFF00 && r <= 0xFFEF ||
@@ -30,6 +30,8 @@ func docFiles(t *testing.T) (english, chinese []string) {
 		switch {
 		case strings.HasSuffix(f, ".zh-CN.md"):
 			chinese = append(chinese, rel)
+		case rel == "README.zh-TW.md" || rel == "README.ja.md" || rel == "README.es.md" || rel == "README.pt-BR.md":
+			// Translations are checked for links and structure separately.
 		case rel == "AGENTS.md":
 			// Developer notes; they quote Chinese test data on purpose.
 		case rel == "CHANGELOG.md":
@@ -57,6 +59,9 @@ func TestEnglishDocsHaveNoCJK(t *testing.T) {
 	english, _ := docFiles(t)
 	for _, f := range english {
 		for i, line := range strings.Split(read(t, f), "\n") {
+			if f == "README.md" && i == 0 && strings.Contains(line, "[简体中文](README.zh-CN.md)") {
+				continue // the language switcher intentionally names other languages
+			}
 			for _, r := range line {
 				if isCJK(r) {
 					t.Errorf("%s:%d contains CJK %q: %s", f, i+1, r, line)
@@ -142,6 +147,96 @@ func TestChineseDocsHaveNoEnglishSentences(t *testing.T) {
 			for _, m := range sentRE.FindAllString(prose, -1) {
 				if !allowedRE.MatchString(m) {
 					t.Errorf("%s: English sentence in Chinese doc: %q (line: %s)", f, m, strings.TrimSpace(line))
+				}
+			}
+		}
+	}
+}
+
+func TestReadmeTranslations(t *testing.T) {
+	languages := []struct{ file, label string }{
+		{"README.md", "English"},
+		{"README.zh-CN.md", "简体中文"},
+		{"README.zh-TW.md", "繁體中文"},
+		{"README.ja.md", "日本語"},
+		{"README.es.md", "Español"},
+		{"README.pt-BR.md", "Português (BR)"},
+	}
+	englishBlocks := fenceRE.FindAllString(read(t, "README.md"), -1)
+	markdownLinks := regexp.MustCompile(`!?\[[^]]*\]\(([^)]+)\)`)
+	htmlLinks := regexp.MustCompile(`(?:href|src)="([^"]+)"`)
+	images := regexp.MustCompile(`!\[[^]]*\]\(([^)]+)\)`)
+	englishImages := images.FindAllStringSubmatch(read(t, "README.md"), -1)
+	commandRows := func(body string) []string {
+		var commands []string
+		for _, line := range strings.Split(body, "\n") {
+			if strings.HasPrefix(line, "| `a2h") {
+				command, _, _ := strings.Cut(line[2:], " | ")
+				commands = append(commands, command)
+			}
+		}
+		return commands
+	}
+	englishCommands := commandRows(read(t, "README.md"))
+	for i, language := range languages {
+		body := read(t, language.file)
+		first, _, _ := strings.Cut(body, "\n")
+		var switcher []string
+		for j, item := range languages {
+			if i == j {
+				switcher = append(switcher, item.label)
+			} else {
+				switcher = append(switcher, "["+item.label+"]("+item.file+")")
+			}
+		}
+		if first != strings.Join(switcher, " · ") {
+			t.Errorf("%s: language switcher differs", language.file)
+		}
+		if i >= 2 {
+			for _, prefix := range []string{"\n## ", "\n### "} {
+				if strings.Count(body, prefix) != strings.Count(read(t, "README.md"), prefix) {
+					t.Errorf("%s: heading structure differs from English", language.file)
+				}
+			}
+			commands := commandRows(body)
+			if len(commands) != len(englishCommands) {
+				t.Errorf("%s: command table length differs from English", language.file)
+			} else {
+				for j := range commands {
+					if commands[j] != englishCommands[j] {
+						t.Errorf("%s: command table row %d differs from English", language.file, j+1)
+					}
+				}
+			}
+			blocks := fenceRE.FindAllString(body, -1)
+			if len(blocks) != len(englishBlocks) {
+				t.Errorf("%s: got %d code blocks, want %d", language.file, len(blocks), len(englishBlocks))
+			} else {
+				for j := range blocks {
+					if blocks[j] != englishBlocks[j] {
+						t.Errorf("%s: code block %d differs from English", language.file, j+1)
+					}
+				}
+			}
+			gotImages := images.FindAllStringSubmatch(body, -1)
+			if len(gotImages) != len(englishImages) {
+				t.Errorf("%s: screenshot count differs from English", language.file)
+			} else {
+				for j := range gotImages {
+					if gotImages[j][1] != englishImages[j][1] {
+						t.Errorf("%s: screenshot %d differs from English", language.file, j+1)
+					}
+				}
+			}
+		}
+		for _, pattern := range []*regexp.Regexp{markdownLinks, htmlLinks} {
+			for _, match := range pattern.FindAllStringSubmatch(body, -1) {
+				path, _, _ := strings.Cut(match[1], "#")
+				if path == "" || strings.HasPrefix(path, "https://") || strings.HasPrefix(path, "http://") {
+					continue
+				}
+				if _, err := os.Stat(filepath.Join("../..", path)); err != nil {
+					t.Errorf("%s: link %q does not resolve: %v", language.file, match[1], err)
 				}
 			}
 		}

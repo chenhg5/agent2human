@@ -1,3 +1,5 @@
+[English](README.md) · 简体中文 · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md)
+
 <h1 align="center">agent2human</h1>
 <p align="center"><b>让你的 Agent 按规矩跟真人沟通。</b></p>
 <p align="center">
@@ -6,11 +8,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26 or later"></a>
 </p>
-<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="INSTALL.zh-CN.md">安装指南</a></p>
+<p align="center"><a href="INSTALL.zh-CN.md">安装指南</a></p>
 
-Claude Code 和 Codex 都能替你起草消息。一群 Agent 一起干活，一个找错人，一个把同一件事问了三遍，另一个跟客户说「周四一定交」。老板收到长篇汇报，客户收到随手写的消息，内部排期或 token 还可能被发出去。通讯录、个人偏好和可执行的规则，靠一段提示词很难管住。
+Claude Code 和 Codex 都能替你起草消息。一群 Agent 一起干活，一个选错收件人，一个把同一件事问了三遍，另一个给客户起草了「周四一定交」。通讯录、个人偏好和可执行的规则，靠一段提示词很难管住。
 
-**a2h 是一个本地 CLI，数据存在一个 SQLite 文件里。** 你可以配置通用原则、关系角色、消息格式、通讯录和每个人的偏好。Agent 写之前用 `a2h brief get` 查「对这个人该怎么说」，写完用 `a2h draft check` 按同一份策略逐条检查。
+**a2h 是基于 SQLite 的 CLI，可在本地使用，也可连接加密的远程中心机器。** 你可以配置沟通规矩、关系角色、消息格式、通讯录和个人偏好。Agent 写之前用 `a2h brief get` 查「对这个人该怎么说」，写完用 `a2h draft check` 按同一份策略逐条检查。a2h 从不发送消息。
 
 ![a2h 工作台：张总的资料和沟通规矩](docs/images/ui-person-zh.png)
 
@@ -42,7 +44,7 @@ Agent 给张总汇报延期：
 建议将演示改到下周一，您看可以吗？
 ```
 
-**退出码 0 · 能发**（subagent 判断过语气之后；没配判断器时，第一次检查是退出码 21 `unjudged`）。张总的简报依然标有 `approval: required`。Agent 先把稿件交给有权确认的人过目，确认后用自己的方式发出，再用 `a2h message log add` 记一笔。a2h 本身不发送消息。
+**退出码 21 · `unjudged`**：未配置判断器时，程序检查通过，但语气和判断项仍需复核。用 `a2h draft judge` 记录通过的判断结果，或由已配置的判断器回答后，才可能得到 **退出码 0 · `ok`**。张总的简报仍要求审批，Agent 要先用 `a2h approval request` 提交，等本人决定后再用自己的方式发送，最后用 `a2h message log add` 记录。
 
 ## 为什么用 a2h
 
@@ -52,27 +54,29 @@ Agent 给张总汇报延期：
 
 ### 每项检查都能追溯
 
-简报显示规则或风格设置的来源。检查结果给出规则 ID、草稿原文里的证据和修改建议。数值上限按最严格的适用限制合成。纯文本和结构化 JSON 草稿使用同一组检查。
+简报显示规则或风格设置的来源。程序检查涵盖长度、表情、问题数、密钥和敏感信息披露，并给出规则 ID、草稿原文里的证据和修改建议。结构化草稿会先渲染成文字接受内容检查；消息格式和卡片另有专门检查。配置好的判断器可复核语气等判断项，也可由 Agent 通过 `draft judge` 提交回答。
 
 ### 为 Agent 设计的 CLI
 
-遵循 [agent-cli-guide](https://github.com/Johnixr/agent-cli-guide)。用 `schema` 发现命令，标准输出返回数据，错误走 stderr，写操作可用 `--dry-run` 预览。Agent 可以按退出码决定下一步，CLI 全程不交互。
+遵循 [agent-cli-guide](https://github.com/Johnixr/agent-cli-guide)。用 `schema` 发现命令，标准输出在非终端环境返回 JSON，错误走 stderr，写操作可用 `--dry-run` 预览。Agent 可以按退出码决定下一步，CLI 全程不交互。
 
-### 数据保存在本地
+### 全团队共用一份策略
 
-数据库在 `$A2H_HOME/a2h.db`，默认是 `~/.a2h/a2h.db`。CLI 和程序化检查都在本地运行，无需账号、API token 或模型调用。策略包支持 YAML 导入导出。
+本地模式下，SQLite 数据库在 `$A2H_HOME/a2h.db`，默认是 `~/.a2h/a2h.db`。也可以在可信机器上运行 `a2h serve`，让其他 CLI 用 `a2h remote connect` 配对：它们共用中心机器的数据库，请求和响应体加密，目前没有离线缓存。程序检查不需要模型，配置的判断器可能调用模型。策略包可用 YAML 导入导出，`a2h backup create|restore` 可迁移或恢复存储的数据和头像。详见[远程模式](docs/remote.md)和[备份](INSTALL.zh-CN.md#8-备份和换电脑)。
 
 ### 在任何平台上找到人，发完留下记录
 
 a2h 不负责发送，Agent 用自己手上的方式发：接口、命令行、在微信或飞书里用 computer use，或者交给你。`a2h contact reach --to c_zhang --platform wechat` 告诉它该给哪个账号发、什么时候不该打扰。发完用 `a2h message log add` 记下发给了谁、发了什么，检查之后改过文本、没检查就发、缺少审批都会被标记出来。详见[联系人](docs/contacts.zh-CN.md)和[消息记录](docs/records.zh-CN.md)。
 
+`a2h format` 定义结构化消息，并预览飞书或 Slack 卡片；`a2h draft render` 生成检查过的内容，不负责发送。用户可用 `--identity` 临时指定一条消息的署名；`a2h voice correct` 记录用户如何改写消息，让之后的简报反映其习惯。审批队列应交给本人做决定。
+
 ### 中文或英文
 
-`a2h init` 载入中文默认策略，`a2h init --lang en` 载入英文默认策略。检查结果、修改建议和下一步提示都跟随收件人的 locale：中文团队看到的全是中文，英文团队看到的全是英文。locale 本身也是一个策略层：`zh-CN`、`en-US` 各自的称呼方式、说「不」的直接程度等表达习惯都放在这一层，而不是靠翻译。
+`a2h init` 载入中文默认策略，`a2h init --lang en` 载入英文默认策略。检查结果和建议依策略语言（`zh` 或 `en`）显示。新增的 README 译本不会增加 CLI 输出语言。locale 本身也是策略层：`zh-CN`、`en-US` 各自的称呼方式放在这一层，而不靠翻译。
 
 ## 五分钟上手
 
-没有装 Go？可以[下载预编译二进制](INSTALL.zh-CN.md#下载预编译二进制)，也可以运行 `go install github.com/chenhg5/agent2human/cmd/a2h@latest`。
+没有装 Go？可以[下载 v0.12.1 预编译二进制](INSTALL.zh-CN.md#下载预编译二进制)。[安装指南](INSTALL.zh-CN.md)也说明了 Go 安装和更新方式。
 
 需要 Go 1.26 或更新版本、Git 和 Make。下面使用临时数据库和虚构联系人。
 
@@ -102,7 +106,9 @@ JSON
 rc=0
 a2h draft check --to c_zhang --file "$A2H_HOME/before.json" --format json || rc=$?
 test "$rc" -eq 22
-a2h draft check --to c_zhang --file "$A2H_HOME/after.json" --format json
+rc=0
+a2h draft check --to c_zhang --file "$A2H_HOME/after.json" --format json || rc=$?
+test "$rc" -eq 21
 ```
 
 **给 Agent 安装请看 [INSTALL.zh-CN.md](INSTALL.zh-CN.md)。** 里面有两种安装方式、Skill 安装和验证步骤。更多可运行案例见[上手教程](docs/quickstart.zh-CN.md)和[示例](examples/README.zh-CN.md)。
@@ -115,7 +121,7 @@ flowchart LR
     E --> F["a2h brief get"] --> G["Agent 起草"] --> H["a2h draft check"]
 ```
 
-a2h 合成各层策略，生成带来源的简报、对成稿执行的检查项和审批建议。检查有四种结论：
+a2h 合成各层策略，生成带来源的简报、检查项和审批建议。`draft check` 有四种结论；即使是 `ok`，闸门要求审批时也必须先等待本人决定：
 
 | 退出码 | 结论 | Agent 的下一步 |
 | --- | --- | --- |
@@ -133,17 +139,21 @@ a2h 合成各层策略，生成带来源的简报、对成稿执行的检查项�
 | `a2h contact find\|get\|list` | 查找联系人和关系；`find --about` 给出某件事该找谁；`find --account` 查出某个平台账号是谁。联系人和账号管理见 `a2h contact`。 |
 | `a2h group …` · `a2h attribute …` | 项目、团队和群，以及每个成员在里面担任什么；客户等级这类自定义属性。群可以作为收件对象。 |
 | `a2h contact reach` · `a2h platform list` | 在某个平台上怎么找到这个人（账号不打码、免打扰时段）；已知平台及其字段。 |
-| `a2h role\|rule\|format list\|get` | 查询策略目录。 |
+| `a2h rule list\|get\|add\|update` · `a2h format list\|show` | 查看和修改规矩；查看消息格式。 |
 | `a2h brief get` | 按收件人和可选渠道生成简报，并给出要用的消息格式。 |
-| `a2h draft check` | 对草稿执行程序化检查，返回 `check_id`。 |
+| `a2h draft check\|judge\|render` | 检查草稿、记录判断答案，或渲染检查过的消息或卡片。 |
+| `a2h approval request\|wait\|approve\|reject` | 请本人审核通过检查的草稿，并记录决定。 |
+| `a2h voice correct\|suggest` | 记录用户改稿，并据此建议用词。 |
+| `a2h backup create\|restore` | 备份和恢复本地或中心机器的数据；恢复要在中心机器上执行。 |
+| `a2h serve` · `a2h remote token create\|revoke` · `a2h remote connect\|status\|disconnect` | 启动中心机器、配对客户端、管理远程访问。 |
 | `a2h message log add\|list\|get\|prune` | 记录用任何方式发出的消息，并查看记录。 |
 | `a2h schema [command]` · `a2h version` | 发现命令或验证当前 CLI。 |
 
 参数和示例见 [CLI 参考](docs/cli.md)和[策略包格式](docs/policy.md)。
 
-## 本地网页界面
+## 网页工作台
 
-运行 `a2h ui` 打开本地工作台：每个人、每个群按来源列出的规矩和说话方式，发出前试写一条，检查模型设置，以及发过的消息记录。人和规矩都可以在这里修改。使用方式见[网页界面指南](docs/ui.zh-CN.md)。
+本地模式运行 `a2h ui` 打开工作台；远程模式则到中心机器上打开。这里能看到联系人和群、按来源整理的规矩、消息格式、草稿预览、审批、判断器和消息记录，也能修改联系人与规矩。使用方式见[网页界面指南](docs/ui.zh-CN.md)。
 
 ### 界面一览
 
@@ -162,11 +172,6 @@ a2h 合成各层策略，生成带来源的简报、对成稿执行的检查项�
 **消息格式。** 定好内容格子后，直接预览飞书卡片发出去的样子。
 
 ![周报格式及飞书卡片预览](docs/images/ui-format-zh.png)
-
-## 路线图
-
-- **当前可用。** 本地 Go CLI 和 SQLite 策略库、分层简报、程序化草稿检查、平台账号与 `contact reach`、消息记录、组和群、熟悉程度、自定义属性、`contact find --about`、Agent Skill、合成示例和本地网页工作台。
-- **计划中。** 带校准的模型评审，之后增加事项跟踪和人工审批。渠道发送和收回复作为后续可选集成。
 
 ## 免责声明
 

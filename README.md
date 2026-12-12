@@ -1,3 +1,5 @@
+English · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md)
+
 <h1 align="center">agent2human</h1>
 <p align="center"><b>Give your agents rules for talking to real people.</b></p>
 <p align="center">
@@ -6,11 +8,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26 or later"></a>
 </p>
-<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">Chinese</a> · <a href="INSTALL.md">Install</a></p>
+<p align="center"><a href="INSTALL.md">Install</a></p>
 
-Claude Code and Codex can each draft a message. Put several agents on the same team and one messages the wrong person, another asks the same question for the third time, and a third tells a customer “definitely Thursday.” Soon the boss is reading a wall of text and an internal schedule or API token has gone out. A prompt is a poor place to keep a shared address book, personal preferences, and rules you can actually check.
+Claude Code and Codex can each draft a message. Put several agents on the same team and one picks the wrong recipient, another asks the same question for the third time, and a third drafts “definitely Thursday” for a customer. A prompt is a poor place to keep a shared address book, personal preferences, and rules you can actually check.
 
-**a2h is a local CLI backed by a SQLite file.** Store your communication principles, relationship roles, message formats, contact directory, and each person's preferences. Before the agent writes, `a2h brief get` tells it how to approach this person. After it writes, `a2h draft check` checks the draft against the same policy.
+**a2h is a CLI backed by SQLite, used locally or through an encrypted remote hub.** Store communication rules, relationship roles, message formats, contacts, and personal preferences. Before an agent writes, `a2h brief get` tells it how to approach the recipient. Afterward, `a2h draft check` checks the draft against that policy. a2h never sends messages.
 
 ![The a2h workbench showing Dana Chen and her communication rules](docs/images/ui-person-en.png)
 
@@ -42,7 +44,7 @@ We are still confirming whether Thursday is realistic.
 I suggest moving the demo to next Monday. Does that work for you?
 ```
 
-**Exit 0, ok** (after a subagent judged the tone: without a judge the first check is exit 21, `unjudged`). The brief still says `approval: required` for Dana, so the agent shows the draft to the person who can approve it before sending it by its own means, then records it with `a2h message log add`. a2h does not send messages.
+**Exit 21, unjudged** without a configured judge: program checks pass, but tone and judgment still need review. After `a2h draft judge` records passing answers (or a configured judge answers them), it can become **exit 0, ok**. Dana's brief still requires approval, so the agent requests it with `a2h approval request` and waits for the human's decision before sending by its own means and recording the result with `a2h message log add`.
 
 ## Why a2h
 
@@ -52,27 +54,29 @@ Look up Dana or Alex by name or role. A delay update for the CEO can require thr
 
 ### See where every check comes from
 
-The brief gives the source of each rule or style setting. The checker returns rule IDs, evidence from the draft, and suggested changes. Numeric limits take the strictest applicable value. Plain text and structured JSON drafts use the same checks.
+The brief gives the source of each rule or style setting. Program checks cover length, emoji, questions, secrets and disclosure; they return rule IDs, evidence from the draft, and suggested changes. Structured drafts are rendered for content checks; message formats and cards have their own checks too. A configured judge can review tone and other judgment rules, or the agent can supply those answers through `draft judge`.
 
 ### Give agents a CLI they can drive
 
-a2h follows the [agent-cli-guide](https://github.com/Johnixr/agent-cli-guide): discover commands with `schema`, get JSON on stdout and errors on stderr, preview writes with `--dry-run`, and branch on the exit code. The CLI never prompts.
+a2h follows the [agent-cli-guide](https://github.com/Johnixr/agent-cli-guide): discover commands with `schema`, get JSON on stdout when not in a terminal and errors on stderr, preview writes with `--dry-run`, and branch on the exit code. The CLI never prompts.
 
-### Keep policy local
+### Keep one policy for the team
 
-One SQLite database lives at `$A2H_HOME/a2h.db` (default `~/.a2h/a2h.db`). The CLI and deterministic checks run locally with no account, API token, or model call. Use YAML to import and export policy packs.
+In local mode, SQLite lives at `$A2H_HOME/a2h.db` (default `~/.a2h/a2h.db`). Or run `a2h serve` on one trusted machine and pair other CLIs with `a2h remote connect`; they use the hub's database, with encrypted request and response bodies and no offline cache yet. Program checks need no model; a configured judge may call one. Use YAML to import and export policy packs, and `a2h backup create|restore` to move or recover stored data and avatars. See [remote mode](docs/remote.md) and [backups](INSTALL.md#8-backup-and-moving-to-another-computer).
 
 ### Find the person on any platform, keep a record
 
 a2h does not send; your agent sends with whatever it has (an API, a CLI, computer use in WeChat or Lark, or you). `a2h contact reach --to c_jordan --platform wechat` tells it exactly which account to message and when not to. After sending, `a2h message log add` records what went to whom, flagging text that changed after the check, sends without a check and missing approvals. See [contacts](docs/contacts.md) and the [message log](docs/records.md).
 
+`a2h format` defines structured messages and previews Lark/Slack cards; `a2h draft render` produces a checked payload, not a send. A user can request a one-message identity override (`--identity`), and `a2h voice correct` records how the user rewrote a message so later briefs can reflect their habits. Use the approval queue for a human decision.
+
 ### English or Chinese
 
-`a2h init --lang en` loads the English default policy and `a2h init` the Chinese one. Check results, suggestions and next steps follow the recipient's locale, so an English team sees English output throughout. Locale is also a policy layer of its own: how people in `en-US` or `zh-CN` address each other and how directly they say no live there, not in a translation.
+`a2h init --lang en` loads the English default policy and `a2h init` the Chinese one. Check results and suggestions follow the policy language (`en` or `zh`). These README translations do not add CLI output languages. Locale is also a policy layer: how people in `en-US` or `zh-CN` address each other lives there, not in a translation.
 
 ## Quick start
 
-No Go toolchain? [Download a prebuilt binary](INSTALL.md#download-a-prebuilt-binary) instead, or run `go install github.com/chenhg5/agent2human/cmd/a2h@latest`.
+No Go toolchain? [Download the v0.12.1 binary](INSTALL.md#download-a-prebuilt-binary) instead. [INSTALL.md](INSTALL.md) also covers Go installation and updates.
 
 Allow about five minutes. You need Go 1.26+, Git, and Make. This walkthrough uses a scratch database and synthetic contacts.
 
@@ -102,7 +106,9 @@ JSON
 rc=0
 a2h draft check --to c_dana --file "$A2H_HOME/before.json" --format json || rc=$?
 test "$rc" -eq 22
-a2h draft check --to c_dana --file "$A2H_HOME/after.json" --format json
+rc=0
+a2h draft check --to c_dana --file "$A2H_HOME/after.json" --format json || rc=$?
+test "$rc" -eq 21
 ```
 
 **Installing for an agent?** Follow [INSTALL.md](INSTALL.md) for both build options, skill setup, and verification. See the [five-minute walkthrough](docs/quickstart.md) and [examples](examples/README.md) for more sample runs.
@@ -115,7 +121,7 @@ flowchart LR
     E --> F["a2h brief get"] --> G["Agent drafts"] --> H["a2h draft check"]
 ```
 
-The resolver combines the relevant layers into a brief with source information, rendered draft checks, and approval guidance. As part of review, the checker reports one of these results:
+The resolver combines the relevant layers into a brief with sources, checks, and approval guidance. `draft check` reports one of these results; even an `ok` draft must wait for approval when its gate requires it:
 
 | Exit | Verdict | What the agent should do |
 | --- | --- | --- |
@@ -133,17 +139,21 @@ The resolver combines the relevant layers into a brief with source information, 
 | `a2h contact find\|get\|list` | Look up people and their relationships; `find --about` proposes who handles a matter; `find --account` finds who a platform account belongs to. Use `a2h contact` for contact and account management. |
 | `a2h group …` · `a2h attribute …` | Projects, teams and chats with each member's role in them; custom attributes such as a customer tier. A chat can be a recipient. |
 | `a2h contact reach` · `a2h platform list` | How to find a person on a platform (accounts unmasked, quiet hours); the known platforms and their fields. |
-| `a2h role\|rule\|format list\|get` | Inspect the policy catalog. |
+| `a2h rule list\|get\|add\|update` · `a2h format list\|show` | Inspect and edit rules; inspect message formats. |
 | `a2h brief get` | Resolve policy for a recipient and optional channel, with the message format to use. |
-| `a2h draft check` | Run deterministic checks on a draft; returns a `check_id`. |
+| `a2h draft check\|judge\|render` | Check a draft, record judgment answers, or render a checked message/card. |
+| `a2h approval request\|wait\|approve\|reject` | Ask the human to review a passing draft and record the decision. |
+| `a2h voice correct\|suggest` | Record the user's edits and suggest wording based on them. |
+| `a2h backup create\|restore` | Back up and restore the local or hub store; restore runs on the hub itself. |
+| `a2h serve` · `a2h remote token create\|revoke` · `a2h remote connect\|status\|disconnect` | Run the hub, pair clients, and manage remote access. |
 | `a2h message log add\|list\|get\|prune` | Record what was sent by any means, and review it. |
 | `a2h schema [command]` · `a2h version` | Discover commands or verify the installed CLI. |
 
 See the [CLI reference](docs/cli.md) and [policy pack format](docs/policy.md) for flags and examples.
 
-## Local web interface
+## Web workbench
 
-Run `a2h ui` to open the local workbench: each person's and chat's rules by where they come from, how to write to them, trying a message before it goes out, the checking model, and the log of what was sent. People and rules can be edited there. See the [web interface guide](docs/ui.md).
+Run `a2h ui` locally to open the workbench; in remote mode, open it on the hub. It shows people and chats, rules by source, message formats, a draft preview, approvals, the judge, and the message log. People and rules can be edited there. See the [web interface guide](docs/ui.md).
 
 ### What it looks like
 
@@ -162,11 +172,6 @@ Run `a2h ui` to open the local workbench: each person's and chat's rules by wher
 **Message formats.** Define the parts once and preview the result as a Feishu card.
 
 ![A weekly report format with a Feishu card preview](docs/images/ui-format-en.png)
-
-## Roadmap
-
-- **Available today.** Local Go CLI and SQLite policy store, layered briefs, deterministic draft checks, platform accounts and `contact reach`, a message log, groups and chats, familiarity, custom attributes, `contact find --about`, agent skill, synthetic examples, and a local web workbench.
-- **Planned.** Model-based review with calibration, then tracked requests and human approval. Channel sending and reply handling are optional later integrations.
 
 ## Disclaimer
 

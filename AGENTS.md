@@ -90,7 +90,7 @@ These are enforced by `internal/archtest` (it parses every import; `go test ./..
 
 ## Languages
 
-User-facing output (check suggestions, notes, `next`) is rendered by `internal/i18n` in the brief's `knobs.language` (`en` or `zh`). Default packs exist for both (`internal/policy/default.yaml`, `default.en.yaml`; `a2h init --lang`), with examples in `examples/` and `examples/en/`. Docs are monolingual: English files have no CJK, `*.zh-CN.md` files have no English prose (`internal/archtest/docs_test.go`).
+User-facing output (check suggestions, notes, `next`) is rendered by `internal/i18n` in the brief's `knobs.language` (`en` or `zh`). Default packs exist for both (`internal/policy/default.yaml`, `default.en.yaml`; `a2h init --lang`), with examples in `examples/` and `examples/en/`. `README.md` is the source for the README translations. Keep `README.zh-CN.md` fully in sync; update `README.zh-TW.md`, `README.ja.md`, `README.es.md` and `README.pt-BR.md` when English changes. Those four may lag briefly, but must not contradict the English source. Other docs are monolingual: English files have no CJK, `*.zh-CN.md` files have no English prose; the README language switcher is an exception (`internal/archtest/docs_test.go`).
 
 ## Data rules
 
