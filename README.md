@@ -14,6 +14,10 @@ Claude Code and Codex can each draft a message. Put several agents on the same t
 
 ![The a2h workbench showing Dana Chen and her communication rules](docs/images/ui-person-en.png)
 
+
+https://github.com/user-attachments/assets/a4687eec-37d7-402d-8e57-da73b68edb6c
+
+
 ## Install
 
 **Recommended: give this to your agent.** Copy and paste this into Claude Code, Codex, or another agent:
