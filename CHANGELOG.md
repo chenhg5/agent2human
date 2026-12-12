@@ -2,6 +2,46 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## v0.12.0
+
+Released 2026-12-12. One a2h can now serve several machines: remote mode encrypts commands end to end and uses pairing and revocation to control access. A rule's program check can also be changed or removed with `rule update`, without replacing the rule.
+
+**Upgrading.** The database migrates in place to **schema 24** (migration 0024). Policy exports use **format 9** only when a rule has a check set by hand (`check_explicit`); otherwise they still use format 8. a2h v0.11.0 and older cannot read a format-9 file: they report the unknown `check_explicit` field, so update a2h before importing it. Remote mode is off until a machine is paired; local use is unchanged. From v0.8.0 or later, run `a2h self-update`; from v0.7.0 or older, install once more as in INSTALL step 2. Run `a2h skills update` to get the skills that explain remote mode.
+
+### Change a rule's program check
+
+- `a2h rule update --id <rule> --check type:value` sets or replaces a program check using the same types and validation as `rule add`. `--check none` removes it, gives a non-approval rule to the judge and keeps the rule enabled and its id. Neither change needs `--yes`, including on a `must` or `no_topic` rule. An approval rule keeps its approval gate when its check is removed.
+- An explicit `--check` wins when `--text` is also given, including `--check none`. A text-only edit re-derives an inferred check; if the new words imply no check, a check set by hand stays. Policy history records check changes, including `--via` and `--said` when provided. `--dry-run` previews the change; a looser limit still gets the `looser_limit` hint.
+- HTTP `PATCH /api/rules/{id}` accepts `check: {type, value}` to set a check and `check: null` to remove it. Omitting `check` preserves the existing check unless an edited text calls for re-derivation.
+
+### One a2h for several machines (remote mode, phase 1)
+
+- Start the hub with `a2h serve` (loopback HTTP by default; put it behind your HTTPS reverse proxy, or use its optional TLS flags). On the hub, use `a2h remote token create --name <machine> [--url <public-url>]`, `remote token list` and `remote token revoke --name <machine>`. On each client, use `a2h remote connect --pair <code>`, `remote status` and `remote disconnect`. Pairing codes expire after 15 minutes and work once. Revocation takes effect on the next command. Agents and skills keep calling `a2h` as before.
+- The hub executes an explicit allowlist: `approval`, `attribute`, `backup create`, `brief`, `contact`, `disclosure`, `draft`, `format`, `group`, `judge` except `set`, `knob set`, `message log`, `pack`, `platform list`, `policy`, `role`, `rule`, `sensitivity`, `setup`, `style`, `tag`, `voice` and `digest`, with the exact verbs in [docs/remote.md](docs/remote.md). It refuses `serve`, `remote *`, `self-update`, `init`, `backup restore`, `backup list`, `judge set`, `ui *`, `skills *` and anything else outside that list. `remote *`, `version`, `self-update`, `skills *`, `schema` and `help` stay local on a client; `ui *` points to the web page on the hub.
+- Client `--file`, `--text-file` and `--avatar` inputs are uploaded inside the encrypted request; `-` uses client stdin. `backup create --output` writes the archive on the client; shell redirection of `policy export` also writes locally. Request and response bodies have application-level encryption and authentication, even through a proxy that opens TLS; the hub and its files are trusted. The proxy can still see timing and ciphertext sizes.
+- Phase 1 needs a reachable hub for every command: there is no offline mode or local cache. Files are limited to 16 MiB each. The web page runs on the hub. `setup sources` reports tools on the hub's `PATH`, so check the client's own tools locally. Remote failures have distinct exits: `remote_unreachable` (30), `remote_unauthorized` (31), `remote_bad_server_key` (32) and `remote_version_mismatch` (33). See [remote setup and limits](docs/remote.md).
+- The hub can handle commands from several clients at once, including an `approval wait` while another client adds a rule or approves that request; the wait does not block other clients.
+
+**中文**
+
+2026-12-12 发布。现在一个 a2h 可以服务多台机器：远程模式对命令做端到端加密，并通过配对和撤销控制访问。`rule update` 也能修改或移除规矩的程序检查，不用换一条规矩。
+
+**升级说明。** 数据库会原地迁移到 **schema 24**（迁移 0024）。只有规矩带有手动设置的检查（`check_explicit`）时，策略导出才使用 **格式 9**；其他情况仍使用格式 8。a2h v0.11.0 及更早版本读不了格式 9 文件：它们会报不认识 `check_explicit` 字段，需要先升级 a2h 再导入。未配对的机器不会开启远程模式，本地使用不受影响。从 v0.8.0 及以后升级，运行 `a2h self-update`；从 v0.7.0 及更早升级，按 INSTALL 第 2 步重装一次。再运行 `a2h skills update`，更新说明远程模式的 Skill。
+
+### 修改规矩的程序检查
+
+- `a2h rule update --id <rule> --check type:value` 可以设置或替换程序检查，类型和校验规则与 `rule add` 相同。`--check none` 移除检查，把非审批规矩交给判断器，规矩仍生效且 id 不变。包括 `must`、`no_topic` 规矩在内，都不需要 `--yes`；审批规矩移除检查后仍保留审批闸门。
+- 同时给 `--text` 和 `--check` 时，以明确给出的 `--check` 为准，`--check none` 也一样。只改文字会重新推导自动检查；如果新文字推不出检查，手动设置的检查仍保留。策略历史会记下检查的变化，也会记录传入的 `--via`、`--said`。`--dry-run` 可预览变化；放宽上限仍会提示 `looser_limit`。
+- HTTP `PATCH /api/rules/{id}` 可用 `check: {type, value}` 设置检查，用 `check: null` 移除检查。不传 `check` 时，除非修改后的文字需要重新推导，否则现有检查不变。
+
+### 一个 a2h 服务多台机器（远程模式第一阶段）
+
+- 在中心机器运行 `a2h serve`（默认只监听本机 HTTP；可放在 HTTPS 反向代理后，或使用可选的 TLS 参数）。中心机器用 `a2h remote token create --name <machine> [--url <public-url>]`、`remote token list` 和 `remote token revoke --name <machine>` 管理配对；客户端用 `a2h remote connect --pair <code>`、`remote status` 和 `remote disconnect`。配对码 15 分钟过期，只能使用一次。撤销从下一条命令起生效。Agent 和 Skill 仍照常调用 `a2h`。
+- 中心机器只执行明确允许的命令：`approval`、`attribute`、`backup create`、`brief`、`contact`、`disclosure`、`draft`、`format`、`group`、除 `set` 以外的 `judge`、`knob set`、`message log`、`pack`、`platform list`、`policy`、`role`、`rule`、`sensitivity`、`setup`、`style`、`tag`、`voice`、`digest`；具体子命令见 [docs/remote.md](docs/remote.md)。`serve`、`remote *`、`self-update`、`init`、`backup restore`、`backup list`、`judge set`、`ui *`、`skills *` 及其他不在清单里的命令都会被拒绝。客户端上的 `remote *`、`version`、`self-update`、`skills *`、`schema`、`help` 在本地运行；`ui *` 会提示去中心机器打开网页。
+- 客户端的 `--file`、`--text-file` 和 `--avatar` 文件会随加密请求上传；`-` 读取客户端标准输入。`backup create --output` 把备份写在客户端；`policy export` 的 shell 重定向也写在客户端。请求和响应体在应用层加密、认证，即使代理拆开 TLS 也能保护内容；中心机器及其文件须可信。代理仍能看到时间和密文大小。
+- 第一阶段每条命令都需要连上中心机器，没有离线模式或本地缓存。单个文件上限 16 MiB。网页运行在中心机器。`setup sources` 报告的是中心机器 `PATH` 里的工具，客户端工具须在本机另行确认。远程错误有独立退出码：`remote_unreachable`（30）、`remote_unauthorized`（31）、`remote_bad_server_key`（32）和 `remote_version_mismatch`（33）。设置方法和限制见 [docs/remote.md](docs/remote.md)。
+- 中心机器可以同时处理多个客户端的命令；一个客户端执行 `approval wait` 时，另一个仍可添加规矩或批准该请求，等待不会阻塞其他客户端。
+
 ## v0.11.0
 
 Released 2026-12-11. Scenarios are gone, one message can be signed differently, and your data can be backed up, restored, exported and imported. What a message looks like is now the message format's business, and whether a message sent in your voice waits for your look is read from what it says instead of from a scenario an agent picked. When you say so for one message, an agent can send that one in your voice or as itself. A backup file holds everything to move a2h to another computer, and the workbench exports and imports the rules and restores backups.

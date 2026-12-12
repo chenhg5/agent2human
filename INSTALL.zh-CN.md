@@ -24,7 +24,7 @@ if command -v make >/dev/null 2>&1; then make --version; fi
 
 ```sh
 a2h_install() {
-  version=${A2H_VERSION:-v0.11.0}
+  version=${A2H_VERSION:-v0.12.0}
   base=${A2H_BASE_URL:-https://github.com/chenhg5/agent2human/releases/download/$version}
   os=$(uname -s | tr '[:upper:]' '[:lower:]')
   case "$os" in linux|darwin) ;; *) echo "unsupported OS $os: download the .zip from the release page" >&2; return 1 ;; esac
@@ -60,7 +60,7 @@ a2h_install && command -v a2h && a2h version --format json
 
 ```powershell
 function a2h_install {
-  $version = if ($env:A2H_VERSION) { $env:A2H_VERSION } else { "v0.11.0" }
+  $version = if ($env:A2H_VERSION) { $env:A2H_VERSION } else { "v0.12.0" }
   $base = if ($env:A2H_BASE_URL) { $env:A2H_BASE_URL } else { "https://github.com/chenhg5/agent2human/releases/download/$version" }
   $arch = switch ($env:PROCESSOR_ARCHITECTURE) { "AMD64" { "amd64" } "ARM64" { "arm64" } default { throw "unsupported architecture $env:PROCESSOR_ARCHITECTURE" } }
   $name = "a2h_$($version.TrimStart('v'))_windows_$arch"
@@ -94,13 +94,13 @@ a2h_install; Get-Command a2h; a2h version --format json
 
 ```sh
 export GOBIN="${GOBIN:-$(go env GOPATH | cut -d: -f1)/bin}"
-go install github.com/chenhg5/agent2human/cmd/a2h@latest
+go install github.com/chenhg5/agent2human/cmd/a2h@v0.12.0
 export PATH="$GOBIN:$PATH"
 command -v a2h
 test -x "$GOBIN/a2h"
 ```
 
-`command -v` 应该指向 `$GOBIN` 里的可执行文件。用这种方式安装某个已发布的版本时，`a2h version` 会显示模块的版本号（例如 `v0.11.0`）。
+`command -v` 应该指向 `$GOBIN` 里的可执行文件。用这种方式安装某个已发布的版本时，`a2h version` 会显示模块的版本号（例如 `v0.12.0`）。
 
 ### 从源码构建
 
@@ -136,6 +136,8 @@ ls -ld "$A2H_HOME" "$A2H_HOME/a2h.db"
 ```
 
 应该返回 `0`，结果里有数据库路径。不加 `--lang` 时载入中文默认策略，检查结果和修改建议都是中文。在 POSIX 文件系统上，目录权限应为 `drwx------`（0700），数据库为 `-rw-------`（0600）。
+
+安装后若要让多台机器共用一台 a2h 中心机器，请看[远程模式设置](docs/remote.md)。
 
 ## 4. 安装 Skill
 
