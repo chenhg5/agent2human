@@ -16,13 +16,15 @@ The example directory contains fictional contacts. If you already use a2h, run `
 
 You do not need to keep the workbench open: most things get done in the conversation with your agent. The workbench is there when you want it, at the start (to confirm the people setup found) and when you look back.
 
-**On demand (agents).** `a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]` makes sure the workbench runs and returns `{url, login_url, pid, port, started}`.
+**On demand (agents).** `a2h ui ensure --open [--page todo|setup|messages|people/<id>|approval/<ap>]` makes sure the workbench runs and opens its sign-in page in the local browser. On success it returns only `{opened: true, page, url}`: `url` has no token. Without `--open`, it returns `{url, login_url, pid, port, started}` for a user on another machine. If local opening fails (for example, a headless or SSH session), it returns `opened: false`, `open_error` and `login_url` so the agent can give the link to the user. Remote clients cannot use `ui ensure`; the web page runs on the hub.
 
 - **Background.** If the workbench is not running, `ensure` starts it in the background, detached from the terminal that asked: closing the agent's terminal does not stop it. If it is running, `ensure` reuses it (`started: false`).
 - **One port.** The port is chosen once and kept in `A2H_HOME/ui.json` (mode 0600, with the control secret), so links keep the same address. If another program has taken it, a new port is chosen and recorded.
-- **Sign-in link.** `login_url` signs one browser in. It works once and for 15 minutes, so it does no harm if it stays in a chat log. The browser then stays signed in for 30 days (sessions are kept in `A2H_HOME/ui_sessions.json`, as hashes only): opening `url` again, even after the workbench restarted, needs no link. A browser that is already signed in can open a new link too; the link is then simply not used. When the session has expired, or in another browser, the page says to ask your agent for a new sign-in link.
+- **Sign-in link.** Treat `login_url` as a temporary credential and give it only to the user when they cannot open the page locally. It works once and for 15 minutes. The browser then stays signed in for 30 days (sessions are kept in `A2H_HOME/ui_sessions.json`, as hashes only): opening `url` again, even after the workbench restarted, needs no link. A browser that is already signed in can open a new link too; the link is then simply not used. When the session has expired, or in another browser, the page says to ask your agent for a new sign-in link.
 - **Deep links.** `url` points at the page: `#todo`, `#setup`, `#messages`, `#people/c_li`, and `#todo/ap_0003` for one draft waiting for you. The draft a link points at is opened and outlined (a decided one opens the Decided list); an id that is not there is said in plain words instead of opening something else. When the browser session ends while a page is open, the page says the sign-in has expired and that one sentence to the agent gets a new link; nothing is lost.
 - **Stopping.** The background workbench stops by itself after 60 minutes without a request. While drafts wait for your look or setup left people to confirm, it stays up to 24 hours. `a2h ui status` says whether it runs, its port and pid and when it was last used; `a2h ui stop` stops it.
+
+On WSL, `--open` uses Windows browser integration through `rundll32.exe`; if interop is unavailable, it falls back to `login_url`.
 
 **In a terminal.** `a2h ui` runs the workbench in the foreground, as before:
 

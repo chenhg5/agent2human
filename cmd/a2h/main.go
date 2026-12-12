@@ -7,13 +7,16 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
+	"time"
 
 	"github.com/chenhg5/agent2human/internal/adapter/fetch/httpsfetch"
 	"github.com/chenhg5/agent2human/internal/adapter/httpapi"
@@ -61,7 +64,7 @@ func main() {
 		}
 		return port.RemoteResult{Stdout: out.Bytes(), Stderr: errOut.Bytes(), Exit: code}
 	}
-	os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, runUI, uictl.Controller{}, releases, selfbin.Binary{}, skills.FS, transport))
+	os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, runUI, openBrowser, uictl.Controller{}, releases, selfbin.Binary{}, skills.FS, transport))
 }
 
 func runUI(svc *app.Service, o cli.UIOptions, announce func(string, int) error) error {
@@ -76,29 +79,63 @@ func runUI(svc *app.Service, o cli.UIOptions, announce func(string, int) error) 
 			return err
 		}
 		if !o.NoOpen {
-			openBrowser(url)
+			if err := openBrowser(url); err != nil {
+				fmt.Fprintln(os.Stderr, "Could not open the browser. Use the URL printed above. / 无法打开浏览器，请使用上方链接。")
+			}
 		}
 		return nil
 	})
 }
 
-func openBrowser(url string) {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", url)
-	case "windows":
-		cmd = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url)
+func browserLauncher(goos string, wsl bool) string {
+	switch {
+	case goos == "darwin":
+		return "open"
+	case goos == "windows" || wsl:
+		return "rundll32.exe"
 	default:
-		cmd = exec.Command("xdg-open", url)
+		return "xdg-open"
 	}
-	if err := cmd.Start(); err != nil {
-		fmt.Fprintln(os.Stderr, "Could not open the browser. Use the URL printed above.")
-		return
+}
+
+func isWSL() bool {
+	if runtime.GOOS != "linux" {
+		return false
 	}
-	go func() {
-		if err := cmd.Wait(); err != nil {
-			fmt.Fprintln(os.Stderr, "Could not open the browser. Use the URL printed above.")
+	if os.Getenv("WSL_INTEROP") != "" || os.Getenv("WSL_DISTRO_NAME") != "" {
+		return true
+	}
+	release, err := os.ReadFile("/proc/sys/kernel/osrelease")
+	return err == nil && isWSLRelease(string(release))
+}
+
+func isWSLRelease(release string) bool {
+	release = strings.ToLower(release)
+	return strings.Contains(release, "microsoft") || strings.Contains(release, "wsl")
+}
+
+func openBrowser(url string) error {
+	if os.Getenv("SSH_CONNECTION") != "" || os.Getenv("SSH_TTY") != "" {
+		return errors.New("remote shell has no local browser")
+	}
+	wsl := isWSL()
+	if runtime.GOOS == "linux" && !wsl && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+		return errors.New("no graphical session")
+	}
+	launcher := browserLauncher(runtime.GOOS, wsl)
+	if wsl {
+		if _, err := exec.LookPath(launcher); err != nil {
+			// WSL shells may omit the Windows PATH even while interop is enabled.
+			launcher = "/mnt/c/Windows/System32/rundll32.exe"
 		}
-	}()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var cmd *exec.Cmd
+	if launcher == "rundll32.exe" {
+		cmd = exec.CommandContext(ctx, launcher, "url.dll,FileProtocolHandler", url)
+	} else {
+		cmd = exec.CommandContext(ctx, launcher, url)
+	}
+	return cmd.Run()
 }

@@ -112,6 +112,9 @@ func TestPairAndForward(t *testing.T) {
 	if code, _, err := run(t, local, client, "ui"); code != 2 || !strings.Contains(err, "remote_ui_on_server") {
 		t.Fatalf("ui denial %d %s", code, err)
 	}
+	if code, _, err := run(t, local, client, "ui", "ensure", "--open", "--page", "setup"); code != 2 || !strings.Contains(err, "remote_ui_on_server") {
+		t.Fatalf("ui ensure --open denial %d %s", code, err)
+	}
 	if e := srv.RevokeToken(context.Background(), "laptop"); e != nil {
 		t.Fatal(e)
 	}

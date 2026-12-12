@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -34,9 +35,13 @@ func (f *fakeUI) Stop(string) (*port.UIInfo, error) {
 
 // runUICtl runs a command with a fake workbench controller.
 func runUICtl(t *testing.T, home string, ui port.UIControl, args ...string) result {
+	return runUICtlOpen(t, home, ui, nil, args...)
+}
+
+func runUICtlOpen(t *testing.T, home string, ui port.UIControl, openURL func(string) error, args ...string) result {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	a := &App{Stdout: &out, Stderr: &errOut, Stores: sqlite.Factory{}, UICtl: ui,
+	a := &App{Stdout: &out, Stderr: &errOut, Stores: sqlite.Factory{}, UICtl: ui, OpenURL: openURL,
 		Getenv: func(k string) string {
 			if k == "A2H_HOME" {
 				return home
@@ -45,6 +50,49 @@ func runUICtl(t *testing.T, home string, ui port.UIControl, args ...string) resu
 		}}
 	code := a.Run(args)
 	return result{code, out.String(), errOut.String()}
+}
+
+func TestUIEnsureOpen(t *testing.T) {
+	home := initHome(t)
+	ui := &fakeUI{}
+	var openedURL string
+	open := func(url string) error { openedURL = url; return nil }
+	r := runUICtlOpen(t, home, ui, open, "ui", "ensure", "--open", "--page", "approval/ap_0003")
+	var got map[string]any
+	if err := json.Unmarshal([]byte(r.stdout), &got); err != nil || r.code != ExitOK || got["opened"] != true || got["page"] != "approval/ap_0003" || got["url"] != "http://127.0.0.1:4321/#todo/ap_0003" || len(got) != 3 {
+		t.Fatalf("open success: exit=%d out=%s err=%s", r.code, r.stdout, r.stderr)
+	}
+	if !strings.Contains(openedURL, "?token=once") || strings.Contains(r.stdout, "token=") || strings.Contains(r.stdout, "login_url") {
+		t.Fatalf("sign-in token exposed or not passed to browser: opened=%q out=%s", openedURL, r.stdout)
+	}
+	guarded, err := json.Marshal(openUIEnsure(open, "setup", &port.UIInfo{
+		URL: "http://127.0.0.1:4321/?token=unexpected#setup", LoginURL: "http://127.0.0.1:4321/?token=once&page=setup",
+	}))
+	if err != nil || strings.Contains(string(guarded), "token=") || strings.Contains(string(guarded), "login_url") || !strings.Contains(string(guarded), "#setup") {
+		t.Fatalf("public URL should have query stripped: %s %v", guarded, err)
+	}
+	r = runUICtlOpen(t, home, ui, open, "ui", "ensure", "--open", "--page", "setup", "--format", "text")
+	if r.code != ExitOK || strings.Contains(r.stdout, "token=") || strings.Contains(r.stdout, "login_url") || !strings.Contains(r.stdout, "opened: true") {
+		t.Fatalf("text open leaked token: %d %s", r.code, r.stdout)
+	}
+
+	fail := func(string) error { return errors.New("launcher failed with token=hidden") }
+	r = runUICtlOpen(t, home, ui, fail, "ui", "ensure", "--open", "--page", "setup")
+	got = nil
+	if err := json.Unmarshal([]byte(r.stdout), &got); err != nil || r.code != ExitOK || got["opened"] != false || got["page"] != "setup" || got["login_url"] == nil || got["open_error"] == nil {
+		t.Fatalf("open fallback: exit=%d out=%s err=%s", r.code, r.stdout, r.stderr)
+	}
+	if strings.Contains(r.stdout, "token=hidden") || !strings.Contains(r.stdout, "token=once") {
+		t.Fatalf("open fallback leaked launcher error or lost sign-in link: %s", r.stdout)
+	}
+	r = runUICtlOpen(t, home, ui, nil, "ui", "ensure", "--open", "--page", "setup")
+	if r.code != ExitOK || !strings.Contains(r.stdout, `"opened": false`) || !strings.Contains(r.stdout, `"login_url"`) {
+		t.Fatalf("missing browser opener should fall back: %d %s", r.code, r.stdout)
+	}
+	r = runUICtlOpen(t, home, ui, open, "ui", "ensure", "--help")
+	if r.code != ExitOK || !strings.Contains(r.stdout, "--open") {
+		t.Fatalf("help omits --open: %d %s", r.code, r.stdout)
+	}
 }
 
 func TestUIEnsureStatusStop(t *testing.T) {

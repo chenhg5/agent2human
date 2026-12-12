@@ -19,10 +19,10 @@ echo $?                                      # 22: blocked, it promises "definit
 a2h draft check --to c_alex --file examples/en/drafts/pass.json   # 0
 ```
 
-The workbench, when you want it (the agent starts it in the background and gives you one link):
+The workbench, when you want it (the agent starts it in the background and opens your local browser):
 
 ```sh
-a2h ui ensure --page todo                    # {url, login_url, ...}: open login_url once; the browser stays signed in
+a2h ui ensure --open --page todo             # {opened: true, page, url}; if opening fails, use login_url
 a2h digest --format text                     # the week in a few lines, problems first
 a2h ui stop
 ```

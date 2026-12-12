@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/chenhg5/agent2human/internal/app"
+	"github.com/chenhg5/agent2human/internal/port"
 )
 
 // UIOptions say how to run the workbench: in the foreground (a2h ui) or as
@@ -146,14 +148,17 @@ func uiControlCommands() []*Command {
 	info := "{running, url, login_url, pid, port, started, started_at, last_request, waiting}"
 	return []*Command{
 		{
-			Name: "ui ensure", Summary: "Make sure the workbench runs in the background and get a one-time sign-in link to a page",
+			Name: "ui ensure", Summary: "Start or reuse the workbench; optionally open its sign-in page locally",
 			Examples: []Example{
-				{"a2h ui ensure --page setup", "send the login_url to the user to confirm setup"},
-				{"a2h ui ensure --page approval/ap_0003", "a link straight to one draft waiting for review"},
+				{"a2h ui ensure --open --page setup", "open setup in the local browser without printing a sign-in token"},
+				{"a2h ui ensure --page approval/ap_0003", "get a link for a user on another machine"},
 			},
-			Flags:     []Flag{{Name: "page", Type: FlagString, Description: "Page the link opens: " + pageHelp()}},
+			Flags: []Flag{
+				{Name: "page", Type: FlagString, Description: "Page the link opens: " + pageHelp()},
+				{Name: "open", Type: FlagBool, Description: "Open the sign-in page in this machine's browser / 在本机浏览器打开登录页面"},
+			},
 			ExitCodes: []int{ExitOK, ExitUsage, ExitError},
-			Output:    info + "; login_url works once, for 15 minutes; give it only to the user",
+			Output:    info + "; --open success: {opened:true,page,url}; open failure: {opened:false,page,url,login_url,open_error}",
 			Run: func(ctx *Context) (any, error) {
 				page := ctx.String("page")
 				if err := checkPage(page); err != nil {
@@ -166,6 +171,9 @@ func uiControlCommands() []*Command {
 				v, err := ctx.App.UICtl.Ensure(home, page)
 				if err != nil {
 					return nil, Internal(err, "see ui.log in A2H_HOME, or run a2h ui in a terminal")
+				}
+				if ctx.Bool("open") {
+					return openUIEnsure(ctx.App.OpenURL, page, v), nil
 				}
 				if ctx.App.resolveFormat(ctx.Flags) == "text" {
 					return Raw(v.LoginURL + "\n"), nil
@@ -206,4 +214,27 @@ func uiControlCommands() []*Command {
 			},
 		},
 	}
+}
+
+func openUIEnsure(openURL func(string) error, page string, info *port.UIInfo) any {
+	// The control endpoint's URL is meant to be public. Strip any query as a
+	// second guard against ever returning the sign-in token on success.
+	publicURL := ""
+	if u, err := url.Parse(info.URL); err == nil {
+		u.User, u.RawQuery, u.ForceQuery = nil, "", false
+		publicURL = u.String()
+	}
+	if openURL != nil && info.LoginURL != "" && openURL(info.LoginURL) == nil {
+		return struct {
+			Opened bool   `json:"opened"`
+			Page   string `json:"page"`
+			URL    string `json:"url"`
+		}{true, page, publicURL}
+	}
+	return struct {
+		*port.UIInfo
+		Opened    bool   `json:"opened"`
+		Page      string `json:"page"`
+		OpenError string `json:"open_error"`
+	}{info, false, page, "Could not open the local browser / 无法打开本机浏览器"}
 }

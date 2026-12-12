@@ -29,11 +29,12 @@ type App struct {
 	Stores   port.StoreFactory // the store implementation, chosen by cmd/a2h
 	Fetch    port.Fetcher      // downloads avatars on request, chosen by cmd/a2h
 	UI       UIRunner
-	UICtl    port.UIControl  // the background workbench, chosen by cmd/a2h
-	Releases port.Releases   // published releases (self-update); nil: none
-	Bin      port.SelfBinary // the running executable; nil: cannot update
-	Skills   fs.FS           // the skills built into the binary
-	Remote   port.Remote     // nil in local-only tests
+	OpenURL  func(string) error // opens a local browser; nil when unavailable
+	UICtl    port.UIControl     // the background workbench, chosen by cmd/a2h
+	Releases port.Releases      // published releases (self-update); nil: none
+	Bin      port.SelfBinary    // the running executable; nil: cannot update
+	Skills   fs.FS              // the skills built into the binary
+	Remote   port.Remote        // nil in local-only tests
 	commands []*Command
 }
 
@@ -73,8 +74,8 @@ func (c *Context) Int(name string) int { i, _ := c.Flags[name].(int); return i }
 
 // Main runs a2h with the process environment and the given store
 // implementation, and returns the exit code. cmd/a2h calls it.
-func Main(args []string, stores port.StoreFactory, fetch port.Fetcher, ui UIRunner, uictl port.UIControl, rel port.Releases, bin port.SelfBinary, skills fs.FS, remote port.Remote) int {
-	a := &App{Stdout: os.Stdout, Stderr: os.Stderr, Stdin: os.Stdin, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout), Stores: stores, Fetch: fetch, UI: ui, UICtl: uictl,
+func Main(args []string, stores port.StoreFactory, fetch port.Fetcher, ui UIRunner, openURL func(string) error, uictl port.UIControl, rel port.Releases, bin port.SelfBinary, skills fs.FS, remote port.Remote) int {
+	a := &App{Stdout: os.Stdout, Stderr: os.Stderr, Stdin: os.Stdin, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout), Stores: stores, Fetch: fetch, UI: ui, OpenURL: openURL, UICtl: uictl,
 		Releases: rel, Bin: bin, Skills: skills, Remote: remote}
 	if bin != nil {
 		if exe, err := bin.Path(); err == nil {

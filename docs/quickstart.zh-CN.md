@@ -19,10 +19,10 @@ echo $?                                      # 22：被拦截，因为写了「�
 a2h draft check --to c_li --file examples/drafts/pass.json   # 0
 ```
 
-需要时打开工作台（agent 会在后台启动它，只给你一个链接）：
+需要时打开工作台（agent 会在后台启动它，并打开本机浏览器）：
 
 ```sh
-a2h ui ensure --page todo                    # {url, login_url, ...}：login_url 打开一次即可，之后这个浏览器保持登录
+a2h ui ensure --open --page todo             # 成功返回 {opened: true, page, url}；打开失败时使用 login_url
 a2h digest --format text                     # 用几行话回看这一周，有问题的放前面
 a2h ui stop
 ```
