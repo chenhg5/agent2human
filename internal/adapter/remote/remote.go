@@ -24,11 +24,11 @@ import (
 )
 
 type Manager struct {
-	Home    string
-	Version string
-	Execute func(context.Context, []string, []byte) port.RemoteResult
-	Client  *http.Client
-	mu      sync.Mutex // serialize read-modify-write CLI commands on this hub
+	Home     string
+	Version  string
+	Execute  func(context.Context, []string, []byte) port.RemoteResult
+	Client   *http.Client
+	policyMu sync.Mutex // serialize short policy read-modify-write commands on this hub
 }
 type config struct {
 	URL           string `json:"url"`

@@ -19,6 +19,14 @@ const remoteOutput = "@a2h-output@"
 // checking that they touch store data, not server-local files or processes.
 const allowedCommands = `approval approve|approval get|approval list|approval reject|approval request|approval wait|attribute define|attribute list|attribute remove|backup create|brief get|contact account remove|contact account set|contact add|contact delete|contact familiarity suggest|contact find|contact get|contact link|contact list|contact merge|contact reach|contact rules|contact unlink|contact update|digest|disclosure check|draft check|draft judge|draft render|format add|format copy|format list|format preview|format remove|format show|format update|group account remove|group account set|group add|group get|group list|group member add|group member remove|group remove|group update|judge clear|judge eval|judge show|judge test|knob set|message log add|message log get|message log list|message log prune|pack add|pack attach|pack detach|pack list|pack remove|pack show|pack update|platform list|policy apply|policy export|policy history|policy validate|role get|role list|rule add|rule get|rule list|rule off|rule on|rule remove|rule restore|rule scope|rule update|sensitivity add|sensitivity list|sensitivity remove|sensitivity update|setup answer|setup apply|setup confirm|setup import|setup reset|setup review|setup schema|setup sources|setup status|style example add|style example remove|style show|tag add|tag list|tag remove|tag update|voice correct|voice list|voice remove|voice suggest|voice update`
 
+// These commands load a policy or setup state, change it, then save a whole
+// replacement. SQLite serializes each statement, but that alone cannot stop
+// two CLI processes from saving snapshots based on the same old state.
+// Keep this lock around only the short command execution, never a wait.
+const snapshotWrites = `attribute define|attribute remove|contact account remove|contact account set|contact add|contact delete|contact link|contact merge|contact unlink|contact update|format add|format copy|format remove|format update|group account remove|group account set|group add|group member add|group member remove|group remove|group update|knob set|pack add|pack attach|pack detach|pack remove|pack update|policy apply|rule add|rule off|rule on|rule remove|rule restore|rule update|sensitivity add|sensitivity remove|sensitivity update|setup answer|setup apply|setup confirm|setup import|setup reset|style example add|style example remove|tag add|tag remove|tag update|voice correct|voice remove|voice update`
+
+func snapshotWrite(name string) bool { return strings.Contains("|"+snapshotWrites+"|", "|"+name+"|") }
+
 func commandName(args []string) string {
 	var words []string
 	for _, a := range args {
@@ -157,8 +165,6 @@ func (m *Manager) handleRPC(w http.ResponseWriter, r *http.Request) {
 	w.Write(reply)
 }
 func (m *Manager) execute(ctx context.Context, r request) port.RemoteResult {
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	denied := port.RemoteResult{Stderr: []byte(`{"error":"remote_command_denied","message":"command is not allowed over remote mode / 此命令不能远程执行","suggestion":"run this command on the hub / 请在服务器上运行","retryable":false,"input":{"argv":[]}}` + "\n"), Exit: 2}
 	name := commandName(r.Args)
 	if name == "" || m.Execute == nil {
@@ -220,7 +226,7 @@ func (m *Manager) execute(ctx context.Context, r request) port.RemoteResult {
 			args = append(args, "--output", filepath.Join(dir, "backup.tar.gz"))
 		}
 	}
-	result := m.Execute(ctx, args, r.Stdin)
+	result := m.executeCommand(ctx, name, args, r.Stdin)
 	for path, marker := range serverPaths {
 		result.Stdout = replacePath(result.Stdout, path, marker)
 		result.Stderr = replacePath(result.Stderr, path, marker)
@@ -234,4 +240,13 @@ func (m *Manager) execute(ctx context.Context, r request) port.RemoteResult {
 		result.Stdout = []byte(strings.ReplaceAll(string(result.Stdout), file, remoteOutput))
 	}
 	return result
+}
+
+func (m *Manager) executeCommand(ctx context.Context, name string, args []string, stdin []byte) port.RemoteResult {
+	if !snapshotWrite(name) {
+		return m.Execute(ctx, args, stdin)
+	}
+	m.policyMu.Lock()
+	defer m.policyMu.Unlock()
+	return m.Execute(ctx, args, stdin)
 }

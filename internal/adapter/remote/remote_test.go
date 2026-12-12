@@ -14,10 +14,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/chenhg5/agent2human/internal/adapter/remote"
 	"github.com/chenhg5/agent2human/internal/adapter/sqlite"
 	"github.com/chenhg5/agent2human/internal/cli"
+	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/port"
 )
 
@@ -191,6 +193,76 @@ func TestConcurrentWriters(t *testing.T) {
 		if code != 0 || !strings.Contains(out, "r_concurrent_") {
 			t.Fatalf("concurrent get %d %s %s", code, out, err)
 		}
+	}
+}
+
+func TestApprovalWaitDoesNotBlockOtherClients(t *testing.T) {
+	srv, waitingClient, ts, hub, waitingHome := setup(t)
+	code, err := srv.CreateToken(context.Background(), "second-client", ts.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherHome := t.TempDir()
+	otherClient := &remote.Manager{Home: otherHome, Version: "test-client"}
+	if _, err := otherClient.Connect(context.Background(), code, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := sqlite.Open(filepath.Join(hub, "a2h.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := &domain.CheckRecord{To: []string{"c_example"}, TextSHA256: "test", HardVerdict: "ok", Verdict: "ok", Approval: "required"}
+	if err := store.SaveCheck(context.Background(), check); err != nil {
+		store.Close()
+		t.Fatal(err)
+	}
+	approval, err := store.SaveApproval(context.Background(), &domain.Approval{CheckID: check.ID, Text: "Please review this synthetic draft."})
+	store.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	waitStarted := make(chan struct{})
+	originalExecute := srv.Execute
+	srv.Execute = func(ctx context.Context, args []string, stdin []byte) port.RemoteResult {
+		if len(args) >= 2 && args[0] == "approval" && args[1] == "wait" {
+			close(waitStarted)
+		}
+		return originalExecute(ctx, args, stdin)
+	}
+	type outcome struct {
+		code     int
+		out, err string
+	}
+	waitDone := make(chan outcome, 1)
+	go func() {
+		code, out, err := run(t, waitingHome, waitingClient, "approval", "wait", "--id", approval.ID, "--timeout", "4s")
+		waitDone <- outcome{code, out, err}
+	}()
+	select {
+	case <-waitStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("wait did not start")
+	}
+	quick := func(label string, args ...string) {
+		t.Helper()
+		start := time.Now()
+		code, out, stderr := run(t, otherHome, otherClient, args...)
+		if code != 0 || time.Since(start) > 2*time.Second {
+			t.Fatalf("%s blocked by wait: code=%d duration=%s stdout=%s stderr=%s", label, code, time.Since(start), out, stderr)
+		}
+	}
+	quick("contact list", "contact", "list")
+	quick("rule add", "rule", "add", "--id", "while_waiting", "--scope", "global", "--kind", "should", "--text", "Give a concise response")
+	quick("approval approve", "approval", "approve", "--id", approval.ID)
+	select {
+	case result := <-waitDone:
+		if result.code != 0 || !strings.Contains(result.out, `"status": "approved"`) {
+			t.Fatalf("wait result: %+v", result)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("wait did not wake after approval")
 	}
 }
 func TestHealthOnly(t *testing.T) {
