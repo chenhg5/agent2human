@@ -14,6 +14,8 @@ Claude Code 和 Codex 都能替你起草消息。一群 Agent 一起干活，一
 
 ![a2h 工作台：张总的资料和沟通规矩](docs/images/ui-person-zh.png)
 
+https://github.com/user-attachments/assets/ec78f43e-ecdd-49b5-8e33-b85878ec6c56
+
 ## 安装
 
 **推荐：交给你的 Agent。** 把下面这段话复制给 Claude Code、Codex 或其他 Agent：
