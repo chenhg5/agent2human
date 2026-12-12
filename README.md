@@ -12,6 +12,8 @@ Claude Code and Codex can each draft a message. Put several agents on the same t
 
 **a2h is a local CLI backed by a SQLite file.** Store your communication principles, relationship roles, message formats, contact directory, and each person's preferences. Before the agent writes, `a2h brief get` tells it how to approach this person. After it writes, `a2h draft check` checks the draft against the same policy.
 
+![The a2h workbench showing Dana Chen and her communication rules](docs/images/ui-person-en.png)
+
 ## A draft a2h blocks
 
 The agent is updating Dana Chen, the CEO, about a delay:
@@ -143,7 +145,23 @@ See the [CLI reference](docs/cli.md) and [policy pack format](docs/policy.md) fo
 
 Run `a2h ui` to open the local workbench: each person's and chat's rules by where they come from, how to write to them, trying a message before it goes out, the checking model, and the log of what was sent. People and rules can be edited there. See the [web interface guide](docs/ui.md).
 
-![The a2h workbench: a person's page with their rules](docs/images/ui-person-en.png)
+### What it looks like
+
+**Rules by source.** See which rules come from the work pack, language, roles, tags, and this person.
+
+![Dana Chen's rules grouped by source](docs/images/ui-rules-en.png)
+
+**Try a message.** A blocked phrase is highlighted with the rule and a concrete suggestion.
+
+![A blocked draft with highlighted evidence and a suggested change](docs/images/ui-try-en.png)
+
+**Approval.** A waiting draft shows why it needs your review and what the agent proposes to send.
+
+![A pending approval for Dana Chen](docs/images/ui-approval-en.png)
+
+**Message formats.** Define the parts once and preview the result as a Feishu card.
+
+![A weekly report format with a Feishu card preview](docs/images/ui-format-en.png)
 
 ## Roadmap
 

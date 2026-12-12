@@ -10,7 +10,7 @@ a2h ui
 
 The example directory contains fictional contacts. If you already use a2h, run `a2h ui` alone to keep your policy. Set `A2H_HOME` to try it with a separate database.
 
-![A person's page: their facts and their rules by where each comes from](images/ui-person-en.png)
+![Dana Chen's facts and communication rules in the workbench](images/ui-person-en.png)
 
 ## Start and stop
 
@@ -64,6 +64,8 @@ Under the facts, About them shows what else Edit keeps: other names, responsibil
 
 A chat's page has the chat's own rules, trying a message to it, and its members.
 
+![Rules for Dana Chen grouped by their source](images/ui-rules-en.png)
+
 ## Sending as you
 
 Some people skip anything that reads like an agent wrote it. For them, choose Signed on their page (or a chat's page):
@@ -93,6 +95,8 @@ A message format names the parts of a kind of message (a weekly report, an incid
 - **Delete** first lists the places still using it; they go back to plain text.
 
 On a person's page and a chat's page, Message format shows the format in effect and where it comes from; click it to pick another, or none, for them alone or on that layer. When messages to them are sent as you, it says the format is not used. With a format, Try a message asks for the format's parts, one input each, marks a part's problem (too long, missing) under it, and previews how the message will look.
+
+![A weekly report format and its Feishu card preview](images/ui-format-en.png)
 
 ## Conflicts and exceptions
 
@@ -135,6 +139,8 @@ When a judge answers only some items (TypeSafe leaves what it is not sure of ope
 
 When a rule says a message needs your look first (messages to your boss, say), the agent checks the draft and asks you with `a2h approval request`. Each request is a card on To do: who it is for, why it needs your look (including the risks found in the text, such as bad news sent in your voice), the agent's note, and the text. A draft whose signature was changed for that message alone says so, with your words or that you picked it on the web.
 
+![A draft waiting for approval, with the reason and proposed text](images/ui-approval-en.png)
+
 - **Approve** lets the agent send it as it is.
 - **Edit, then approve** lets you change the text first. The edited text is checked again against the same rules; if it fails (an insult, a limit, something they may not know), the card shows what failed, marked in the text, and the draft keeps waiting. Your approval counts as the tone check of your own edit. When messages to that person are sent as you, a note then says the edit is kept and the agent writes to them this way next time, with a link to How you reworded things.
 - **Send back** needs a sentence on why, so the agent knows what to change.
@@ -158,3 +164,13 @@ make web-test
 ```
 
 `make web` checks the gzip budget: at most 200,000 bytes of JavaScript for the first screen and 300,000 for all pages. Browser tests start the real Go CLI with a temporary database, in both languages and both themes, and run an accessibility check (axe, WCAG 2.1 AA) on each page they visit.
+
+To regenerate the README and guide screenshots, build the current CLI and run the Playwright capture script from the repository root:
+
+```sh
+make build
+cd web && npm ci && npx playwright install chromium && cd ..
+node web/scripts/generate-screenshots.mjs
+```
+
+The script uses the fictional people in `examples/`, a temporary `A2H_HOME`, a local fake judge, and a 1360 × 900 light-theme Chromium viewport at device scale 1. It writes five views for each language to `docs/images/`: the person, their rules by source, a blocked draft, a waiting approval, and a message-format preview. Review the ten images and their sizes before committing them.
