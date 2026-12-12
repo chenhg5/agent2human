@@ -14,6 +14,24 @@ Claude Code 和 Codex 都能起草訊息。但多個 Agent 一起工作時，可
 
 ![a2h 工作台顯示 Dana Chen 與她的溝通規則](docs/images/ui-person-en.png)
 
+## 安裝
+
+**推薦：交給你的 Agent。** 複製以下文字，貼給 Claude Code、Codex 或其他 Agent：
+
+```text
+請閱讀 https://raw.githubusercontent.com/chenhg5/agent2human/main/INSTALL.md，依照說明在這台機器安裝 a2h 和相關 Skill。接著執行驗證步驟，告訴我結果。
+```
+
+**用 npx 安裝 Skill（需要 Node.js 22.20 或更新版本）：**
+
+```sh
+npx skills add chenhg5/agent2human
+```
+
+這會將 Skill 安裝到目前的專案，不會安裝 `a2h` 命令。Agent 第一次使用 Skill 時，若找不到 `a2h`，會先告知你，再依照 [INSTALL.md](INSTALL.md) 安裝。
+
+**自行安裝：** [安裝指南](INSTALL.md)說明預先編譯的執行檔、`go install` 與從原始碼建置。
+
 ## a2h 擋下的一份草稿
 
 Agent 要向執行長 Dana Chen 報告延誤：
@@ -72,9 +90,9 @@ a2h 不發送訊息；Agent 可用 API、CLI、在 WeChat 或 Lark 上操作電�
 
 `a2h init --lang en` 載入英文預設策略，`a2h init` 載入中文策略。檢查結果與建議依策略語言（`en` 或 `zh`）顯示。這些 README 譯本不會增加 CLI 輸出語言。Locale 也是策略層：`en-US` 或 `zh-CN` 的稱呼方式由策略決定，而非單純翻譯。
 
-## 快速開始
+## 五分鐘試用
 
-沒有 Go 工具鏈？請[下載預先編譯的執行檔](INSTALL.md#download-a-prebuilt-binary)。[安裝指南](INSTALL.md)也介紹 Go 安裝與更新方式。
+以下示範會從原始碼建置。其他安裝方式請看[安裝](#安裝)。
 
 以下步驟約需五分鐘，需 Go 1.26 以上、Git 和 Make，並使用暫存資料庫與虛構聯絡人。
 

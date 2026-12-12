@@ -14,6 +14,24 @@ Claude Code 和 Codex 都能替你起草消息。一群 Agent 一起干活，一
 
 ![a2h 工作台：张总的资料和沟通规矩](docs/images/ui-person-zh.png)
 
+## 安装
+
+**推荐：交给你的 Agent。** 把下面这段话复制给 Claude Code、Codex 或其他 Agent：
+
+```text
+阅读 https://raw.githubusercontent.com/chenhg5/agent2human/main/INSTALL.md，按照其中的步骤在这台机器上安装 a2h 和它的 Skill。然后完成验证步骤，告诉我结果。
+```
+
+**用 npx 安装 Skill（需要 Node.js 22.20 或更新版本）：**
+
+```sh
+npx skills add chenhg5/agent2human
+```
+
+这会把 Skill 安装到当前项目，不会安装 `a2h` 命令。Agent 第一次使用 Skill 时，如果找不到 `a2h`，会先告诉你，再按 [INSTALL.md](INSTALL.md) 安装。
+
+**自己动手：** [安装指南](INSTALL.zh-CN.md)介绍预编译二进制、`go install` 和从源码构建。
+
 ## 一条被 a2h 拦截的草稿
 
 Agent 给张总汇报延期：
@@ -72,9 +90,9 @@ a2h 不负责发送，Agent 用自己手上的方式发：接口、命令行、�
 
 `a2h init` 载入中文默认策略，`a2h init --lang en` 载入英文默认策略。检查结果和建议依策略语言（`zh` 或 `en`）显示。新增的 README 译本不会增加 CLI 输出语言。locale 本身也是策略层：`zh-CN`、`en-US` 各自的称呼方式放在这一层，而不靠翻译。
 
-## 五分钟上手
+## 五分钟体验
 
-没有装 Go？可以[下载预编译二进制](INSTALL.zh-CN.md#下载预编译二进制)。[安装指南](INSTALL.zh-CN.md)也说明了 Go 安装和更新方式。
+下面的演示会从源码构建。其他安装方式请看[安装](#安装)。
 
 需要 Go 1.26 或更新版本、Git 和 Make。下面使用临时数据库和虚构联系人。
 

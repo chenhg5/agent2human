@@ -154,14 +154,15 @@ func TestChineseDocsHaveNoEnglishSentences(t *testing.T) {
 }
 
 func TestReadmeTranslations(t *testing.T) {
-	languages := []struct{ file, label, installFile, installLabel string }{
-		{"README.md", "English", "INSTALL.md", "Install"},
-		{"README.zh-CN.md", "简体中文", "INSTALL.zh-CN.md", "安装指南"},
-		{"README.zh-TW.md", "繁體中文", "INSTALL.md", "安裝指南"},
-		{"README.ja.md", "日本語", "INSTALL.md", "インストール"},
-		{"README.es.md", "Español", "INSTALL.md", "Instalación"},
-		{"README.pt-BR.md", "Português (BR)", "INSTALL.md", "Instalação"},
+	languages := []struct{ file, label, installFile, installLabel, installHeading, draftHeading string }{
+		{"README.md", "English", "INSTALL.md", "Install", "Install", "A draft a2h blocks"},
+		{"README.zh-CN.md", "简体中文", "INSTALL.zh-CN.md", "安装指南", "安装", "一条被 a2h 拦截的草稿"},
+		{"README.zh-TW.md", "繁體中文", "INSTALL.md", "安裝指南", "安裝", "a2h 擋下的一份草稿"},
+		{"README.ja.md", "日本語", "INSTALL.md", "インストール", "インストール", "a2h が止める下書き"},
+		{"README.es.md", "Español", "INSTALL.md", "Instalación", "Instalación", "Un borrador que a2h bloquea"},
+		{"README.pt-BR.md", "Português (BR)", "INSTALL.md", "Instalação", "Instalação", "Um rascunho que o a2h bloqueia"},
 	}
+	const agentInstallURL = "https://raw.githubusercontent.com/chenhg5/agent2human/main/INSTALL.md"
 	englishBlocks := fenceRE.FindAllString(read(t, "README.md"), -1)
 	markdownLinks := regexp.MustCompile(`!?\[[^]]*\]\(([^)]+)\)`)
 	htmlLinks := regexp.MustCompile(`(?:href|src)="([^"]+)"`)
@@ -196,6 +197,12 @@ func TestReadmeTranslations(t *testing.T) {
 		if !strings.Contains(body, "</p>\n"+want+"\n") || strings.Count(body, want) != 1 {
 			t.Errorf("%s: language switcher under badges differs", language.file)
 		}
+		screenshot := strings.Index(body, "![")
+		install := strings.Index(body, "\n## "+language.installHeading+"\n")
+		draft := strings.Index(body, "\n## "+language.draftHeading+"\n")
+		if screenshot < 0 || install <= screenshot || draft <= install || !strings.Contains(body, agentInstallURL) || !strings.Contains(body, "```sh\nnpx skills add chenhg5/agent2human\n```") {
+			t.Errorf("%s: install section is missing or out of order", language.file)
+		}
 		if i >= 2 {
 			for _, prefix := range []string{"\n## ", "\n### "} {
 				if strings.Count(body, prefix) != strings.Count(read(t, "README.md"), prefix) {
@@ -217,6 +224,12 @@ func TestReadmeTranslations(t *testing.T) {
 				t.Errorf("%s: got %d code blocks, want %d", language.file, len(blocks), len(englishBlocks))
 			} else {
 				for j := range blocks {
+					if strings.Contains(englishBlocks[j], agentInstallURL) {
+						if !strings.HasPrefix(blocks[j], "```text\n") || !strings.Contains(blocks[j], agentInstallURL) {
+							t.Errorf("%s: agent install prompt %d differs", language.file, j+1)
+						}
+						continue // the agent prompt is translated, but its URL stays the same
+					}
 					if blocks[j] != englishBlocks[j] {
 						t.Errorf("%s: code block %d differs from English", language.file, j+1)
 					}

@@ -14,6 +14,24 @@ Claude Code and Codex can each draft a message. Put several agents on the same t
 
 ![The a2h workbench showing Dana Chen and her communication rules](docs/images/ui-person-en.png)
 
+## Install
+
+**Recommended: give this to your agent.** Copy and paste this into Claude Code, Codex, or another agent:
+
+```text
+Read https://raw.githubusercontent.com/chenhg5/agent2human/main/INSTALL.md and follow it to install a2h and its skills on this machine. Then run the verification step and tell me the result.
+```
+
+**Install the skills with npx (Node.js 22.20+):**
+
+```sh
+npx skills add chenhg5/agent2human
+```
+
+This installs the skills in the current project, not the `a2h` command. When an agent first uses a skill and cannot run `a2h`, it will tell you and follow [INSTALL.md](INSTALL.md) to install it.
+
+**Install it yourself:** [INSTALL.md](INSTALL.md) covers prebuilt binaries, `go install`, and building from source.
+
 ## A draft a2h blocks
 
 The agent is updating Dana Chen, the CEO, about a delay:
@@ -72,9 +90,9 @@ a2h does not send; your agent sends with whatever it has (an API, a CLI, compute
 
 `a2h init --lang en` loads the English default policy and `a2h init` the Chinese one. Check results and suggestions follow the policy language (`en` or `zh`). These README translations do not add CLI output languages. Locale is also a policy layer: how people in `en-US` or `zh-CN` address each other lives there, not in a translation.
 
-## Quick start
+## Try it in five minutes
 
-No Go toolchain? [Download a prebuilt binary](INSTALL.md#download-a-prebuilt-binary) instead. [INSTALL.md](INSTALL.md) also covers Go installation and updates.
+This walkthrough builds from source. For other installation methods, see [Install](#install).
 
 Allow about five minutes. You need Go 1.26+, Git, and Make. This walkthrough uses a scratch database and synthetic contacts.
 

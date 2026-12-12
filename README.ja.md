@@ -14,6 +14,24 @@ Claude Code も Codex もメッセージの下書きを作れます。しかし�
 
 ![Dana Chen とコミュニケーションルールを表示する a2h ワークベンチ](docs/images/ui-person-en.png)
 
+## インストール
+
+**推奨：Agent に任せる。** 次の文を Claude Code、Codex、または別の Agent に貼り付けてください。
+
+```text
+https://raw.githubusercontent.com/chenhg5/agent2human/main/INSTALL.md を読み、手順に従ってこのマシンに a2h とそのスキルをインストールしてください。その後、検証手順を実行し、結果を教えてください。
+```
+
+**npx でスキルをインストール（Node.js 22.20 以降が必要）：**
+
+```sh
+npx skills add chenhg5/agent2human
+```
+
+スキルは現在のプロジェクトに入り、`a2h` コマンドは入りません。Agent が初めてスキルを使う際に `a2h` が見つからなければ、まずあなたに伝え、[INSTALL.md](INSTALL.md) に従ってインストールします。
+
+**手動でインストール：** [INSTALL.md](INSTALL.md) にビルド済みバイナリ、`go install`、ソースからのビルドを記載しています。
+
 ## a2h が止める下書き
 
 Agent が CEO の Dana Chen に遅延を報告します。
@@ -72,9 +90,9 @@ a2h は送信しません。Agent が API や CLI、WeChat・Lark の画面操�
 
 `a2h init --lang en` は英語、`a2h init` は中国語のデフォルト方針を読み込みます。検査結果と提案は方針の言語（`en` または `zh`）で表示されます。この README の翻訳によって CLI の出力言語が増えるわけではありません。`en-US` や `zh-CN` での呼びかけ方も、単なる翻訳ではなく locale の方針レイヤーで扱います。
 
-## クイックスタート
+## 5 分で試す
 
-Go のツールチェーンがない場合は、[ビルド済みバイナリをダウンロード](INSTALL.md#download-a-prebuilt-binary)してください。[インストールガイド](INSTALL.md)には Go による導入と更新方法もあります。
+ここではソースからビルドします。ほかの導入方法は[インストール](#インストール)をご覧ください。
 
 以下は約 5 分の手順です。Go 1.26 以降、Git、Make が必要で、一時データベースと架空の連絡先を使います。
 

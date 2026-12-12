@@ -2,13 +2,15 @@
 
 [English](INSTALL.md)
 
+如果交给 Agent 安装，把这份文件给它，让它从头按步骤执行即可。
+
 在 Agent 运行的机器上，用 POSIX shell（Linux、macOS 或 WSL）执行下面的命令；原生 Windows 请看第 2 步里的 PowerShell 函数。命令都不需要交互。请在同一个 shell 里做完全部步骤，这样导出的环境变量一直有效。
 
 ## 1. 检查前置条件
 
 ```sh
-go version
-git --version
+if command -v go >/dev/null 2>&1; then go version; else echo "Go is optional for the prebuilt binary"; fi
+if command -v git >/dev/null 2>&1; then git --version; else echo "Git is optional for the prebuilt binary"; fi
 if command -v make >/dev/null 2>&1; then make --version; fi
 ```
 
@@ -142,6 +144,14 @@ ls -ld "$A2H_HOME" "$A2H_HOME/a2h.db"
 ## 4. 安装 Skill
 
 Skill 已经内置在 `a2h` 里。`a2h-communicate` 用来给人写消息；`a2h-setup` 用用户的聊天来填通讯录（见第 6 节）。`a2h skills install` 把两个 Skill 目录复制到 Agent 的 Skill 目录，并记下这个位置，以后 `a2h self-update`（第 7 节）会连同二进制一起更新它们。它只替换其中的 `a2h-communicate` 和 `a2h-setup` 两个目录，别的不动。按你使用的 Agent 执行对应的一行。
+
+也可以先用 [npx skills](https://github.com/vercel-labs/skills) 安装 Skill（需要 Node.js 22.20 或更新版本）：
+
+```sh
+npx skills add chenhg5/agent2human
+```
+
+npx 默认装到当前项目（例如 Codex 用 `.agents/skills`）；加 `-g` 才装到用户目录。这一步不会安装 `a2h` 可执行文件。装好二进制后，运行 `a2h skills install --target <刚才的 Skill 目录>`（例如在该项目中用 `--target .agents/skills`；用户级安装可用 `--target claude` 或 `--target codex`）。它会用二进制内置的版本覆盖这两个 npx 安装的 a2h Skill，并记录目录，以后 `a2h self-update` 也会一起更新。
 
 **Claude Code**
 

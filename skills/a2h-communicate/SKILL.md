@@ -5,6 +5,8 @@ description: Use whenever you need to contact a real person or a group chat, sen
 
 # Communicating with people through a2h
 
+If `a2h version` fails because `a2h` is not on PATH, tell the user before installing it, then follow https://raw.githubusercontent.com/chenhg5/agent2human/main/INSTALL.md. After installation, run `a2h skills install --target <current agent>` (`claude`, `codex`, or this project's skill directory) to replace this skill with the binary's matching version and record it for future `a2h self-update` runs.
+
 a2h knows who people are (and who they are on each platform), how each one wants to be written to, and which
 rules apply. You write the message; a2h tells you how before you write and checks the draft after. a2h does not
 send: you send with whatever you have (an API, a CLI, computer use in the chat app, or your human), then record

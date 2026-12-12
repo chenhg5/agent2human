@@ -14,6 +14,24 @@ Claude Code y Codex pueden redactar mensajes. Pero, si varios agentes trabajan j
 
 ![El panel de a2h muestra a Dana Chen y sus reglas de comunicación](docs/images/ui-person-en.png)
 
+## Instalación
+
+**Recomendado: dáselo a tu agente.** Copia este mensaje en Claude Code, Codex u otro agente:
+
+```text
+Lee https://raw.githubusercontent.com/chenhg5/agent2human/main/INSTALL.md y sigue las instrucciones para instalar a2h y sus skills en este equipo. Después, ejecuta el paso de verificación y dime el resultado.
+```
+
+**Instala los skills con npx (requiere Node.js 22.20 o posterior):**
+
+```sh
+npx skills add chenhg5/agent2human
+```
+
+Esto instala los skills en el proyecto actual, pero no el comando `a2h`. Si el agente no encuentra `a2h` al usar un skill por primera vez, te avisará y seguirá [INSTALL.md](INSTALL.md) para instalarlo.
+
+**Instálalo tú:** [INSTALL.md](INSTALL.md) explica cómo usar un binario precompilado, `go install` o compilar desde el código fuente.
+
 ## Un borrador que a2h bloquea
 
 El agente informa a Dana Chen, la directora general, de un retraso:
@@ -72,9 +90,9 @@ a2h no envía mensajes: tu agente usa una API, una CLI, el control del escritori
 
 `a2h init --lang en` carga la política predeterminada en inglés y `a2h init`, la de chino. Los resultados y las sugerencias siguen el idioma de la política (`en` o `zh`). Estas traducciones del README no añaden idiomas de salida a la CLI. El trato entre personas de `en-US` o `zh-CN` también pertenece a la capa de configuración regional, no a una traducción literal.
 
-## Inicio rápido
+## Pruébalo en cinco minutos
 
-¿No tienes Go? [Descarga un binario precompilado](INSTALL.md#download-a-prebuilt-binary). La [guía de instalación](INSTALL.md) también explica cómo instalar con Go y actualizar.
+Esta demostración compila desde el código fuente. Para otras opciones, consulta [Instalación](#instalación).
 
 Estos pasos tardan unos cinco minutos. Necesitas Go 1.26 o posterior, Git y Make; se usan una base de datos temporal y contactos ficticios.
 

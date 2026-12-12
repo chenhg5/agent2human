@@ -2,13 +2,15 @@
 
 [Chinese version](INSTALL.zh-CN.md)
 
+For an agent-assisted install, give your agent this file and ask it to follow the steps from the beginning.
+
 Run these commands in a POSIX shell (Linux, macOS, or WSL) on the machine where the agent runs; for native Windows, step 2 has a PowerShell function. Commands are non-interactive. Keep the same shell for the steps below so the exported variables stay available.
 
 ## 1. Check prerequisites
 
 ```sh
-go version
-git --version
+if command -v go >/dev/null 2>&1; then go version; else echo "Go is optional for the prebuilt binary"; fi
+if command -v git >/dev/null 2>&1; then git --version; else echo "Git is optional for the prebuilt binary"; fi
 if command -v make >/dev/null 2>&1; then make --version; fi
 ```
 
@@ -142,6 +144,14 @@ To use one a2h hub from several machines after installation, see [remote mode se
 ## 4. Install the skill
 
 The skills are built into `a2h`. `a2h-communicate` is for writing to people; `a2h-setup` fills the address book from the user's chats (section 6). `a2h skills install` copies both skill folders into the agent's skill directory and remembers it, so `a2h self-update` (section 7) refreshes them with the binary. It replaces only the `a2h-communicate` and `a2h-setup` folders there. Run the line for your agent.
+
+You can also install the skills first with [npx skills](https://github.com/vercel-labs/skills) (requires Node.js 22.20+):
+
+```sh
+npx skills add chenhg5/agent2human
+```
+
+By default, npx installs into the current project (for example, `.agents/skills` for Codex); `-g` installs for your user. This does not install the `a2h` executable. Once the executable is installed, run `a2h skills install --target <same skill directory>` (for example, `--target .agents/skills` from that project, or `--target claude` / `--target codex` for a user-level install). It replaces the two npx-installed a2h skills with the versions embedded in the binary and records the directory, so later `a2h self-update` refreshes them too.
 
 **Claude Code**
 

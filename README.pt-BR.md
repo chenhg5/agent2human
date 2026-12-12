@@ -14,6 +14,24 @@ Claude Code e Codex conseguem redigir mensagens. Mas, quando vários agentes tra
 
 ![O painel do a2h mostra Dana Chen e suas regras de comunicação](docs/images/ui-person-en.png)
 
+## Instalação
+
+**Recomendado: peça ao seu agente.** Copie esta mensagem para o Claude Code, Codex ou outro agente:
+
+```text
+Leia https://raw.githubusercontent.com/chenhg5/agent2human/main/INSTALL.md e siga as instruções para instalar o a2h e suas skills nesta máquina. Depois, execute a etapa de verificação e me diga o resultado.
+```
+
+**Instale as skills com npx (requer Node.js 22.20 ou superior):**
+
+```sh
+npx skills add chenhg5/agent2human
+```
+
+Isso instala as skills no projeto atual, mas não o comando `a2h`. Se o agente não encontrar `a2h` ao usar uma skill pela primeira vez, ele avisará você e seguirá o [INSTALL.md](INSTALL.md) para instalá-lo.
+
+**Instale por conta própria:** O [INSTALL.md](INSTALL.md) explica como usar um binário pré-compilado, `go install` ou compilar o código-fonte.
+
 ## Um rascunho que o a2h bloqueia
 
 O agente informa Dana Chen, a CEO, sobre um atraso:
@@ -72,9 +90,9 @@ a2h não envia mensagens; seu agente usa uma API, uma CLI, o computador no WeCha
 
 `a2h init --lang en` carrega a política padrão em inglês; `a2h init` carrega a chinesa. Resultados e sugestões seguem o idioma da política (`en` ou `zh`). Estas traduções do README não acrescentam idiomas de saída à CLI. A forma de tratar pessoas em `en-US` ou `zh-CN` pertence à camada de locale da política, não a uma tradução literal.
 
-## Início rápido
+## Experimente em cinco minutos
 
-Não tem Go instalado? [Baixe um binário pré-compilado](INSTALL.md#download-a-prebuilt-binary). O [guia de instalação](INSTALL.md) também explica a instalação com Go e as atualizações.
+Esta demonstração compila o código-fonte. Para outras opções, veja [Instalação](#instalação).
 
 O procedimento leva cerca de cinco minutos. É preciso ter Go 1.26 ou superior, Git e Make; o exemplo usa um banco temporário e contatos fictícios.
 
