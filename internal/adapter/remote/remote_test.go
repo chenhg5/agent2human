@@ -3,9 +3,11 @@ package remote_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -115,6 +117,99 @@ func TestPairAndForward(t *testing.T) {
 	}
 	if code, _, err := run(t, local, client, "brief", "get", "--to", "c_alex"); code != cli.ExitRemoteUnauthorized || !strings.Contains(err, "remote_unauthorized") {
 		t.Fatalf("revoke %d %s", code, err)
+	}
+}
+func TestPathPrefixProxy(t *testing.T) {
+	hub := t.TempDir()
+	if code, _, stderr := run(t, hub, nil, "init", "--lang", "en"); code != 0 {
+		t.Fatalf("init: %s", stderr)
+	}
+	srv := &remote.Manager{Home: hub, Version: "test-server"}
+	srv.Execute = func(_ context.Context, args []string, stdin []byte) port.RemoteResult {
+		var out, errOut bytes.Buffer
+		a := &cli.App{Stdout: &out, Stderr: &errOut, Stdin: bytes.NewReader(stdin), Getenv: func(k string) string {
+			if k == "A2H_HOME" {
+				return hub
+			}
+			return ""
+		}, Stores: sqlite.Factory{}}
+		code := a.Run(args)
+		return port.RemoteResult{Stdout: out.Bytes(), Stderr: errOut.Bytes(), Exit: code}
+	}
+	var mu sync.Mutex
+	seen := map[string]int{}
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		seen[r.URL.Path]++
+		mu.Unlock()
+		if !strings.HasPrefix(r.URL.Path, "/a2h/") {
+			http.NotFound(w, r)
+			return
+		}
+		http.StripPrefix("/a2h", srv.Handler()).ServeHTTP(w, r)
+	}))
+	defer proxy.Close()
+	for i, suffix := range []string{"", "/"} {
+		name := fmt.Sprintf("prefixed-%d", i)
+		code, out, stderr := run(t, hub, srv, "remote", "token", "create", "--name", name, "--url", proxy.URL+"/a2h"+suffix)
+		if code != 0 {
+			t.Fatalf("token create: %s", stderr)
+		}
+		var token struct {
+			PairingCode string `json:"pairing_code"`
+		}
+		if err := json.Unmarshal([]byte(out), &token); err != nil || token.PairingCode == "" {
+			t.Fatalf("token create output: %v", err)
+		}
+		clientHome := t.TempDir()
+		client := &remote.Manager{Home: clientHome, Version: "test-client"}
+		code, out, stderr = run(t, clientHome, client, "remote", "connect", "--pair", token.PairingCode)
+		if code != 0 || !strings.Contains(out, proxy.URL+"/a2h") {
+			t.Fatalf("connect: code=%d stdout=%s stderr=%s", code, out, stderr)
+		}
+		if code, _, stderr = run(t, clientHome, client, "contact", "list"); code != 0 {
+			t.Fatalf("forward: %s", stderr)
+		}
+		code, out, stderr = run(t, clientHome, client, "remote", "status")
+		if code != 0 || !strings.Contains(out, `"reachable": true`) || !strings.Contains(out, proxy.URL+"/a2h") {
+			t.Fatalf("status: code=%d stdout=%s stderr=%s", code, out, stderr)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, path := range []string{"/a2h/remote/pair", "/a2h/remote/rpc", "/a2h/healthz"} {
+		if seen[path] < 2 {
+			t.Fatalf("proxy path %s seen %d times", path, seen[path])
+		}
+	}
+}
+func TestRemoteURLRejectsCredentialsQueryAndFragment(t *testing.T) {
+	hub := &remote.Manager{Home: t.TempDir()}
+	base := "https://example.test/a2h"
+	for _, raw := range []string{base + "?x=1", base + "?", base + "#part", base + "#", "https://user:pass@example.test/a2h"} {
+		if _, err := hub.CreateToken(context.Background(), "bad", raw); err == nil {
+			t.Fatalf("accepted token URL %q", raw)
+		}
+	}
+	valid, err := hub.CreateToken(context.Background(), "valid", base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := base64.RawURLEncoding.DecodeString(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var code map[string]any
+	if err := json.Unmarshal(decoded, &code); err != nil {
+		t.Fatal(err)
+	}
+	client := &remote.Manager{Home: t.TempDir()}
+	for _, raw := range []string{base + "?x=1", base + "#part", "https://user@example.test/a2h"} {
+		code["URL"] = raw
+		changed, _ := json.Marshal(code)
+		if _, err := client.Connect(context.Background(), base64.RawURLEncoding.EncodeToString(changed), ""); err == nil {
+			t.Fatalf("accepted pairing URL %q", raw)
+		}
 	}
 }
 func TestSingleUseExpiredAndPrivate(t *testing.T) {

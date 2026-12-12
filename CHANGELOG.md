@@ -2,6 +2,28 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## v0.12.1
+
+Released 2026-12-12. Remote pairing now accepts a hub URL with a path prefix, so one HTTPS host can serve a2h beside other applications.
+
+**Upgrading.** The database remains at **schema 24** and policy exports remain at **format 8 or 9**. From v0.8.0 or later, run `a2h self-update`; from v0.7.0 or older, install once more as in INSTALL step 2. Existing local and paired clients need no configuration change.
+
+### Remote hubs behind a path prefix
+
+- `a2h remote token create --name laptop --url https://hub.example.com/a2h` now accepts `/a2h` or `/a2h/` and saves the URL without a trailing slash. `remote connect` applies the same validation. Credentials, query strings and fragments are still refused.
+- Pairing and commands use `/a2h/remote/pair` and `/a2h/remote/rpc`; status also checks `/a2h/healthz`. The hub still serves these paths at its root, so the reverse proxy must strip `/a2h`. [Remote setup](docs/remote.md) now shows Caddy and nginx examples that do so.
+
+**中文**
+
+2026-12-12 发布。远程配对现在支持带路径前缀的中心机器地址，一台 HTTPS 主机可以同时承载 a2h 和其他应用。
+
+**升级说明。** 数据库仍为 **schema 24**，策略导出仍使用 **格式 8 或 9**。从 v0.8.0 及以后升级，运行 `a2h self-update`；从 v0.7.0 及更早升级，按 INSTALL 第 2 步重装一次。现有的本地和已配对客户端无需修改配置。
+
+### 带路径前缀的远程中心机器
+
+- `a2h remote token create --name laptop --url https://hub.example.com/a2h` 现在接受 `/a2h` 或 `/a2h/`，保存时去掉末尾斜杠。`remote connect` 使用相同的地址校验。仍拒绝账号密码、查询参数和片段标记。
+- 配对和命令访问 `/a2h/remote/pair`、`/a2h/remote/rpc`；状态也检查 `/a2h/healthz`。中心机器仍在根路径提供这些接口，因此反向代理需要剥离 `/a2h`。[远程设置](docs/remote.md)现在有对应的 Caddy 和 nginx 示例。
+
 ## v0.12.0
 
 Released 2026-12-12. One a2h can now serve several machines: remote mode encrypts commands end to end and uses pairing and revocation to control access. A rule's program check can also be changed or removed with `rule update`, without replacing the rule.

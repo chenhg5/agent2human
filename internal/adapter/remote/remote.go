@@ -176,6 +176,10 @@ func (m *Manager) Connect(ctx context.Context, code, ca string) (port.RemoteStat
 	if p.Expires < time.Now().Unix() {
 		return port.RemoteStatus{}, fault("invalid_pair_code", "pairing code expired", "create a new code on the hub", false)
 	}
+	p.URL, e = normalizeServerURL(p.URL)
+	if e != nil {
+		return port.RemoteStatus{}, fault("invalid_pair_code", "invalid server URL", "create a new code on the hub", false)
+	}
 	server, e := decoded(p.ServerKey)
 	if e != nil {
 		return port.RemoteStatus{}, fault("invalid_pair_code", "invalid server key", "create a new code on the hub", false)
@@ -235,6 +239,25 @@ func (m *Manager) Status(ctx context.Context) (port.RemoteStatus, error) {
 	}
 	pub, _ := decoded(c.ServerKey)
 	s := port.RemoteStatus{URL: c.URL, ServerFingerprint: fingerprint(pub), ClientName: c.Name, ClientVersion: m.Version, ServerVersion: c.ServerVersion}
+	cl, e := m.httpClient(c.CAFile)
+	if e != nil {
+		return s, fault("remote_unreachable", e.Error(), "check the proxy CA file", false)
+	}
+	health, e := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(c.URL, "/")+"/healthz", nil)
+	if e != nil {
+		return s, fault("remote_unreachable", e.Error(), "check the hub URL", false)
+	}
+	probe, e := cl.Do(health)
+	if e != nil {
+		return s, fault("remote_unreachable", e.Error(), "check the hub, proxy and network, then retry", true)
+	}
+	probe.Body.Close()
+	if probe.StatusCode == http.StatusNotFound {
+		return s, fault("remote_version_mismatch", "server does not support remote mode", "update a2h on the server", false)
+	}
+	if probe.StatusCode != http.StatusOK {
+		return s, fault("remote_unreachable", fmt.Sprintf("health endpoint returned HTTP %d", probe.StatusCode), "check the hub proxy configuration and retry", true)
+	}
 	r, e := m.call(ctx, c, request{Kind: "status"})
 	if e != nil {
 		return s, e

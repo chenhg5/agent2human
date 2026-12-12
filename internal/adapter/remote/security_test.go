@@ -153,6 +153,10 @@ func TestResponseBoundToRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/healthz" {
+			w.Write([]byte(`{"ok":true}`))
+			return
+		}
 		body, _ := io.ReadAll(r.Body)
 		_, plain, err := open(body, serverPub, serverPriv)
 		if err != nil {

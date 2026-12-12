@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/chenhg5/agent2human/internal/port"
@@ -38,6 +39,13 @@ func (m *Manager) db() (*sql.DB, error) {
 	return db, nil
 }
 func tokenHash(secret string) []byte { h := sha256.Sum256([]byte(secret)); return h[:] }
+func normalizeServerURL(raw string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Opaque != "" || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "?#") {
+		return "", errors.New("URL must be http(s) without credentials, query or fragment")
+	}
+	return strings.TrimRight(u.String(), "/"), nil
+}
 func (m *Manager) CreateToken(ctx context.Context, name, serverURL string) (string, error) {
 	if name == "" {
 		return "", errors.New("machine name is required")
@@ -45,9 +53,10 @@ func (m *Manager) CreateToken(ctx context.Context, name, serverURL string) (stri
 	if serverURL == "" {
 		serverURL = "http://127.0.0.1:8765"
 	}
-	u, err := url.Parse(serverURL)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
-		return "", errors.New("URL must be an http(s) origin without credentials, path, query or fragment")
+	var err error
+	serverURL, err = normalizeServerURL(serverURL)
+	if err != nil {
+		return "", err
 	}
 	pub, _, e := readOrCreateServerKey(m.Home)
 	if e != nil {

@@ -25,21 +25,28 @@ UMask=0077
 WantedBy=multi-user.target
 ```
 
-Example nginx location inside an HTTPS server block:
+Example Caddy route inside an HTTPS site block. `handle_path` removes `/a2h` before forwarding, so the hub still receives `/remote/pair`, `/remote/rpc` and `/healthz` at its root:
+
+```caddyfile
+handle_path /a2h/* {
+    reverse_proxy 127.0.0.1:8765
+}
+```
+
+Equivalent nginx location inside an HTTPS server block. The trailing `/` on `proxy_pass` removes `/a2h/`:
 
 ```nginx
-location /remote/ {
-    proxy_pass http://127.0.0.1:8765;
+location /a2h/ {
+    proxy_pass http://127.0.0.1:8765/;
     proxy_request_buffering off;
     proxy_read_timeout 3700s;
     client_max_body_size 32m;
 }
-location = /healthz { proxy_pass http://127.0.0.1:8765; }
 ```
 
 ## Pair and manage machines
 
-On the hub, run `a2h remote token create --name laptop --url https://a2h.example.com`. It prints a one-time pairing code containing the URL, server public key and 256-bit random secret. The secret expires after 15 minutes and is stored on the hub only as a SHA-256 hash. Deliver the code privately to the intended machine. On that machine, run `a2h remote connect --pair <code>`. For a TLS-inspecting outbound proxy, add `--ca-file /path/to/proxy-ca.pem`; TLS validation remains enabled. The client makes a new key pair and writes `$A2H_HOME/remote.json` with mode 0600. Only the code creation response prints the pairing secret. `remote token list` shows names and state without secrets; `remote token revoke --name laptop` refuses that client immediately. `remote status` shows URL, server key fingerprint, client name, both versions and reachability. `a2h version` includes the remote status when paired.
+On the hub, run `a2h remote token create --name laptop --url https://a2h.example.com/a2h` for the proxy examples above. The URL may be an HTTP(S) origin or have a path prefix; a trailing slash is removed. Credentials, query and fragment are refused. The client uses `<url>/remote/pair` and `<url>/remote/rpc`; `remote status` checks `<url>/healthz` before its authenticated status request. The proxy must strip the prefix. The command prints a one-time pairing code containing the URL, server public key and 256-bit random secret. The secret expires after 15 minutes and is stored on the hub only as a SHA-256 hash. Deliver the code privately to the intended machine. On that machine, run `a2h remote connect --pair <code>`. For a TLS-inspecting outbound proxy, add `--ca-file /path/to/proxy-ca.pem`; TLS validation remains enabled. The client makes a new key pair and writes `$A2H_HOME/remote.json` with mode 0600. Only the code creation response prints the pairing secret. `remote token list` shows names and state without secrets; `remote token revoke --name laptop` refuses that client immediately. `remote status` shows URL, server key fingerprint, client name, both versions and reachability. `a2h version` includes the remote status when paired.
 
 `remote disconnect` deletes the local remote configuration and returns to local mode. It does not change the local database. While connected, local store data is not read or written by forwarded commands. `self-update`, `skills *`, `version`, `schema`, `help`, and `remote *` stay local. `ui` and `ui *` explain that the web page runs on the server; open the hub web workbench there.
 
