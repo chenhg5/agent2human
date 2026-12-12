@@ -66,7 +66,11 @@ func (s *Service) Relationships(ids []string) ([]resolve.Relationship, error) {
 		return nil, err
 	}
 	defer st.Close()
-	return relationshipData(st, ids, time.Now().UTC())
+	p, err := st.LoadPolicy(context.Background())
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	return relationshipData(st, ids, time.Now().In(relationshipLocation(p)))
 }
 
 func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Relationship, error) {
@@ -91,11 +95,13 @@ func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Rel
 		if e != nil {
 			return nil, Internal(e, "")
 		}
+		sortMemoryDeadlines(mems, now.Location())
 		for _, m := range mems {
+			due := parseRelationshipDue(m.DueAt)
 			if m.Owes == "me" || m.Owes == "them" {
 				d := resolve.MemoryDue{Memory: m}
 				if m.DueAt != "" {
-					v := daysBetween(now, recordTime(m.DueAt))
+					v := due.daysUntil(now)
 					d.DaysUntilDue = &v
 				}
 				if m.Owes == "them" {
@@ -106,10 +112,8 @@ func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Rel
 					r.UserOwes = append(r.UserOwes, d)
 				}
 			} else if m.DueAt != "" {
-				at := nextOccurrence(recordTime(m.DueAt), m.Repeat, now)
-				if !at.IsZero() {
-					v := daysBetween(now, at)
-					r.Dates = append(r.Dates, resolve.RelationshipDate{Memory: m, NextAt: at.Format(time.RFC3339), DaysUntil: &v})
+				if at, days, ok := due.next(now, m.Repeat); ok {
+					r.Dates = append(r.Dates, resolve.RelationshipDate{Memory: m, NextAt: at, DaysUntil: &days})
 				}
 			} else if len(r.CaresAbout) < relationshipLimit {
 				r.CaresAbout = append(r.CaresAbout, m)
@@ -119,14 +123,8 @@ func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Rel
 		// outstanding obligation to us is the most urgent follow-up.
 		sort.Slice(r.TheyOwe, func(i, j int) bool {
 			a, b := r.TheyOwe[i], r.TheyOwe[j]
-			if a.DueAt != b.DueAt {
-				if a.DueAt == "" {
-					return false
-				}
-				if b.DueAt == "" {
-					return true
-				}
-				return a.DueAt < b.DueAt
+			if cmp := parseRelationshipDue(a.DueAt).compare(parseRelationshipDue(b.DueAt), now.Location()); cmp != 0 {
+				return cmp < 0
 			}
 			return a.CreatedAt < b.CreatedAt
 		})
@@ -136,7 +134,9 @@ func relationshipData(st port.Store, ids []string, now time.Time) ([]resolve.Rel
 		if len(r.UserOwes) > relationshipLimit {
 			r.UserOwes = r.UserOwes[:relationshipLimit]
 		}
-		sort.Slice(r.Dates, func(i, j int) bool { return r.Dates[i].NextAt < r.Dates[j].NextAt })
+		sort.Slice(r.Dates, func(i, j int) bool {
+			return parseRelationshipDue(r.Dates[i].NextAt).compare(parseRelationshipDue(r.Dates[j].NextAt), now.Location()) < 0
+		})
 		if len(r.Dates) > relationshipLimit {
 			r.Dates = r.Dates[:relationshipLimit]
 		}

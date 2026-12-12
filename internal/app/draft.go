@@ -290,11 +290,12 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	hard := check.Verdict(results)
 	r := &DraftReport{Audience: b.Audience, Verdict: hard, Checks: results, Gate: b.Gate, Text: mask(text), PolicyVersion: b.PolicyVersion, JudgedBy: "none", IdentityOverride: override}
+	now := time.Now().In(relationshipLocation(pol))
 	for _, rel := range b.Relationship {
 		for _, m := range rel.TheyOwe {
-			overdue := m.DueAt != "" && recordTime(m.DueAt).Before(time.Now().UTC())
+			overdue := parseRelationshipDue(m.DueAt).overdue(now)
 			if m.DueAt == "" {
-				overdue = time.Since(recordTime(m.CreatedAt)) > outcomeThreshold(rel.MedianReplySeconds)
+				overdue = now.Sub(recordTime(m.CreatedAt)) > outcomeThreshold(rel.MedianReplySeconds)
 			}
 			if overdue {
 				r.RelationshipHints = append(r.RelationshipHints, i18n.T(lang, "relationship.follow_up", m.Text))

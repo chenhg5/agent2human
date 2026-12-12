@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	_ "time/tzdata"
 
 	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/i18n"
@@ -41,12 +40,7 @@ func promptJSON(v any) string {
 }
 
 func relationshipContext(ctx context.Context, st port.Store, p *domain.Policy, m *domain.MessageRecord, now time.Time) (relationshipPromptContext, error) {
-	loc := time.Local
-	if p.Knobs != nil && p.Knobs.Timing != nil && p.Knobs.Timing.Timezone != nil {
-		if configured, err := time.LoadLocation(*p.Knobs.Timing.Timezone); err == nil {
-			loc = configured
-		}
-	}
+	loc := relationshipLocation(p)
 	result := relationshipPromptContext{
 		Now: now.In(loc).Format(time.RFC3339), Timezone: loc.String(),
 		Direction: m.Direction, MessageAt: recordTime(m.CreatedAt).In(loc).Format(time.RFC3339),

@@ -10,6 +10,8 @@ When a reply arrives, use `a2h message log add --direction in --from c_li --repl
 
 Incoming text is **not stored by default**. `message inbound-text` shows the `inbound_text` setting. Set it to `none` (default), `summary`, or `text` with `message inbound-text --mode <mode>`. In `summary` mode, supply `--summary` when logging a reply. The raw text is hashed in every mode and returned only in the one-time prompts when logged. Contact id, timestamp, reply reference and extracted memories remain. The setting `keep_in_touch_days` is reserved and empty by default; no interval reminder runs in this phase.
 
+A date-only deadline stays in `YYYY-MM-DD` form and expires after that day ends in the current user timezone. The brief counts calendar days for those deadlines, so something due today shows zero days left. An RFC 3339 deadline keeps its exact time.
+
 ## Reviewing and deleting
 
 `memory list --contact c_li` shows memories and their sources. Only `confirmed` memories appear in a brief. A memory from a sent message is confirmed automatically when its kind uses `auto_confirm=own_outbound`. The starter `promise` and `awaiting` kinds use that setting. Other model proposals await `memory confirm --id mem_0001` or `memory dismiss --id mem_0001`. Use `memory add` for a user-entered confirmed fact, `memory update` to correct it, `memory done` to close it, and `memory remove` to delete it. `--via chat --said "..."` records a user's confirmation. `memory kind list|add|update|remove` edits the taxonomy and its auto-confirm settings. Removing a kind with memories is refused: move or remove those entries first. The starter kinds can be edited and removed like any other kind.

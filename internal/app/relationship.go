@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -142,19 +143,6 @@ func (s *Service) RemoveMemoryKind(name string, dryRun bool) (map[string]any, er
 		}
 	}
 	return map[string]any{"removed": name, "dry_run": dryRun}, nil
-}
-
-func normalizeDue(v string) (string, error) {
-	if v == "" {
-		return "", nil
-	}
-	if t, err := time.Parse(time.RFC3339, v); err == nil {
-		return t.UTC().Format(time.RFC3339), nil
-	}
-	if t, err := time.Parse("2006-01-02", v); err == nil {
-		return t.UTC().Format(time.RFC3339), nil
-	}
-	return "", Invalid("invalid_due", "use YYYY-MM-DD or RFC 3339", "due_at is not a date or time")
 }
 
 func memoryFromItem(contact, source string, item MemoryItem, k domain.MemoryKind) (domain.Memory, error) {
@@ -319,27 +307,37 @@ func (s *Service) ProposeMemories(contact string, p MemoryProposal, dryRun bool)
 	return res, nil
 }
 
-func (s *Service) ListMemories(f domain.MemoryFilter) ([]domain.Memory, error) {
+func (s *Service) ListMemories(f domain.MemoryFilter, dueBefore string) ([]domain.Memory, error) {
 	if f.Status != "" && !domain.Contains(domain.MemoryStatuses, f.Status) {
 		return nil, Invalid("invalid_status", "use proposed|confirmed|done|dismissed", "unknown memory status")
 	}
-	if f.DueBefore != "" {
-		t, e := normalizeDue(f.DueBefore)
-		if e != nil {
-			return nil, e
-		}
-		f.DueBefore = t
+	cutoff, err := normalizeDue(dueBefore)
+	if err != nil {
+		return nil, err
 	}
 	st, err := s.open()
 	if err != nil {
 		return nil, err
 	}
 	defer st.Close()
-	m, e := st.ListMemories(context.Background(), f)
-	if e != nil {
-		return nil, Internal(e, "")
+	ctx := context.Background()
+	p, err := st.LoadPolicy(ctx)
+	if err != nil {
+		return nil, Internal(err, "")
 	}
-	return m, nil
+	mems, err := st.ListMemories(ctx, f)
+	if err != nil {
+		return nil, Internal(err, "")
+	}
+	loc := relationshipLocation(p)
+	sortMemoryDeadlines(mems, loc)
+	if cutoff != "" {
+		limit := parseRelationshipDue(cutoff)
+		mems = slices.DeleteFunc(mems, func(m domain.Memory) bool {
+			return parseRelationshipDue(m.DueAt).compare(limit, loc) > 0
+		})
+	}
+	return mems, nil
 }
 
 func (s *Service) AddMemoryManual(contact string, item MemoryItem, dryRun bool) (*domain.Memory, error) {

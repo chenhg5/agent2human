@@ -210,7 +210,7 @@ func TestRelationshipFollowup(t *testing.T) {
 		}
 	}
 	ok(t, home, &brief, "brief", "get", "--to", "c_li")
-	if len(brief.Relationship) != 1 || len(brief.Relationship[0].UserOwes) != 1 || brief.Relationship[0].UserOwes[0].DueAt != "2026-12-11T00:00:00Z" || len(brief.Relationship[0].TheyOwe) != 1 {
+	if len(brief.Relationship) != 1 || len(brief.Relationship[0].UserOwes) != 1 || brief.Relationship[0].UserOwes[0].DueAt != "2026-12-11" || len(brief.Relationship[0].TheyOwe) != 1 {
 		t.Fatalf("brief fields: %+v", brief)
 	}
 	ok(t, home, &reply, "message", "log", "add", "--direction", "in", "--from", "c_li", "--reply-to", sent.Message.ID, "--sent-at", "2026-12-07T10:00:00-05:00", "--text", "Budget cap is 50k, confirmed.")
@@ -260,4 +260,20 @@ func TestRelationshipFollowup(t *testing.T) {
 		t.Fatalf("closed items in brief: %+v", brief)
 	}
 	propose(nil, `{"source":"`+delivery.Message.ID+`","items":[{"kind":"promise","text":"An undated commitment","due_at":""}]}`)
+}
+
+func TestMemoryDateOnlyDeadlineFiltering(t *testing.T) {
+	home := messageHome(t)
+	ok(t, home, nil, "knob", "set", "--scope", "global", "--set", "timing.timezone=Asia/Shanghai")
+	ok(t, home, nil, "memory", "add", "--contact", "c_li", "--kind", "promise", "--text", "Date only", "--due-at", "2026-12-18")
+	ok(t, home, nil, "memory", "add", "--contact", "c_li", "--kind", "promise", "--text", "During Friday", "--due-at", "2026-12-18T15:59:59Z")
+	ok(t, home, nil, "memory", "add", "--contact", "c_li", "--kind", "promise", "--text", "Next midnight", "--due-at", "2026-12-18T16:00:00Z")
+	var mems []struct {
+		Text  string
+		DueAt string `json:"due_at"`
+	}
+	ok(t, home, &mems, "memory", "list", "--due-before", "2026-12-18")
+	if len(mems) != 2 || mems[0].Text != "During Friday" || mems[1].DueAt != "2026-12-18" {
+		t.Fatalf("mixed deadlines due by Friday: %+v", mems)
+	}
 }

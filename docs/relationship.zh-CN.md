@@ -10,6 +10,8 @@ a2h 可以保存联系人的沟通事实、记录回复，并在 `brief get` 和
 
 收到的消息**默认不存正文**。`message inbound-text` 查看 `inbound_text`；用 `message inbound-text --mode <mode>` 设为 `none`（默认）、`summary` 或 `text`。`summary` 模式记录回复时需传 `--summary`。所有模式都会计算原文哈希；原文只在记录当次返回的 prompt 中出现。发件人、时间、回复关联及提炼出的记忆仍会保存。`keep_in_touch_days` 字段已预留且默认留空；本阶段没有联系间隔提醒。
 
+只填日期的期限保留 `YYYY-MM-DD` 格式，到用户当前时区的当天结束才逾期。brief 按日历计算剩余天数，当天到期显示 0 天。带 RFC 3339 时间的期限仍按指定时刻处理。
+
 ## 确认与删除
 
 `memory list --contact c_li` 显示记忆和出处。只有 `confirmed` 条目进入 brief。发出消息中识别出的条目，如果种类设为 `auto_confirm=own_outbound`，会直接确认。起步种类 `promise` 和 `awaiting` 都使用此设置。其他模型提议等待 `memory confirm --id mem_0001` 或 `memory dismiss --id mem_0001`。用户手填用 `memory add`，纠正用 `memory update`，完成用 `memory done`，删除用 `memory remove`。`--via chat --said "..."` 可记录用户确认的话。`memory kind list|add|update|remove` 管理种类和自动确认设置。有条目使用的种类不能删除：先移动或删除条目。起步种类与自定义种类一样可改、可删。

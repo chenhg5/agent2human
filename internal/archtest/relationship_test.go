@@ -15,7 +15,7 @@ import (
 // and semantic regexes. Prompt prose lives in the i18n catalog.
 func TestRelationshipCoreHasNoLanguageWordlists(t *testing.T) {
 	files := []string{
-		"internal/app/relationship.go", "internal/app/relationship_read.go", "internal/app/relationship_prompt.go",
+		"internal/app/relationship.go", "internal/app/relationship_read.go", "internal/app/relationship_prompt.go", "internal/app/relationship_due.go",
 		"internal/app/inbound.go", "internal/domain/relationship.go", "internal/resolve/relationship.go",
 		"internal/adapter/sqlite/relationship.go",
 	}

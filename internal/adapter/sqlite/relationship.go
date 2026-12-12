@@ -153,10 +153,6 @@ func (s *Store) ListMemories(ctx context.Context, f domain.MemoryFilter) ([]doma
 	if f.OpenOnly {
 		where = append(where, "status IN ('confirmed','proposed')")
 	}
-	if f.DueBefore != "" {
-		where = append(where, "due_at<>'' AND due_at<=?")
-		args = append(args, f.DueBefore)
-	}
 	q := `SELECT ` + memoryColumns + ` FROM memories`
 	if len(where) > 0 {
 		q += ` WHERE ` + strings.Join(where, " AND ")

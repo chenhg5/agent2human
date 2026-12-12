@@ -48,11 +48,10 @@ type Memory struct {
 }
 
 type MemoryFilter struct {
-	OpenOnly  bool
-	Contact   string
-	Status    string
-	Kind      string
-	DueBefore string
+	OpenOnly bool
+	Contact  string
+	Status   string
+	Kind     string
 }
 
 type Outcome struct {

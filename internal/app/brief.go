@@ -116,7 +116,7 @@ func (s *Service) BriefFor(to []string, scenario, channel string, id *IdentityRe
 	}
 	b, err := resolve.Resolve(p, in)
 	if err == nil {
-		b.Relationship, err = relationshipData(st, to, time.Now().UTC())
+		b.Relationship, err = relationshipData(st, to, time.Now().In(relationshipLocation(p)))
 		if err != nil {
 			return nil, err
 		}

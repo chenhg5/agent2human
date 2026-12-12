@@ -169,7 +169,7 @@ func (s *Service) Digest(since string) (*Digest, error) {
 	if err != nil {
 		return nil, Internal(err, "")
 	}
-	now := time.Now().UTC()
+	now := time.Now().In(relationshipLocation(p))
 	contactIDs := []string{}
 	seenContacts := map[string]bool{}
 	for _, m := range mems {
@@ -192,28 +192,7 @@ func (s *Service) Digest(since string) (*Digest, error) {
 			d.Due.UnansweredInbound = append(d.Due.UnansweredInbound, DigestMessage{ID: m.ID, At: m.CreatedAt, To: []string{m.From}, Flags: []string{}})
 		}
 	}
-	for _, m := range mems {
-		if len(d.Due.Items) >= 20 {
-			break
-		}
-		if m.Owes != "me" && m.Owes != "them" {
-			continue
-		}
-		due := recordTime(m.DueAt)
-		if m.Owes == "me" && (due.IsZero() || due.After(now.Add(7*24*time.Hour))) {
-			continue
-		}
-		if m.Owes == "them" {
-			if due.IsZero() {
-				if now.Sub(recordTime(m.CreatedAt)) <= outcomeThreshold(medians[m.ContactID]) {
-					continue
-				}
-			} else if due.After(now) {
-				continue
-			}
-		}
-		d.Due.Items = append(d.Due.Items, DigestDue{ID: m.ID, ContactID: m.ContactID, Text: m.Text, Owes: m.Owes, DueAt: m.DueAt, Overdue: due.IsZero() || due.Before(now)})
-	}
+	d.Due.Items = digestDueItems(mems, medians, now)
 	outs, err := s.ListOutcomes("")
 	if err != nil {
 		return nil, err
@@ -250,6 +229,35 @@ func (s *Service) Digest(since string) (*Digest, error) {
 	}
 	d.Text = d.render("")
 	return d, nil
+}
+
+func digestDueItems(mems []domain.Memory, medians map[string]*int64, now time.Time) []DigestDue {
+	sortMemoryDeadlines(mems, now.Location())
+	items := []DigestDue{}
+	for _, m := range mems {
+		if len(items) >= 20 {
+			break
+		}
+		due := parseRelationshipDue(m.DueAt)
+		overdue := due.overdue(now)
+		switch m.Owes {
+		case "me":
+			if !due.withinWeek(now) {
+				continue
+			}
+		case "them":
+			if due.empty() {
+				overdue = now.Sub(recordTime(m.CreatedAt)) > outcomeThreshold(medians[m.ContactID])
+			}
+			if !overdue && (due.dateOnly || !due.at.Equal(now)) {
+				continue
+			}
+		default:
+			continue
+		}
+		items = append(items, DigestDue{ID: m.ID, ContactID: m.ContactID, Text: m.Text, Owes: m.Owes, DueAt: m.DueAt, Overdue: overdue})
+	}
+	return items
 }
 
 // SetLink adds the sign-in link to the digest and its text.
