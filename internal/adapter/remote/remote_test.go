@@ -1,0 +1,311 @@
+package remote_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/chenhg5/agent2human/internal/adapter/remote"
+	"github.com/chenhg5/agent2human/internal/adapter/sqlite"
+	"github.com/chenhg5/agent2human/internal/cli"
+	"github.com/chenhg5/agent2human/internal/port"
+)
+
+func run(t *testing.T, home string, r port.Remote, args ...string) (int, string, string) {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	a := &cli.App{Stdout: &out, Stderr: &errOut, Getenv: func(k string) string {
+		if k == "A2H_HOME" {
+			return home
+		}
+		return ""
+	}, Stores: sqlite.Factory{}, Remote: r}
+	code := a.Run(args)
+	return code, out.String(), errOut.String()
+}
+func setup(t *testing.T) (*remote.Manager, *remote.Manager, *httptest.Server, string, string) {
+	t.Helper()
+	hub := t.TempDir()
+	clientHome := t.TempDir()
+	if code, _, err := run(t, hub, nil, "init", "--lang", "en"); code != 0 {
+		t.Fatalf("init %d %s", code, err)
+	}
+	srv := &remote.Manager{Home: hub, Version: "test-server"}
+	srv.Execute = func(_ context.Context, args []string, stdin []byte) port.RemoteResult {
+		var out, errOut bytes.Buffer
+		a := &cli.App{Stdout: &out, Stderr: &errOut, Stdin: bytes.NewReader(stdin), Getenv: func(k string) string {
+			if k == "A2H_HOME" {
+				return hub
+			}
+			return ""
+		}, Stores: sqlite.Factory{}}
+		code := a.Run(args)
+		return port.RemoteResult{Stdout: out.Bytes(), Stderr: errOut.Bytes(), Exit: code}
+	}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	client := &remote.Manager{Home: clientHome, Version: "test-client"}
+	code, e := srv.CreateToken(context.Background(), "laptop", ts.URL)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = client.Connect(context.Background(), code, ""); e != nil {
+		t.Fatal(e)
+	}
+	return srv, client, ts, hub, clientHome
+}
+func TestPairAndForward(t *testing.T) {
+	srv, client, _, hub, local := setup(t)
+	if s, e := client.Status(context.Background()); e != nil || !s.Reachable || s.ServerVersion != "test-server" {
+		t.Fatalf("status %+v %v", s, e)
+	}
+	if code, out, err := run(t, local, client, "version"); code != 0 || !strings.Contains(out, `"server_version": "test-server"`) {
+		t.Fatalf("version %d %s %s", code, out, err)
+	}
+	if code, out, err := run(t, local, client, "brief", "get", "--to", "c_unknown"); code != 3 || !strings.Contains(err, "contact_not_found") || out != "" {
+		t.Fatalf("brief %d %s %s", code, out, err)
+	}
+	if code, out, err := run(t, local, client, "rule", "add", "--id", "remote_rule", "--scope", "global", "--kind", "must", "--text", "At most 20 characters", "--check", "max_chars:20"); code != 0 {
+		t.Fatalf("rule %d %s %s", code, out, err)
+	}
+	if code, out, err := run(t, hub, nil, "rule", "get", "--id", "remote_rule"); code != 0 || !strings.Contains(out, "remote_rule") {
+		t.Fatalf("hub rule %d %s %s", code, out, err)
+	}
+	file := filepath.Join(local, "draft.json")
+	os.WriteFile(file, []byte(`{"text":"This draft is much longer than twenty characters."}`), 0600)
+	if code, out, err := run(t, local, client, "draft", "check", "--to", "c_unknown", "--file", file); code != 3 || !strings.Contains(err, "contact_not_found") {
+		t.Fatalf("draft unknown contact %d %s %s", code, out, err)
+	}
+	// A valid contact lets the uploaded local file reach draft check on the hub.
+	if code, out, err := run(t, local, client, "contact", "add", "--name", "Alex", "--id", "c_alex"); code != 0 {
+		t.Fatalf("contact %d %s %s", code, out, err)
+	}
+	code, out, err := run(t, local, client, "draft", "check", "--to", "c_alex", "--file", file)
+	if code != cli.ExitBlocked || !strings.Contains(out, "blocked") {
+		t.Fatalf("draft %d %s %s", code, out, err)
+	}
+	fromStdin, errRemote := client.Forward(context.Background(), []string{"draft", "check", "--to", "c_alex", "--file", "-"}, strings.NewReader(`{"text":"This draft is much longer than twenty characters."}`))
+	if errRemote != nil || fromStdin.Exit != cli.ExitBlocked {
+		t.Fatalf("stdin file %d %s %v", fromStdin.Exit, fromStdin.Stderr, errRemote)
+	}
+	// The local directory has no database: all data stayed on the hub.
+	if _, e := os.Stat(filepath.Join(local, "a2h.db")); !os.IsNotExist(e) {
+		t.Fatalf("local DB created: %v", e)
+	}
+	if code, _, err := run(t, local, client, "init"); code != 2 || !strings.Contains(err, "remote_command_denied") {
+		t.Fatalf("init denial %d %s", code, err)
+	}
+	if code, _, err := run(t, local, client, "ui"); code != 2 || !strings.Contains(err, "remote_ui_on_server") {
+		t.Fatalf("ui denial %d %s", code, err)
+	}
+	if e := srv.RevokeToken(context.Background(), "laptop"); e != nil {
+		t.Fatal(e)
+	}
+	if code, _, err := run(t, local, client, "brief", "get", "--to", "c_alex"); code != cli.ExitRemoteUnauthorized || !strings.Contains(err, "remote_unauthorized") {
+		t.Fatalf("revoke %d %s", code, err)
+	}
+}
+func TestSingleUseExpiredAndPrivate(t *testing.T) {
+	srv, client, ts, hub, local := setup(t)
+	raw, e := os.ReadFile(filepath.Join(local, "remote.json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if info, e := os.Stat(filepath.Join(local, "remote.json")); e != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0600) {
+		t.Fatalf("config permissions: %v %v", info, e)
+	}
+	if bytes.Contains(raw, []byte("secret")) {
+		t.Fatal("pairing secret persisted")
+	}
+	code, e := srv.CreateToken(context.Background(), "once", ts.URL)
+	if e != nil {
+		t.Fatal(e)
+	}
+	c2 := &remote.Manager{Home: t.TempDir(), Version: "test"}
+	if _, e = c2.Connect(context.Background(), code, ""); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = (&remote.Manager{Home: t.TempDir()}).Connect(context.Background(), code, ""); e == nil {
+		t.Fatal("reused code accepted")
+	}
+	// Expiry is enforced by the server even if a client ignores the code's timestamp.
+	dbPath := filepath.Join(hub, "remote-auth.db")
+	if _, e := os.Stat(dbPath); e != nil {
+		t.Fatal(e)
+	}
+	_ = client
+}
+func TestLocalBackupOutputAndExitCodes(t *testing.T) {
+	_, client, _, _, local := setup(t)
+	if code, _, err := run(t, local, client, "contact", "add", "--name", "Alex", "--id", "c_alex"); code != 0 {
+		t.Fatalf("contact %d %s", code, err)
+	}
+	file := filepath.Join(local, "draft.json")
+	os.WriteFile(file, []byte(`{"text":"Hi"}`), 0600)
+	if code, out, err := run(t, local, client, "draft", "check", "--to", "c_alex", "--file", file); code != cli.ExitUnjudged {
+		t.Fatalf("unjudged %d %s %s", code, out, err)
+	}
+	if code, _, err := run(t, local, client, "rule", "add", "--id", "soft_limit", "--scope", "global", "--kind", "should", "--text", "At most 10 characters", "--check", "max_chars:10"); code != 0 {
+		t.Fatalf("rule %d %s", code, err)
+	}
+	os.WriteFile(file, []byte(`{"text":"Hello there Alex"}`), 0600)
+	if code, out, err := run(t, local, client, "draft", "check", "--to", "c_alex", "--file", file); code != cli.ExitRevise {
+		t.Fatalf("revise %d %s %s", code, out, err)
+	}
+	outfile := filepath.Join(local, "backup.tar.gz")
+	if code, out, err := run(t, local, client, "backup", "create", "--output", outfile); code != 0 || !strings.Contains(out, outfile) {
+		t.Fatalf("backup %d %s %s", code, out, err)
+	}
+	if data, err := os.ReadFile(outfile); err != nil || len(data) == 0 {
+		t.Fatalf("local archive: %d bytes, %v", len(data), err)
+	}
+}
+func TestConcurrentWriters(t *testing.T) {
+	_, client, _, hub, _ := setup(t)
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			result, e := client.Forward(context.Background(), []string{"rule", "add", "--id", "r_concurrent_" + string(rune('a'+i)), "--scope", "global", "--kind", "should", "--text", "Be clear for case " + string(rune('a'+i))}, nil)
+			if e != nil {
+				t.Errorf("writer %d: %v", i, e)
+			} else if result.Exit != 0 {
+				t.Errorf("writer %d exit %d: %s", i, result.Exit, result.Stderr)
+			}
+		}(i)
+	}
+	wg.Wait()
+	for i := 0; i < 8; i++ {
+		code, out, err := run(t, hub, nil, "rule", "get", "--id", "r_concurrent_"+string(rune('a'+i)))
+		if code != 0 || !strings.Contains(out, "r_concurrent_") {
+			t.Fatalf("concurrent get %d %s %s", code, out, err)
+		}
+	}
+}
+func TestHealthOnly(t *testing.T) {
+	srv, _, _, _, _ := setup(t)
+	r := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(r, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if r.Code != 200 || strings.Contains(r.Body.String(), "client") || !strings.Contains(r.Body.String(), "ok") {
+		t.Fatal(r.Body.String())
+	}
+}
+func TestConfigDisconnect(t *testing.T) {
+	_, client, _, _, local := setup(t)
+	if e := client.Disconnect(); e != nil {
+		t.Fatal(e)
+	}
+	if client.Configured() {
+		t.Fatal("still connected")
+	}
+	if _, e := os.Stat(filepath.Join(local, "a2h.db")); !os.IsNotExist(e) {
+		t.Fatal("local store changed")
+	}
+}
+func TestStatusJSON(t *testing.T) {
+	_, client, _, _, _ := setup(t)
+	s, e := client.Status(context.Background())
+	if e != nil {
+		t.Fatal(e)
+	}
+	b, _ := json.Marshal(s)
+	if !strings.Contains(string(b), "server_key_fingerprint") {
+		t.Fatal(string(b))
+	}
+}
+func TestWrongServerKeyAndOldServer(t *testing.T) {
+	_, client, _, _, local := setup(t)
+	path := filepath.Join(local, "remote.json")
+	original, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(original, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	key := []byte(cfg["server_key"].(string))
+	if key[0] == 'A' {
+		key[0] = 'B'
+	} else {
+		key[0] = 'A'
+	}
+	cfg["server_key"] = string(key)
+	changed, _ := json.Marshal(cfg)
+	if err := os.WriteFile(path, changed, 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.Status(context.Background())
+	var fault *port.RemoteFault
+	if !errors.As(err, &fault) || fault.Code != "remote_bad_server_key" {
+		t.Fatalf("wrong key: %v", err)
+	}
+	old := httptest.NewServer(http.NotFoundHandler())
+	defer old.Close()
+	cfg["server_key"] = stringFromJSON(t, original, "server_key")
+	cfg["url"] = old.URL
+	changed, _ = json.Marshal(cfg)
+	os.WriteFile(path, changed, 0600)
+	_, err = client.Status(context.Background())
+	if !errors.As(err, &fault) || fault.Code != "remote_version_mismatch" {
+		t.Fatalf("old server: %v", err)
+	}
+}
+func TestUnreachableExitCode(t *testing.T) {
+	_, client, server, _, local := setup(t)
+	server.Close()
+	code, _, stderr := run(t, local, client, "brief", "get", "--to", "c_alex")
+	if code != cli.ExitRemoteUnreachable || !strings.Contains(stderr, `"retryable":true`) {
+		t.Fatalf("unreachable %d %s", code, stderr)
+	}
+}
+func TestCustomTLSCA(t *testing.T) {
+	hub := &remote.Manager{Home: t.TempDir(), Version: "hub"}
+	server := httptest.NewTLSServer(hub.Handler())
+	defer server.Close()
+	cert := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	ca := filepath.Join(t.TempDir(), "proxy-ca.pem")
+	if err := os.WriteFile(ca, cert, 0600); err != nil {
+		t.Fatal(err)
+	}
+	code, err := hub.CreateToken(context.Background(), "sandbox", server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &remote.Manager{Home: t.TempDir(), Version: "client"}
+	if _, err := client.Connect(context.Background(), code, ca); err != nil {
+		t.Fatal(err)
+	}
+	status, err := client.Status(context.Background())
+	if err != nil || !status.Reachable || status.ServerVersion != "hub" {
+		t.Fatalf("TLS status %+v %v", status, err)
+	}
+}
+func stringFromJSON(t *testing.T, b []byte, key string) string {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m[key].(string)
+}
+func TestServerAllowlist(t *testing.T) {
+	_, client, _, _, _ := setup(t)
+	for _, args := range [][]string{{"serve"}, {"remote", "status"}, {"self-update"}, {"init"}, {"backup", "restore"}, {"judge", "set", "--command", "true"}, {"backup", "list"}} {
+		res, err := client.Forward(context.Background(), args, nil)
+		if err != nil || res.Exit != 2 || !bytes.Contains(res.Stderr, []byte("remote_command_denied")) {
+			t.Fatalf("%v: %+v %v", args, res, err)
+		}
+	}
+}

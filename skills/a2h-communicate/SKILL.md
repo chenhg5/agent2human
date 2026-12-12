@@ -9,6 +9,7 @@ a2h knows who people are (and who they are on each platform), how each one wants
 rules apply. You write the message; a2h tells you how before you write and checks the draft after. a2h does not
 send: you send with whatever you have (an API, a CLI, computer use in the chat app, or your human), then record
 what you sent in a2h.
+If `a2h remote status` says this machine is paired, keep using the same `a2h` commands below. They run against the hub's data; `--file` reads files on this machine. Remote mode has no offline cache in phase 1. The web workbench runs on the hub, so ask the hub operator for its page instead of running `a2h ui ensure` on a client.
 Rules, preferences and limits are NOT in this skill: they come from `a2h brief get`, every time.
 If the address book is empty or has fewer than 5 people (`a2h contact list`), suggest that the user run setup first
 (the a2h-setup skill imports who they talk to from their chats).

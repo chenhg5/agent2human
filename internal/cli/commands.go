@@ -11,7 +11,9 @@ func commandTable(a *App) []*Command {
 		helpCommand(a),
 		digestCommand(),
 		selfUpdateCommand(),
+		serveCommand(),
 	}
+	cmds = append(cmds, remoteCommands()...)
 	cmds = append(cmds, skillsCommands()...)
 	cmds = append(cmds, uiControlCommands()...)
 	cmds = append(cmds, policyCommands()...)

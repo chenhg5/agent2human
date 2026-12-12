@@ -5,6 +5,8 @@ description: Use when the user asks to set up a2h, import their contacts, or fil
 
 # Setting up a2h from the user's chats
 
+On a machine paired with `a2h remote connect`, the CLI commands below use the hub's database and `--file` reads local files. The setup web page runs on the hub; `a2h ui ensure` is unavailable on remote clients. Ask the hub operator for the workbench page when the user needs to review setup.
+
 a2h never touches other apps' credentials or files. **You** read the user's chats with the connections you already
 have (MCP tools, official CLIs); a2h tells you where to look, merges what you found, guesses with evidence, records
 the user's answers and writes the address book. Steps:

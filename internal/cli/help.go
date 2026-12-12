@@ -54,6 +54,18 @@ func (a *App) rootHelp() string {
 	b.WriteString("\nGlobal flags: --format auto|json|text (default auto: text on a terminal, JSON otherwise; env A2H_FORMAT), --help (also -h, a2h help <command>)\n")
 	b.WriteString("\nExit codes (output: JSON on stdout when not a terminal; errors are JSON on stderr):\n")
 	for _, e := range ExitCodes {
+		if e.Code >= ExitRevise && e.Code <= ExitBlocked {
+			if e.Code == ExitRevise {
+				b.WriteString("  20/21/22 draft check: revise / unjudged / blocked\n")
+			}
+			continue
+		}
+		if e.Code >= ExitRemoteUnreachable {
+			if e.Code == ExitRemoteUnreachable {
+				b.WriteString("  30-33 remote errors: unreachable / unauthorized / bad server key / version mismatch\n")
+			}
+			continue
+		}
 		fmt.Fprintf(&b, "  %-3d %s\n", e.Code, e.Meaning)
 	}
 	return b.String()

@@ -5,11 +5,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"syscall"
 
@@ -19,19 +21,47 @@ import (
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/decision" // judge type decision
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/llm"      // judge type llm
 	_ "github.com/chenhg5/agent2human/internal/adapter/judge/typesafe" // decision provider typesafe
+	"github.com/chenhg5/agent2human/internal/adapter/remote"
 	"github.com/chenhg5/agent2human/internal/adapter/sqlite"
 	"github.com/chenhg5/agent2human/internal/adapter/uictl"
 	"github.com/chenhg5/agent2human/internal/adapter/update/github"
 	"github.com/chenhg5/agent2human/internal/adapter/update/selfbin"
 	"github.com/chenhg5/agent2human/internal/app"
 	"github.com/chenhg5/agent2human/internal/cli"
+	"github.com/chenhg5/agent2human/internal/port"
 	"github.com/chenhg5/agent2human/internal/web"
 	"github.com/chenhg5/agent2human/skills"
 )
 
 func main() {
 	releases := github.Releases{Base: os.Getenv("A2H_UPDATE_URL")}
-	os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, runUI, uictl.Controller{}, releases, selfbin.Binary{}, skills.FS))
+	home := os.Getenv("A2H_HOME")
+	if home == "" {
+		if h, err := os.UserHomeDir(); err == nil {
+			home = filepath.Join(h, ".a2h")
+		}
+	}
+	exe, _ := os.Executable()
+	transport := &remote.Manager{Home: home, Version: cli.BuildVersion()}
+	transport.Execute = func(ctx context.Context, args []string, stdin []byte) port.RemoteResult {
+		cmd := exec.CommandContext(ctx, exe, args...)
+		cmd.Env = append(os.Environ(), "A2H_HOME="+home, "A2H_REMOTE_SERVER_CHILD=1", "A2H_NO_UPDATE_CHECK=1")
+		cmd.Stdin = bytes.NewReader(stdin)
+		var out, errOut bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &out, &errOut
+		err := cmd.Run()
+		code := 0
+		if err != nil {
+			if e, ok := err.(*exec.ExitError); ok {
+				code = e.ExitCode()
+			} else {
+				code = 1
+				errOut.WriteString(err.Error())
+			}
+		}
+		return port.RemoteResult{Stdout: out.Bytes(), Stderr: errOut.Bytes(), Exit: code}
+	}
+	os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, runUI, uictl.Controller{}, releases, selfbin.Binary{}, skills.FS, transport))
 }
 
 func runUI(svc *app.Service, o cli.UIOptions, announce func(string, int) error) error {

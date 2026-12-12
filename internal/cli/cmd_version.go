@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"context"
 	"runtime"
 	"runtime/debug"
 
 	"github.com/chenhg5/agent2human/internal/policy"
+	"github.com/chenhg5/agent2human/internal/port"
 )
 
 // Build information, set with -ldflags "-X ...cli.Version=v0.1.0" by the
@@ -49,6 +51,9 @@ func buildVersion() (version, commit, date string) {
 	return
 }
 
+// BuildVersion returns the version of this binary for remote negotiation.
+func BuildVersion() string { version, _, _ := buildVersion(); return version }
+
 // VersionInfo is the output of `a2h version`.
 type VersionInfo struct {
 	Version       string `json:"version"`
@@ -59,8 +64,9 @@ type VersionInfo struct {
 	PolicyFormat  int    `json:"policy_format"`
 	// Latest and UpdateAvailable come from the last new-version check
 	// (at most daily, in the background; off with A2H_NO_UPDATE_CHECK=1).
-	Latest          string `json:"latest,omitempty"`
-	UpdateAvailable bool   `json:"update_available"`
+	Latest          string             `json:"latest,omitempty"`
+	UpdateAvailable bool               `json:"update_available"`
+	Remote          *port.RemoteStatus `json:"remote,omitempty"`
 }
 
 func versionCommand(a *App) *Command {
@@ -74,10 +80,17 @@ func versionCommand(a *App) *Command {
 			version, commit, date := buildVersion()
 			var latest string
 			var available bool
-			if svc, err := a.service(); err == nil && !a.updateChecksOff() {
-				a.maybeCheckForUpdate(svc)
-				st := svc.UpdateStatus()
-				latest, available = st.Latest, st.UpdateAvailable
+			var remote *port.RemoteStatus
+			if a.Remote != nil && a.Remote.Configured() {
+				status, _ := a.Remote.Status(context.Background())
+				remote = &status
+			}
+			if remote == nil {
+				if svc, err := a.service(); err == nil && !a.updateChecksOff() {
+					a.maybeCheckForUpdate(svc)
+					st := svc.UpdateStatus()
+					latest, available = st.Latest, st.UpdateAvailable
+				}
 			}
 			return VersionInfo{
 				Latest:          latest,
@@ -88,6 +101,7 @@ func versionCommand(a *App) *Command {
 				Go:              runtime.Version(),
 				SchemaVersion:   len(a.Stores.Migrations()),
 				PolicyFormat:    policy.FormatVersion,
+				Remote:          remote,
 			}, nil
 		},
 	}

@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -22,6 +23,7 @@ import (
 type App struct {
 	Stdout   io.Writer
 	Stderr   io.Writer
+	Stdin    io.Reader
 	Getenv   func(string) string
 	IsTTY    bool              // stdout is a terminal
 	Stores   port.StoreFactory // the store implementation, chosen by cmd/a2h
@@ -31,6 +33,7 @@ type App struct {
 	Releases port.Releases   // published releases (self-update); nil: none
 	Bin      port.SelfBinary // the running executable; nil: cannot update
 	Skills   fs.FS           // the skills built into the binary
+	Remote   port.Remote     // nil in local-only tests
 	commands []*Command
 }
 
@@ -70,9 +73,9 @@ func (c *Context) Int(name string) int { i, _ := c.Flags[name].(int); return i }
 
 // Main runs a2h with the process environment and the given store
 // implementation, and returns the exit code. cmd/a2h calls it.
-func Main(args []string, stores port.StoreFactory, fetch port.Fetcher, ui UIRunner, uictl port.UIControl, rel port.Releases, bin port.SelfBinary, skills fs.FS) int {
-	a := &App{Stdout: os.Stdout, Stderr: os.Stderr, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout), Stores: stores, Fetch: fetch, UI: ui, UICtl: uictl,
-		Releases: rel, Bin: bin, Skills: skills}
+func Main(args []string, stores port.StoreFactory, fetch port.Fetcher, ui UIRunner, uictl port.UIControl, rel port.Releases, bin port.SelfBinary, skills fs.FS, remote port.Remote) int {
+	a := &App{Stdout: os.Stdout, Stderr: os.Stderr, Stdin: os.Stdin, Getenv: os.Getenv, IsTTY: isTerminal(os.Stdout), Stores: stores, Fetch: fetch, UI: ui, UICtl: uictl,
+		Releases: rel, Bin: bin, Skills: skills, Remote: remote}
 	if bin != nil {
 		if exe, err := bin.Path(); err == nil {
 			bin.CleanupOld(exe) // the old executable a Windows self-update moved aside
@@ -118,6 +121,26 @@ func (a *App) Run(args []string) int {
 	if inv.help {
 		io.WriteString(a.Stdout, a.helpText(inv))
 		return ExitOK
+	}
+	if a.Remote != nil && a.Remote.Configured() && a.Getenv("A2H_REMOTE_SERVER_CHILD") != "1" && !localRemoteCommand(inv.cmd.Name) {
+		res, err := a.Remote.Forward(context.Background(), args, a.Stdin)
+		if err != nil {
+			return a.fail(err, inv)
+		}
+		if len(res.Stdout) > 0 {
+			if _, err := a.Stdout.Write(res.Stdout); err != nil {
+				return a.fail(Internal(err, "check stdout"), inv)
+			}
+		}
+		if len(res.Stderr) > 0 {
+			if _, err := a.Stderr.Write(res.Stderr); err != nil {
+				return a.fail(Internal(err, "check stderr"), inv)
+			}
+		}
+		return res.Exit
+	}
+	if a.Remote != nil && a.Remote.Configured() && strings.HasPrefix(inv.cmd.Name, "ui") {
+		return a.fail(&Error{Code: "remote_ui_on_server", Message: "the web page runs on the a2h server / 网页工作台在 a2h 服务器上运行", Suggestion: "open the server's web page / 请打开服务器上的网页", Exit: ExitUsage}, inv)
 	}
 	ctx := &Context{App: a, Command: inv.cmd, Flags: inv.flags, Args: inv.args, DryRun: inv.flags["dry-run"] == true, set: inv.set}
 	result, err := inv.cmd.Run(ctx)
@@ -186,6 +209,14 @@ func (a *App) fail(err error, inv *invocation) int {
 
 // toCLIError maps use-case errors to CLI errors and exit codes.
 func toCLIError(err error) *Error {
+	var rf *port.RemoteFault
+	if errors.As(err, &rf) {
+		exit := map[string]int{"invalid_pair_code": ExitUsage, "remote_unreachable": ExitRemoteUnreachable, "remote_unauthorized": ExitRemoteUnauthorized, "remote_bad_server_key": ExitRemoteBadServerKey, "remote_version_mismatch": ExitRemoteVersionMismatch}[rf.Code]
+		if exit == 0 {
+			exit = ExitError
+		}
+		return &Error{Code: rf.Code, Message: rf.Message, Suggestion: rf.Suggestion, Retryable: rf.Retryable, Exit: exit}
+	}
 	var e *Error
 	if errors.As(err, &e) {
 		return e

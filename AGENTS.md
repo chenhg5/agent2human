@@ -35,6 +35,7 @@ Tests must not touch the real home directory: construct `cli.App` with an inject
 | `internal/i18n` | core (pure) | message catalog (zh, en); renders `domain.Message` in the brief's language |
 | `internal/judge` | core (pure) | the judge prompt, checking answers and the verdict; the `judge.Types` registry |
 | `internal/adapter/<kind>/<name>` | adapter | implementations of ports: `adapter/sqlite` (modernc.org/sqlite, numbered migrations in `migrations/NNNN_name.sql`), `adapter/fetch/httpsfetch` (avatar downloads, only on `--fetch-avatars`), `adapter/judge/{llm,decision,command,typesafe}` (judge types; tests use mock servers and a fake command, never a real model), `adapter/uictl` (starts, finds and stops the background workbench, `port.UIControl`; OS-specific detach in `detach_unix.go` / `detach_windows.go`), `adapter/update/github` (release lookup and downloads, `port.Releases`; tests use a fake server, never GitHub), `adapter/update/selfbin` (replaces the running executable, `port.SelfBinary`; the Windows rename-aside in `replace_windows.go`) |
+| `internal/adapter/remote` | adapter | encrypted client/server transport, pairing and revocation; CLI sees `port.Remote` |
 | `internal/update` | core (pure) | self-update logic without I/O: version order, package names, checksums, reading packages, release-note highlights |
 | `internal/web` | assets | embedded frontend built from `web/` |
 | `skills` | assets | the agent skills, embedded for `a2h skills install` (`embed.go`; left out of release packages) |
@@ -81,7 +82,7 @@ These are enforced by `internal/archtest` (it parses every import; `go test ./..
 - [ ] Flags carrying secrets set `Sensitive: true`; flags carrying `kind:value` identities set `Identity: true`. Error output (message, details, `input.argv`) never contains a raw phone number or email (tested by `TestErrorsNeverEchoPhoneNumbers`).
 - [ ] stdout carries data only. JSON when stdout is not a terminal; `--format text` for humans; no ANSI colour.
 - [ ] Errors go to stderr as `{error, message, suggestion, retryable, input}`, always JSON.
-- [ ] Exit codes come from `internal/cli/exitcode.go` only: 0 ok, 1 error, 2 usage, 3 not found, 5 conflict, 10 dry run, 11 pending (approval wait), 20 revise, 21 unjudged, 22 blocked.
+- [ ] Exit codes come from `internal/cli/exitcode.go` only: 0 ok, 1 error, 2 usage, 3 not found, 5 conflict, 10 dry run, 11 pending (approval wait), 20 revise, 21 unjudged, 22 blocked, 30-33 remote transport errors.
 - [ ] Never prompt, never wait on stdin; missing required input is exit 2.
 - [ ] Every write supports `--dry-run`.
 - [ ] Schema changes are new migration files; never edit an applied migration.

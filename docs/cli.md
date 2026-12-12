@@ -37,10 +37,20 @@ The authoritative, always-current description is `a2h schema` (JSON) and `a2h <c
 | 20 | revise | `draft check`: a should-level rule failed |
 | 21 | unjudged | `draft check`: the rules pass, tone and judgment still to judge (not a block): have a subagent run `judge_prompt`, then `draft judge` |
 | 22 | blocked | `draft check`: a must-level rule failed |
+| 30 | remote_unreachable | hub or proxy unreachable; retryable |
+| 31 | remote_unauthorized | client unknown or revoked; pair again |
+| 32 | remote_bad_server_key | server key or response authentication failed |
+| 33 | remote_version_mismatch | remote protocol differs; update the older side |
 
-Codes 4, 6, 7 and 21 are reserved for later milestones (permission, wait timeout, service unavailable, approval required).
+Codes 4, 6 and 7 are reserved for later milestones (permission, wait timeout, service unavailable).
 
 ## Commands
+
+### `a2h serve`, `a2h remote token create|list|revoke`, `a2h remote connect|status|disconnect`
+
+`serve` starts the hub's encrypted remote CLI endpoint, on `127.0.0.1:8765` by default. Use `--listen <addr:port>` and `--allow-remote` for a non-loopback listener; optional `--tls-cert` and `--tls-key` enable direct TLS. Initialize the hub first. `remote token create --name <machine> [--url <public URL>]` prints a one-time code valid for 15 minutes. `remote connect --pair <code> [--ca-file <proxy CA PEM>]` pairs the client and writes a private `remote.json`. `remote status` shows the URL, pinned server key fingerprint, client name, both versions and reachability. `remote token revoke --name <machine>` blocks the client immediately; `remote disconnect` deletes only the client configuration. See [remote.md](remote.md) for setup, security and the exact server command allowlist.
+
+Once paired, ordinary commands execute on the hub with their stdout, stderr and exit code preserved. `--file`, `--text-file` and `--avatar` read client files; `-` reads client stdin. `backup create --output` writes on the client, as does shell redirection from `policy export`. `version`, `self-update`, `skills *`, `schema`, `help` and `remote *` run locally; `ui *` points to the web page on the server.
 
 ### `a2h ui ensure [--page todo|setup|messages|people/<id>|approval/<ap>]`, `a2h ui status`, `a2h ui stop`
 
