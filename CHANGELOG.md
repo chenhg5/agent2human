@@ -2,13 +2,19 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
-## Unreleased
+## v0.15.0
 
-- On a paired machine, `a2h ui` opens a local browser where you can manage rules on the remote hub.
+Released 2026-12-13.
+
+- On a paired machine, `a2h ui` opens a local browser where you can add, edit, delete and restore rules on the remote hub. The page shows the destination and saves through the existing encrypted pairing.
+- Upgrade the hub first, then the client. The database schema stays at 27. See [Remote mode](docs/remote.md).
 
 **中文**
 
-- 在已配对的机器运行 `a2h ui`，可以用本机浏览器管理远程服务端的规则。
+2026-12-13 发布。
+
+- 在已配对的机器运行 `a2h ui`，可以用本机浏览器新增、编辑、删除和恢复远程服务端的规则。页面会显示保存目标，改动通过现有的加密配对连接写入。
+- 请先升级服务端，再升级客户端。数据库 schema 仍为 27。
 
 ## v0.14.0
 
