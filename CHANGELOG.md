@@ -2,13 +2,21 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
-## Unreleased
+## v0.14.0
 
-- Administrators can generate a time-limited, usage-capped command that installs a2h and the agent skills and pairs multiple Linux, WSL or macOS devices with a shared hub.
+Released 2026-12-13. Administrators can issue one command to enroll multiple agent devices. Review levels let you choose when to review messages and use feedback to tune that choice.
+
+- Run `a2h remote invite create --url <hub-url> --max-uses 5 --ttl-minutes 30` to generate a private command that installs a2h and its skills and pairs an agent's Linux, WSL, or macOS environment. Invitations have a usage limit and expiry, and each paired client can be revoked independently. See [Remote mode](docs/remote.md).
+- Set a review level globally, by role, or by contact. Review every send, review risky drafts, sample routine drafts, or leave feedback after sending. Pending approvals and post-send ratings are available in the workbench. Stats and evidence coverage inform suggestions to lower review frequency. See [Review levels](docs/review.md).
+- This release migrates the database to schema 27. Existing installations keep their previous review behavior until a level is set. Upgrade remote hubs before their clients, then run `a2h skills update` wherever the skills are installed.
 
 **中文**
 
-- 管理员可生成限时、限次数的接入命令，多台 Linux、WSL 或 macOS 设备执行同一条命令，即可安装 a2h 和 Skill 并配对共享服务。
+2026-12-13 发布。管理员可以用同一条命令接入多台 Agent 设备，也可以设置消息审核频率，并根据反馈调整。
+
+- 用 `a2h remote invite create --url <hub-url> --max-uses 5 --ttl-minutes 30` 生成私密接入命令。Agent 在 Linux、WSL 或 macOS 上执行后，会安装 a2h 和 Skill 并完成配对。邀请限时、限次数，每台已配对的设备都可以单独撤销。
+- 可以按全局、角色或联系人设置审核级别，包括逐条审核、只审有风险的草稿、抽样审核或发送后反馈。工作台可以处理待审批消息和发送后评价。系统结合审核统计和样本覆盖情况，给出降低审核频率的建议。参见[审核级别](docs/review.zh-CN.md)。
+- 本版将数据库迁移到 schema 27。现有安装在设置审核级别前沿用原来的审核行为。远程模式请先升级服务端，再升级客户端，然后在安装了 Skill 的环境执行 `a2h skills update`。
 
 ## v0.13.0
 
