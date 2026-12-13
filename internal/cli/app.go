@@ -142,8 +142,8 @@ func (a *App) Run(args []string) int {
 		}
 		return res.Exit
 	}
-	if a.Remote != nil && a.Remote.Configured() && strings.HasPrefix(inv.cmd.Name, "ui") {
-		return a.fail(&Error{Code: "remote_ui_on_server", Message: "the web page runs on the a2h server / 网页工作台在 a2h 服务器上运行", Suggestion: "open the server's web page / 请打开服务器上的网页", Exit: ExitUsage}, inv)
+	if a.Remote != nil && a.Remote.Configured() && strings.HasPrefix(inv.cmd.Name, "ui ") {
+		return a.fail(&Error{Code: "remote_ui_on_server", Message: "background workbench controls are not available in remote mode / 远程模式不支持后台工作台控制", Suggestion: "run a2h ui in the foreground / 请在前台运行 a2h ui", Exit: ExitUsage}, inv)
 	}
 	ctx := &Context{App: a, Command: inv.cmd, Flags: inv.flags, Args: inv.args, DryRun: inv.flags["dry-run"] == true, set: inv.set}
 	result, err := inv.cmd.Run(ctx)

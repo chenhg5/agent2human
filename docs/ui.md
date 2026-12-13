@@ -1,5 +1,7 @@
 # Local web interface
 
+In remote mode, run `a2h ui` on a paired machine after upgrading both it and the hub. The local browser can list, add, edit, delete and restore rules on that hub through the pairing. The page shows the destination URL and retains its local sign-in. If the hub is unavailable or the pairing is revoked, requests fail. The remote rules page is available in the foreground; use the workbench on the hub for the other pages.
+
 `a2h ui` opens a local workbench for the people your agents write to: who they are, what to keep in mind with each, the rules behind that, and what was sent. It uses the same database as the CLI.
 
 ```sh
@@ -16,7 +18,7 @@ The example directory contains fictional contacts. If you already use a2h, run `
 
 You do not need to keep the workbench open: most things get done in the conversation with your agent. The workbench is there when you want it, at the start (to confirm the people setup found) and when you look back.
 
-**On demand (agents).** `a2h ui ensure --open [--page todo|setup|messages|people/<id>|approval/<ap>]` makes sure the workbench runs and opens its sign-in page in the local browser. On success it returns only `{opened: true, page, url}`: `url` has no token. Without `--open`, it returns `{url, login_url, pid, port, started}` for a user on another machine. If local opening fails (for example, a headless or SSH session), it returns `opened: false`, `open_error` and `login_url` so the agent can give the link to the user. Remote clients cannot use `ui ensure`; the web page runs on the hub.
+**On demand (agents).** `a2h ui ensure --open [--page todo|setup|messages|people/<id>|approval/<ap>]` makes sure the workbench runs and opens its sign-in page in the local browser. On success it returns only `{opened: true, page, url}`: `url` has no token. Without `--open`, it returns `{url, login_url, pid, port, started}` for a user on another machine. If local opening fails (for example, a headless or SSH session), it returns `opened: false`, `open_error` and `login_url` so the agent can give the link to the user. For a paired client, use foreground `a2h ui` to open the remote rules workbench.
 
 - **Background.** If the workbench is not running, `ensure` starts it in the background, detached from the terminal that asked: closing the agent's terminal does not stop it. If it is running, `ensure` reuses it (`started: false`).
 - **One port.** The port is chosen once and kept in `A2H_HOME/ui.json` (mode 0600, with the control secret), so links keep the same address. If another program has taken it, a new port is chosen and recorded.

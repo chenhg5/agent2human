@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 // UIOptions say how to run the workbench: in the foreground (a2h ui) or as
 // the background workbench a2h ui ensure starts.
 type UIOptions struct {
+	Remote *port.RemoteStatus
 	Port   int
 	NoOpen bool
 	Page   string // workbench page to open ("" or one of app.UIPages)
@@ -114,6 +116,16 @@ func uiCommand() *Command {
 func runUI(ctx *Context, opts UIOptions) (any, error) {
 	if opts.Port < 0 || opts.Port > 65535 {
 		return nil, usageError("invalid_port", "pass --port 0 or a free port from 1 to 65535", "port must be between 0 and 65535")
+	}
+	if r := ctx.App.Remote; r != nil && r.Configured() {
+		status, err := r.Status(context.Background())
+		if err != nil {
+			return nil, err
+		}
+		if !status.WorkbenchRules {
+			return nil, &Error{Code: "remote_workbench_unavailable", Message: "the hub does not support the remote rules workbench / 服务端不支持远程规矩工作台", Suggestion: "upgrade a2h on the hub / 请升级服务端 a2h", Exit: ExitUsage}
+		}
+		opts.Remote = &status
 	}
 	svc, err := ctx.App.service()
 	if err != nil {

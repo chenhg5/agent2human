@@ -39,8 +39,10 @@ const ControlHeader = "X-A2H-Control"
 // a2h ui: one sign-in link printed at start, sessions in memory, no idle
 // exit.
 type Options struct {
-	Port int
-	Page string // workbench page the startup link opens ("" or app.UIPages)
+	RemoteRules http.Handler
+	RemoteURL   string
+	Port        int
+	Page        string // workbench page the startup link opens ("" or app.UIPages)
 	// ControlSecret turns on the control endpoints /_a2h/status, /_a2h/login
 	// and /_a2h/stop (background mode); requests must carry it in
 	// ControlHeader.
@@ -146,8 +148,20 @@ func serve(ctx context.Context, svc *app.Service, assets fs.FS, listener net.Lis
 
 func serveOptions(ctx context.Context, svc *app.Service, assets fs.FS, listener net.Listener, opts Options, announce func(string, int) error) error {
 	s := newSession(listener.Addr().String(), opts, svc)
+	local := routes(svc.As("web"), assets)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/api/workbench" {
+			writeJSON(w, http.StatusOK, map[string]string{"remote_url": opts.RemoteURL})
+			return
+		}
+		if opts.RemoteRules != nil && strings.HasPrefix(r.URL.Path, "/api/") {
+			opts.RemoteRules.ServeHTTP(w, r)
+			return
+		}
+		local.ServeHTTP(w, r)
+	})
 	server := &http.Server{
-		Handler: s.protect(routes(svc.As("web"), assets)), ReadHeaderTimeout: 5 * time.Second,
+		Handler: s.protect(handler), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 	}
 	done := make(chan error, 1)

@@ -109,7 +109,7 @@ func TestPairAndForward(t *testing.T) {
 	if code, _, err := run(t, local, client, "init"); code != 2 || !strings.Contains(err, "remote_command_denied") {
 		t.Fatalf("init denial %d %s", code, err)
 	}
-	if code, _, err := run(t, local, client, "ui"); code != 2 || !strings.Contains(err, "remote_ui_on_server") {
+	if code, _, err := run(t, local, client, "ui"); code != 2 || !strings.Contains(err, "remote_workbench_unavailable") {
 		t.Fatalf("ui denial %d %s", code, err)
 	}
 	if code, _, err := run(t, local, client, "ui", "ensure", "--open", "--page", "setup"); code != 2 || !strings.Contains(err, "remote_ui_on_server") {
