@@ -72,6 +72,7 @@ func approvalCommands() []*Command {
 				{"a2h approval approve --id ap_0003 --text-file edited.txt", "the edited text is checked again"},
 			},
 			Flags: []Flag{idf,
+				{Name: "make-rule", Type: FlagString, Description: "User's rule to propose for confirmation"},
 				{Name: "text-file", Type: FlagString, Description: "The edited text to send instead; - reads stdin"},
 				{Name: "by", Type: FlagString, Description: "Who approved (default: user)"}},
 			ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict}, Output: view + " plus recheck (the edited text's draft check)",
@@ -85,7 +86,9 @@ func approvalCommands() []*Command {
 					t := string(data)
 					text = &t
 				}
-				return withService(ctx, func(s svc) (any, error) { return s.Approve(ctx.String("id"), text, ctx.String("by")) })
+				return withService(ctx, func(s svc) (any, error) {
+					return s.Approve(ctx.String("id"), text, ctx.String("by"), ctx.String("make-rule"))
+				})
 			},
 		},
 		{
@@ -96,11 +99,14 @@ func approvalCommands() []*Command {
 				{`a2h approval reject --id ap_0003 --reason "Too long" --by Sam`, ""},
 			},
 			Flags: []Flag{idf,
+				{Name: "make-rule", Type: FlagString, Description: "User's rule to propose for confirmation"},
 				{Name: "reason", Type: FlagString, Required: true, Description: "One sentence: why, so the agent can revise"},
 				{Name: "by", Type: FlagString, Description: "Who rejected (default: user)"}},
 			ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound, ExitConflict}, Output: view,
 			Run: func(ctx *Context) (any, error) {
-				return withService(ctx, func(s svc) (any, error) { return s.Reject(ctx.String("id"), ctx.String("reason"), ctx.String("by")) })
+				return withService(ctx, func(s svc) (any, error) {
+					return s.Reject(ctx.String("id"), ctx.String("reason"), ctx.String("by"), ctx.String("make-rule"))
+				})
 			},
 		},
 	}

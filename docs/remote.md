@@ -60,7 +60,7 @@ This protects body contents from a TLS-inspecting proxy. The proxy still sees th
 
 ## Command allowlist
 
-The server accepts these exact command names. `--file`, `--text-file` and `--avatar` inputs are read on the client and uploaded inside the encrypted body; `-` reads local stdin. `backup create` writes its resulting archive on the client (`--output` is local). `policy export` writes to client stdout, so shell redirection writes locally. Other file paths are not opened by the server on behalf of a client.
+The server accepts these exact command names. `--file`, `--text-file`, `--better-text-file` and `--avatar` inputs are read on the client and uploaded inside the encrypted body; `-` reads local stdin. `backup create` writes its resulting archive on the client (`--output` is local). `policy export` writes to client stdout, so shell redirection writes locally. Other file paths are not opened by the server on behalf of a client.
 
 | Noun | Allowed verbs |
 |---|---|
@@ -83,6 +83,7 @@ The server accepts these exact command names. `--file`, `--text-file` and `--ava
 | `pack` | `add`, `attach`, `detach`, `list`, `remove`, `show`, `update` |
 | `platform` | `list` |
 | `policy` | `apply`, `export`, `history`, `validate` |
+| `review` | `configure`, `confirm`, `proposals`, `rate`, `ratings`, `set`, `show`, `stats` |
 | `role` | `get`, `list` |
 | `rule` | `add`, `get`, `list`, `off`, `on`, `remove`, `restore`, `scope`, `update` |
 | `sensitivity` | `add`, `list`, `remove`, `update` |

@@ -73,7 +73,7 @@ type Store interface {
 	GetCheck(ctx context.Context, id string) (*domain.CheckRecord, error)
 	// SaveJudgment records how a check's semantic items were judged and
 	// the verdict that follows.
-	SaveJudgment(ctx context.Context, id, verdict, judgedBy string, items []domain.JudgeRecord) error
+	SaveJudgment(ctx context.Context, id, verdict, judgedBy string, items []domain.JudgeRecord, review ...*domain.CheckRecord) error
 	// JudgeCache returns who judged and the answers saved under key (a
 	// hash of judge, draft, questions and policy version), or nil.
 	JudgeCache(ctx context.Context, key string) (string, []domain.JudgeRecord, error)
@@ -86,6 +86,8 @@ type Store interface {
 	// produced (the check of an edited text), or nil.
 	ApprovalForCheck(ctx context.Context, checkID string) (*domain.Approval, error)
 	// ListApprovals returns approvals with status ("" for all), newest first.
+	LoadReview(ctx context.Context, full bool) (domain.ReviewState, error)
+	CommitReview(ctx context.Context, approval *domain.Approval, corrections []domain.VoiceCorrection, mutate func(*domain.ReviewState) error) (bool, error)
 	ListApprovals(ctx context.Context, status string) ([]domain.Approval, error)
 	// DecideApproval stores a decision on a pending approval (status,
 	// decided_by, decided_at, reason, final_text, final_check_id); false
@@ -95,7 +97,7 @@ type Store interface {
 	// (RFC 3339; "" for all), newest first, at most limit (0: all).
 	ListPolicyVersions(ctx context.Context, since string, limit int) ([]domain.PolicyVersion, error)
 	// SaveJudgeCache keeps a judge's answers under key.
-	SaveJudgeCache(ctx context.Context, key, judgedBy string, items []domain.JudgeRecord) error
+	SaveJudgeCache(ctx context.Context, key, judgedBy string, items []domain.JudgeRecord, review ...*domain.CheckRecord) error
 	// AddMessage records a message log entry, filling in ID and CreatedAt.
 	AddMessage(ctx context.Context, m *domain.MessageRecord) error
 	// GetMessage returns the entry with this id (ml_0001), or nil.

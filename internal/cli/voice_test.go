@@ -53,15 +53,14 @@ func TestVoiceCorrections(t *testing.T) {
 		!strings.Contains(l[0].Original, "辛苦了") || l[0].Via != "chat" || l[0].Said != "这样写" {
 		t.Fatalf("approval edit: %+v", l)
 	}
-	// An agent-signed draft's edit is not recorded.
+	// Agent-signed edits are learned too.
+	ok(t, home, nil, "review", "set", "--scope", "contact:c_li", "--level", "all")
 	d2 := voiceDraftCheck(t, home, "李工，项目要延期两天，测试环境出了故障。", "--to", "c_li")
-	if d2.Gate.Approval == "required" {
-		var ap2 approvalOut
-		ok(t, home, &ap2, "approval", "request", "--check-id", d2.CheckID)
-		ok(t, home, nil, "approval", "approve", "--id", ap2.ID, "--text-file", writeFile(t, "e2.txt", "李工，项目延期两天。"))
-	}
-	if l := voiceList(t, home, "--contact", "c_li"); len(l) != 0 {
-		t.Fatalf("agent-signed edit recorded: %+v", l)
+	var ap2 approvalOut
+	ok(t, home, &ap2, "approval", "request", "--check-id", d2.CheckID)
+	ok(t, home, nil, "approval", "approve", "--id", ap2.ID, "--text-file", writeFile(t, "e2.txt", "李工，项目延期两天。"))
+	if l := voiceList(t, home, "--contact", "c_li"); len(l) != 1 || l[0].ApprovalID != ap2.ID {
+		t.Fatalf("agent-signed edit missing: %+v", l)
 	}
 
 	// 2. After sending: the message's text is the original.

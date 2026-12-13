@@ -53,6 +53,7 @@ func failedSnippets(d audienceDraft, rule string) []string {
 // platform's limits, and deterministic checks for names and internal links.
 func TestPublicAudience(t *testing.T) {
 	home := initHome(t)
+	ok(t, home, nil, "review", "set", "--scope", "global", "--level", "after")
 	ok(t, home, nil, "contact", "add", "--id", "c_wang", "--name", "王建国", "--role", "peer", "--alias", "老王")
 	ok(t, home, nil, "group", "add", "--id", "g_dev", "--name", "研发群", "--kind", "chat")
 	ok(t, home, nil, "group", "add", "--id", "p_twitter", "--name", "我的推特", "--kind", "public", "--platform", "twitter", "--audience-note", "关注者，多是开发者")
@@ -288,6 +289,7 @@ func TestAnyPlatformName(t *testing.T) {
 // for every public place, with confirmation.
 func TestPackRuleOffAtAttachedLayer(t *testing.T) {
 	home := initHome(t)
+	ok(t, home, nil, "review", "set", "--scope", "global", "--level", "after")
 	ok(t, home, nil, "group", "add", "--id", "p_twitter", "--name", "我的推特", "--kind", "public", "--platform", "twitter")
 	assertError(t, run(t, home, "rule", "off", "--id", "public_review", "--scope", "audience:public"), ExitUsage, "confirmation_required")
 	ok(t, home, nil, "rule", "off", "--id", "public_review", "--scope", "audience:public", "--yes")

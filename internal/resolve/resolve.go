@@ -59,6 +59,7 @@ func (e *NotFoundError) Error() string { return fmt.Sprintf("no %s %q", e.Kind, 
 
 // Brief is the effective policy for writing to To.
 type Brief struct {
+	*domain.ReviewDecision
 	// Audience is who the text is for: dm (contacts), group (a chat) or
 	// public (a public place).
 	Audience string        `json:"audience"`

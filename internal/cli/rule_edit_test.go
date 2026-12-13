@@ -8,6 +8,7 @@ import (
 
 func TestRuleTagKnobCommands(t *testing.T) {
 	home := initHome(t)
+	ok(t, home, nil, "review", "set", "--scope", "global", "--level", "after")
 	ok(t, home, nil, "contact", "add", "--id", "c_zhang", "--name", "张总", "--role", "boss", "--tag", "大客户")
 	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工", "--role", "peer")
 

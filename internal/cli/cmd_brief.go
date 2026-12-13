@@ -30,7 +30,7 @@ func briefCommands() []*Command {
 			{Name: "plain", Type: FlagBool, Default: false, Description: "What to keep in mind, for people: 5 to 8 sentences, each with why; one recipient"},
 		}, identityFlags()...),
 		ExitCodes: []int{ExitOK, ExitUsage, ExitNotFound},
-		Output:    "{unchanged: true, brief_etag} with --if-none-match, when nothing changed; --plain: {person|group, about, abouts[], lines[{text, why[{source, rule_id, knob}]}]}; otherwise {to[], scenario, channel, policy_version, knobs{path:{value,from}}, must[], should[], avoid[], template[], checks[], judge_items[], gate{approval,reasons[]}, disclosure, disabled[], warnings[], brief_etag}; --compact: {to[], locale, scenario, channel, knobs{path:value}, must[], avoid[], withheld[], approval, warnings[], brief_etag, policy_version}",
+		Output:    "{unchanged: true, brief_etag} with --if-none-match, when nothing changed; --plain: {person|group, about, abouts[], lines[{text, why[{source, rule_id, knob}]}]}; otherwise {to[], scenario, channel, policy_version, knobs{path:{value,from}}, must[], should[], avoid[], template[], checks[], judge_items[], gate{approval,reasons[]}, review_required, review_level, review_scope, review_reason, review_tightened[], disclosure, disabled[], warnings[], brief_etag}; --compact: {to[], locale, scenario, channel, knobs{path:value}, must[], avoid[], withheld[], approval, warnings[], brief_etag, policy_version}",
 		Run: func(ctx *Context) (any, error) {
 			var to []string
 			for _, id := range strings.Split(ctx.String("to"), ",") {

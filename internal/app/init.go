@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/chenhg5/agent2human/internal/domain"
 	"github.com/chenhg5/agent2human/internal/policy"
 )
 
@@ -109,6 +110,13 @@ func (s *Service) Init(force bool, lang string) (*InitResult, error) {
 		if err := st.SetMeta(ctx, k, v); err != nil {
 			return nil, Internal(err, "rerun with --force")
 		}
+	}
+	if _, err := st.CommitReview(ctx, nil, nil, func(state *domain.ReviewState) error {
+		state.Levels["global"] = "all"
+		state.History = append(state.History, domain.ReviewChange{Scope: "global", From: "legacy", To: "all", By: "system", Via: "init", Reason: "new_home", At: s.reviewNow().Format(time.RFC3339Nano)})
+		return nil
+	}); err != nil {
+		return nil, Internal(err, "rerun with --force")
 	}
 	version, err := st.SchemaVersion(ctx)
 	if err != nil {

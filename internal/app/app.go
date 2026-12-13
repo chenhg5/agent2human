@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/chenhg5/agent2human/internal/port"
 )
@@ -21,8 +22,9 @@ const DBFile = "a2h.db"
 type Service struct {
 	Home    string // data directory, e.g. ~/.a2h
 	Stores  port.StoreFactory
-	Version string       // a2h build version, recorded at init
-	Fetch   port.Fetcher // downloads avatars when asked; nil: none
+	Now     func() time.Time // optional clock for review decisions and windows
+	Version string           // a2h build version, recorded at init
+	Fetch   port.Fetcher     // downloads avatars when asked; nil: none
 	// Getenv reads the environment (a judge's key); nil: nothing is set.
 	Getenv func(string) string
 	// Via is where the user's decisions in this session are made: cli

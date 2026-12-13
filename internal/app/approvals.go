@@ -16,11 +16,13 @@ import (
 // is for, what it is about, why it needs their look, and the text.
 type ApprovalView struct {
 	domain.Approval
-	To       []PersonRef          `json:"to"`
-	Scenario *resolve.Ref         `json:"scenario"`
-	Channel  string               `json:"channel,omitempty"`
-	Reasons  []resolve.GateReason `json:"reasons"`
-	Edited   bool                 `json:"edited"`
+	To        []PersonRef            `json:"to"`
+	Scenario  *resolve.Ref           `json:"scenario"`
+	Channel   string                 `json:"channel,omitempty"`
+	Reasons   []resolve.GateReason   `json:"reasons"`
+	Proposal  *domain.ReviewProposal `json:"rule_proposal,omitempty"`
+	Tightened []domain.ReviewChange  `json:"review_tightened,omitempty"`
+	Edited    bool                   `json:"edited"`
 	// SendText and SendCheckID are what to send and cite once approved:
 	// the edited text and its check, or the original.
 	SendText    string `json:"send_text"`
@@ -120,7 +122,7 @@ func (s *Service) RequestApproval(checkID, note string) (*ApprovalView, error) {
 	if ck.Render == nil {
 		return nil, Conflict("check_not_renderable", "run draft check again", "check %s has no saved text", checkID)
 	}
-	a, err := st.SaveApproval(ctx, &domain.Approval{CheckID: checkID, Note: strings.TrimSpace(note), Text: joinMessage(ck.Render.Visible, ck.Render.Details)})
+	a, err := st.SaveApproval(ctx, &domain.Approval{CheckID: checkID, Note: strings.TrimSpace(note), CreatedAt: s.reviewNow().Format(time.RFC3339Nano), Text: joinMessage(ck.Render.Visible, ck.Render.Details)})
 	if err != nil {
 		return nil, Internal(err, "")
 	}
@@ -198,20 +200,73 @@ func (s *Service) pendingApproval(id string) (*domain.Approval, error) {
 	return a, nil
 }
 
-func (s *Service) decide(a *domain.Approval) (*ApprovalView, error) {
+func (s *Service) decide(a *domain.Approval, makeRule string) (*ApprovalView, error) {
 	st, err := s.open()
 	if err != nil {
 		return nil, err
 	}
-	ok, err := st.DecideApproval(context.Background(), a)
-	st.Close()
+	defer st.Close()
+	ctx := context.Background()
+	ck, err := st.GetCheck(ctx, a.CheckID)
+	if err != nil || ck == nil {
+		return nil, Internal(err, "")
+	}
+	p, err := st.LoadPolicy(ctx)
 	if err != nil {
 		return nil, Internal(err, "")
+	}
+	var fixes []domain.VoiceCorrection
+	if a.FinalText != "" {
+		fixes = reviewCorrections(p, ck.To, domain.VoiceCorrection{ApprovalID: a.ID, Scenario: ck.Scenario, Channel: ck.Channel,
+			Original: a.Text, Text: a.FinalText, Kind: "voice", Source: "approval_edit", Via: a.DecidedVia, Said: a.Said, CreatedAt: a.DecidedAt})
+	}
+	proposal := reviewProposal(p, ck.To, a.ID, makeRule, a.DecidedAt)
+	var tightened []domain.ReviewChange
+	var counts map[string]domain.ReviewCounts
+	at := s.reviewNow()
+	if a.Status == "rejected" {
+		state, err := st.LoadReview(ctx, false)
+		if err != nil {
+			return nil, Internal(err, "")
+		}
+		counts, err = reviewCounts(ctx, st, p, state.Settings, at, "")
+		if err != nil {
+			return nil, err
+		}
+		for _, scope := range reviewScopes(p, ck.To) {
+			c := counts[scope]
+			if a.CreatedAt != "" && !recordTime(a.CreatedAt).Before(at.AddDate(0, 0, -state.Settings.WindowDays)) && c.Pending > 0 {
+				c.Pending--
+			} else {
+				c.Approvals++
+			}
+			c.Rejected++
+			c.UnchangedRate = float64(c.Unchanged) / float64(c.Approvals-c.Pending)
+			counts[scope] = c
+		}
+	}
+	var update func(*domain.ReviewState) error
+	if proposal != nil || a.Status == "rejected" {
+		update = func(state *domain.ReviewState) error {
+			if proposal != nil {
+				state.Proposals[proposal.ID] = *proposal
+			}
+			if a.Status == "rejected" {
+				tightened = tightenReview(p, state, ck.To, counts, a.ID, reviewReason("rejected", a.Reason), at)
+			}
+			return nil
+		}
+	}
+	ok, err := st.CommitReview(ctx, a, fixes, update)
+	if err != nil {
+		return nil, reviewStoreError(err)
 	}
 	if !ok {
 		return nil, Conflict("approval_decided", "see a2h approval get --id "+a.ID, "approval %s was decided meanwhile", a.ID)
 	}
-	return s.approvalView(a), nil
+	view := s.approvalView(a)
+	view.Proposal, view.Tightened = proposal, tightened
+	return view, nil
 }
 
 // ApproveResult is an approval after the user approved it; Check is the
@@ -225,15 +280,14 @@ type ApproveResult struct {
 // draft: the new text is checked against the same people, scenario and
 // channel; its rules must pass (a must or should failure is refused with
 // the report), and the user's approval stands for its tone.
-func (s *Service) Approve(id string, text *string, by string) (*ApproveResult, error) {
+func (s *Service) Approve(id string, text *string, by string, makeRule ...string) (*ApproveResult, error) {
 	a, err := s.pendingApproval(id)
 	if err != nil {
 		return nil, err
 	}
-	a.Status, a.DecidedBy, a.DecidedAt = "approved", decider(by), time.Now().UTC().Format(time.RFC3339)
+	a.Status, a.DecidedBy, a.DecidedAt = "approved", decider(by), s.reviewNow().Format(time.RFC3339Nano)
 	a.DecidedVia, a.Said = s.via(), s.said()
 	out := &ApproveResult{}
-	var edited *domain.CheckRecord
 	if text != nil && domain.NormalizeText(*text) != domain.NormalizeText(a.Text) {
 		if strings.TrimSpace(*text) == "" {
 			return nil, Invalid("empty_text", "send the edited text, or approve without text to keep the draft", "the edited text is empty")
@@ -273,20 +327,17 @@ func (s *Service) Approve(id string, text *string, by string) (*ApproveResult, e
 			st.Close()
 		}
 		a.FinalText, a.FinalCheckID = domain.NormalizeText(*text), r.CheckID
-		edited = ck
 	}
-	v, err := s.decide(a)
+	v, err := s.decide(a, firstReviewRule(makeRule))
 	if err != nil {
 		return nil, err
 	}
-	// The user's edit of a ghostwritten draft teaches how they write.
-	s.recordApprovalEdit(a, edited)
 	out.ApprovalView = v
 	return out, nil
 }
 
 // Reject records that the user sent the draft back, with a reason.
-func (s *Service) Reject(id, reason, by string) (*ApprovalView, error) {
+func (s *Service) Reject(id, reason, by string, makeRule ...string) (*ApprovalView, error) {
 	if strings.TrimSpace(reason) == "" {
 		return nil, Invalid("missing_reason", "say in a sentence why, so the agent can revise", "a rejection needs a reason")
 	}
@@ -294,9 +345,9 @@ func (s *Service) Reject(id, reason, by string) (*ApprovalView, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.Status, a.DecidedBy, a.DecidedAt, a.Reason = "rejected", decider(by), time.Now().UTC().Format(time.RFC3339), strings.TrimSpace(reason)
+	a.Status, a.DecidedBy, a.DecidedAt, a.Reason = "rejected", decider(by), s.reviewNow().Format(time.RFC3339Nano), strings.TrimSpace(reason)
 	a.DecidedVia, a.Said = s.via(), s.said()
-	return s.decide(a)
+	return s.decide(a, firstReviewRule(makeRule))
 }
 
 func decider(by string) string {
@@ -316,4 +367,11 @@ func identityOf(ck *domain.CheckRecord) *IdentityRequest {
 		return &IdentityRequest{Mode: o.Mode, Web: true}
 	}
 	return &IdentityRequest{Mode: o.Mode, Said: o.Said, Via: o.Via}
+}
+
+func firstReviewRule(rules []string) string {
+	if len(rules) == 0 {
+		return ""
+	}
+	return rules[0]
 }

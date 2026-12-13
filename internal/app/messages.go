@@ -262,11 +262,15 @@ func sortedCopy(in []string) []string {
 // parseTimeArg accepts RFC 3339 or a date (YYYY-MM-DD, midnight UTC) and
 // returns RFC 3339 in UTC.
 func parseTimeArg(flag, v string) (string, error) {
+	return parseTimeArgAt(flag, v, time.Now())
+}
+
+func parseTimeArgAt(flag, v string, now time.Time) (string, error) {
 	// A span back from now: 7d, 36h, 90m.
 	if n := len(v); n > 1 && strings.ContainsAny(v[n-1:], "dhm") {
 		if k, err := strconv.Atoi(v[:n-1]); err == nil && k >= 0 {
 			unit := map[byte]time.Duration{'d': 24 * time.Hour, 'h': time.Hour, 'm': time.Minute}[v[n-1]]
-			return time.Now().UTC().Add(-time.Duration(k) * unit).Format(time.RFC3339), nil
+			return now.UTC().Add(-time.Duration(k) * unit).Format(time.RFC3339), nil
 		}
 	}
 	if t, err := time.Parse(time.RFC3339, v); err == nil {

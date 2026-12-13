@@ -10,15 +10,16 @@ import (
 // CheckRecord is what a2h keeps of one draft check, so a later message log
 // entry can show whether the text sent is the text checked.
 type CheckRecord struct {
-	Render     *RenderPlan `json:"-"`
-	Seq        int64       `json:"-"`
-	ID         string      `json:"id"` // ck_0001
-	CreatedAt  string      `json:"created_at"`
-	To         []string    `json:"to"`
-	Scenario   string      `json:"scenario"`
-	Channel    string      `json:"channel,omitempty"`
-	TextSHA256 string      `json:"text_sha256"`
-	Verdict    string      `json:"verdict"` // ok | revise | blocked | unjudged
+	Review     *ReviewDecision `json:"review,omitempty"`
+	Render     *RenderPlan     `json:"-"`
+	Seq        int64           `json:"-"`
+	ID         string          `json:"id"` // ck_0001
+	CreatedAt  string          `json:"created_at"`
+	To         []string        `json:"to"`
+	Scenario   string          `json:"scenario"`
+	Channel    string          `json:"channel,omitempty"`
+	TextSHA256 string          `json:"text_sha256"`
+	Verdict    string          `json:"verdict"` // ok | revise | blocked | unjudged
 	// HardVerdict is the programmatic checks' verdict: ok | revise | blocked.
 	HardVerdict   string `json:"hard_verdict"`
 	Approval      string `json:"approval"` // required | none

@@ -173,39 +173,6 @@ func saveCorrection(ctx context.Context, st port.Store, v domain.VoiceCorrection
 	return st.RefreshVoiceCorrection(ctx, same.ID, v)
 }
 
-// recordApprovalEdit keeps the user's edit of a ghostwritten draft as a
-// voice correction. Failures are ignored: the approval stands.
-func (s *Service) recordApprovalEdit(a *domain.Approval, ck *domain.CheckRecord) {
-	if ck == nil || ck.Render == nil || !domain.IsGhostwrite(ck.Render.Identity) || len(ck.To) != 1 || a.FinalText == "" {
-		return
-	}
-	p, err := s.load()
-	if err != nil {
-		return
-	}
-	v := domain.VoiceCorrection{ApprovalID: a.ID, Channel: ck.Channel, Original: a.Text, Text: a.FinalText,
-		Kind: "voice", Source: "approval_edit", Via: a.DecidedVia, Said: a.Said, CreatedAt: a.DecidedAt}
-	switch id := ck.To[0]; {
-	case p.Contact(id) != nil:
-		v.Contact = id
-	case p.Group(id) != nil:
-		v.Group = id
-	default:
-		return
-	}
-	st, err := s.open()
-	if err != nil {
-		return
-	}
-	defer st.Close()
-	ctx := context.Background()
-	same, err := sameCorrection(ctx, st, v)
-	if err != nil {
-		return
-	}
-	saveCorrection(ctx, st, v, same)
-}
-
 // ListVoice lists corrections, newest first: of a contact or group (to),
 // of a kind.
 func (s *Service) ListVoice(to, kind string, limit int) ([]domain.VoiceCorrection, error) {

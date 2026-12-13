@@ -15,6 +15,7 @@ import (
 
 // DraftReport is the outcome of DraftCheck.
 type DraftReport struct {
+	*domain.ReviewDecision
 	Preview *DraftPreview `json:"preview,omitempty"`
 	// Audience is who the draft is for: dm, group or public.
 	Audience string `json:"audience"`
@@ -304,7 +305,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	r.Gate.Reasons = append([]resolve.GateReason{}, b.Gate.Reasons...)
 	for _, res := range results {
-		if res.Type != "ghostwrite_risk" || res.Pass {
+		if res.Type != "ghostwrite_risk" || res.Pass || b.ReviewDecision.Level != "legacy" && b.ReviewDecision.Level != "all" {
 			continue
 		}
 		// A ghostwriting risk rule: commitments, sensitive topics, money and
@@ -397,6 +398,27 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 	}
 	r.JudgeError = r.JudgeError.localize(lang)
 	r.Verdict = judge.Verdict(hard, req.Questions, answers)
+	info := *b.ReviewDecision
+	var risks []string
+	var samplePercent int
+	if info.Level == "risky" || info.Level == "sample" {
+		risks = check.GhostwriteRisks(text, b.Locale, pol.Sensitivity)
+		for _, res := range results {
+			if res.Type == "commitment_terms" && !res.Pass && !domain.Contains(risks, "commitment") {
+				risks = append(risks, "commitment")
+			}
+		}
+	}
+	if info.Level == "sample" {
+		_, state, err := s.reviewState(false)
+		if err != nil {
+			return nil, err
+		}
+		samplePercent = state.Settings.SamplePercent
+	}
+	decision := reviewDraft(info, r.Gate.Approval == "required" && info.Reason != "all", r.Verdict, risks, in.To, text, samplePercent)
+	r.ReviewDecision = &decision
+	applyReviewGate(&r.Gate, &decision, lang)
 	r.Judge = judgeResults(b.JudgeItems, answers)
 	r.Summary = summarize(r)
 	if r.Verdict == judge.Unjudged {
@@ -405,7 +427,7 @@ func (s *Service) DraftCheck(in DraftCheckInput) (*DraftReport, error) {
 		r.JudgePrompt = judge.Prompt(pending(req, answers))
 	}
 	if in.Record {
-		rec := &domain.CheckRecord{To: in.To, Channel: in.Channel, TextSHA256: domain.TextHash(text),
+		rec := &domain.CheckRecord{Review: r.ReviewDecision, To: in.To, Channel: in.Channel, TextSHA256: domain.TextHash(text),
 			Verdict: r.Verdict, HardVerdict: hard, Approval: r.Gate.Approval, PolicyVersion: b.PolicyVersion,
 			JudgedBy: r.JudgedBy, Judge: records(req.Questions, answers), IdentityOverride: override, GateReasons: []domain.GateReason{}}
 		for _, g := range r.Gate.Reasons {

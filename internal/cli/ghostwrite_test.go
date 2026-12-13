@@ -50,6 +50,7 @@ type ghostDraft struct {
 func ghostHome(t *testing.T) string {
 	t.Helper()
 	home := initHome(t)
+	useLegacyReview(t, home)
 	ok(t, home, nil, "contact", "add", "--id", "c_wang", "--name", "王建国", "--role", "peer", "--account", "lark:open_id=ou_w")
 	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工", "--role", "peer")
 	ok(t, home, nil, "contact", "add", "--id", "c_cust", "--name", "Lei Li", "--role", "customer")

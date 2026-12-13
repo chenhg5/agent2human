@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/chenhg5/agent2human/internal/app"
 	"github.com/chenhg5/agent2human/internal/port"
@@ -25,6 +26,7 @@ type App struct {
 	Stderr   io.Writer
 	Stdin    io.Reader
 	Getenv   func(string) string
+	Now      func() time.Time
 	IsTTY    bool              // stdout is a terminal
 	Stores   port.StoreFactory // the store implementation, chosen by cmd/a2h
 	Fetch    port.Fetcher      // downloads avatars on request, chosen by cmd/a2h

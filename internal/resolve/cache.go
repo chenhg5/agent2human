@@ -5,7 +5,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"sort"
+
+	"github.com/chenhg5/agent2human/internal/domain"
 )
 
 // Etag hashes what a brief says: everything except policy_version and the
@@ -29,6 +32,7 @@ func Snapshot(b *Brief) *Brief {
 // values, must rules in one sentence each, what not to mention, the gate
 // and the etag. Sources, templates, checks and judge items are left out.
 type CompactBrief struct {
+	*domain.ReviewDecision
 	Format        MessageFormat      `json:"format"`
 	Voice         *Voice             `json:"voice,omitempty"` // ghostwriting only
 	To            []CompactRecipient `json:"to"`
@@ -57,7 +61,7 @@ type CompactRecipient struct {
 
 // Compact shortens b.
 func Compact(b *Brief) *CompactBrief {
-	c := &CompactBrief{Format: b.Format, Voice: b.Voice, Locale: b.Locale, Scenario: b.Scenario.ID, Knobs: map[string]any{}, Must: []string{},
+	c := &CompactBrief{ReviewDecision: b.ReviewDecision, Format: b.Format, Voice: b.Voice, Locale: b.Locale, Scenario: b.Scenario.ID, Knobs: map[string]any{}, Must: []string{},
 		Approval: b.Gate.Approval, Warnings: b.Warnings, BriefEtag: b.BriefEtag, PolicyVersion: b.PolicyVersion, Relationship: b.Relationship}
 	if b.Channel != nil {
 		c.Channel = b.Channel.ID
@@ -95,6 +99,9 @@ type BriefChange struct {
 // path, then rules, disclosure, gate and recipients.
 func Changes(old, cur *Brief) []BriefChange {
 	out := []BriefChange{}
+	if !reflect.DeepEqual(old.ReviewDecision, cur.ReviewDecision) {
+		out = append(out, BriefChange{Field: "review", Change: "changed", From: old.ReviewDecision, To: cur.ReviewDecision})
+	}
 	if old.Format != cur.Format {
 		out = append(out, BriefChange{Field: "format", Change: "changed", From: old.Format, To: cur.Format})
 	}

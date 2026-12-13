@@ -1,4 +1,8 @@
 {
+  "review_required": true,
+  "review_level": "all",
+  "review_scope": "global",
+  "review_reason": "policy_approval",
   "audience": "dm",
   "verdict": "blocked",
   "summary": {
@@ -200,5 +204,5 @@
   "check_id": "ck_0001",
   "scenario": null,
   "ack_only": false,
-  "brief_etag": "be_2373993fc9fe6604"
+  "brief_etag": "be_c853706b1d0f26ee"
 }

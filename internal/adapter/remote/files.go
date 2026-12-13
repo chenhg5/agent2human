@@ -23,7 +23,7 @@ func prepare(args []string, stdin io.Reader) ([]string, map[string][]byte, map[s
 			}
 		}
 		switch flag {
-		case "--file", "--text-file", "--avatar":
+		case "--file", "--text-file", "--better-text-file", "--avatar":
 			if val == "" {
 				return nil, nil, nil, nil, errors.New("missing file path")
 			}

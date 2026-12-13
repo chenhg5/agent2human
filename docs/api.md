@@ -257,3 +257,22 @@ All need a signed-in session (401 without) and writes need the page's `Origin`. 
 | `POST /api/backup/restore?confirm=1&name=` | the same | the restore (current data backed up to `backups/` first, `auto_backup`), recorded via `web`; without `confirm=1` it is `400 confirmation_required` |
 
 A pack that does not parse is `400 invalid_policy` with `details.problems`; a file that is not an unchanged a2h backup is `400 invalid_backup`; a backup from a newer a2h is `409 backup_too_new`; a pack over 4 MB is `413 upload_too_large`, and a backup over 1 GB is refused as `400 invalid_backup`. The backup holds messages and voice samples: the page should say so before a download.
+
+## Review
+
+These routes use the same workbench session and origin checks as the approval routes. The CLI equivalents are in [Review levels](review.md).
+
+| Method and path | Request | Response |
+| --- | --- | --- |
+| `GET /api/review` | — | `{settings, scopes:[{scope,level,source,configured}], history:[{scope,from,to,by,via,reason,at,source?,counts}]}` |
+| `PUT /api/review/level` | `{scope,level,reason?,by?}` | level change and its counts |
+| `PUT /api/review/settings` | `{window_days,min_count,min_unchanged_percent,max_rejected,sample_percent}` | saved settings |
+| `GET /api/review/stats?scope=contact:c_dana&since=7d` | both query parameters are optional | map keyed by scope with `approvals,pending,unchanged,edited,rejected,good,bad,unchanged_rate` (rate 0 to 1) |
+| `GET /api/review/ratings` | — | ratings with message ID, recipients, verdict, reason and attribution |
+| `POST /api/review/ratings` | `{message_id,good,reason?,better_text?,make_rule?,by?}` | rating with optional `rule_proposal` and `tightened` |
+| `GET /api/review/proposals` | — | proposed and confirmed rules |
+| `POST /api/review/proposals/{id}/confirm` | empty | confirmed proposal with `rule_id` |
+
+The existing approval approve and reject bodies optionally take `make_rule`, which returns a `rule_proposal`. A proposal has `id,scope,text,kind,source,status,at` and gains `rule_id` upon confirmation. Confirmation adds the rule using the normal policy flow.
+
+`GET /api/brief` and `POST /api/draft/check` return `review_required`, `review_level`, `review_scope`, `review_reason`, and optional `review_risks` and `review_tightened`. In a brief, `evaluate_draft` means that risk and sampling are evaluated by the draft check. `GET /api/digest` returns `review: {suggestions, tightened, after_send}`. Suggestions include the current and proposed levels and supporting counts. After-send items include the message ID needed to submit a rating.

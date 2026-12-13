@@ -13,6 +13,7 @@ import (
 
 // JudgeReport is the result of draft judge.
 type JudgeReport struct {
+	*domain.ReviewDecision
 	CheckID  string        `json:"check_id"`
 	Verdict  string        `json:"verdict"` // ok | revise | blocked
 	JudgedBy string        `json:"judged_by"`
@@ -92,20 +93,21 @@ func (s *Service) DraftJudge(checkID string, data []byte, by string) (*JudgeRepo
 	answers = append(prior, answers...)
 	verdict := judge.Verdict(ck.HardVerdict, qs, answers)
 	items := records(qs, answers)
-	if err := st.SaveJudgment(ctx, checkID, verdict, by, items); err != nil {
+	lang := ck.Render.Lang
+	if lang == "" {
+		lang = "zh"
+	}
+	reviewAfterJudgment(ck, verdict, lang)
+	if err := st.SaveJudgment(ctx, checkID, verdict, by, items, ck); err != nil {
 		return nil, Internal(err, "")
 	}
-	out := &JudgeReport{CheckID: checkID, Verdict: verdict, JudgedBy: by}
+	out := &JudgeReport{ReviewDecision: ck.Review, CheckID: checkID, Verdict: verdict, JudgedBy: by}
 	for _, it := range items {
 		r := JudgeResult{RuleID: it.RuleID, Question: it.Question, Strength: it.Strength, Status: "fail", Answer: &Answer{OK: it.OK, Quote: it.Quote, Reason: it.Reason}}
 		if it.OK != nil && *it.OK {
 			r.Status = "pass"
 		}
 		out.Judge = append(out.Judge, r)
-	}
-	lang := ck.Render.Lang
-	if lang == "" {
-		lang = "zh"
 	}
 	out.Next = judgeNext(out, ck, lang)
 	return out, nil

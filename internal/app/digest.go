@@ -13,10 +13,11 @@ import (
 // agent can send the user: what went out in their name, what went wrong,
 // what waits for them, and what risky changes they agreed to, and where.
 type Digest struct {
-	Since string `json:"since"` // RFC 3339
-	Until string `json:"until"`
-	Lang  string `json:"lang"`
-	Sent  struct {
+	Review *ReviewDigest `json:"review"`
+	Since  string        `json:"since"` // RFC 3339
+	Until  string        `json:"until"`
+	Lang   string        `json:"lang"`
+	Sent   struct {
 		Total  int `json:"total"`
 		Agent  int `json:"agent"`   // signed as the agent
 		AsUser int `json:"as_user"` // written as the user (either ghostwriting mode)
@@ -111,7 +112,7 @@ func (s *Service) Digest(since string) (*Digest, error) {
 	if since == "" {
 		since = "7d"
 	}
-	from, err := parseTimeArg("since", since)
+	from, err := parseTimeArgAt("since", since, s.reviewNow())
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +120,7 @@ func (s *Service) Digest(since string) (*Digest, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &Digest{Since: from, Until: time.Now().UTC().Format(time.RFC3339), Lang: policyLang(p), RiskyChanges: []DigestChange{}, IdentityOverrides: []DigestOverride{}}
+	d := &Digest{Since: from, Until: s.reviewNow().Format(time.RFC3339), Lang: policyLang(p), RiskyChanges: []DigestChange{}, IdentityOverrides: []DigestOverride{}}
 	d.Problems.Messages = []DigestMessage{}
 	d.Approvals.Pending, d.Approvals.Decided = []DigestApproval{}, []DigestApproval{}
 	d.Due.Items, d.Due.UnansweredInbound, d.Due.NoReply = []DigestDue{}, []DigestMessage{}, []string{}
@@ -227,6 +228,10 @@ func (s *Service) Digest(since string) (*Digest, error) {
 			d.RiskyChanges = append(d.RiskyChanges, digestChange(p, v, d.Lang))
 		}
 	}
+	d.Review, err = s.reviewDigest(st, p, msgs, from)
+	if err != nil {
+		return nil, err
+	}
 	d.Text = d.render("")
 	return d, nil
 }
@@ -284,6 +289,24 @@ func (d *Digest) render(link string) string {
 			parts = append(parts, t("digest.text_changed", pr.TextChanged))
 		}
 		lines = append(lines, t("digest.problems", len(pr.Messages), strings.Join(parts, t("digest.sep"))))
+	}
+	if d.Review != nil {
+		for _, h := range d.Review.Tightened[:min(5, len(d.Review.Tightened))] {
+			lines = append(lines, t("review.tightening_line", h.Scope, h.From, h.To, h.Reason))
+		}
+		if n := len(d.Review.Tightened); n > 5 {
+			lines = append(lines, t("review.tightened", n))
+		}
+		for _, item := range d.Review.Suggestions[:min(5, len(d.Review.Suggestions))] {
+			c := item.Counts
+			lines = append(lines, t("review.suggestion_line", item.Scope, item.From, item.To, c.Unchanged, c.Approvals-c.Pending, c.Rejected))
+		}
+		if n := len(d.Review.Suggestions); n > 5 {
+			lines = append(lines, t("review.suggestions", n))
+		}
+		if n := len(d.Review.AfterSend); n > 0 {
+			lines = append(lines, t("review.after", n))
+		}
 	}
 	if n := len(d.Approvals.Pending); n > 0 {
 		lines = append(lines, t("digest.pending", n))

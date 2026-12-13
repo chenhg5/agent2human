@@ -881,3 +881,49 @@ func TestFormatRoutes(t *testing.T) {
 	do(t, c, "DELETE", base+"/api/formats/note2?confirm=1", base, "", "", 200)
 	do(t, c, "GET", base+"/api/formats/note2", "", "", "", 404)
 }
+
+func TestReviewEndpoints(t *testing.T) {
+	entry, base, svc := startTestServer(t)
+	c := testClient(t)
+	signInTest(t, c, entry, base, base, http.StatusSeeOther)
+	do(t, testClient(t), "GET", base+"/api/review", "", "", "", 401)
+	do(t, c, "PUT", base+"/api/review/level", "", "", `{"scope":"global","level":"after"}`, 403)
+	_, body := do(t, c, "PUT", base+"/api/review/level", base, "", `{"scope":"global","level":"after","reason":"Trial feedback"}`, 200)
+	if !strings.Contains(body, `"from":"all"`) || !strings.Contains(body, `"to":"after"`) {
+		t.Fatalf("level: %s", body)
+	}
+	do(t, c, "PUT", base+"/api/review/settings", base, "", `{"window_days":14,"min_count":20,"min_unchanged_percent":95,"max_rejected":0,"sample_percent":30}`, 200)
+	_, body = do(t, c, "GET", base+"/api/review", "", "", "", 200)
+	if !strings.Contains(body, `"sample_percent":30`) || !strings.Contains(body, `"reason":"Trial feedback"`) {
+		t.Fatalf("settings: %s", body)
+	}
+	report, err := svc.DraftCheck(app.DraftCheckInput{To: []string{"c_zhang"}, Draft: []byte(`{"text":"张总，验收已完成。"}`), File: "draft", Record: true})
+	if err != nil || report.ReviewDecision == nil || !report.Required || report.Reason != "policy_approval" {
+		t.Fatalf("boss after: %+v, %v", report, err)
+	}
+	judgeAllOK(t, svc, report.CheckID)
+	a, err := svc.RequestApproval(report.CheckID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body = do(t, c, "POST", base+"/api/approvals/"+a.ID+"/reject", base, "", `{"reason":"Keep context","make_rule":"Use a single sentence for the status"}`, 200)
+	if !strings.Contains(body, `"rule_proposal"`) || !strings.Contains(body, `"to":"sample"`) {
+		t.Fatalf("rejection: %s", body)
+	}
+	proposalID := "rp_" + a.ID
+	_, body = do(t, c, "GET", base+"/api/review/proposals", "", "", "", 200)
+	if !strings.Contains(body, `"status":"proposed"`) {
+		t.Fatalf("proposals: %s", body)
+	}
+	do(t, c, "POST", base+"/api/review/proposals/"+proposalID+"/confirm", base, "", "", 200)
+	do(t, c, "GET", base+"/api/review/stats?scope=global", "", "", "", 200)
+	log, err := svc.LogMessage(app.MessageInput{To: []string{"c_li"}, Method: "api", Status: "sent", Text: "收到。"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body = do(t, c, "POST", base+"/api/review/ratings", base, "", `{"message_id":"`+log.Message.ID+`","good":false,"reason":"Need a link","better_text":"链接在这里。"}`, 200)
+	if !strings.Contains(body, `"to":"risky"`) {
+		t.Fatalf("rating: %s", body)
+	}
+	do(t, c, "GET", base+"/api/review/ratings", "", "", "", 200)
+}

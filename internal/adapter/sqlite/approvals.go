@@ -83,11 +83,15 @@ func (s *Store) ListApprovals(ctx context.Context, status string) ([]domain.Appr
 // DecideApproval records the user's decision on a pending approval; it
 // returns false when the approval is not pending (any more).
 func (s *Store) DecideApproval(ctx context.Context, a *domain.Approval) (bool, error) {
+	return writeApprovalDecision(ctx, s.DB, a)
+}
+
+func writeApprovalDecision(ctx context.Context, db relationshipWriter, a *domain.Approval) (bool, error) {
 	var final any
 	if seq, ok := domain.ParseSeq("ck", a.FinalCheckID); ok {
 		final = seq
 	}
-	res, err := s.DB.ExecContext(ctx, `UPDATE approvals SET status = ?, decided_by = ?, decided_at = ?, reason = ?, final_text = ?, final_check_id = ?, decided_via = ?, said = ?
+	res, err := db.ExecContext(ctx, `UPDATE approvals SET status = ?, decided_by = ?, decided_at = ?, reason = ?, final_text = ?, final_check_id = ?, decided_via = ?, said = ?
 		WHERE id = ? AND status = 'pending'`, a.Status, a.DecidedBy, a.DecidedAt, a.Reason, a.FinalText, final, a.DecidedVia, a.Said, a.Seq)
 	if err != nil {
 		return false, err

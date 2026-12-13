@@ -29,6 +29,14 @@ func (s *Store) AddVoiceCorrection(ctx context.Context, v domain.VoiceCorrection
 		return nil, err
 	}
 	defer tx.Rollback()
+	out, err := insertVoiceCorrection(ctx, tx, v)
+	if err != nil {
+		return nil, err
+	}
+	return out, tx.Commit()
+}
+
+func insertVoiceCorrection(ctx context.Context, tx *sql.Tx, v domain.VoiceCorrection) (*domain.VoiceCorrection, error) {
 	res, err := tx.ExecContext(ctx, `INSERT INTO voice_corrections(contact_id, group_id, message_id, approval_id, scenario, channel, original, text, reason, note, kind, source, via, said, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		v.Contact, v.Group, v.MessageID, v.ApprovalID, v.Scenario, v.Channel, v.Original, v.Text, v.Reason, v.Note, v.Kind, v.Source, v.Via, v.Said, v.CreatedAt)
@@ -45,7 +53,7 @@ func (s *Store) AddVoiceCorrection(ctx context.Context, v domain.VoiceCorrection
 		v.Contact, v.Group, v.Contact, v.Group, domain.MaxVoicePerTarget); err != nil {
 		return nil, err
 	}
-	return &v, tx.Commit()
+	return &v, nil
 }
 
 func voiceWhere(f domain.VoiceFilter, withKind bool) (string, []any) {

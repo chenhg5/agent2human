@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/chenhg5/agent2human/internal/domain"
+	"github.com/chenhg5/agent2human/internal/i18n"
 	"github.com/chenhg5/agent2human/internal/port"
 	"github.com/chenhg5/agent2human/internal/resolve"
 )
@@ -120,6 +121,20 @@ func (s *Service) BriefFor(to []string, scenario, channel string, id *IdentityRe
 		if err != nil {
 			return nil, err
 		}
+		state, err := st.LoadReview(ctx, false)
+		if err != nil {
+			return nil, Internal(err, "")
+		}
+		b.ReviewDecision = currentReview(p, state, to)
+		b.ReviewDecision.Reason = b.ReviewDecision.Level
+		if b.Gate.Approval == "required" {
+			b.ReviewDecision.Required, b.ReviewDecision.Reason = true, "policy_approval"
+		} else if b.ReviewDecision.Level == "all" {
+			b.ReviewDecision.Required = true
+		} else if b.ReviewDecision.Level == "risky" || b.ReviewDecision.Level == "sample" {
+			b.ReviewDecision.Reason = "evaluate_draft"
+		}
+		applyReviewGate(&b.Gate, b.ReviewDecision, i18n.ForBrief(b.Locale, b.Knobs["language"].Value))
 		b.BriefEtag = resolve.Etag(b)
 		if _, err := id.override(b); err != nil {
 			return nil, err

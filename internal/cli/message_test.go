@@ -41,6 +41,7 @@ const finalText = "结论：接口联调改到周四。原因是测试环境周�
 func messageHome(t *testing.T) string {
 	t.Helper()
 	home := initHome(t)
+	ok(t, home, nil, "review", "set", "--scope", "global", "--level", "after")
 	ok(t, home, nil, "contact", "add", "--id", "c_zhang", "--name", "张总", "--role", "boss", "--account", "wechat:wxid=wxid_zhang,remark=张总")
 	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工", "--role", "peer")
 	useFakeJudge(t, home, "ok")

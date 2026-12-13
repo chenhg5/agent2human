@@ -37,6 +37,7 @@ func okCheck(t *testing.T, home, text string) string {
 
 func TestApprovalFlow(t *testing.T) {
 	home := judgeHome(t)
+	ok(t, home, nil, "review", "set", "--scope", "global", "--level", "after")
 	ok(t, home, nil, "contact", "add", "--id", "c_li", "--name", "李工", "--role", "peer")
 	// Unjudged checks do not go to the user.
 	o, _ := checkJSON(t, home, politeBoss)

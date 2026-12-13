@@ -537,3 +537,32 @@ func TestServerAllowlist(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteReview(t *testing.T) {
+	_, client, _, hub, local := setup(t)
+	for _, args := range [][]string{
+		{"contact", "add", "--id", "c_alex", "--name", "Alex", "--role", "peer"},
+		{"review", "set", "--scope", "global", "--level", "after"},
+		{"message", "log", "add", "--to", "c_alex", "--method", "api", "--status", "sent", "--text", "Notes are ready."},
+	} {
+		if code, out, err := run(t, local, client, args...); code != 0 {
+			t.Fatalf("%v: %d %s %s", args, code, out, err)
+		}
+	}
+	file := filepath.Join(local, "better.txt")
+	if err := os.WriteFile(file, []byte("Notes are in the project folder."), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, err := run(t, local, client, "review", "rate", "--message", "ml_0001", "--bad", "--reason", "Missing the folder", "--better-text-file", file, "--make-rule", "Name the project folder"); code != 0 || !strings.Contains(out, "rp_ml_0001") {
+		t.Fatalf("rate: %d %s %s", code, out, err)
+	}
+	if code, out, err := run(t, local, client, "review", "confirm", "--id", "rp_ml_0001"); code != 0 || !strings.Contains(out, "confirmed") {
+		t.Fatalf("confirm: %d %s %s", code, out, err)
+	}
+	if code, out, err := run(t, hub, nil, "voice", "list", "--contact", "c_alex"); code != 0 || !strings.Contains(out, "Notes are in the project folder.") {
+		t.Fatalf("hub corrections: %d %s %s", code, out, err)
+	}
+	if code, out, err := run(t, local, client, "review", "stats", "--scope", "contact:c_alex"); code != 0 || !strings.Contains(out, `"bad": 1`) {
+		t.Fatalf("stats: %d %s %s", code, out, err)
+	}
+}
