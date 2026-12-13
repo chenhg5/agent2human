@@ -151,7 +151,7 @@ When a rule says a message needs your look first (messages to your boss, say), t
 
 When you edit and approve or send a draft back, **Do this every time** lets you write a one-sentence rule. The resulting proposal is shown immediately and takes effect only after you confirm it. To do also lists proposals still waiting for confirmation.
 
-To do shows any suggestion to loosen one level with its supporting counts and a button to accept it. It also calls out automatic tightening. Messages that went out without prior review appear under **Look after sending**: give a thumbs-up, or a thumbs-down with a reason, an optional better version and an optional rule proposal.
+To do shows any suggestion to loosen one level with its supporting counts, the number of contacts represented and a button to accept it. Drafts that policy always requires you to review do not supply evidence for a suggestion. To do also calls out automatic tightening. Messages that went out without prior review appear under **Look after sending**: give a thumbs-up, or a thumbs-down with a reason, an optional better version and an optional rule proposal.
 
 Decided lists what you already handled: approved, approved after editing (with the old and the new text), or sent back (with your reason), who decided when, and where: here on the page, on the command line, or in the conversation with your agent (with your words, when the agent recorded them). In Messages, a message signed differently for that one is marked in the list; its detail says which way and how it is normally signed, with your words or that you picked it on the web. In Messages, a message sent after approval shows who approved it, when, where, and whether the text was edited.
 

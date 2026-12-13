@@ -27,7 +27,7 @@ export type ReviewProposal = {
 }
 type ReviewView = { settings: ReviewSettings; scopes: { scope: string; level: ReviewLevel; source: string; configured: boolean }[]; history: ReviewChange[] }
 export type ReviewDigest = {
-  suggestions: { scope: string; from: ReviewLevel; to: ReviewLevel; counts: ReviewCounts; window_days: number }[]
+  suggestions: { scope: string; from: ReviewLevel; to: ReviewLevel; counts: ReviewCounts; window_days: number; distinct_contacts: number }[]
   tightened: ReviewChange[]
   after_send: { id: string; at: string; to: string[]; preview?: string }[]
 }
@@ -80,7 +80,7 @@ function gapLine(c: ReviewCounts, settings: ReviewSettings, phrasing: (en: strin
   const gaps: string[] = []
   if (decided < settings.min_count) gaps.push(phrasing(`${settings.min_count - decided} more decisions needed`, `还差 ${settings.min_count - decided} 条`))
   const rate = Math.round(c.unchanged_rate * 100)
-  if (rate < settings.min_unchanged_percent) gaps.push(phrasing(`${rate}% unchanged; need ${settings.min_unchanged_percent}%`, `原样通过率 ${rate}%，需要 ${settings.min_unchanged_percent}%`))
+  if (decided > 0 && rate < settings.min_unchanged_percent) gaps.push(phrasing(`${rate}% unchanged; need ${settings.min_unchanged_percent}%`, `原样通过率 ${rate}%，需要 ${settings.min_unchanged_percent}%`))
   if (c.rejected > settings.max_rejected) gaps.push(phrasing(`${c.rejected} sent back; allow ${settings.max_rejected}`, `打回 ${c.rejected} 条，最多允许 ${settings.max_rejected} 条`))
   if (c.bad > 0) gaps.push(phrasing(`${c.bad} negative ratings; need none`, `有 ${c.bad} 个差评，需要 0 个`))
   return gaps.length ? gaps.join(" · ") : phrasing("Meets the data threshold for a suggestion", "数据达到建议放开的门槛")
@@ -157,7 +157,7 @@ export function ReviewSettingsLive() {
         <p className="muted">{phrasing(`Last ${digits(review.data.settings.window_days)} days. Pending approvals are excluded from the unchanged rate.`, `最近 ${digits(review.data.settings.window_days)} 天；待处理的不计入原样通过率。`)}</p>
         {review.data.scopes.map((s) => { const c = stats.data?.[s.scope] ?? { approvals: 0, pending: 0, unchanged: 0, edited: 0, rejected: 0, good: 0, bad: 0, unchanged_rate: 0 }
           return <div className="review-scope-row" key={s.scope}><div><b>{name(s.scope)}</b><span className="status-chip"><ReviewLevelName level={s.level} /></span></div>
-            <small>{countLine(c, phrasing)} · {phrasing(`unchanged rate ${Math.round(c.unchanged_rate * 100)}%`, `原样通过率 ${Math.round(c.unchanged_rate * 100)}%`)}</small>
+            <small>{countLine(c, phrasing)} · {c.approvals - c.pending > 0 ? phrasing(`unchanged rate ${Math.round(c.unchanged_rate * 100)}%`, `原样通过率 ${Math.round(c.unchanged_rate * 100)}%`) : phrasing("No decisions yet", "还没有数据")}</small>
             <small className="muted">{gapLine(c, review.data!.settings, phrasing)}</small></div> })}
       </div>
       <div className="plain-row review-history"><b>{phrasing("Level changes", "档位变化")}</b>
@@ -203,7 +203,8 @@ export function ReviewTodo({ review }: { review?: ReviewDigest }) {
   return <>
     {!!review?.suggestions.length && <section className="home-section" aria-labelledby="review-suggestions-title"><h2 id="review-suggestions-title" className="section-title"><ArrowRight size={16} />{phrasing("Suggested to loosen", "建议放开一档")}</h2>
       {review.suggestions.map((s) => <div className="panel review-suggestion" key={s.scope}><div><b>{name(s.scope)} · <ReviewLevelName level={s.from} /> → <ReviewLevelName level={s.to} /></b>
-        <small>{countLine(s.counts, phrasing)} · {phrasing(`${Math.round(s.counts.unchanged_rate * 100)}% unchanged in ${s.window_days} days`, `${s.window_days} 天内原样通过率 ${Math.round(s.counts.unchanged_rate * 100)}%`)}</small></div>
+        <small>{countLine(s.counts, phrasing)} · {phrasing(`${Math.round(s.counts.unchanged_rate * 100)}% unchanged in ${s.window_days} days`, `${s.window_days} 天内原样通过率 ${Math.round(s.counts.unchanged_rate * 100)}%`)}</small>
+        <small className="muted">{phrasing(`Evidence from ${s.distinct_contacts} ${s.distinct_contacts === 1 ? "person" : "people"}`, `已覆盖 ${s.distinct_contacts} 位联系人`)}</small></div>
         <Button disabled={busy === s.scope} onClick={async () => { setBusy(s.scope); setError(undefined); try { await write("review/level", "PUT", { scope: s.scope, level: s.to, reason: "accepted_suggestion" }); await refresh() } catch (e) { setError(e) } finally { setBusy("") } }}>{phrasing("Loosen one level", "放开一档")}</Button></div>)}
     </section>}
     {!!review?.tightened.length && <section className="home-section" aria-labelledby="review-tightened-title"><h2 id="review-tightened-title" className="section-title"><CircleAlert size={16} />{phrasing("Automatically tightened", "自动收紧")}</h2>
