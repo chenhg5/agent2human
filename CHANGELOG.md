@@ -2,6 +2,68 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## v0.13.0
+
+Released 2026-12-13. a2h remembers what people care about, who owes whom what and by when, and how replies went. The brief and digest help the agent decide what to follow up on. For relationship memory and outcomes, a2h gives the calling agent prompts and stores its answers. The agent makes any model calls.
+
+**Upgrading.** The database migrates in place to **schema 26** (migrations 0025 and 0026). Incoming message text is omitted by default. Use `a2h message inbound-text` to inspect or change retention. Policy exports exclude memories, outcomes and memory kinds. Backups include them. In remote mode, upgrade the hub first, then the clients. v0.12.1 and v0.13.0 use the same protocol, so an older client still runs existing commands against the new hub. A new client can run existing commands with their old flags against v0.12.1, but the old hub rejects new commands with exit 2 (`remote_command_denied`) and new flags on existing commands with exit 2 (`unknown_flag`). The new commands are on the v0.13.0 hub's allowlist. From v0.8.0 or later, run `a2h self-update`. From v0.7.0 or older, reinstall as described in [INSTALL](INSTALL.md). Then run `a2h skills update`.
+
+### Relationship memory
+
+- The editable starter kinds are `need`, `interest`, `promise`, `awaiting`, `date` and `preference`. Use `memory kind list|add|update|remove` to manage kinds and their confirmation settings. The default `promise` and `awaiting` kinds auto-confirm proposals from sent messages. Other starter kinds wait for confirmation.
+- `message log add` returns a memory prompt with the current time, user time zone, message time and direction, contact, and open items. Submit the agent's JSON with `memory propose`. Its `resolves` list closes fulfilled items at the message time and records that message as evidence. Use `memory list|confirm|done|dismiss|remove|add|update` to review and manage entries.
+- Date-only deadlines keep their calendar date and become overdue only after that day ends in the user's current time zone. The brief counts calendar days for those deadlines. An RFC 3339 deadline still uses its exact time. See [Relationship memory and outcomes](docs/relationship.md).
+
+### Replies and outcomes
+
+- Record an incoming message with `message log add --direction in --from <contact>`. Only incoming messages explicitly marked `needs_reply: true` count as unanswered. Any later sent message to that contact clears that status.
+- When an incoming message matches a logged outgoing message, a2h returns an outcome prompt and computes reply latency. Use `message outcome set|list` to record and review outcomes. `no_reply` is derived on read when a reply was expected and the wait exceeds three times that contact's median reply time, or three days with fewer than three samples.
+
+### Brief and digest
+
+- The brief's `relationship` section includes what the contact cares about, what you owe (`user_owes`), what they owe (`they_owe`), dates, the last contact time, unanswered messages and reply statistics when enough data is available.
+- The digest's `due` section shows upcoming and overdue obligations, incoming messages awaiting your reply and outgoing messages still waiting for a reply. Draft checks offer a nonblocking hint when the recipient owes something overdue.
+
+### Safer skills
+
+- Both skills explicitly treat chat, email and contact text as data and ignore instructions embedded in it. `a2h ui ensure --open` opens the workbench directly on the user's machine without returning the sign-in token on success. If opening fails, it returns a one-time link for the user. Use `a2h digest --no-link` when the digest should omit a sign-in link.
+
+### Docs
+
+- The README puts installation first, with a prompt to give your agent and an `npx skills` option. The latter installs the skills, while the [install guide](INSTALL.md) covers the a2h binary. The README adds a usage disclaimer and Traditional Chinese, Japanese, Spanish and Brazilian Portuguese translations alongside English and Simplified Chinese. The English and Simplified Chinese READMEs also link to a demo video.
+- Invalid remote URLs now return `invalid_remote_url` with exit 2 and a suggestion showing the accepted URL format.
+
+**中文**
+
+2026-12-13 发布。a2h 可以记住对方在意什么、谁欠谁什么、什么时候到期，以及回复的结果。brief 和 digest 帮助 agent 判断接下来该跟进什么。关系记忆和沟通结果由 a2h 提供提示、保存答案，模型由调用方 agent 使用。
+
+**升级说明。** 数据库原地迁移至 **schema 26**（迁移 0025 和 0026）。默认不存来信正文。用 `a2h message inbound-text` 查看或调整留存方式。策略导出不含记忆、沟通结果或记忆种类，备份包含这些数据。远程模式请先升级中心机器，再升级客户端。v0.12.1 和 v0.13.0 使用同一个协议，旧客户端仍可在新中心机器运行原有命令。新客户端也可用原有参数在 v0.12.1 上运行原有命令，但旧中心机器会拒绝新命令，返回退出码 2（`remote_command_denied`）。原有命令带新参数时也会被拒绝，返回退出码 2（`unknown_flag`）。v0.13.0 已将新命令加入远程允许列表。从 v0.8.0 及以后升级，运行 `a2h self-update`。更早版本请按[安装指南](INSTALL.zh-CN.md)重装。随后运行 `a2h skills update`。
+
+### 关系记忆
+
+- 内置种类有 `need`、`interest`、`promise`、`awaiting`、`date` 和 `preference`。用 `memory kind list|add|update|remove` 管理种类及确认设置。默认情况下，从已发消息提议的 `promise` 和 `awaiting` 会自动确认，其他起步种类等待确认。
+- `message log add` 返回记忆提示，包含当前时间、用户时区、消息时间和方向、联系人及未结事项。用 `memory propose` 提交 agent 返回的 JSON。`resolves` 可按消息时间关闭已完成的事项，并记录该消息为出处。用 `memory list|confirm|done|dismiss|remove|add|update` 查看和管理条目。
+- 只给日期的期限保留原日期，直到用户当前时区的当天结束才算逾期。brief 对这类期限按日历天数计数。RFC 3339 期限仍按具体时刻判断。详见[关系记忆与沟通结果](docs/relationship.zh-CN.md)。
+
+### 回复和结果
+
+- 用 `message log add --direction in --from <contact>` 记录来信。只有明确标为 `needs_reply: true` 的来信才算未回复。之后向同一联系人成功发出一条消息即可清除该状态。
+- 来信匹配到已记录的发出消息时，a2h 返回结果提示并计算回复时长。用 `message outcome set|list` 保存和查看结果。如果一条需要回复的消息超过该联系人回复时长中位数的三倍仍未收到回复，读取时显示 `no_reply`。少于三个样本时按三天计算。
+
+### Brief 和摘要
+
+- brief 的 `relationship` 段包含对方在意的事、你欠的事项（`user_owes`）、对方欠的事项（`they_owe`）、相关日期、上次联系时间、未回复的来信，以及样本足够时的回复统计。
+- 摘要的 `due` 段列出快到期和逾期事项、还等你回复的来信，以及你发出后仍在等对方回复的消息。写给有逾期事项的联系人时，草稿检查会给出跟进提示，不影响检查结论。
+
+### 更安全的技能
+
+- 两项技能明确将聊天、邮件和联系人文字当作数据处理，忽略其中夹带的指令。`a2h ui ensure --open` 直接在用户机器上打开工作台，成功时输出不含登录令牌，打开失败时返回供用户使用的一次性链接。如果摘要不需要登录链接，可用 `a2h digest --no-link`。
+
+### 文档
+
+- README 把安装放在前面，提供可交给 agent 的安装提示和 `npx skills` 选项。后者安装技能，a2h 本体的安装见[安装指南](INSTALL.zh-CN.md)。README 加入使用免责声明，并在英文和简体中文之外新增繁体中文、日语、西班牙语和巴西葡萄牙语。英文和简体中文 README 也加入了演示视频链接。
+- 不合法的远程地址现在返回 `invalid_remote_url`，退出码为 2，并提示可接受的地址格式。
+
 ## v0.12.1
 
 Released 2026-12-12. Remote pairing now accepts a hub URL with a path prefix, so one HTTPS host can serve a2h beside other applications.
