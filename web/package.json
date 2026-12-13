@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build && node scripts/check-size.mjs",
+    "typecheck": "tsc --noEmit",
     "test": "playwright test"
   },
   "dependencies": {

@@ -13,6 +13,7 @@ import { identityMode } from "./signing"
 import { Findings, type CheckItem, type JudgeItem } from "./check-live"
 import { SaidQuote, ViaChip } from "../components/trail"
 import { OverrideNote } from "../components/override"
+import type { ReviewProposal } from "./review-live"
 
 export type Approval = {
   id: string; check_id: string; status: "pending" | "approved" | "rejected"; created_at: string; note?: string; text: string
@@ -42,6 +43,10 @@ export function ApprovalsLive({ focus = "" }: { focus?: string }) {
   const contacts = useContacts(), groups = useGroups()
   // Edits to a draft written in the user's voice become voice corrections (recorded by the server).
   const [learned, setLearned] = useState<{ id: string; name: string }>()
+  const [proposal, setProposal] = useState<ReviewProposal>()
+  const [proposalError, setProposalError] = useState<unknown>()
+  const [confirming, setConfirming] = useState(false)
+  const refresh = useRefresh()
   const inVoice = (a: Approval) => {
     if (a.to.length !== 1) return false
     const id = a.to[0].id
@@ -65,11 +70,18 @@ export function ApprovalsLive({ focus = "" }: { focus?: string }) {
       <span>{phrasing(`Your edit is noted: the agent writes to ${learned.name} this way next time.`, `这次的改动会记下来，agent 下次给${learned.name}写会照着来。`)}</span>
       <a className="text-link" href={`#people/${learned.id}`}>{phrasing("How you reworded things", "你改过的说法")}<ArrowRight size={12} /></a>
       <Button className="icon-button ml-auto" aria-label={phrasing("Close", "关闭")} onClick={() => setLearned(undefined)}><X size={13} /></Button></div>}
+    {proposal && <div className="notice review-proposal-created" role="status"><b>{phrasing("Rule proposed", "已生成规矩提议")}</b>
+      <span>{proposal.text} · {phrasing("It takes effect after you confirm it.", "确认后才生效。")}</span>
+      <Button disabled={confirming} onClick={async () => { setConfirming(true); setProposalError(undefined)
+        try { await write(`review/proposals/${encodeURIComponent(proposal.id)}/confirm`, "POST", {}); await refresh(); setProposal(undefined) }
+        catch (e) { setProposalError(e) } finally { setConfirming(false) }
+      }}>{phrasing("Confirm rule", "确认规矩")}</Button>
+      {proposalError != null && <ErrorNotice error={proposalError} />}</div>}
     {pending.error != null && <ErrorNotice error={pending.error} />}
     {!!pending.data?.length && <section className="approvals" aria-labelledby="inbox-approve">
       <h2 id="inbox-approve" className="section-title"><Eye size={16} />{phrasing("You check it first", "要你先过目")}<span className="nav-count">{pending.data.length}</span></h2>
       {pending.data.map((a) => <PendingApproval key={a.id} approval={a} focused={a.id === focus}
-        onEdited={() => { if (inVoice(a)) setLearned(a.to[0]) }} />)}
+        onEdited={() => { if (inVoice(a)) setLearned(a.to[0]) }} onProposal={setProposal} />)}
     </section>}
     {decided.length > 0 && <details className="panel approvals-done" open={focused && focused.status !== "pending" ? true : undefined}>
       <summary><h3 id="inbox-decided"><span>{phrasing("Decided", "已处理")}</span><span className="nav-count">{decided.length}</span></h3></summary>
@@ -78,13 +90,15 @@ export function ApprovalsLive({ focus = "" }: { focus?: string }) {
   </>
 }
 
-function PendingApproval({ approval: a, focused = false, onEdited }: { approval: Approval; focused?: boolean; onEdited?: () => void }) {
+function PendingApproval({ approval: a, focused = false, onEdited, onProposal }: { approval: Approval; focused?: boolean; onEdited?: () => void; onProposal?: (proposal: ReviewProposal) => void }) {
   const { phrasing } = useStrings()
   const when = useWhen()
   const refresh = useRefresh()
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view")
   const [text, setText] = useState(a.text)
   const [reason, setReason] = useState("")
+  const [makeRule, setMakeRule] = useState(false)
+  const [ruleText, setRuleText] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
   const [failed, setFailed] = useState<{ text: string; checks: CheckItem[]; judge?: JudgeItem[] }>()
@@ -92,7 +106,8 @@ function PendingApproval({ approval: a, focused = false, onEdited }: { approval:
   const run = async (path: string, body?: unknown) => {
     setBusy(true); setError(undefined); setFailed(undefined)
     try {
-      await write(`approvals/${a.id}/${path}`, "POST", body)
+      const result = await write<{ rule_proposal?: ReviewProposal }>(`approvals/${a.id}/${path}`, "POST", body)
+      if (result.rule_proposal) onProposal?.(result.rule_proposal)
       if (path === "approve" && body) onEdited?.()
       await refresh()
     } catch (e) {
@@ -123,6 +138,8 @@ function PendingApproval({ approval: a, focused = false, onEdited }: { approval:
     </div>}
     {mode === "reject" && <div className="plain-row"><label className="edit-field reject-reason"><span>{phrasing("Why", "退回原因")}</span>
       <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={phrasing("One sentence, so the agent knows what to change", "写一句话，让 agent 知道怎么改")} /></label></div>}
+    {mode !== "view" && <div className="plain-row review-rule-input"><label className="review-rule-check"><input type="checkbox" checked={makeRule} onChange={(e) => setMakeRule(e.target.checked)} />{phrasing("Do this every time", "以后都这样")}</label>
+      {makeRule && <label className="edit-field"><span>{phrasing("Rule in one sentence", "一句话写规矩")}</span><input value={ruleText} onChange={(e) => setRuleText(e.target.value)} placeholder={phrasing("For example: include the rollback plan", "例如：要写明回滚方案")} /></label>}</div>}
     {error != null && <div className="plain-row"><ErrorNotice error={error} /></div>}
     <div className="plain-row approval-actions">
       {mode === "view" && <>
@@ -131,11 +148,11 @@ function PendingApproval({ approval: a, focused = false, onEdited }: { approval:
         <Button className="subtle" disabled={busy} onClick={() => setMode("reject")}><Undo2 size={14} />{phrasing("Send back", "退回")}</Button>
       </>}
       {mode === "edit" && <>
-        <Button className="primary" disabled={busy || !text.trim() || text === a.text} onClick={() => void run("approve", { text })}><Check size={14} />{phrasing("Approve the edited message", "改好了，通过")}</Button>
+        <Button className="primary" disabled={busy || !text.trim() || text === a.text || (makeRule && !ruleText.trim())} onClick={() => void run("approve", { text, ...(makeRule && { make_rule: ruleText }) })}><Check size={14} />{phrasing("Approve the edited message", "改好了，通过")}</Button>
         <Button className="subtle" disabled={busy} onClick={() => { setMode("view"); setText(a.text); setFailed(undefined); setError(undefined) }}>{phrasing("Cancel", "取消")}</Button>
       </>}
       {mode === "reject" && <>
-        <Button className="danger" disabled={busy || !reason.trim()} onClick={() => void run("reject", { reason })}><Undo2 size={14} />{phrasing("Send back", "退回")}</Button>
+        <Button className="danger" disabled={busy || !reason.trim() || (makeRule && !ruleText.trim())} onClick={() => void run("reject", { reason, ...(makeRule && { make_rule: ruleText }) })}><Undo2 size={14} />{phrasing("Send back", "退回")}</Button>
         <Button className="subtle" disabled={busy} onClick={() => { setMode("view"); setReason(""); setError(undefined) }}>{phrasing("Cancel", "取消")}</Button>
       </>}
     </div>

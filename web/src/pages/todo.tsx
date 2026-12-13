@@ -1,7 +1,7 @@
 // To do: the work waiting for you. Drafts waiting for your approval come
 // first (they block an agent), then sent messages with a problem, then
 // people from setup to confirm. The overview lives on Home.
-import { useMemo, type ReactNode } from "react"
+import { lazy, Suspense, useMemo, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowRight, CircleAlert, CircleCheck, Eye, Users } from "lucide-react"
 import { api, type Platform } from "../api"
@@ -12,7 +12,10 @@ import { ErrorNotice } from "../components/common"
 import { useSetup } from "./live"
 import { flagNames, useNames, type MessageSummary } from "./check-live"
 import { ApprovalsLive, usePendingApprovals } from "./approvals"
-import { WeekDigest } from "./week"
+import { WeekDigest, type Digest } from "./week"
+import type { ReviewProposal } from "./review-live"
+
+const ReviewTodo = lazy(() => import("./review-live").then((m) => ({ default: m.ReviewTodo })))
 
 type Summary = MessageSummary & { preview?: string }
 
@@ -22,17 +25,22 @@ export function TodoLive({ go, platforms, focus = "" }: { go: (hash: string) => 
   const setup = useSetup()
   const messages = useQuery({ queryKey: ["messages?limit=500"], queryFn: ({ signal }) => api<Summary[]>("messages?limit=500", signal) })
   const approvals = usePendingApprovals()
+  const digest = useQuery({ queryKey: ["digest?since=7d"], queryFn: ({ signal }) => api<Digest>("digest?since=7d", signal) })
+  const proposals = useQuery({ queryKey: ["review/proposals"], queryFn: ({ signal }) => api<ReviewProposal[]>("review/proposals", signal) })
   const when = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale])
   const platformName = (id: string) => platforms.find((p) => p.id === id)?.name ?? id
   const all = messages.data ?? []
   const flagged = all.filter((m) => m.flags.length)
   const people = setup.data && !setup.data.done ? setup.data.progress.guessed + setup.data.progress.pending : 0
   const waiting = approvals.data?.length ?? 0
-  const empty = messages.isSuccess && approvals.isSuccess && !waiting && !flagged.length && !people && !focus
+  const review = digest.data?.review
+  const reviewWaiting = (!!review && !!(review.suggestions.length || review.tightened.length || review.after_send.length)) || !!proposals.data?.some((p) => p.status === "proposed")
+  const empty = messages.isSuccess && approvals.isSuccess && !waiting && !flagged.length && !people && !focus && !reviewWaiting
   return <div className="proto-page home-page todo-page">
     <WeekDigest go={go} />
     {empty && <TodoEmpty go={go} week={all.filter((m) => Date.now() - new Date(m.created_at).getTime() < 7 * 24 * 3600 * 1000).length} />}
     <ApprovalsLive focus={focus} />
+    <Suspense fallback={null}><ReviewTodo review={review} /></Suspense>
 
     {messages.error != null && <ErrorNotice error={messages.error} />}
     {flagged.length > 0 && <section className="home-section" aria-labelledby="home-problems">

@@ -1152,6 +1152,131 @@ for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280]
   })
 }
 
+// Alignment review: approvals can propose rules, levels use live statistics,
+// suggestions require enough decisions, and post-send feedback enters To do.
+for (const [lang, locale, colorScheme, width] of [["zh", "zh-CN", "light", 1280], ["zh", "zh-CN", "dark", 1440], ["en", "en-US", "light", 1280], ["en", "en-US", "dark", 1440]] as const) {
+  test.describe(`review alignment ${lang} ${colorScheme}`, () => {
+    test.use({ locale, colorScheme, viewport: { width, height: 900 } })
+    const c = approvalCopy[lang]
+
+    test("offers a rule after an edited approval and confirms it", async ({ page }) => {
+      requestApproval(c.boss, c.ok, c.note)
+      await open(page, "todo")
+      const card = page.getByRole("article", { name: new RegExp(c.to) })
+      await card.getByRole("button", { name: c.edit }).click()
+      await card.getByRole("textbox", { name: c.textbox }).fill(c.edited)
+      await card.getByRole("checkbox", { name: lang === "zh" ? "以后都这样" : "Do this every time" }).check()
+      const rule = lang === "zh" ? "提到支付迁移时写明回滚演练" : "Mention the rollback drill in migration updates"
+      await card.getByRole("textbox", { name: lang === "zh" ? "一句话写规矩" : "Rule in one sentence" }).fill(rule)
+      await page.screenshot({ path: test.info().outputPath("approval-make-rule.png"), animations: "disabled" })
+      await card.getByRole("button", { name: c.save }).click()
+      const notice = page.locator(".review-proposal-created")
+      await expect(notice).toContainText(rule)
+      await expect(notice).toContainText(lang === "zh" ? "确认后才生效" : "It takes effect after you confirm it")
+      await page.screenshot({ path: test.info().outputPath("approval-proposal.png"), animations: "disabled" })
+      await notice.getByRole("button", { name: lang === "zh" ? "确认规矩" : "Confirm rule" }).click()
+      await expect(notice).toHaveCount(0)
+      const proposals = a2h("review", "proposals") as { text: string; status: string; rule_id?: string }[]
+      expect(proposals).toContainEqual(expect.objectContaining({ text: rule, status: "confirmed", rule_id: expect.any(String) }))
+      await noAxeViolations(page)
+    })
+
+    test("changes a contact level and thresholds, with stats and history visible", async ({ page }) => {
+      a2h("approval", "approve", "--id", requestApproval(c.boss, c.ok, c.note))
+      await signIn(page)
+      await page.getByRole("button", { name: lang === "zh" ? "设置" : "Settings" }).click()
+      const panel = page.getByRole("region", { name: lang === "zh" ? "过目与对齐" : "Review and alignment" })
+      await expect(panel).toContainText(lang === "zh" ? "每条先过目" : "Review every message")
+      await expect(panel).toContainText(lang === "zh" ? "原样通过率" : "unchanged rate")
+      await panel.getByRole("combobox", { name: lang === "zh" ? "过目范围" : "Review scope" }).selectOption(`contact:${c.boss}`)
+      await panel.getByRole("combobox", { name: lang === "zh" ? "过目档位" : "Review level" }).selectOption("sample")
+      await panel.getByRole("textbox", { name: lang === "zh" ? "为什么改？" : "Why change it?" }).fill("reviewed together")
+      await panel.getByRole("button", { name: lang === "zh" ? "保存档位" : "Save level" }).click()
+      await expect(panel).toContainText(lang === "zh" ? "风险照审，其他抽查" : "Review risks and a sample")
+      await expect(panel).toContainText("reviewed together")
+      const settings = a2h("review", "show") as { scopes: { scope: string; level: string }[] }
+      expect(settings.scopes.find((s) => s.scope === `contact:${c.boss}`)?.level).toBe("sample")
+      await panel.getByRole("combobox", { name: lang === "zh" ? "过目范围" : "Review scope" }).selectOption("role:boss")
+      await panel.getByRole("combobox", { name: lang === "zh" ? "过目档位" : "Review level" }).selectOption("risky")
+      await panel.getByRole("button", { name: lang === "zh" ? "保存档位" : "Save level" }).click()
+      await panel.getByRole("combobox", { name: lang === "zh" ? "过目范围" : "Review scope" }).selectOption("global")
+      await panel.getByRole("combobox", { name: lang === "zh" ? "过目档位" : "Review level" }).selectOption("after")
+      await panel.getByRole("button", { name: lang === "zh" ? "保存档位" : "Save level" }).click()
+      const allScopes = (a2h("review", "show") as { scopes: { scope: string; level: string }[] }).scopes
+      expect(allScopes.find((s) => s.scope === "role:boss")?.level).toBe("risky")
+      expect(allScopes.find((s) => s.scope === "global")?.level).toBe("after")
+      await expect(panel.getByRole("spinbutton", { name: lang === "zh" ? "天" : "Days" })).toHaveValue("7")
+      await expect(panel.getByRole("spinbutton", { name: lang === "zh" ? "条过目决定" : "Decisions" })).toHaveValue("20")
+      await expect(panel.getByRole("spinbutton", { name: lang === "zh" ? "原样通过率 %" : "Unchanged %" })).toHaveValue("90")
+      await expect(panel.getByRole("spinbutton", { name: lang === "zh" ? "最多打回" : "Sent back at most" })).toHaveValue("0")
+      await expect(panel.getByRole("spinbutton", { name: lang === "zh" ? "抽查比例 %" : "Sample %" })).toHaveValue("20")
+      await panel.getByRole("spinbutton", { name: lang === "zh" ? "条过目决定" : "Decisions" }).fill("18")
+      await panel.getByRole("button", { name: lang === "zh" ? "保存门槛" : "Save thresholds" }).click()
+      expect((a2h("review", "show") as { settings: { min_count: number } }).settings.min_count).toBe(18)
+      await page.screenshot({ path: test.info().outputPath("review-settings.png"), animations: "disabled" })
+      await panel.locator(".review-scopes").scrollIntoViewIfNeeded()
+      await page.screenshot({ path: test.info().outputPath("review-stats.png"), animations: "disabled" })
+      await noAxeViolations(page)
+    })
+  })
+}
+
+test.describe("review decisions zh light", () => {
+  test.use({ locale: "zh-CN", colorScheme: "light", viewport: { width: 1280, height: 900 } })
+
+  test("rejecting with a rule proposes it, then To do confirms it", async ({ page }) => {
+    requestApproval("c_zhang", approvalCopy.zh.ok, approvalCopy.zh.note)
+    await open(page, "todo")
+    const card = page.getByRole("article", { name: /给张总/ })
+    await card.getByRole("button", { name: "退回" }).click()
+    await card.getByRole("textbox", { name: "退回原因" }).fill("先完成回滚演练")
+    await card.getByRole("checkbox", { name: "以后都这样" }).check()
+    await card.getByRole("textbox", { name: "一句话写规矩" }).fill("汇报迁移前先完成回滚演练")
+    await card.getByRole("button", { name: "退回" }).click()
+    await expect(page.locator(".review-proposal-created")).toContainText("确认后才生效")
+    await page.getByRole("button", { name: "确认规矩" }).first().click()
+    await expect.poll(() => (a2h("review", "proposals") as { status: string }[])[0].status).toBe("confirmed")
+  })
+
+  test("offers to loosen after twenty unchanged approvals", async ({ page }) => {
+    a2h("judge", "set", "--type", "command", "--command", fakeJudge(0))
+    for (let i = 0; i < 20; i++) {
+      const check = draftCheck("c_zhang", `张总，支付迁移第 ${i + 1} 项已完成，详情见文档。`)
+      expect(check.verdict).toBe("ok")
+      const approval = a2h("approval", "request", "--check-id", check.check_id)
+      a2h("approval", "approve", "--id", approval.id)
+    }
+    await open(page, "todo")
+    const suggestion = page.locator(".review-suggestion").first()
+    await expect(suggestion).toContainText("原样通过率 100%")
+    await page.screenshot({ path: test.info().outputPath("review-suggestion.png"), animations: "disabled" })
+    await suggestion.getByRole("button", { name: "放开一档" }).click()
+    expect((a2h("review", "show") as { scopes: { scope: string; level: string }[] }).scopes.find((s) => s.scope === "contact:c_zhang")?.level).toBe("risky")
+    await noAxeViolations(page)
+  })
+
+  test("rates a sent message, records a correction, and confirms its rule", async ({ page }) => {
+    a2h("review", "set", "--scope", "contact:c_li", "--level", "after")
+    const sent = a2h("message", "log", "add", "--to", "c_li", "--method", "api", "--status", "sent", "--text", "李工，支付联调延期了。")
+    await open(page, "todo")
+    const card = page.locator(".review-rate-card").filter({ hasText: "支付联调延期" })
+    await expect(card).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath("after-send.png"), animations: "disabled" })
+    await card.getByRole("button", { name: "要改" }).click()
+    await card.getByRole("textbox", { name: "哪里不对？" }).fill("先说明影响")
+    await card.getByRole("textbox", { name: /你会怎么说/ }).fill("李工，支付联调延期，明天的测试会受影响。")
+    await card.getByRole("checkbox", { name: "以后都这样" }).check()
+    await card.getByRole("textbox", { name: "一句话写规矩" }).fill("延期时先说明影响")
+    await card.getByRole("button", { name: "保存评价" }).click()
+    await expect(card).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "自动收紧" })).toBeVisible()
+    await expect(page.locator(".review-proposal-created")).toContainText("确认后才生效")
+    await page.getByRole("button", { name: "确认规矩" }).first().click()
+    expect((a2h("review", "ratings") as { message_id: string; good: boolean }[])).toContainEqual(expect.objectContaining({ message_id: sent.message.id, good: false }))
+    await noAxeViolations(page)
+  })
+})
+
 // Workbench on demand: deep links from the agent, the decision trail, the change log, a signed-out page.
 const trailCopy = {
   zh: { boss: "c_zhang", ok: "张总，支付迁移已完成，回滚方案见文档。", other: "张总，供应商报价附上了，请您过目。", said: "可以发，回滚演练下周二，写短一点", note1: "张总上午问过进度", note2: "周五前要张总签字",

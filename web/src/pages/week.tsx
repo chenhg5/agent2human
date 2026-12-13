@@ -10,6 +10,7 @@ import { SaidQuote, ViaChip } from "../components/trail"
 import { useSetup } from "./live"
 import type { MessageSummary } from "./check-live"
 import type { Approval } from "./approvals"
+import type { ReviewDigest } from "./review-live"
 import { useDescribeChange, type PolicyVersion } from "./changes"
 
 export type Digest = {
@@ -21,6 +22,7 @@ export type Digest = {
   risky_changes: PolicyVersion[]
   /** sent messages signed differently from the settings, because the user asked, for that one only */
   identity_overrides?: { id: string; created_at: string; to: string[]; mode: string; configured: string; said?: string; via: string; summary: string }[]
+  review?: ReviewDigest
 }
 
 const WEEK = 7 * 24 * 3600 * 1000
@@ -63,7 +65,9 @@ export function WeekDigest({ go }: { go: (hash: string) => void }) {
   const problems = d.problems.unchecked + d.problems.approval_missing + d.problems.text_changed_after_check
   const pending = d.approvals.pending.length, decided = d.approvals.decided
   const viaChat = decided.filter((a) => a.decided_via === "chat").length
-  const calm = !problems && !pending && !d.people_to_confirm && !d.risky_changes.length && !(d.identity_overrides ?? []).length
+  const review = d.review
+  const reviewCount = (review?.suggestions.length ?? 0) + (review?.tightened.length ?? 0) + (review?.after_send.length ?? 0)
+  const calm = !problems && !pending && !d.people_to_confirm && !d.risky_changes.length && !(d.identity_overrides ?? []).length && !reviewCount
   const sentLine = phrasing(`${d.sent.total} sent for you (${d.sent.agent} signed as the agent, ${d.sent.as_user} as you)`,
     `替你发了 ${d.sent.total} 条（${d.sent.agent} 条署名 agent，${d.sent.as_user} 条用你的口吻）`)
   return <section className={`week ${calm ? "calm" : ""}`} aria-labelledby="week-title">
@@ -78,6 +82,12 @@ export function WeekDigest({ go }: { go: (hash: string) => void }) {
           <button type="button" className="link-button" onClick={() => document.getElementById("home-problems")?.scrollIntoView({ behavior: "smooth" })}>{phrasing("See them", "去看看")}</button></li>}
         {pending > 0 && <li><Eye size={15} aria-hidden="true" /><span><b>{phrasing(`${pending} waiting for your approval`, `${pending} 条等你过目`)}</b></span>
           <button type="button" className="link-button" onClick={() => document.getElementById("inbox-approve")?.scrollIntoView({ behavior: "smooth" })}>{phrasing("Look now", "现在看")}</button></li>}
+        {!!review?.tightened.length && <li className="bad"><CircleAlert size={15} aria-hidden="true" /><span><b>{phrasing(`${review.tightened.length} review levels automatically tightened`, `${review.tightened.length} 个过目档位自动收紧`)}</b></span>
+          <button type="button" className="link-button" onClick={() => document.getElementById("review-tightened-title")?.scrollIntoView({ behavior: "smooth" })}>{phrasing("See why", "看原因")}</button></li>}
+        {!!review?.suggestions.length && <li><Eye size={15} aria-hidden="true" /><span><b>{phrasing(`${review.suggestions.length} suggested to loosen`, `${review.suggestions.length} 个建议放开一档`)}</b></span>
+          <button type="button" className="link-button" onClick={() => document.getElementById("review-suggestions-title")?.scrollIntoView({ behavior: "smooth" })}>{phrasing("Review", "去看看")}</button></li>}
+        {!!review?.after_send.length && <li><Eye size={15} aria-hidden="true" /><span><b>{phrasing(`${review.after_send.length} sent messages to rate`, `${review.after_send.length} 条发出的消息待评价`)}</b></span>
+          <button type="button" className="link-button" onClick={() => document.getElementById("review-after-title")?.scrollIntoView({ behavior: "smooth" })}>{phrasing("Rate them", "去评价")}</button></li>}
         {d.people_to_confirm > 0 && <li><Users size={15} aria-hidden="true" /><span><b>{phrasing(`${d.people_to_confirm} ${d.people_to_confirm === 1 ? "person" : "people"} to confirm`, `${d.people_to_confirm} 个人待确认`)}</b></span>
           <button type="button" className="link-button" onClick={() => go("setup")}>{phrasing("Confirm", "去确认")}</button></li>}
         {d.risky_changes.length > 0 && <li><History size={15} aria-hidden="true" /><span><b>{phrasing(`${d.risky_changes.length} ${d.risky_changes.length === 1 ? "change" : "changes"} you agreed to`, `${d.risky_changes.length} 次需要你同意的改动`)}</b>
