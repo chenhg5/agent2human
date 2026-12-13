@@ -24,11 +24,12 @@ import (
 )
 
 type Manager struct {
-	Home     string
-	Version  string
-	Execute  func(context.Context, []string, []byte) port.RemoteResult
-	Client   *http.Client
-	policyMu sync.Mutex // serialize short policy read-modify-write commands on this hub
+	Home      string
+	Version   string
+	Execute   func(context.Context, []string, []byte) port.RemoteResult
+	Client    *http.Client
+	Workbench func(context.Context, port.WorkbenchRequest) port.WorkbenchResponse
+	policyMu  sync.Mutex // serialize short policy read-modify-write commands on this hub
 }
 type config struct {
 	URL           string `json:"url"`
@@ -60,21 +61,24 @@ type pairResponse struct {
 	ClientName    string `json:"client_name,omitempty"`
 }
 type request struct {
-	Version int               `json:"protocol"`
-	Name    string            `json:"name"`
-	ID      string            `json:"id"`
-	Time    int64             `json:"time"`
-	Kind    string            `json:"kind"`
-	Args    []string          `json:"args,omitempty"`
-	Stdin   []byte            `json:"stdin,omitempty"`
-	Uploads map[string][]byte `json:"uploads,omitempty"`
+	Version   int                    `json:"protocol"`
+	Name      string                 `json:"name"`
+	ID        string                 `json:"id"`
+	Time      int64                  `json:"time"`
+	Kind      string                 `json:"kind"`
+	Args      []string               `json:"args,omitempty"`
+	Stdin     []byte                 `json:"stdin,omitempty"`
+	Workbench *port.WorkbenchRequest `json:"workbench,omitempty"`
+	Uploads   map[string][]byte      `json:"uploads,omitempty"`
 }
 type response struct {
-	Version       int               `json:"protocol"`
-	RequestID     string            `json:"request_id"`
-	RequestHash   [32]byte          `json:"request_hash"`
-	Result        port.RemoteResult `json:"result"`
-	ServerVersion string            `json:"server_version"`
+	Version        int                     `json:"protocol"`
+	RequestID      string                  `json:"request_id"`
+	RequestHash    [32]byte                `json:"request_hash"`
+	Result         port.RemoteResult       `json:"result"`
+	ServerVersion  string                  `json:"server_version"`
+	Workbench      *port.WorkbenchResponse `json:"workbench,omitempty"`
+	WorkbenchRules bool                    `json:"workbench_rules,omitempty"`
 }
 
 func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }
@@ -308,6 +312,7 @@ func (m *Manager) Status(ctx context.Context) (port.RemoteStatus, error) {
 		return s, e
 	}
 	s.ServerVersion = r.ServerVersion
+	s.WorkbenchRules = r.WorkbenchRules
 	s.Reachable = true
 	return s, nil
 }

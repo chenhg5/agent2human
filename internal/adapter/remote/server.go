@@ -157,6 +157,18 @@ func (m *Manager) handleRPC(w http.ResponseWriter, r *http.Request) {
 	res := response{Version: protocol, RequestID: req.ID, RequestHash: sha256.Sum256(body), ServerVersion: m.Version}
 	switch req.Kind {
 	case "status":
+		res.WorkbenchRules = m.Workbench != nil
+	case "workbench":
+		if req.Workbench == nil || m.Workbench == nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if req.Workbench.Method != http.MethodGet {
+			m.policyMu.Lock()
+			defer m.policyMu.Unlock()
+		}
+		out := m.Workbench(r.Context(), *req.Workbench)
+		res.Workbench = &out
 	case "exec":
 		res.Result = m.execute(r.Context(), req)
 	default:

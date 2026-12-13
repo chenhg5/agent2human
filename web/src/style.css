@@ -1578,3 +1578,7 @@ s .stars, .overridden-list .stars { color: var(--muted); }
 .review-rule-check input { accent-color: var(--accent); }
 .review-rule-input { display: grid; gap: 8px; }
 @media (max-width: 560px) { .review-edit, .review-number-grid { grid-template-columns: 1fr; } }
+
+.app-shell.remote-rules-workbench { grid-template-columns: minmax(0, 1fr); }
+.remote-rules-workbench > main { margin: 8px; }
+.remote-rules-workbench .page-content { padding: 0 var(--gutter) var(--gutter); gap: 12px; }

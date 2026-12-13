@@ -1,5 +1,7 @@
 # 本地网页界面
 
+远程模式下，请先升级客户端和服务端，然后在已配对的本机运行 `a2h ui`。本机浏览器登录后可查看、新增、编辑、删除和恢复服务端规则。页面会标明写入的服务器地址。服务端不可达或配对被撤销时，操作会报错。远程规则页以前台模式运行，其他页面仍从服务端工作台打开。
+
 `a2h ui` 打开本地工作台，管理 agent 替你联系的人：他们是谁、跟每个人说话要注意什么、这些注意背后的规矩，以及发过什么。它与命令行使用同一个数据库。
 
 ```sh
@@ -16,7 +18,7 @@ a2h ui
 
 工作台不用一直开着：大多数事在和 agent 的对话里就能办完。工作台随叫随到，主要在刚开始用时（确认导入的人）和回头看的时候用。
 
-**随叫随到（给 agent 用）。** `a2h ui ensure --open [--page todo|setup|messages|people/<id>|approval/<ap>]` 确保工作台在运行，并在本机浏览器打开登录页面。成功时只返回 `{opened: true, page, url}`，`url` 不含令牌。不加 `--open` 时，返回 `{url, login_url, pid, port, started}`，供另一台机器上的用户使用。如果本机无法打开（例如无图形界面或通过 SSH 登录），返回 `opened: false`、`open_error` 和 `login_url`，agent 可以把链接交给用户。远程客户端不能运行 `ui ensure`；网页在中心机器上。
+**随叫随到（给 agent 用）。** `a2h ui ensure --open [--page todo|setup|messages|people/<id>|approval/<ap>]` 确保工作台在运行，并在本机浏览器打开登录页面。成功时只返回 `{opened: true, page, url}`，`url` 不含令牌。不加 `--open` 时，返回 `{url, login_url, pid, port, started}`，供另一台机器上的用户使用。如果本机无法打开（例如无图形界面或通过 SSH 登录），返回 `opened: false`、`open_error` 和 `login_url`，agent 可以把链接交给用户。远程客户端请用前台命令 `a2h ui` 打开远程规则工作台。
 
 - **在后台运行。** 工作台没在运行时，`ensure` 会在后台启动它，和发出命令的终端脱开：关掉 agent 的终端，工作台照样在。已经在运行就直接复用（`started: false`）。
 - **端口固定。** 第一次选一个空闲端口，记在 `A2H_HOME/ui.json`（权限 0600，里面还有控制口令），之后一直用它，链接地址不变。被别的程序占了就换一个，并更新记录。

@@ -29,12 +29,24 @@ type RemoteInvite struct {
 	Revoked   bool   `json:"revoked"`
 }
 
+type WorkbenchRequest struct {
+	Method string `json:"method"`
+	URI    string `json:"uri"`
+	Body   []byte `json:"body,omitempty"`
+}
+
+type WorkbenchResponse struct {
+	Status int    `json:"status"`
+	Body   []byte `json:"body"`
+}
+
 type RemoteStatus struct {
 	URL               string `json:"url"`
 	ServerFingerprint string `json:"server_key_fingerprint"`
 	ClientName        string `json:"client_name"`
 	ClientVersion     string `json:"client_version"`
 	ServerVersion     string `json:"server_version,omitempty"`
+	WorkbenchRules    bool   `json:"workbench_rules,omitempty"`
 	Reachable         bool   `json:"reachable"`
 }
 

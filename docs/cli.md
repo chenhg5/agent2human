@@ -52,7 +52,7 @@ Codes 4, 6 and 7 are reserved for later milestones (permission, wait timeout, se
 
 `remote invite create --url <public URL> --max-uses 5 --ttl-minutes 30` returns a reusable install-and-join command. `remote invite list` reports usage without secrets and `remote invite revoke --id <id>` stops new registrations. With a compatible CLI installed, `remote join` reads the invitation on stdin, verifies pairing and installs skills for both harnesses by default (`--target codex|claude|both`).
 
-Once paired, ordinary commands execute on the hub with their stdout, stderr and exit code preserved. `--file`, `--text-file` and `--avatar` read client files; `-` reads client stdin. `backup create --output` writes on the client, as does shell redirection from `policy export`. `version`, `self-update`, `skills *`, `schema`, `help` and `remote *` run locally; `ui *` points to the web page on the server.
+Once paired, ordinary commands execute on the hub with their stdout, stderr and exit code preserved. `--file`, `--text-file` and `--avatar` read client files; `-` reads client stdin. `backup create --output` writes on the client, as does shell redirection from `policy export`. `version`, `self-update`, `skills *`, `schema`, `help` and `remote *` run locally; foreground `ui` opens the remote rules workbench on paired clients when the hub supports it.
 
 ### `a2h ui ensure [--open] [--page todo|setup|messages|people/<id>|approval/<ap>]`, `a2h ui status`, `a2h ui stop`
 

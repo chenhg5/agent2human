@@ -2,6 +2,14 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## Unreleased
+
+- On a paired machine, `a2h ui` opens a local browser where you can manage rules on the remote hub.
+
+**中文**
+
+- 在已配对的机器运行 `a2h ui`，可以用本机浏览器管理远程服务端的规则。
+
 ## v0.14.0
 
 Released 2026-12-13. Administrators can issue one command to enroll multiple agent devices. Review levels let you choose when to review messages and use feedback to tune that choice.

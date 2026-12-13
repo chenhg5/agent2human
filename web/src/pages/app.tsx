@@ -12,7 +12,9 @@ import { useRemembered } from "../components/split"
 import { Modal } from "./manage"
 import { Logo } from "../brand/logo"
 import { PeopleLive } from "./people-live"
-import { RulesLive } from "./rules-live"
+import { RulesLive, ScopeRules } from "./rules-live"
+import { ErrorNotice } from "../components/common"
+import { useAllRules } from "./live"
 import { SearchDialog } from "./search"
 import { JudgeSettingsLive } from "./check-live"
 // Export, import, backup and restore load with the settings dialog, off the first screen.
@@ -58,9 +60,60 @@ function shortVersion(version?: string) {
   return release && release !== version ? `${release}-dev` : version
 }
 
-export function App({ language, changeLanguage, theme, setTheme }: {
+type AppProps = {
   language: Language; changeLanguage: (l: Language) => void; theme: Theme; setTheme: (t: Theme) => void
-}) {
+}
+
+export function App(props: AppProps) {
+  const mode = useQuery({ queryKey: ["workbench"], queryFn: ({ signal }) => api<{remote_url: string}>("workbench", signal), staleTime: Infinity })
+  const expired = useSessionExpired()
+  if (expired) return <ExpiredPage />
+  if (mode.error) return <main className="page-content"><ErrorNotice error={mode.error} /></main>
+  if (!mode.data) return null
+  if (mode.data.remote_url) return <RemoteRules {...props} url={mode.data.remote_url} />
+  return <LocalApp {...props} />
+}
+
+function RemoteRules({ url, theme, setTheme, language, changeLanguage }: AppProps & { url: string }) {
+  const { phrasing } = useStrings()
+  const rules = useAllRules()
+  const [subject, setSubject] = useState(readSubject)
+  useEffect(() => {
+    const onHash = () => setSubject(readSubject())
+    addEventListener("hashchange", onHash)
+    return () => removeEventListener("hashchange", onHash)
+  }, [])
+  const [scope, focus] = subject.split("/")
+  const [languageOpen, setLanguageOpen] = useState(false)
+  const scopes = new Map([["global", phrasing("Anywhere", "任何场合")]])
+  for (const rule of rules.data ?? []) {
+    if (rule.scope !== "global") scopes.set(rule.scope, `${rule.source.name} · ${rule.scope}`)
+  }
+  const current = scopes.has(scope) ? scope : "global"
+  return <div className="app-shell remote-rules-workbench">
+    <main>
+      <header className="toolbar">
+        <h1>{phrasing("Remote rules", "远程规矩")}</h1>
+        <div className="ml-auto flex items-center gap-2">
+          <LanguageMenu value={language} open={languageOpen} onOpenChange={setLanguageOpen} onChange={changeLanguage} />
+          <ThemeSwitch theme={theme} setTheme={setTheme} />
+        </div>
+      </header>
+      <div className="page-content">
+        <p className="muted">{phrasing("Saving changes to", "改动会保存到")} <code>{url}</code></p>
+        {rules.error && <ErrorNotice error={rules.error} />}
+        {rules.data && <>
+          <label>{phrasing("Rule scope", "生效范围")} <select value={current} onChange={(e) => { location.hash = `rules/${encodeURIComponent(e.target.value)}` }}>
+            {[...scopes].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select></label>
+          <ScopeRules key={current} scope={current} title={scopes.get(current)} focus={focus} />
+        </>}
+      </div>
+    </main>
+  </div>
+}
+
+function LocalApp({ language, changeLanguage, theme, setTheme }: AppProps) {
   const { chinese, phrasing, t } = useStrings()
   const [page, setPage] = useState(readPage)
   const [subject, setSubject] = useState(readSubject)

@@ -15,7 +15,7 @@ import (
 	"github.com/chenhg5/agent2human/internal/domain"
 )
 
-func routes(svc *app.Service, assets fs.FS) http.Handler {
+func routes(svc *app.Service, assets fs.FS) *http.ServeMux {
 	mux := http.NewServeMux()
 	registerDirectoryRoutes(mux, svc)
 	registerEditRoutes(mux, svc)

@@ -64,13 +64,22 @@ func main() {
 		}
 		return port.RemoteResult{Stdout: out.Bytes(), Stderr: errOut.Bytes(), Exit: code}
 	}
-	os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, runUI, openBrowser, uictl.Controller{}, releases, selfbin.Binary{}, skills.FS, transport))
+	hub := &app.Service{Home: home, Stores: sqlite.Factory{}, Version: transport.Version, Fetch: httpsfetch.Fetcher{}, Getenv: os.Getenv}
+	transport.Workbench = serveRemoteRules(httpapi.RemoteRules(hub, web.Assets()))
+	ui := func(svc *app.Service, opts cli.UIOptions, announce func(string, int) error) error {
+		return runUI(svc, opts, transport, announce)
+	}
+	os.Exit(cli.Main(os.Args[1:], sqlite.Factory{}, httpsfetch.Fetcher{}, ui, openBrowser, uictl.Controller{}, releases, selfbin.Binary{}, skills.FS, transport))
 }
 
-func runUI(svc *app.Service, o cli.UIOptions, announce func(string, int) error) error {
+func runUI(svc *app.Service, o cli.UIOptions, transport *remote.Manager, announce func(string, int) error) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	opts := httpapi.Options{Port: o.Port, Page: o.Page}
+	if o.Remote != nil {
+		opts.RemoteURL = o.Remote.URL
+		opts.RemoteRules = forwardRemoteRules(transport, *o.Remote)
+	}
 	if o.Background {
 		opts.ControlSecret, opts.SessionFile, opts.IdleExit, opts.BusyIdleExit = o.ControlSecret, o.SessionFile, o.IdleExit, o.BusyIdleExit
 	}
