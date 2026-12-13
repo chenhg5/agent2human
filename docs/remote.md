@@ -44,6 +44,22 @@ location /a2h/ {
 }
 ```
 
+## Give multiple agents one install-and-join command
+
+On an upgraded hub, create a private batch invitation:
+
+```sh
+a2h remote invite create --url https://a2h.example.com/a2h --max-uses 5 --ttl-minutes 30
+```
+
+Copy the returned `command` value and send the same line privately to up to five intended agents. With `--format json`, read the `command` field. An agent can run the line as a shell command or receive it with a prompt such as “Run this a2h join command and report whether it succeeded. Keep the invitation private.” The invitation is a credential. Keep the command out of public chats, tickets, shell history and task logs.
+
+On Linux, WSL or macOS the command uses Bash and curl to download the installer from the hub build's official release tag. The installer verifies the platform package with the release's SHA-256 checksums and puts a2h in `~/.local/bin` if needed. It can reuse an existing a2h with `remote join` support. It installs both sets of skills by default. Pass `--target codex` or `--target claude` when creating the invitation to choose one. After installing, the command verifies the authenticated connection. If `a2h` is outside the current PATH, it prints the path to use. Existing agent sessions may need to reload their skills.
+
+Each client gets its own key and device name. Running the same command again against the same hub verifies the existing pairing without using a slot. A client paired to another hub keeps its current connection. The server allocates slots atomically. Use `a2h remote invite list` to see usage, and `a2h remote invite revoke --id <id>` to stop future joins. Already paired clients keep their access until individually revoked with `a2h remote token revoke --name <client_name>`. Access includes the allowed write commands below.
+
+Clients that already have a compatible a2h can pipe a one-time pairing code into `a2h remote join`, optionally with `--ca-file` for a custom proxy CA. Windows users can install a2h first and use this CLI flow. For a source build, pass `--version` with an official client release that includes the bootstrap script.
+
 ## Pair and manage machines
 
 On the hub, run `a2h remote token create --name laptop --url https://a2h.example.com/a2h` for the proxy examples above. The URL may be an HTTP(S) origin or have a path prefix; a trailing slash is removed. Credentials, query and fragment are refused. The client uses `<url>/remote/pair` and `<url>/remote/rpc`; `remote status` checks `<url>/healthz` before its authenticated status request. The proxy must strip the prefix. The command prints a one-time pairing code containing the URL, server public key and 256-bit random secret. The secret expires after 15 minutes and is stored on the hub only as a SHA-256 hash. Deliver the code privately to the intended machine. On that machine, run `a2h remote connect --pair <code>`. For a TLS-inspecting outbound proxy, add `--ca-file /path/to/proxy-ca.pem`; TLS validation remains enabled. The client makes a new key pair and writes `$A2H_HOME/remote.json` with mode 0600. Only the code creation response prints the pairing secret. `remote token list` shows names and state without secrets; `remote token revoke --name laptop` refuses that client immediately. `remote status` shows URL, server key fingerprint, client name, both versions and reachability. `a2h version` includes the remote status when paired.

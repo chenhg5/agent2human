@@ -2,6 +2,14 @@
 
 All notable changes for users of a2h. Each version has the English notes first, then the same notes in Chinese after a `**中文**` line.
 
+## Unreleased
+
+- Administrators can generate a time-limited, usage-capped command that installs a2h and the agent skills and pairs multiple Linux, WSL or macOS devices with a shared hub.
+
+**中文**
+
+- 管理员可生成限时、限次数的接入命令，多台 Linux、WSL 或 macOS 设备执行同一条命令，即可安装 a2h 和 Skill 并配对共享服务。
+
 ## v0.13.0
 
 Released 2026-12-13. a2h remembers what people care about, who owes whom what and by when, and how replies went. The brief and digest help the agent decide what to follow up on. For relationship memory and outcomes, a2h gives the calling agent prompts and stores its answers. The agent makes any model calls.

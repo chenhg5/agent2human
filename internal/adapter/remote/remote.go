@@ -45,16 +45,19 @@ type pairCode struct {
 	Name      string `json:"name"`
 	Secret    string `json:"secret"`
 	Expires   int64  `json:"expires"`
+	Invite    bool   `json:"invite,omitempty"`
 }
 type pairRequest struct {
 	Name      string `json:"name"`
 	Secret    string `json:"secret"`
 	ClientKey string `json:"client_key"`
+	Invite    bool   `json:"invite,omitempty"`
 	Version   int    `json:"protocol"`
 }
 type pairResponse struct {
 	Version       int    `json:"protocol"`
 	ServerVersion string `json:"server_version"`
+	ClientName    string `json:"client_name,omitempty"`
 }
 type request struct {
 	Version int               `json:"protocol"`
@@ -174,9 +177,6 @@ func (m *Manager) Connect(ctx context.Context, code, ca string) (port.RemoteStat
 	if e != nil || json.Unmarshal(b, &p) != nil {
 		return port.RemoteStatus{}, fault("invalid_pair_code", "invalid pairing code", "create a new code on the hub", false)
 	}
-	if p.Expires < time.Now().Unix() {
-		return port.RemoteStatus{}, fault("invalid_pair_code", "pairing code expired", "create a new code on the hub", false)
-	}
 	p.URL, e = normalizeServerURL(p.URL)
 	if e != nil {
 		return port.RemoteStatus{}, fault("invalid_pair_code", "invalid server URL", "create a new code with --url https://hub.example.com/a2h", false)
@@ -189,11 +189,31 @@ func (m *Manager) Connect(ctx context.Context, code, ca string) (port.RemoteStat
 	if e != nil {
 		return port.RemoteStatus{}, e
 	}
-	pub, priv, e := box.GenerateKey(rand.Reader)
+
+	if m.Configured() {
+		return m.pairedStatus(ctx, p)
+	}
+	if p.Expires <= time.Now().Unix() {
+		return port.RemoteStatus{}, fault("invalid_pair_code", "pairing code expired", "create a new code on the hub", false)
+	}
+	var pub, priv *[32]byte
+	var pending string
+	if p.Invite {
+		pending = filepath.Join(m.Home, fmt.Sprintf("remote-pending-%x.key", sha256.Sum256(b)))
+		pub, priv, e = readOrCreateKey(pending)
+	} else {
+		pub, priv, e = box.GenerateKey(rand.Reader)
+	}
 	if e != nil {
 		return port.RemoteStatus{}, e
 	}
-	body, e := sealAnonymous(pairRequest{Name: p.Name, Secret: p.Secret, ClientKey: encoded(pub[:]), Version: protocol}, serverKey)
+	if m.Configured() {
+		if pending != "" {
+			_ = os.Remove(pending)
+		}
+		return m.pairedStatus(ctx, p)
+	}
+	body, e := sealAnonymous(pairRequest{Name: p.Name, Secret: p.Secret, ClientKey: encoded(pub[:]), Version: protocol, Invite: p.Invite}, serverKey)
 	if e != nil {
 		return port.RemoteStatus{}, e
 	}
@@ -226,11 +246,35 @@ func (m *Manager) Connect(ctx context.Context, code, ca string) (port.RemoteStat
 		return port.RemoteStatus{}, protocolFault(ack.Version)
 	}
 	c := config{URL: p.URL, ServerKey: p.ServerKey, ClientPublic: encoded(pub[:]), ClientPrivate: encoded(priv[:]), Name: p.Name, CAFile: ca, ServerVersion: ack.ServerVersion}
-	if e = writePrivate(m.path(), c); e != nil {
+	if p.Invite {
+		c.Name = inviteClientName(p.Name, pub[:])
+		if ack.ClientName != c.Name {
+			return port.RemoteStatus{}, fault("remote_version_mismatch", "hub did not confirm an invitation client", "update a2h on the hub", false)
+		}
+	}
+	if e = writePrivate(m.path(), c, !p.Invite); os.IsExist(e) {
+		return m.pairedStatus(ctx, p)
+	} else if e != nil {
 		return port.RemoteStatus{}, e
+	}
+	if pending != "" {
+		_ = os.Remove(pending)
 	}
 	return port.RemoteStatus{URL: c.URL, ServerFingerprint: fingerprint(server), ClientName: c.Name, ClientVersion: m.Version, ServerVersion: ack.ServerVersion, Reachable: true}, nil
 }
+func (m *Manager) pairedStatus(ctx context.Context, p pairCode) (port.RemoteStatus, error) {
+	if p.Invite {
+		current, err := m.readConfig()
+		if err != nil {
+			return port.RemoteStatus{}, err
+		}
+		if current.URL == p.URL && current.ServerKey == p.ServerKey {
+			return m.Status(ctx)
+		}
+	}
+	return port.RemoteStatus{}, fault("already_connected", "already paired", "keep the current hub or disconnect explicitly first", false)
+}
+
 func (m *Manager) Status(ctx context.Context) (port.RemoteStatus, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()

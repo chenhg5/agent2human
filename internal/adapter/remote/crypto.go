@@ -80,13 +80,16 @@ func openAnonymous(cipher []byte, pub, priv *[32]byte, v any) error {
 }
 
 func readOrCreateServerKey(home string) (*[32]byte, *[32]byte, error) {
-	path := filepath.Join(home, "remote-server.key")
+	return readOrCreateKey(filepath.Join(home, "remote-server.key"))
+}
+
+func readOrCreateKey(path string) (*[32]byte, *[32]byte, error) {
 	if b, e := os.ReadFile(path); e == nil {
 		if e = os.Chmod(path, 0600); e != nil {
 			return nil, nil, e
 		}
 		if len(b) != 64 {
-			return nil, nil, errors.New("invalid server key")
+			return nil, nil, errors.New("invalid key file")
 		}
 		pub, _ := keyBytes(b[:32])
 		priv, _ := keyBytes(b[32:])
@@ -94,37 +97,28 @@ func readOrCreateServerKey(home string) (*[32]byte, *[32]byte, error) {
 	} else if !os.IsNotExist(e) {
 		return nil, nil, e
 	}
-	if e := os.MkdirAll(home, 0700); e != nil {
-		return nil, nil, e
-	}
 	pub, priv, e := box.GenerateKey(rand.Reader)
 	if e != nil {
 		return nil, nil, e
 	}
-	f, e := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if os.IsExist(e) {
-		return readOrCreateServerKey(home)
+	if e = writePrivateBytes(path, append(pub[:], priv[:]...), false); os.IsExist(e) {
+		return readOrCreateKey(path)
 	}
 	if e != nil {
 		return nil, nil, e
-	}
-	_, e = f.Write(append(pub[:], priv[:]...))
-	closeErr := f.Close()
-	if e != nil {
-		os.Remove(path)
-		return nil, nil, e
-	}
-	if closeErr != nil {
-		return nil, nil, closeErr
 	}
 	return pub, priv, nil
 }
-func writePrivate(path string, v any) error {
+func writePrivate(path string, v any, replace bool) error {
 	b, e := json.MarshalIndent(v, "", "  ")
 	if e != nil {
 		return e
 	}
-	if e = os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+	return writePrivateBytes(path, b, replace)
+}
+
+func writePrivateBytes(path string, b []byte, replace bool) error {
+	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
 		return e
 	}
 	tmp, e := os.CreateTemp(filepath.Dir(path), ".remote-*")
@@ -132,16 +126,19 @@ func writePrivate(path string, v any) error {
 		return e
 	}
 	defer os.Remove(tmp.Name())
-	if e = tmp.Chmod(0600); e != nil {
+	if e := tmp.Chmod(0600); e != nil {
 		tmp.Close()
 		return e
 	}
-	if _, e = tmp.Write(b); e != nil {
+	if _, e := tmp.Write(b); e != nil {
 		tmp.Close()
 		return e
 	}
-	if e = tmp.Close(); e != nil {
+	if e := tmp.Close(); e != nil {
 		return e
 	}
-	return os.Rename(tmp.Name(), path)
+	if replace {
+		return os.Rename(tmp.Name(), path)
+	}
+	return os.Link(tmp.Name(), path)
 }

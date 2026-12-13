@@ -28,6 +28,8 @@ func (m *Manager) db() (*sql.DB, error) {
 	db.SetMaxOpenConns(1)
 	if _, err = db.Exec(`CREATE TABLE IF NOT EXISTS remote_tokens (name TEXT PRIMARY KEY, secret_hash BLOB NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
 	CREATE TABLE IF NOT EXISTS remote_clients (name TEXT PRIMARY KEY, public_key BLOB NOT NULL, revoked INTEGER NOT NULL DEFAULT 0);
+	CREATE TABLE IF NOT EXISTS remote_invites (id TEXT PRIMARY KEY, secret_hash BLOB NOT NULL, expires_at INTEGER NOT NULL, max_uses INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0);
+	CREATE TABLE IF NOT EXISTS remote_invite_clients (invite_id TEXT NOT NULL, client_name TEXT NOT NULL, PRIMARY KEY(invite_id,client_name));
 	CREATE TABLE IF NOT EXISTS remote_nonces (client_name TEXT NOT NULL, request_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(client_name, request_id));`); err != nil {
 		db.Close()
 		return nil, err
