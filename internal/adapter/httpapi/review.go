@@ -22,7 +22,7 @@ func registerReviewRoutes(mux *http.ServeMux, svc *app.Service) {
 	})
 	mux.HandleFunc("PUT /api/review/settings", func(w http.ResponseWriter, r *http.Request) {
 		var in domain.ReviewSettings
-		if !readJSON(w, r, &in, "Send all five review threshold fields.") {
+		if !readJSON(w, r, &in, "Send the five review thresholds and optionally min_global_contacts and min_role_contacts.") {
 			return
 		}
 		v, err := svc.ReviewConfigure(in)

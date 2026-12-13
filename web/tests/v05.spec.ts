@@ -1238,20 +1238,22 @@ test.describe("review decisions zh light", () => {
     await expect.poll(() => (a2h("review", "proposals") as { status: string }[])[0].status).toBe("confirmed")
   })
 
-  test("offers to loosen after twenty unchanged approvals", async ({ page }) => {
+  test("offers to loosen only for the contact with twenty unchanged approvals", async ({ page }) => {
     a2h("judge", "set", "--type", "command", "--command", fakeJudge(0))
     for (let i = 0; i < 20; i++) {
-      const check = draftCheck("c_zhang", `张总，支付迁移第 ${i + 1} 项已完成，详情见文档。`)
+      const check = draftCheck("c_li", `李工，支付迁移第 ${i + 1} 项已完成，详情见文档。`)
       expect(check.verdict).toBe("ok")
       const approval = a2h("approval", "request", "--check-id", check.check_id)
       a2h("approval", "approve", "--id", approval.id)
     }
     await open(page, "todo")
-    const suggestion = page.locator(".review-suggestion").first()
+    const suggestion = page.locator(".review-suggestion")
+    await expect(suggestion).toHaveCount(1)
+    await expect(suggestion).toContainText("李工")
     await expect(suggestion).toContainText("原样通过率 100%")
     await page.screenshot({ path: test.info().outputPath("review-suggestion.png"), animations: "disabled" })
     await suggestion.getByRole("button", { name: "放开一档" }).click()
-    expect((a2h("review", "show") as { scopes: { scope: string; level: string }[] }).scopes.find((s) => s.scope === "contact:c_zhang")?.level).toBe("risky")
+    expect((a2h("review", "show") as { scopes: { scope: string; level: string }[] }).scopes.find((s) => s.scope === "contact:c_li")?.level).toBe("risky")
     await noAxeViolations(page)
   })
 

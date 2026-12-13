@@ -26,10 +26,12 @@ func reviewCommands() []*Command {
 			Examples: []Example{{"a2h review configure --window-days 7 --min-count 20 --min-unchanged-percent 90 --max-rejected 0 --sample-percent 20", ""}},
 			Flags: []Flag{{Name: "window-days", Type: FlagInt, Required: true, Description: "Days in the suggestion window"}, {Name: "min-count", Type: FlagInt, Required: true, Description: "Minimum decided approvals"},
 				{Name: "min-unchanged-percent", Type: FlagInt, Required: true, Description: "Minimum percentage approved unchanged"}, {Name: "max-rejected", Type: FlagInt, Required: true, Description: "Maximum rejections allowed"},
-				{Name: "sample-percent", Type: FlagInt, Required: true, Description: "Share of routine drafts sampled"}},
-			ExitCodes: codes, Output: "{window_days,min_count,min_unchanged_percent,max_rejected,sample_percent}", Run: func(c *Context) (any, error) {
+				{Name: "sample-percent", Type: FlagInt, Required: true, Description: "Share of routine drafts sampled"},
+				{Name: "min-global-contacts", Type: FlagInt, Description: "Distinct contacts for global suggestions (default 5; omit to keep)"},
+				{Name: "min-role-contacts", Type: FlagInt, Description: "Distinct contacts for role suggestions (default 3; omit to keep)"}},
+			ExitCodes: codes, Output: "{window_days,min_count,min_unchanged_percent,max_rejected,sample_percent,min_global_contacts,min_role_contacts}", Run: func(c *Context) (any, error) {
 				return withService(c, func(s svc) (any, error) {
-					return s.ReviewConfigure(domain.ReviewSettings{WindowDays: c.Int("window-days"), MinCount: c.Int("min-count"), MinUnchangedPercent: c.Int("min-unchanged-percent"), MaxRejected: c.Int("max-rejected"), SamplePercent: c.Int("sample-percent")})
+					return s.ReviewConfigure(domain.ReviewSettings{WindowDays: c.Int("window-days"), MinCount: c.Int("min-count"), MinUnchangedPercent: c.Int("min-unchanged-percent"), MaxRejected: c.Int("max-rejected"), SamplePercent: c.Int("sample-percent"), MinGlobalContacts: c.Int("min-global-contacts"), MinRoleContacts: c.Int("min-role-contacts")})
 				})
 			}},
 		{Name: "review stats", Summary: "Count approval decisions and feedback by scope", Examples: []Example{{"a2h review stats --scope contact:c_dana --since 7d", ""}},

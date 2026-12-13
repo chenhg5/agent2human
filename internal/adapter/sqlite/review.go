@@ -14,6 +14,7 @@ func scanReview(row interface{ Scan(...any) error }) (domain.ReviewState, error)
 		return state, err
 	}
 	err := json.Unmarshal(data, &state)
+	state.Settings = state.Settings.WithCoverageDefaults()
 	return state, err
 }
 

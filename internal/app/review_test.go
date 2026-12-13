@@ -77,8 +77,30 @@ func TestReviewSuggestionsThreshold(t *testing.T) {
 		{domain.ReviewCounts{Approvals: 20, Unchanged: 19, Rejected: 1}, false},
 		{domain.ReviewCounts{Approvals: 20, Unchanged: 20, Bad: 1}, false},
 	} {
-		if got := reviewSuggestions(&domain.Policy{}, state, map[string]domain.ReviewCounts{"global": tc.counts}); (len(got) > 0) != tc.want {
+		evidence := map[string]*reviewEvidence{"contact:c_alex": {counts: tc.counts, contacts: map[string]bool{"c_alex": true}}}
+		evidence["contact:c_alex"].counts.Approvals -= tc.counts.Pending
+		if got := reviewSuggestions(&domain.Policy{}, state, map[string]domain.ReviewCounts{"contact:c_alex": tc.counts}, evidence); (len(got) > 0) != tc.want {
 			t.Errorf("%+v: %+v", tc, got)
 		}
+	}
+}
+
+func TestReviewDeduplicatesIdenticalBatches(t *testing.T) {
+	p := &domain.Policy{Roles: []domain.Role{{ID: "parent"}, {ID: "child", Extends: "parent"}}}
+	cfg := domain.ReviewSettings{MinCount: 2, MinUnchangedPercent: 90, MinGlobalContacts: 2, MinRoleContacts: 2}
+	state := domain.ReviewState{Levels: map[string]string{"global": "all"}, Settings: cfg}
+	makeEvidence := func(ids ...string) *reviewEvidence {
+		return &reviewEvidence{counts: domain.ReviewCounts{Approvals: len(ids), Unchanged: len(ids)}, approvals: ids, contacts: map[string]bool{"c_a": true, "c_b": true}}
+	}
+	exact := makeEvidence("ap_1", "ap_2")
+	evidence := map[string]*reviewEvidence{"global": exact, "role:parent": exact, "role:child": exact}
+	got := reviewSuggestions(p, state, nil, evidence)
+	if len(got) != 1 || got[0].Scope != "role:child" {
+		t.Fatalf("same evidence selected twice: %+v", got)
+	}
+	evidence["global"] = makeEvidence("ap_3", "ap_4")
+	got = reviewSuggestions(p, state, nil, evidence)
+	if len(got) != 2 || got[1].Scope != "global" {
+		t.Fatalf("different evidence deduplicated: %+v", got)
 	}
 }

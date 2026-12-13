@@ -14,11 +14,24 @@ type ReviewDecision struct {
 }
 
 type ReviewSettings struct {
+	MinGlobalContacts   int `json:"min_global_contacts"`
+	MinRoleContacts     int `json:"min_role_contacts"`
 	WindowDays          int `json:"window_days"`
 	MinCount            int `json:"min_count"`
 	MinUnchangedPercent int `json:"min_unchanged_percent"`
 	MaxRejected         int `json:"max_rejected"`
 	SamplePercent       int `json:"sample_percent"`
+}
+
+// WithCoverageDefaults also fills settings saved before coverage was tracked.
+func (s ReviewSettings) WithCoverageDefaults() ReviewSettings {
+	if s.MinGlobalContacts == 0 {
+		s.MinGlobalContacts = 5
+	}
+	if s.MinRoleContacts == 0 {
+		s.MinRoleContacts = 3
+	}
+	return s
 }
 
 type ReviewCounts struct {

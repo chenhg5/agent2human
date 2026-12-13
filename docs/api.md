@@ -266,7 +266,7 @@ These routes use the same workbench session and origin checks as the approval ro
 | --- | --- | --- |
 | `GET /api/review` | — | `{settings, scopes:[{scope,level,source,configured}], history:[{scope,from,to,by,via,reason,at,source?,counts}]}` |
 | `PUT /api/review/level` | `{scope,level,reason?,by?}` | level change and its counts |
-| `PUT /api/review/settings` | `{window_days,min_count,min_unchanged_percent,max_rejected,sample_percent}` | saved settings |
+| `PUT /api/review/settings` | `{window_days,min_count,min_unchanged_percent,max_rejected,sample_percent,min_global_contacts?,min_role_contacts?}` | saved settings |
 | `GET /api/review/stats?scope=contact:c_dana&since=7d` | both query parameters are optional | map keyed by scope with `approvals,pending,unchanged,edited,rejected,good,bad,unchanged_rate` (rate 0 to 1) |
 | `GET /api/review/ratings` | — | ratings with message ID, recipients, verdict, reason and attribution |
 | `POST /api/review/ratings` | `{message_id,good,reason?,better_text?,make_rule?,by?}` | rating with optional `rule_proposal` and `tightened` |
@@ -275,4 +275,4 @@ These routes use the same workbench session and origin checks as the approval ro
 
 The existing approval approve and reject bodies optionally take `make_rule`, which returns a `rule_proposal`. A proposal has `id,scope,text,kind,source,status,at` and gains `rule_id` upon confirmation. Confirmation adds the rule using the normal policy flow.
 
-`GET /api/brief` and `POST /api/draft/check` return `review_required`, `review_level`, `review_scope`, `review_reason`, and optional `review_risks` and `review_tightened`. In a brief, `evaluate_draft` means that risk and sampling are evaluated by the draft check. `GET /api/digest` returns `review: {suggestions, tightened, after_send}`. Suggestions include the current and proposed levels and supporting counts. After-send items include the message ID needed to submit a rating.
+`GET /api/brief` and `POST /api/draft/check` return `review_required`, `review_level`, `review_scope`, `review_reason`, and optional `review_risks` and `review_tightened`. In a brief, `evaluate_draft` means that risk and sampling are evaluated by the draft check. `GET /api/digest` returns `review: {suggestions, tightened, after_send}`. Suggestions include the current and proposed levels, counts from eligible decisions, and `distinct_contacts`. Omit contact coverage thresholds in the settings request to keep their current values. After-send items include the message ID needed to submit a rating.

@@ -17,6 +17,6 @@ brief 和草稿检查返回 `review_required`、`review_level`、`review_scope`�
 
 ## 放开与收紧
 
-`review stats [--scope <scope>] [--since 7d]` 按全局、角色和联系人统计审批及评价。待审单独计数，不进入原样通过率。默认最近七天至少 20 条已决审批、至少 90% 原样通过且没有打回或点踩时，摘要建议放开一档。用户决定是否运行 `review set`。
+`review stats [--scope <scope>] [--since 7d]` 按全局、角色和联系人统计审批及评价。待审单独计数，不进入原样通过率。默认最近七天至少 20 条已决审批、至少 90% 原样通过且没有打回或点踩时，摘要建议放开一档。角色范围默认至少覆盖三位分别有审核记录的联系人，全局至少五位。群消息和多人共用的草稿不算独立覆盖。多个达标范围用的是同一批审核时，只建议最具体的范围。当前规矩本就要求审批的草稿不能作为放开依据，打回和点踩仍计入该范围的数据。用户决定是否运行 `review set`。
 
-打回或点踩时，适用的已设置范围自动收紧一档，最严为 `all`。摘要和 brief 会提示原因。`review show` 可查看设置、生效档位、来源和调整记录，包括谁改的、为什么和当时的数据。用 `review configure --window-days 7 --min-count 20 --min-unchanged-percent 90 --max-rejected 0 --sample-percent 20` 修改门槛。审核数据保存在数据库中，随备份保留。接口见[说明](api.md#review)。
+打回或点踩时，适用的已设置范围自动收紧一档，最严为 `all`。摘要和 brief 会提示原因。`review show` 可查看设置、生效档位、来源和调整记录，包括谁改的、为什么和当时的数据。用 `review configure --window-days 7 --min-count 20 --min-unchanged-percent 90 --max-rejected 0 --sample-percent 20` 修改门槛。可用 `--min-role-contacts <n>` 或 `--min-global-contacts <n>` 修改联系人覆盖门槛，省略时保留当前值。审核数据保存在数据库中，随备份保留。接口见[说明](api.md#review)。

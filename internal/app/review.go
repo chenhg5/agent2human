@@ -307,7 +307,7 @@ func configuredReview(p *domain.Policy, levels map[string]string, scope string) 
 
 func (s *Service) ReviewConfigure(settings domain.ReviewSettings) (*domain.ReviewSettings, error) {
 	if settings.WindowDays < 1 || settings.WindowDays > 365 || settings.MinCount < 1 || settings.MinUnchangedPercent < 0 || settings.MinUnchangedPercent > 100 ||
-		settings.SamplePercent < 0 || settings.SamplePercent > 100 || settings.MaxRejected < 0 {
+		settings.SamplePercent < 0 || settings.SamplePercent > 100 || settings.MaxRejected < 0 || settings.MinGlobalContacts < 0 || settings.MinRoleContacts < 0 {
 		return nil, Invalid("invalid_review_settings", "use 1–365 window days, positive minimum count, nonnegative rejection allowance and percentages from 0 to 100", "invalid review thresholds")
 	}
 	st, err := s.open()
@@ -316,6 +316,12 @@ func (s *Service) ReviewConfigure(settings domain.ReviewSettings) (*domain.Revie
 	}
 	defer st.Close()
 	_, err = st.CommitReview(context.Background(), nil, nil, func(state *domain.ReviewState) error {
+		if settings.MinGlobalContacts == 0 {
+			settings.MinGlobalContacts = state.Settings.MinGlobalContacts
+		}
+		if settings.MinRoleContacts == 0 {
+			settings.MinRoleContacts = state.Settings.MinRoleContacts
+		}
 		state.Settings = settings
 		return nil
 	})
@@ -368,6 +374,10 @@ func appendIfEmpty(ids []string) []string {
 }
 
 func reviewCounts(ctx context.Context, st port.Store, p *domain.Policy, config domain.ReviewSettings, now time.Time, since string) (map[string]domain.ReviewCounts, error) {
+	return collectReviewCounts(ctx, st, p, config, now, since, nil)
+}
+
+func collectReviewCounts(ctx context.Context, st port.Store, p *domain.Policy, config domain.ReviewSettings, now time.Time, since string, observe func(domain.Approval, *domain.CheckRecord, []string)) (map[string]domain.ReviewCounts, error) {
 	from := now.AddDate(0, 0, -config.WindowDays)
 	if since != "" {
 		v, err := parseTimeArgAt("since", since, now)
@@ -400,20 +410,12 @@ func reviewCounts(ctx context.Context, st port.Store, p *domain.Policy, config d
 		if ck == nil {
 			continue
 		}
-		for _, scope := range reviewScopes(p, ck.To) {
-			c := out[scope]
-			c.Approvals++
-			switch {
-			case a.Status == "pending":
-				c.Pending++
-			case a.Status == "rejected":
-				c.Rejected++
-			case a.FinalText != "":
-				c.Edited++
-			default:
-				c.Unchanged++
-			}
-			out[scope] = c
+		scopes := reviewScopes(p, ck.To)
+		if observe != nil {
+			observe(a, ck, scopes)
+		}
+		for _, scope := range scopes {
+			out[scope] = countReviewApproval(out[scope], a)
 		}
 	}
 	for _, rate := range state.Ratings {
@@ -437,6 +439,21 @@ func reviewCounts(ctx context.Context, st port.Store, p *domain.Policy, config d
 		}
 	}
 	return out, nil
+}
+
+func countReviewApproval(c domain.ReviewCounts, a domain.Approval) domain.ReviewCounts {
+	c.Approvals++
+	switch {
+	case a.Status == "pending":
+		c.Pending++
+	case a.Status == "rejected":
+		c.Rejected++
+	case a.FinalText != "":
+		c.Edited++
+	default:
+		c.Unchanged++
+	}
+	return c
 }
 
 func (s *Service) ReviewStats(scope, since string) (map[string]domain.ReviewCounts, error) {

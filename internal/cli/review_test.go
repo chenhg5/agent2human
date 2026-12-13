@@ -121,7 +121,7 @@ func TestReviewAlignmentWalkthrough(t *testing.T) {
 	call(&digest, "digest", "--no-link")
 	var suggestion *app.ReviewSuggestion
 	for _, item := range digest.Review.Suggestions {
-		if item.Scope == "global" {
+		if item.Scope == "contact:"+recipient {
 			suggestion = &item
 		}
 	}
@@ -130,7 +130,7 @@ func TestReviewAlignmentWalkthrough(t *testing.T) {
 	}
 	step("digest suggestion", suggestion)
 	var set domain.ReviewChange
-	call(&set, "review", "set", "--scope", "global", "--level", "risky", "--reason", "The sample reached the threshold")
+	call(&set, "review", "set", "--scope", "contact:"+recipient, "--level", "risky", "--reason", "The sample reached the threshold")
 	if set.From != "all" || set.To != "risky" || set.Counts.Unchanged != 19 {
 		t.Fatalf("set: %+v", set)
 	}
@@ -168,7 +168,7 @@ func TestReviewAlignmentWalkthrough(t *testing.T) {
 	}
 
 	// For after-send feedback, use a sent message without an approval.
-	call(nil, "review", "set", "--scope", "global", "--level", "after")
+	call(nil, "review", "set", "--scope", "contact:"+recipient, "--level", "after")
 	report := checkDraft("Alex, the notes are ready.")
 	var message app.MessageResult
 	call(&message, "message", "log", "add", "--to", recipient, "--method", "api", "--status", "sent", "--check-id", report.CheckID,
@@ -189,5 +189,83 @@ func TestReviewAlignmentWalkthrough(t *testing.T) {
 	corrections = voiceList(t, home, "--contact", recipient)
 	if len(corrections) != 2 || corrections[0].MessageID != message.Message.ID || !strings.Contains(corrections[0].Text, "test folder") {
 		t.Fatalf("rating correction: %+v", corrections)
+	}
+}
+
+func TestReviewSuggestionCoverage(t *testing.T) {
+	t.Run("single contact and mandatory boss", func(t *testing.T) {
+		home := initHome(t)
+		ok(t, home, nil, "policy", "apply", "--file", "../../examples/people.yaml")
+		useFakeJudge(t, home, "ok")
+		for i := 1; i <= 20; i++ {
+			approveForReviewEvidence(t, home, "c_zhang", fmt.Sprintf("张总，支付迁移第 %d 项已完成，详情见文档。", i))
+		}
+		assertSuggestionEvidence(t, home)
+		for i := 1; i <= 20; i++ {
+			approveForReviewEvidence(t, home, "c_li", fmt.Sprintf("李工，支付迁移第 %d 项已完成，详情见文档。", i))
+		}
+		assertSuggestionEvidence(t, home, "contact:c_li")
+	})
+	t.Run("five contacts and configurable coverage", func(t *testing.T) {
+		home := initHome(t)
+		useFakeJudge(t, home, "ok")
+		for i, role := range []string{"peer", "peer", "peer", "report", "report"} {
+			id := fmt.Sprintf("c_example_%d", i)
+			ok(t, home, nil, "contact", "add", "--id", id, "--name", fmt.Sprintf("同事%d", i), "--role", role)
+			for j := 1; j <= 4; j++ {
+				approveForReviewEvidence(t, home, id, fmt.Sprintf("支付迁移第 %d 项已完成，详情见文档。", j))
+			}
+		}
+		assertSuggestionEvidence(t, home, "global")
+		args := []string{"review", "configure", "--window-days", "7", "--min-count", "20", "--min-unchanged-percent", "90", "--max-rejected", "0", "--sample-percent", "20"}
+		ok(t, home, nil, append(append([]string{}, args...), "--min-global-contacts", "6", "--min-role-contacts", "4")...)
+		ok(t, home, nil, args...)
+		var settings app.ReviewView
+		ok(t, home, &settings, "review", "show")
+		if settings.Settings.MinGlobalContacts != 6 || settings.Settings.MinRoleContacts != 4 {
+			t.Fatalf("coverage settings reset: %+v", settings.Settings)
+		}
+		assertSuggestionEvidence(t, home)
+	})
+	t.Run("role batch matches its ancestor", func(t *testing.T) {
+		home := initHome(t)
+		useFakeJudge(t, home, "ok")
+		// Let the built-in boss role inherit manager as usual, but remove
+		// the mandatory boss rule in this synthetic home to test dedup alone.
+		ok(t, home, nil, "rule", "remove", "--id", "boss_approval")
+		for i := 0; i < 3; i++ {
+			id := fmt.Sprintf("c_boss_%d", i)
+			ok(t, home, nil, "contact", "add", "--id", id, "--name", fmt.Sprintf("主管%d", i), "--role", "boss")
+			for j := 0; j < 7; j++ {
+				approveForReviewEvidence(t, home, id, fmt.Sprintf("支付迁移第 %d 项已完成。", j))
+			}
+		}
+		assertSuggestionEvidence(t, home, "role:boss")
+	})
+}
+
+func approveForReviewEvidence(t *testing.T, home, id, text string) {
+	t.Helper()
+	data, _ := json.Marshal(map[string]string{"text": text})
+	var check, approval approvalOut
+	ok(t, home, &check, "draft", "check", "--to", id, "--file", writeFile(t, "draft.json", string(data)))
+	ok(t, home, &approval, "approval", "request", "--check-id", check.CheckID)
+	ok(t, home, nil, "approval", "approve", "--id", approval.ID)
+}
+
+func assertSuggestionEvidence(t *testing.T, home string, want ...string) {
+	t.Helper()
+	var digest app.Digest
+	ok(t, home, &digest, "digest", "--no-link")
+	suggestions := digest.Review.Suggestions
+	raw, _ := json.Marshal(suggestions)
+	t.Logf("review.suggestions = %s", raw)
+	if len(suggestions) != len(want) {
+		t.Fatalf("suggestions %s, want scopes %v", raw, want)
+	}
+	for i, scope := range want {
+		if suggestions[i].Scope != scope {
+			t.Fatalf("suggestions %s, want scopes %v", raw, want)
+		}
 	}
 }
