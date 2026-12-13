@@ -176,7 +176,7 @@ func TestResponseBoundToRequest(t *testing.T) {
 	}))
 	defer server.Close()
 	client := &Manager{Home: t.TempDir(), Version: "client"}
-	if err := writePrivate(client.path(), config{URL: server.URL, ServerKey: encoded(serverPub[:]), ClientPublic: encoded(clientPub[:]), ClientPrivate: encoded(clientPriv[:]), Name: "machine"}); err != nil {
+	if err := writePrivate(client.path(), config{URL: server.URL, ServerKey: encoded(serverPub[:]), ClientPublic: encoded(clientPub[:]), ClientPrivate: encoded(clientPriv[:]), Name: "machine"}, false); err != nil {
 		t.Fatal(err)
 	}
 	_, err = client.Status(context.Background())

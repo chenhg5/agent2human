@@ -20,6 +20,15 @@ type RemoteToken struct {
 	Paired    bool   `json:"paired"`
 }
 
+// RemoteInvite describes a batch invitation without exposing its secret.
+type RemoteInvite struct {
+	ID        string `json:"id"`
+	MaxUses   int    `json:"max_uses"`
+	Used      int    `json:"used"`
+	ExpiresAt string `json:"expires_at"`
+	Revoked   bool   `json:"revoked"`
+}
+
 type RemoteStatus struct {
 	URL               string `json:"url"`
 	ServerFingerprint string `json:"server_key_fingerprint"`
@@ -48,6 +57,9 @@ type Remote interface {
 	Disconnect() error
 	Status(context.Context) (RemoteStatus, error)
 	CreateToken(context.Context, string, string) (string, error)
+	CreateInvite(context.Context, string, int, int) (RemoteInvite, string, error)
+	ListInvites(context.Context) ([]RemoteInvite, error)
+	RevokeInvite(context.Context, string) error
 	ListTokens(context.Context) ([]RemoteToken, error)
 	RevokeToken(context.Context, string) error
 	Serve(context.Context, string, bool, string, string) error

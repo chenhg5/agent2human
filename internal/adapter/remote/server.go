@@ -96,11 +96,18 @@ func (m *Manager) handlePair(w http.ResponseWriter, r *http.Request) {
 		w.Write(reply)
 		return
 	}
-	if m.register(r.Context(), p.Name, p.Secret, clientRaw) != nil {
+	ack := pairResponse{Version: protocol, ServerVersion: m.Version}
+	if p.Invite {
+		ack.ClientName = inviteClientName(p.Name, clientRaw)
+		e = m.registerInvite(r.Context(), p.Name, p.Secret, clientRaw)
+	} else {
+		e = m.register(r.Context(), p.Name, p.Secret, clientRaw)
+	}
+	if e != nil {
 		w.WriteHeader(401)
 		return
 	}
-	reply, e := seal(pairResponse{Version: protocol, ServerVersion: m.Version}, client, pub, priv)
+	reply, e := seal(ack, client, pub, priv)
 	if e != nil {
 		w.WriteHeader(500)
 		return
